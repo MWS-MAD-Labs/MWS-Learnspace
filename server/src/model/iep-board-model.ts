@@ -23,7 +23,7 @@ export type IepPlanBoardRow = {
   week_status: IepWeekPlanStatus;
   week_version: number;
   // The active goals of the week, for the coordinator to choose from, and the notes still open from a plan sent back.
-  week_goals: { id: string; goal_text: string; strategy_support: string; introduced_week: string }[];
+  week_goals: { id: string; goal_text: string; strategy_support: string; introduced_week: string; number: number }[];
   revision_notes: { id: string; goal_text: string | null; field: IepNoteField | null; text: string }[];
 };
 
@@ -32,7 +32,7 @@ export type IepPlanBoardGroup = {
   id: string | null;
   is_rest: boolean;
   students: { id: string; full_name: string }[];
-  goals: { goal_text: string; strategy_support: string }[];
+  goals: { goal_text: string; strategy_support: string; number: number }[];
   // True while the plan of the week of every student of the group is still a draft or sent back.
   editable: boolean;
 };

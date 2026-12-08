@@ -102,6 +102,11 @@ describe("the plan of a month for all the students of an SE teacher", () => {
     expect(groups).toHaveLength(2);
     expect(groups.find((item) => item.is_rest)!.students).toHaveLength(2);
     expect(groups.find((item) => !item.is_rest)).toMatchObject({ students: [{ full_name: "Bo" }], goals: [{ goal_text: "Own goal for Bo" }] });
+    // A goal keeps one number for the student in every week: the goal written second is Goal 2.
+    expect(groups.find((item) => !item.is_rest)!.goals[0]!.number).toBe(2);
+    expect(groups.find((item) => item.is_rest)!.goals[0]!.number).toBe(1);
+    const bo = (await board(teacherTwo)).body.data!.items.find((item) => item.student.full_name === "Bo")!;
+    expect(bo.week_goals.map((item) => item.number).sort()).toEqual([1, 2]);
   });
 
   it("gives a named student goals of their own and the rest the common ones", async () => {

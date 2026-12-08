@@ -258,7 +258,7 @@ export const iepPlanBoardSchema = z.object({
       previous_goal_count: z.number().int().min(0),
       week_status: z.enum(IepWeekPlanStatus),
       week_version: z.number().int().min(0),
-      week_goals: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX), strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX), introduced_week: z.string() })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
+      week_goals: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX), strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX), introduced_week: z.string(), number: z.number().int().min(1) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
       revision_notes: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX).nullable(), field: z.enum(IepNoteField).nullable(), text: z.string().max(LIMITS.IEP_NOTE_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
     }),
   ),
@@ -269,7 +269,7 @@ export const iepPlanBoardSchema = z.object({
         id: z.uuid().nullable(),
         is_rest: z.boolean(),
         students: z.array(z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
-        goals: z.array(z.object({ goal_text: z.string().max(LIMITS.IEP_TEXT_MAX), strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX),
+        goals: z.array(z.object({ goal_text: z.string().max(LIMITS.IEP_TEXT_MAX), strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX), number: z.number().int().min(1).optional() })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX),
         editable: z.boolean(),
       }),
     )

@@ -15,7 +15,7 @@
   // A column for each goal and a row for each thing about it, as the goals written for the week are read.
   const columns = $derived<readonly TableColumn[]>([
     { key: "field", label: IepWeeklySectionText.COL_FIELD, width: LABEL_WIDTH },
-    ...goals.map((goal, index) => ({ key: goal.key, label: `${IepWeeklySectionText.GOAL_NAME} ${index + 1}` })),
+    ...goals.map((goal) => ({ key: goal.key, label: `${IepWeeklySectionText.GOAL_NAME} ${goal.number}` })),
   ]);
   const fields = [
     { key: "goal", label: IepWeeklySectionText.COL_GOAL },
