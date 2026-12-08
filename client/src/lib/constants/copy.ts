@@ -3468,6 +3468,8 @@ export enum IepPlanBoardText {
 }
 
 export enum IepScoringText {
+  LOWERED = "A score is lower than last week:",
+  KEPT = "keep a higher score from last week",
   TITLE = "Scores of the Week",
   EDIT = "Edit Scores",
   LOADING = "Loading goals",

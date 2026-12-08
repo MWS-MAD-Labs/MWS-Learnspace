@@ -8,7 +8,7 @@
   import { IepBoardMode } from "#lib/constants/iep.ts";
   import { ButtonVariant, IconButtonSize, SwitchSize } from "#lib/constants/ui.ts";
   import { IepScoringState } from "#lib/stores/iep-scoring.svelte.ts";
-  import { MIXED, NO_SCORE, SCORE_COLUMNS, canMark, canMarkEveryone, everyoneMarked, everyoneFloor, everyoneOptions, everyoneScore, floorOf, hasOpenScores, isMarked, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
+  import { MIXED, NO_SCORE, SCORE_COLUMNS, canMark, canMarkEveryone, everyoneMarked, everyoneFloor, everyoneKept, everyoneOptions, everyoneScore, floorOf, hasOpenScores, isMarked, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
   import ClampedText from "./ClampedText.svelte";
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
@@ -95,10 +95,12 @@
             disabled={!hasOpenScores(row.group)}
             onchange={(value) => value !== MIXED && scoring.setEveryone(row.group, value === NO_SCORE ? null : Number(value))}
           />
+          {#if everyoneKept(row.group) > 0}<span class="trend">{everyoneKept(row.group)} {IepScoringText.KEPT}</span>{/if}
         {/if}
       {/snippet}
     </Table>
     {#if !reading}
+    {#if scoring.lowered !== ""}<p class="problem" role="alert">{IepScoringText.LOWERED} {scoring.lowered}</p>{/if}
     {#if scoring.refusal}<p class="problem" role="alert">{scoring.refusal}</p>{/if}
     {#if scoring.saved}<p class="saved" role="status">{IepScoringText.SAVED}</p>{/if}
     <div class="save"><Button label={IepScoringText.SAVE} disabled={!scoring.canSave} loading={scoring.saving} onclick={() => void scoring.save()} /></div>

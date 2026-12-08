@@ -2,7 +2,7 @@ import { fetchIepScoreBoard, saveIepScores } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepScoringText } from "#lib/constants/copy.ts";
 import { IepBoardMode } from "#lib/constants/iep.ts";
-import { changedScores, draftOf, marksOf, withEveryone, withEveryoneMark, withMark, withStudentScore, type AchievedDraft, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
+import { belowFloor, changedScores, draftOf, marksOf, withEveryone, withEveryoneMark, withMark, withStudentScore, type AchievedDraft, type ScoreDraft } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -23,7 +23,9 @@ export class IepScoringState {
   #request = 0;
 
   readonly changes = $derived(changedScores(this.groups, this.draft, this.marks));
-  readonly canSave = $derived(!this.saving && this.changes.length > 0);
+  // Scores lower than the week before, kept from before the rule: they are put right before saving.
+  readonly lowered = $derived(belowFloor(this.groups, this.draft).join(", "));
+  readonly canSave = $derived(!this.saving && this.changes.length > 0 && this.lowered === "");
 
   async load(week: string) {
     this.#week = week;

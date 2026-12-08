@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekScoresPath } from "#lib/constants/api.ts";
-import { everyoneFloor, everyoneOptions, floorOf, scoreOptions, canMark, changedScores, draftOf, isMarked, marksOf, withEveryoneMark, withMark, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
+import { everyoneFloor, everyoneOptions, floorOf, scoreOptions, canMark, changedScores, draftOf, isMarked, marksOf, withEveryoneMark, withMark, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone, everyoneKept, belowFloor } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -40,11 +40,19 @@ describe("the lowest score a goal can be given", () => {
     expect(scoreOptions().map((option) => option.value)).toEqual(["", "1", "2", "3", "4", "5"]);
   });
 
-  it("is, for everyone of a goal, the highest of those who can still be scored", () => {
+  it("is, for everyone of a goal, the lowest of those who can still be scored, and a student with a higher one keeps it", () => {
     const group = { ...GROUP, items: GROUP.items.map((item, index) => ({ ...item, previous_score: [2, 4, 5][index]! })) };
     expect(floorOf(group.items[0]!)).toBe(2);
-    expect(everyoneFloor(group)).toBe(4);
-    expect(everyoneOptions(false, everyoneFloor(group)).map((option) => option.value)).toEqual(["", "4", "5"]);
+    expect(everyoneFloor(group)).toBe(2);
+    expect(everyoneKept(group)).toBe(1);
+    expect(everyoneOptions(false, everyoneFloor(group)).map((option) => option.value)).toEqual(["", "2", "3", "4", "5"]);
+    const draft = withEveryone(group, { [group.items[0]!.goal_id]: 2, [group.items[1]!.goal_id]: 4, [group.items[2]!.goal_id]: 5 }, 3);
+    expect(group.items.map((item) => draft[item.goal_id])).toEqual([3, 4, 5]);
+  });
+
+  it("finds a score in the draft that is lower than the one of last week", () => {
+    const group = { ...GROUP, items: GROUP.items.map((item, index) => ({ ...item, previous_score: [4, 1, 1][index]! })) };
+    expect(belowFloor([group], { [group.items[0]!.goal_id]: 1, [group.items[1]!.goal_id]: 1, [group.items[2]!.goal_id]: null })).toEqual([group.items[0]!.student.full_name]);
   });
 });
 

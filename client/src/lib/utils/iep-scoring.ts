@@ -73,13 +73,19 @@ export function everyoneScore(group: IepScoreGroup, draft: ScoreDraft): string {
 // The same score for every student of the goal who can still be scored; none clears them.
 export function withEveryone(group: IepScoreGroup, draft: ScoreDraft, score: number | null): ScoreDraft {
   const next = { ...draft };
-  for (const item of group.items) if (!item.locked) next[item.goal_id] = score;
+  // A student whose score of last week is higher than the one chosen keeps the score they have.
+  for (const item of group.items) if (!item.locked && (score === null || score >= floorOf(item))) next[item.goal_id] = score;
   return next;
 }
 
-// A score does not fall below the one of the last week sent: the lowest a student can be given, and for a whole goal the highest of those who can still be scored.
+// A score does not fall below the one of the last week sent: the lowest a student can be given, and for a whole goal the lowest of those who can still be scored.
 export const floorOf = (item: { previous_score: number | null }) => item.previous_score ?? LIMITS.IEP_SCORE_MIN;
-export const everyoneFloor = (group: IepScoreGroup) => Math.max(LIMITS.IEP_SCORE_MIN, ...group.items.filter((item) => !item.locked).map(floorOf));
+export const everyoneFloor = (group: IepScoreGroup) => Math.min(LIMITS.IEP_SCORE_MAX, ...group.items.filter((item) => !item.locked).map(floorOf));
+// The students of a goal whose score of last week is higher than the lowest one, so choosing a low score for everyone leaves them as they are.
+export const everyoneKept = (group: IepScoreGroup) => group.items.filter((item) => !item.locked && floorOf(item) > everyoneFloor(group)).length;
+// The students whose score in the draft is lower than the one of last week: it cannot be saved.
+export const belowFloor = (groups: readonly IepScoreGroup[], draft: ScoreDraft): string[] =>
+  groups.flatMap((group) => group.items.filter((item) => !item.locked && draft[item.goal_id] != null && draft[item.goal_id]! < floorOf(item)).map((item) => item.student.full_name));
 const scoresFrom = (floor: number, held: number | null | undefined) => SCORE_BUCKETS.filter((score) => score >= floor || score === held).map((score) => ({ value: String(score), label: String(score) }));
 
 export const everyoneOptions = (mixed: boolean, floor: number = LIMITS.IEP_SCORE_MIN) => [
