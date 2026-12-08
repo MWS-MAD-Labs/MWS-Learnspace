@@ -1,3 +1,4 @@
+import { IepMonthSectionText, IepWeeklySectionText } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepReportStatus } from "#lib/constants/iep.ts";
 import { weekOfMonth } from "./iep-evidence.ts";
 import type { MonthWeekRow } from "./iep-running.ts";
@@ -54,3 +55,24 @@ export const monthSummary = (goals: readonly MonthGoalRow[], weeks: readonly Pic
   goals: goals.length,
   achieved: goals.filter((goal) => goal.achieved).length,
 });
+
+// The goals of the month as rows, as the week reads them: each goal with its strategy, the score of each week, the month score, the first and latest outcome
+// and whether it was achieved, one goal under the other; only the goal is numbered, and `start` marks where a goal begins.
+export type MonthField = { key: string; label: string; title?: string; kind: "text" | "score" | "achieved"; text: string; score: number | undefined; achieved: boolean; start: boolean };
+export function monthFieldRows(goals: readonly MonthGoalRow[], weeks: readonly { key: string; label: string; title: string }[]): MonthField[] {
+  const T = IepWeeklySectionText;
+  const M = IepMonthSectionText;
+  const base = { text: "", score: undefined as number | undefined, achieved: false, start: false };
+  return goals.flatMap((goal, index) => {
+    const n = goals.length > 1 ? ` ${goal.number}` : "";
+    return [
+      { ...base, key: `goal-${goal.id}`, label: `${T.COL_GOAL}${n}`, kind: "text" as const, text: goal.text, start: index > 0 },
+      { ...base, key: `strategy-${goal.id}`, label: T.COL_STRATEGY, kind: "text" as const, text: goal.latest.strategy_support },
+      ...weeks.map((week) => ({ ...base, key: `week-${goal.id}-${week.key}`, label: `${T.COL_SCORE} ${week.label}`, title: week.title, kind: "score" as const, score: goal.byWeek[week.key] })),
+      { ...base, key: `month-${goal.id}`, label: M.MONTH_SCORE, kind: "score" as const, score: goal.latest.score },
+      { ...base, key: `first-${goal.id}`, label: M.FIRST_WEEK, kind: "text" as const, text: goal.first.response_outcome },
+      { ...base, key: `latest-${goal.id}`, label: M.LATEST_WEEK, kind: "text" as const, text: goal.latest.response_outcome },
+      { ...base, key: `achieved-${goal.id}`, label: T.COL_ACHIEVED, kind: "achieved" as const, achieved: goal.achieved },
+    ];
+  });
+}

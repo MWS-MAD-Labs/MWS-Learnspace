@@ -2037,6 +2037,7 @@ export enum IepMonthSectionText {
   GOALS_PROGRESS = "Quantitative Progress Monitoring",
   NOTES = "Notes of the Month",
   GOAL = "Goal",
+  MONTH_COLUMN = "Month",
   MONTH_SCORE = "Month Score",
   WEEK_PREFIX = "W",
   NO_SCORE = "-",
