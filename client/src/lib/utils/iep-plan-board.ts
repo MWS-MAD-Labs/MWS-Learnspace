@@ -148,6 +148,8 @@ export const canWritePlans = (permissions: readonly string[]) => permissions.inc
 export const canDecidePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_MANAGE);
 export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_goal_count">, permissions: readonly string[]) =>
   canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0;
+// The goals can be written while some plan is a draft or was sent back; once all wait for a decision or are approved, nothing is written here.
+export const hasEditableRow = (rows: readonly Pick<IepPlanBoardRow, "week_status">[]) => rows.some((row) => row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED);
 // Submit All is on when a plan with a goal is a draft or was sent back; Approve All when a plan waits for a decision.
 export const canSubmitAll = (rows: readonly Pick<IepPlanBoardRow, "week_status" | "active_goal_count">[], permissions: readonly string[]) => rows.some((row) => canSubmitRow(row, permissions));
 export const canApproveAll = (rows: readonly Pick<IepPlanBoardRow, "week_status">[], permissions: readonly string[]) => rows.some((row) => canDecideRow(row, permissions));

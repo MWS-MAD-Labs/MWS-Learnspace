@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, earlierGoalsOnly, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, earlierGoalsOnly, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -180,6 +180,19 @@ describe("the Plan tab", () => {
     expect(screen.getByRole("button", { name: "Submit All" })).toBeDisabled();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     expect(JSON.parse(String(calls.find(([url]) => String(url).endsWith("/week-plans/submit"))![1].body))).toEqual({ week_starting: week });
+  });
+
+  it("has no form of goals once every plan is in review or approved, and has it while one is a draft or sent back", async () => {
+    expect(hasEditableRow([{ week_status: "APPROVED" as never }, { week_status: "IN_REVIEW" as never }])).toBe(false);
+    expect(hasEditableRow([{ week_status: "APPROVED" as never }, { week_status: "REVISION_REQUESTED" as never }])).toBe(true);
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })] })] });
+    render(Board);
+
+    expect(await screen.findByRole("button", { name: "Submit All" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
   });
 
   it("keeps Submit All off when no plan with a goal is a draft", async () => {

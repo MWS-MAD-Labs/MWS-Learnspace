@@ -8,7 +8,7 @@
   import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canAddGroup, canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { canAddGroup, canDecidePlans, hasEditableRow, canSubmitAll, canApproveAll, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
@@ -59,7 +59,7 @@
       </div>
       <IepPlanBoardSaved {board} {writes} {decides} {permissions} />
       {#if board.refusal && !writes}<p class="problem" role="alert">{board.refusal}</p>{/if}
-      {#if writes}
+      {#if writes && hasEditableRow(board.rows)}
       <div class="controls">
         <SegmentedControl id="iep-board-mode" legend={IepPlanBoardText.MODE_LEGEND} options={modes} value={board.mode} onchange={(value) => board.setMode(value)} />
         <div class="tools">
