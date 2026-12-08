@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   type Props = {
     id: string;
     label: string;
@@ -10,13 +11,18 @@
     required?: boolean;
     error?: string;
     oninput?: (value: string) => void;
+    // A button at the right of the label (Last Week).
+    action?: Snippet;
   };
 
-  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput }: Props = $props();
+  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, action }: Props = $props();
 </script>
 
 <div class="field">
-  <label for={id} class:required>{label}</label>
+  <div class="top">
+    <label for={id} class:required>{label}</label>
+    {@render action?.()}
+  </div>
   <textarea
     {id}
     {rows}
@@ -41,6 +47,13 @@
   .field {
     display: flex;
     flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--space-2);
   }
 

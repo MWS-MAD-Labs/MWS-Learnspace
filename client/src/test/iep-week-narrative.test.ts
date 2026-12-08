@@ -130,10 +130,20 @@ describe("the outcome of the week", () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data())], [iepWeekNarrativePath(before)]: [ok(data(saved, 1))] });
     render(Narrative, { week, previous: before });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Last Week" }));
+    expect(await screen.findByLabelText("Response / Outcome")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Last Week" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Last Week: Response / Outcome" }));
 
     expect(await screen.findByText("Greeted a classmate")).toBeInTheDocument();
     expect((screen.getByLabelText("Response / Outcome") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("has no Last Week button without a week before", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
+    render(Narrative, { week });
+
+    expect(await screen.findByLabelText("Response / Outcome")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Last Week/ })).toBeNull();
   });
 
   it("is only read on the Plan tab, with an icon to open the page that writes it and no form", async () => {

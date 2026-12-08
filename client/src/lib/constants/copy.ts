@@ -3513,7 +3513,7 @@ export enum IepWeekNarrativeText {
   STUDENTS_OF = "Students of",
   EDIT = "Edit Outcome",
   LAST_WEEK = "Last Week",
-  LAST_WEEK_TITLE = "Outcome of Last Week",
+  LAST_WEEK_OF = "Last Week:",
   LAST_WEEK_NONE = "Nothing was written last week.",
   CLOSE = "Close",
   CANCEL = "Cancel",

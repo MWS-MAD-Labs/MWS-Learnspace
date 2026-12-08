@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Plus, X } from "@lucide/svelte";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
   import { PointsText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -9,9 +9,9 @@
   import TextInput from "./TextInput.svelte";
 
   // The most points and the most letters in one point: those of an IEP, unless a list has its own.
-  type Props = { id: string; label: string; points: readonly string[]; error?: string; max?: number; pointMax?: number; onchange: (points: string[]) => void };
+  type Props = { id: string; label: string; points: readonly string[]; error?: string; max?: number; pointMax?: number; onchange: (points: string[]) => void; action?: Snippet };
 
-  let { id, label, points, error, max = LIMITS.IEP_POINTS_MAX, pointMax = LIMITS.IEP_POINT_MAX, onchange }: Props = $props();
+  let { id, label, points, error, max = LIMITS.IEP_POINTS_MAX, pointMax = LIMITS.IEP_POINT_MAX, onchange, action }: Props = $props();
 
   async function add() {
     if (!canAddPoint(points, max)) return;
@@ -35,6 +35,7 @@
   <legend>
     <span class="title">{label} <span class="limit">{points.length}/{max}</span></span>
     <span class="tools">
+    {@render action?.()}
     <IconButton label="{PointsText.REMOVE} {label}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canRemovePoint(points)} onclick={() => onchange(withPointRemoved(points, points.length - 1))} />
     <IconButton label="{PointsText.ADD} {label}" icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!canAddPoint(points, max)} onclick={add} />
     </span>
