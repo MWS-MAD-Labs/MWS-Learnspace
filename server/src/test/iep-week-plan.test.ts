@@ -167,6 +167,18 @@ describe("scores for many goals at once", () => {
     expect((await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { plan_id: planId } })).status).toBe(IepEvidenceStatus.DRAFT);
   });
 
+  it("marks a goal achieved with a score of 4 or more, refuses it below 4, and clears the mark when the score falls", async () => {
+    const { teacher, goalId } = await approvedWeek();
+
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 3, achieved: true }] })).status).toBe(400);
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 4, achieved: true }] })).status).toBe(200);
+    expect((await prismaClient.iepEvidenceEntry.findFirstOrThrow({ where: { goal_id: goalId } })).achievement_confirmed).toBe(true);
+    expect((await call<{ groups: { items: { achieved: boolean }[] }[] }>("GET", `/api/iep/week-scores?week_starting=${WEEK_ONE}`, teacher)).body.data!.groups[0]!.items[0]!.achieved).toBe(true);
+
+    expect((await put(teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: goalId, score: 3 }] })).status).toBe(200);
+    expect((await prismaClient.iepEvidenceEntry.findFirstOrThrow({ where: { goal_id: goalId } })).achievement_confirmed).toBe(false);
+  });
+
   it("refuses a week that is not approved, a goal that is not the teacher's, and a score out of range", async () => {
     const planId = await twoWeekPlan();
     const teacher = await signIn(world.teacherOne, WRITER);

@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekScoresPath } from "#lib/constants/api.ts";
-import { changedScores, draftOf, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
+import { canMark, changedScores, draftOf, isMarked, marksOf, withEveryoneMark, withMark, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -18,11 +18,26 @@ const GROUP: IepScoreGroup = {
   goal_text: "Greets a classmate",
   strategy_support: "Picture cards",
   items: [
-    { goal_id: G1, student: { id: S(1), full_name: "Alya Putri" }, score: 2, locked: false },
-    { goal_id: G2, student: { id: S(2), full_name: "Budi Santoso" }, score: null, locked: false },
-    { goal_id: G3, student: { id: S(3), full_name: "Citra Dewi" }, score: 5, locked: true },
+    { goal_id: G1, student: { id: S(1), full_name: "Alya Putri" }, score: 2, achieved: false, locked: false },
+    { goal_id: G2, student: { id: S(2), full_name: "Budi Santoso" }, score: null, achieved: false, locked: false },
+    { goal_id: G3, student: { id: S(3), full_name: "Citra Dewi" }, score: 5, achieved: false, locked: true },
   ],
 };
+
+describe("the mark of an achieved goal", () => {
+  it("is only possible from a score of 4, and goes when the score falls below it", () => {
+    expect([canMark(null), canMark(3), canMark(4), canMark(5)]).toEqual([false, false, true, true]);
+    const marks = withMark(marksOf([GROUP]), G1, true);
+    expect(isMarked({ [G1]: 3 }, marks, G1)).toBe(false);
+    expect(changedScores([GROUP], { ...draftOf([GROUP]), [G1]: 4 }, marks)).toEqual([{ goal_id: G1, score: 4, achieved: true }]);
+  });
+
+  it("marks everyone who can be marked, and leaves those below 4 and those sent", () => {
+    const draft = { ...draftOf([GROUP]), [G1]: 4, [G2]: 3 };
+    const marks = withEveryoneMark(GROUP, draft, marksOf([GROUP]), true);
+    expect([marks[G1], marks[G2], marks[G3]]).toEqual([true, false, false]);
+  });
+});
 
 describe("the boxes of the scores", () => {
   it("reads the scores written so far and offers the students whose score is not submitted", () => {
@@ -40,8 +55,8 @@ describe("the boxes of the scores", () => {
   });
 
   it("sends only the scores that are new or changed", () => {
-    expect(changedScores([GROUP], draftOf([GROUP]))).toEqual([]);
-    expect(changedScores([GROUP], withBucket(GROUP, draftOf([GROUP]), 3, [G1, G2]))).toEqual([{ goal_id: G1, score: 3 }, { goal_id: G2, score: 3 }]);
+    expect(changedScores([GROUP], draftOf([GROUP]), marksOf([GROUP]))).toEqual([]);
+    expect(changedScores([GROUP], withBucket(GROUP, draftOf([GROUP]), 3, [G1, G2]), marksOf([GROUP]))).toEqual([{ goal_id: G1, score: 3, achieved: false }, { goal_id: G2, score: 3, achieved: false }]);
   });
 });
 
@@ -76,7 +91,28 @@ describe("the scoring of a week", () => {
     expect(await screen.findByText("Scores saved.")).toBeInTheDocument();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const put = calls.find(([, init]) => init?.method === "PUT");
-    expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G2, score: 4 }] });
+    expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G2, score: 4, achieved: false }] });
+  });
+
+  it("offers Mark Achieved per student only from a score of 4, and sends it with the score", async () => {
+    const fetchMock = mockApi({
+      [iepWeekScoresPath(week)]: [ok({ week_starting: week, groups: [GROUP] }), ok({ week_starting: week, groups: [GROUP] })],
+      [iepWeekScoresPath()]: [ok({ scored: 1 })],
+    });
+    render(Scoring, { week });
+
+    await userEvent.click(await screen.findByRole("radio", { name: "Per Group" }));
+    const mark = screen.getByRole("checkbox", { name: "Mark Achieved Budi Santoso" });
+    expect(mark).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Score Budi Santoso/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "4" }));
+    await waitFor(() => expect(mark).toBeEnabled());
+    await userEvent.click(mark);
+    await userEvent.click(screen.getByRole("button", { name: "Save Scores" }));
+
+    expect(await screen.findByText("Scores saved.")).toBeInTheDocument();
+    const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
+    expect(JSON.parse(String(calls.find(([, init]) => init?.method === "PUT")![1].body)).scores).toEqual([{ goal_id: G2, score: 4, achieved: true }]);
   });
 
   it("gives one score to everyone of a goal who can still be scored, and shows Mixed while they differ", async () => {
@@ -94,7 +130,7 @@ describe("the scoring of a week", () => {
     expect(await screen.findByText("Scores saved.")).toBeInTheDocument();
     const calls = fetchMock.mock.calls as unknown as [string, RequestInit][];
     const put = calls.find(([, init]) => init?.method === "PUT");
-    expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G1, score: 4 }, { goal_id: G2, score: 4 }] });
+    expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G1, score: 4, achieved: false }, { goal_id: G2, score: 4, achieved: false }] });
   });
 
   it("reads the sent scores of a goal whose students are all locked, not No Score", () => {

@@ -98,7 +98,7 @@ export const fetchIepOverview = (): Promise<ApiResult<IepOverview>> => read(iepO
 // The goals of a week the person scores, and the scores written for them (one per goal).
 export const fetchIepScoreBoard = (week: string): Promise<ApiResult<IepScoreBoard>> => read(iepWeekScoresPath(week), iepScoreBoardResponseSchema);
 
-export async function saveIepScores(week: string, scores: { goal_id: string; score: number }[]): Promise<ChangeResult<true>> {
+export async function saveIepScores(week: string, scores: { goal_id: string; score: number; achieved: boolean }[]): Promise<ChangeResult<true>> {
   return change(await putJsonWithRefresh(iepWeekScoresPath(), { week_starting: week, scores }), [HttpStatus.OK], () => true);
 }
 

@@ -24,7 +24,7 @@ const goalSelect = {
 // Scores for a week written goal by goal, for many students at once: the draft of each student gets the score, the words stay as they are.
 export type IepScoreBoard = {
   week_starting: string;
-  groups: { key: string; goal_text: string; strategy_support: string; items: { goal_id: string; student: { id: string; full_name: string }; score: number | null; locked: boolean }[] }[];
+  groups: { key: string; goal_text: string; strategy_support: string; items: { goal_id: string; student: { id: string; full_name: string }; score: number | null; achieved: boolean; locked: boolean }[] }[];
 };
 
 export class IepScoreService {
@@ -43,7 +43,7 @@ export class IepScoreService {
       orderBy: { created_at: "asc" },
       select: { id: true, plan_id: true, introduced_week: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, owners: { select: { member_person_id: true } } } } },
     });
-    const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: parseIsoDate(week) } }, select: { goal_id: true, score: true, evidence: { select: { status: true } } } });
+    const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: parseIsoDate(week) } }, select: { goal_id: true, score: true, achievement_confirmed: true, evidence: { select: { status: true } } } });
     const groups = new Map<string, IepScoreBoard["groups"][number]>();
     for (const goal of goals) {
       const plan = plans.find((p) => p.id === goal.plan_id)!;
@@ -52,14 +52,14 @@ export class IepScoreService {
       const key = `${version.goal_text}\n${version.strategy_support}`;
       const entry = entries.find((item) => item.goal_id === goal.id);
       const group = groups.get(key) ?? { key, goal_text: version.goal_text, strategy_support: version.strategy_support, items: [] };
-      group.items.push({ goal_id: goal.id, student: students.find((s) => s.id === plan.student_id)!, score: entry?.score ?? null, locked: entry?.evidence.status === IepEvidenceStatus.SUBMITTED });
+      group.items.push({ goal_id: goal.id, student: students.find((s) => s.id === plan.student_id)!, score: entry?.score ?? null, achieved: entry?.achievement_confirmed ?? false, locked: entry?.evidence.status === IepEvidenceStatus.SUBMITTED });
       groups.set(key, group);
     }
     return { week_starting: week, groups: [...groups.values()] };
   }
 
   static async save(request: IepScoresRequest, principal: AuthPrincipal) {
-    const goals: { goal: Prisma.IepGoalGetPayload<{ select: typeof goalSelect }>; score: number }[] = [];
+    const goals: { goal: Prisma.IepGoalGetPayload<{ select: typeof goalSelect }>; score: number; achieved?: boolean }[] = [];
     for (const item of request.scores) {
       const goal = await prismaClient.iepGoal.findUnique({ where: { id: item.goal_id }, select: goalSelect });
       if (!goal) throw new ResponseError(400, IepErrorMessage.EVIDENCE_GOAL_UNKNOWN);
@@ -67,12 +67,12 @@ export class IepScoreService {
       if (!principal.user.permissions.includes(Permission.IEP_WRITE) || !goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub)) throw new ResponseError(403, IepErrorMessage.EVIDENCE_GOAL_NOT_YOURS);
       assertPlanWeek(goal.plan, request.week_starting);
       await assertSchoolWeek(goal.plan, request.week_starting);
-      goals.push({ goal, score: item.score });
+      goals.push({ goal, score: item.score, achieved: item.achieved });
     }
     assertWeekStarted(request.week_starting);
     await serializable(async (tx) => {
       const touched = new Set<string>();
-      for (const { goal, score } of goals) {
+      for (const { goal, score, achieved } of goals) {
         const plan = goal.plan;
         if (goal.status !== IepGoalStatus.ACTIVE || !goalIsIn(goal, plan, request.week_starting)) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
         await assertWeekApproved(tx, plan.id, request.week_starting);
@@ -84,8 +84,8 @@ export class IepScoreService {
         const version = goal.versions[0]!;
         const entryKey = { evidence_id_goal_id: { evidence_id: evidence.id, goal_id: goal.id } };
         const held = await tx.iepEvidenceEntry.findUnique({ where: entryKey, select: { id: true, achievement_confirmed: true } });
-        if (held) await tx.iepEvidenceEntry.update({ where: entryKey, data: { score, achievement_confirmed: held.achievement_confirmed && score >= LIMITS.IEP_ACHIEVED_SCORE_MIN, goal_version_id: version.id, goal_lifecycle_version: goal.lifecycle_version, author_id: principal.user.id } });
-        else await tx.iepEvidenceEntry.create({ data: { evidence_id: evidence.id, goal_id: goal.id, goal_version_id: version.id, goal_lifecycle_version: goal.lifecycle_version, score, strategy_support: version.strategy_support.slice(0, LIMITS.IEP_EVIDENCE_TEXT_MAX), response_outcome: "", author_id: principal.user.id } });
+        if (held) await tx.iepEvidenceEntry.update({ where: entryKey, data: { score, achievement_confirmed: (achieved ?? held.achievement_confirmed) && score >= LIMITS.IEP_ACHIEVED_SCORE_MIN, goal_version_id: version.id, goal_lifecycle_version: goal.lifecycle_version, author_id: principal.user.id } });
+        else await tx.iepEvidenceEntry.create({ data: { evidence_id: evidence.id, goal_id: goal.id, goal_version_id: version.id, goal_lifecycle_version: goal.lifecycle_version, score, achievement_confirmed: achieved === true, strategy_support: version.strategy_support.slice(0, LIMITS.IEP_EVIDENCE_TEXT_MAX), response_outcome: "", author_id: principal.user.id } });
         touched.add(evidence.id);
       }
       for (const id of touched) {

@@ -10,6 +10,26 @@ export const SCORE_BUCKETS = Array.from({ length: LIMITS.IEP_SCORE_MAX - LIMITS.
 // The score of each goal as it is being written: a goal id to a score, or null when none.
 export type ScoreDraft = Record<string, number | null>;
 
+// Which goals are marked achieved as it is being written: only a score of 4 or more can be.
+export type AchievedDraft = Record<string, boolean>;
+export const canMark = (score: number | null | undefined) => score !== null && score !== undefined && score >= LIMITS.IEP_ACHIEVED_SCORE_MIN;
+export const marksOf = (groups: readonly IepScoreGroup[]): AchievedDraft => Object.fromEntries(groups.flatMap((group) => group.items.map((item) => [item.goal_id, item.achieved])));
+export const isMarked = (draft: ScoreDraft, marks: AchievedDraft, goalId: string) => !!marks[goalId] && canMark(draft[goalId]);
+export const withMark = (marks: AchievedDraft, goalId: string, value: boolean): AchievedDraft => ({ ...marks, [goalId]: value });
+
+// The mark of the box of everyone: on when every student who can be marked is, off when one is not.
+const markable = (group: IepScoreGroup, draft: ScoreDraft) => group.items.filter((item) => !item.locked && canMark(draft[item.goal_id]));
+export const everyoneMarked = (group: IepScoreGroup, draft: ScoreDraft, marks: AchievedDraft) => {
+  const held = markable(group, draft);
+  return held.length > 0 && held.every((item) => marks[item.goal_id]);
+};
+export const canMarkEveryone = (group: IepScoreGroup, draft: ScoreDraft) => markable(group, draft).length > 0;
+export const withEveryoneMark = (group: IepScoreGroup, draft: ScoreDraft, marks: AchievedDraft, value: boolean): AchievedDraft => {
+  const next = { ...marks };
+  for (const item of markable(group, draft)) next[item.goal_id] = value;
+  return next;
+};
+
 export const draftOf = (groups: readonly IepScoreGroup[]): ScoreDraft => Object.fromEntries(groups.flatMap((group) => group.items.map((item) => [item.goal_id, item.score])));
 
 // The students of a group in the box of a score. A score once submitted stays where it is, so it is not offered.
@@ -27,9 +47,13 @@ export function withBucket(group: IepScoreGroup, draft: ScoreDraft, score: numbe
   return next;
 }
 
-// What is sent: the goals whose score is new or changed.
-export function changedScores(groups: readonly IepScoreGroup[], draft: ScoreDraft): { goal_id: string; score: number }[] {
-  return groups.flatMap((group) => group.items.filter((item) => !item.locked && draft[item.goal_id] !== null && draft[item.goal_id] !== item.score).map((item) => ({ goal_id: item.goal_id, score: draft[item.goal_id]! })));
+// What is sent: the goals whose score or mark is new or changed.
+export function changedScores(groups: readonly IepScoreGroup[], draft: ScoreDraft, marks: AchievedDraft): { goal_id: string; score: number; achieved: boolean }[] {
+  return groups.flatMap((group) =>
+    group.items
+      .filter((item) => !item.locked && draft[item.goal_id] !== null && draft[item.goal_id] !== undefined && (draft[item.goal_id] !== item.score || isMarked(draft, marks, item.goal_id) !== item.achieved))
+      .map((item) => ({ goal_id: item.goal_id, score: draft[item.goal_id]!, achieved: isMarked(draft, marks, item.goal_id) })),
+  );
 }
 
 // The score of a whole goal, for the one box of everyone: the score all its students share, none when nobody has one, or mixed when they differ.
@@ -63,6 +87,7 @@ export const SCORE_COLUMNS: TableColumn[] = [
   { key: "number", label: IepScoringText.COL_NO },
   { key: "goal", label: IepScoringText.COL_GOAL },
   { key: "score", label: IepScoringText.SCORE },
+  { key: "achieved", label: IepScoringText.COL_ACHIEVED },
 ];
 
 // A row of the table: a goal, or in the mode per group one student of it right below.

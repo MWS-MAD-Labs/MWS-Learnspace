@@ -69,7 +69,7 @@
 </script>
 
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE} onfocusin={remember}>
-  <div class="head">
+  <div class="head" class:bare={!heading}>
     {#if heading}<h2>{IepWeekNarrativeText.TITLE}</h2>{/if}
     {#if reading}
       {#if narrative.status === LoadStatus.OK && !!narrative.data && narrative.data.students.length > 0 && !allLocked}
@@ -167,11 +167,11 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+  }
 
-    // Without the heading, what is left stays at the right.
-    > :global(:only-child) {
-      margin-inline-start: auto;
-    }
+  // Without the heading, what is left stays at the right; the heading alone stays at the left.
+  .head.bare > :global(:only-child) {
+    margin-inline-start: auto;
   }
 
   h2 {

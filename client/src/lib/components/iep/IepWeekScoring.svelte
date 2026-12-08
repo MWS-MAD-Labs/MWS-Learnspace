@@ -2,13 +2,13 @@
   import { Pencil } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { untrack } from "svelte";
-  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, Checkbox, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepScoringText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepScoringState } from "#lib/stores/iep-scoring.svelte.ts";
-  import { MIXED, NO_SCORE, SCORE_COLUMNS, everyoneOptions, everyoneScore, hasOpenScores, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
+  import { MIXED, NO_SCORE, SCORE_COLUMNS, canMark, canMarkEveryone, everyoneMarked, everyoneOptions, everyoneScore, hasOpenScores, isMarked, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
   import ClampedText from "./ClampedText.svelte";
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
@@ -28,7 +28,7 @@
 </script>
 
 <section class="scoring" aria-label={IepScoringText.TITLE}>
-  <div class="head">
+  <div class="head" class:bare={!heading}>
     {#if heading}<h2>{IepScoringText.TITLE}</h2>{/if}
     {#if reading}
       {#if scoring.status === LoadStatus.OK && scoring.groups.some(hasOpenScores)}
@@ -54,6 +54,17 @@
             <span class="student-name">{row.item.student.full_name}</span>
           {:else}
             <ClampedText text={row.group.goal_text} lines={2} />
+          {/if}
+        {:else if column.key === "achieved"}
+          {#if row.item}
+            {@const item = row.item}
+            {#if reading}
+              {isMarked(scoring.draft, scoring.marks, item.goal_id) ? IepScoringText.YES : IepScoringText.NO}
+            {:else}
+              <Checkbox id="achieved-{item.goal_id}" label="{IepScoringText.MARK_ACHIEVED} {item.student.full_name}" hideLabel checked={isMarked(scoring.draft, scoring.marks, item.goal_id)} disabled={item.locked || !canMark(scoring.draft[item.goal_id])} onchange={(value) => scoring.setMark(item.goal_id, value)} />
+            {/if}
+          {:else if !reading && scoring.mode === IepBoardMode.EVERYONE}
+            <Checkbox id="achieved-{row.group.items[0]!.goal_id}-everyone" label="{IepScoringText.MARK_ACHIEVED} {row.number}" hideLabel checked={everyoneMarked(row.group, scoring.draft, scoring.marks)} disabled={!canMarkEveryone(row.group, scoring.draft)} onchange={(value) => scoring.setEveryoneMark(row.group, value)} />
           {/if}
         {:else if row.item}
           {@const item = row.item}
@@ -108,8 +119,8 @@
     justify-content: space-between;
     gap: var(--space-3);
 
-    // Without the heading, what is left stays at the right.
-    > :global(:only-child) {
+    // Without the heading, what is left stays at the right; the heading alone stays at the left.
+    &.bare > :global(:only-child) {
       margin-inline-start: auto;
     }
 

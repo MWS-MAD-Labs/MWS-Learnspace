@@ -16,9 +16,11 @@ describe("the week as one table like the Plan", () => {
 
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(within(screen.getByRole("table")).getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["Written", "Week"]);
-    expect(labels().slice(0, 6)).toEqual(["Goal 1", "Strategy and Support 1", "Score 1", "Response / Outcome 1", "Achieved 1", "Goal 2"]);
+    expect(labels().slice(0, 6)).toEqual(["Goal 1", "Strategy and Support", "Score", "Response / Outcome", "Achieved", "Goal 2"]);
     expect(labels().slice(-4)).toEqual(["Strengths", "Challenges", "Special Note", "Home-School"]);
     expect(screen.getByText("Second goal")).toBeInTheDocument();
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows.filter((row) => row.classList.contains("start")).length).toBe(2);
     expect(screen.getByText("Yes")).toBeInTheDocument();
   });
 

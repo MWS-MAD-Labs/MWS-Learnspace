@@ -18,7 +18,7 @@
   const text = (value: string) => (value.trim() !== "" ? value : T.NOTHING);
 </script>
 
-<Table {columns} {rows} rowKey={(row) => row.key} caption={T.GOALS} stackOnMobile={false} stickyFirst>
+<Table {columns} {rows} rowKey={(row) => row.key} rowClass={(row) => (row.start ? "start" : undefined)} caption={T.GOALS} stackOnMobile={false} stickyFirst>
   {#snippet cell(row, column)}
     {#if column.key === "field"}
       <strong>{row.label}</strong>
@@ -41,6 +41,12 @@
 </Table>
 
 <style lang="scss">
+  // Each goal and the notes of the week begin under a heavier line, so one goal is not read as part of another.
+  :global(tr.start > td),
+  :global(tr.start > th) {
+    border-top: 2px solid var(--color-border);
+  }
+
   ul {
     margin: 0;
     padding-left: var(--space-4);

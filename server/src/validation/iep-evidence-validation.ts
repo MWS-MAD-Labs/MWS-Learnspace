@@ -100,7 +100,12 @@ export class IepEvidenceValidation {
     .object({
       week_starting: week(),
       scores: z
-        .array(z.object({ goal_id: id(), score: scoreOf }).strict())
+        .array(
+          z
+            .object({ goal_id: id(), score: scoreOf, achieved: z.boolean().optional() })
+            .strict()
+            .refine((item) => !item.achieved || item.score >= LIMITS.IEP_ACHIEVED_SCORE_MIN, { error: IepErrorMessage.ACHIEVEMENT_SCORE, path: ["achieved"] }),
+        )
         .min(1)
         .max(LIMITS.IEP_PAGE_SIZE_MAX * 10)
         .refine((items) => new Set(items.map((item) => item.goal_id)).size === items.length, { error: IepErrorMessage.DUPLICATE_GOAL_ENTRY }),
