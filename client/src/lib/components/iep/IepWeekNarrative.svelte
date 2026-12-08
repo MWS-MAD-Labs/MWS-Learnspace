@@ -44,6 +44,8 @@
   });
 </script>
 
+<!-- Once every student of the week was sent, nothing is written here any more: the card goes away and the week is read in the Weekly tab. -->
+{#if !(narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0 && narrative.data.students.every((student) => student.locked))}
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE} onfocusin={remember}>
   <div class="head">
     <h2>{IepWeekNarrativeText.TITLE}</h2>
@@ -99,6 +101,7 @@
     </div>
   {/if}
 </section>
+{/if}
 {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
   <IepWeekPhotos {week} students={narrative.data.students} onchange={onphotos} />
 {/if}

@@ -2,7 +2,7 @@
   import { Trash2, Upload } from "@lucide/svelte";
   import { untrack } from "svelte";
   import IepPhotoCropper from "./IepPhotoCropper.svelte";
-  import { Button, Dialog, ErrorState, IconButton, InlineLoader, MultiSelect } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, ErrorState, IconButton, InlineLoader, ListPopover, MultiSelect } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepWeekPhotosText } from "#lib/constants/copy.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -61,7 +61,12 @@
               </div>{/if}
             </div>
             {#if photos.closed}
-              <p class="muted">{students.filter((student) => studentIdsOf(photo).includes(student.id)).map((student) => student.full_name).join(", ")}</p>
+              {@const named = students.filter((student) => studentIdsOf(photo).includes(student.id))}
+              {#if named.length <= 1}
+                <p class="muted">{named[0]?.full_name ?? ""}</p>
+              {:else}
+                <ListPopover id="week-photo-{photo.key}-students" label="{named.length} {IepWeekPhotosText.STUDENTS}" dialogLabel="{IepWeekPhotosText.STUDENTS}: {photo.name}" groups={[{ items: named.map((student) => ({ label: student.full_name })) }]} />
+              {/if}
             {:else}
             <MultiSelect id="week-photo-{photo.key}" label="{IepWeekPhotosText.STUDENTS}: {photo.name}" hideLabel options={options} values={studentIdsOf(photo)} placeholder={IepWeekPhotosText.PICK} manyLabel={IepWeekPhotosText.STUDENTS} disabled={photos.busy} onchange={(ids) => void photos.retag(photo, ids)} />
             {/if}

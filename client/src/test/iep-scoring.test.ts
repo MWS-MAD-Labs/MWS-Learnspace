@@ -88,6 +88,12 @@ describe("the scoring of a week", () => {
     expect(JSON.parse(String(put![1].body))).toEqual({ week_starting: week, scores: [{ goal_id: G1, score: 4 }, { goal_id: G2, score: 4 }] });
   });
 
+  it("reads the sent scores of a goal whose students are all locked, not No Score", () => {
+    const sent = { ...GROUP, items: GROUP.items.map((item) => ({ ...item, locked: true, score: 4 })) };
+
+    expect(everyoneScore(sent, draftOf([sent]))).toBe("4");
+  });
+
   it("reads the score of a whole goal, and sets it for the students not locked", () => {
     const draft = draftOf([GROUP]);
 

@@ -109,7 +109,11 @@ describe("the documentation of the week", () => {
     mockApi({ [iepWeekPhotosPath(week)]: [listing([photo([A, B])])] });
     render(Photos, { week, students: students.map((student) => ({ ...student, locked: true })) });
 
-    expect(await screen.findByText("Alya Putri, Bima Aditya")).toBeInTheDocument();
+    // Several students are a count that opens the list, not names run together.
+    const count = await screen.findByRole("button", { name: /2 Students/ });
+    await userEvent.click(count);
+    expect(await screen.findByText("Alya Putri")).toBeInTheDocument();
+    expect(screen.getByText("Bima Aditya")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove Photo/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Students: work.webp/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Choose Photo")).not.toBeInTheDocument();

@@ -36,7 +36,8 @@ export function changedScores(groups: readonly IepScoreGroup[], draft: ScoreDraf
 export const MIXED = "MIXED";
 export const NO_SCORE = "";
 export function everyoneScore(group: IepScoreGroup, draft: ScoreDraft): string {
-  const open = group.items.filter((item) => !item.locked).map((item) => draft[item.goal_id]);
+  // When every student was already scored and sent, the scores they were sent with are read.
+  const open = (group.items.some((item) => !item.locked) ? group.items.filter((item) => !item.locked) : group.items).map((item) => draft[item.goal_id]);
   const first = open[0];
   if (open.length === 0 || first === undefined) return NO_SCORE;
   if (!open.every((score) => score === first)) return MIXED;
