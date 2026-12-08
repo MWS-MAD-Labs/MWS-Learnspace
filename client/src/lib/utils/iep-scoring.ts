@@ -30,7 +30,9 @@ export const withEveryoneMark = (group: IepScoreGroup, draft: ScoreDraft, marks:
   return next;
 };
 
-export const draftOf = (groups: readonly IepScoreGroup[]): ScoreDraft => Object.fromEntries(groups.flatMap((group) => group.items.map((item) => [item.goal_id, item.score])));
+// A goal not scored yet starts with the score of the week before, to keep or raise; it is only saved when the person saves.
+export const draftOf = (groups: readonly IepScoreGroup[]): ScoreDraft =>
+  Object.fromEntries(groups.flatMap((group) => group.items.map((item) => [item.goal_id, item.score ?? (item.locked ? null : item.previous_score)])));
 
 // The students of a group in the box of a score. A score once submitted stays where it is, so it is not offered.
 export const studentsIn = (group: IepScoreGroup, draft: ScoreDraft, score: number) => group.items.filter((item) => draft[item.goal_id] === score).map((item) => item.goal_id);

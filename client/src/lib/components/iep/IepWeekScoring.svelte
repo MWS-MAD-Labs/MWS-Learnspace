@@ -69,7 +69,7 @@
         {:else if row.item}
           {@const item = row.item}
           {#if reading}
-            {scoring.draft[item.goal_id] ?? IepScoringText.NO_SCORE}
+            {item.score ?? IepScoringText.NO_SCORE}
           {:else}
           <Select
             id="score-{item.goal_id}"

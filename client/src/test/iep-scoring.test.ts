@@ -24,6 +24,15 @@ const GROUP: IepScoreGroup = {
   ],
 };
 
+describe("the score a goal starts with", () => {
+  it("is the one of the week before when it has none yet, and is a change to save", () => {
+    const group = { ...GROUP, items: GROUP.items.map((item, index) => ({ ...item, score: index === 0 ? 2 : null, previous_score: index === 2 ? 5 : 3 })) };
+    const draft = draftOf([group]);
+    expect([draft[G1], draft[G2], draft[G3]]).toEqual([2, 3, null]);
+    expect(changedScores([group], draft, marksOf([group]))).toEqual([{ goal_id: G2, score: 3, achieved: false }]);
+  });
+});
+
 describe("the lowest score a goal can be given", () => {
   it("is the score of the last week sent, from there up to 5, and keeps a score already written below it", () => {
     expect(scoreOptions(3).map((option) => option.value)).toEqual(["", "3", "4", "5"]);
