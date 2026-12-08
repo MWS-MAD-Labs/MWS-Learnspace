@@ -273,6 +273,8 @@ describe("sending the week for review", () => {
 
     await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK_ONE, scores: [{ goal_id: added.goals[0]!.id, score: 3 }] });
     await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK_ONE, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, home_school_points: ["Practice"] }] });
+    const narrative = await call<{ subjects: string[] }>("GET", `/api/iep/week-narrative?week_starting=${WEEK_ONE}`, teacher);
+    expect(Array.isArray(narrative.body.data!.subjects)).toBe(true);
     expect((await status()).body.data!.items[0]).toMatchObject({ ready: false, scored: 1, documents: 0 });
     await seedPhoto(planId, WEEK_ONE);
     expect((await status()).body.data!.items[0]).toMatchObject({ ready: true, scored: 1, documents: 1 });

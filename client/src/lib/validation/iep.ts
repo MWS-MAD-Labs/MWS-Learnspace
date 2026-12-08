@@ -331,6 +331,7 @@ export const iepWeekNarrativeResponseSchema = z.object({
     week_starting: z.string(),
     version: z.number().int().min(0),
     students: z.array(z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX), locked: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+    subjects: z.array(z.string().min(1).max(LIMITS.SUBJECT_NAME_MAX)).max(LIMITS.IEP_PAGE_SIZE_MAX),
     groups: z.array(weekNarrativeGroupSchema).max(LIMITS.IEP_PLAN_BOARD_GROUPS_MAX),
   }),
 });

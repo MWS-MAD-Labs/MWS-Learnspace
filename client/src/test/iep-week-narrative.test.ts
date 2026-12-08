@@ -12,7 +12,7 @@ const { default: Narrative } = await import("#lib/components/iep/IepWeekNarrativ
 const A = "7e000000-0000-4000-8000-000000000001";
 const B = "7e000000-0000-4000-8000-000000000002";
 const week = "2026-12-07";
-const data = (groups: unknown[] = [], version = 0) => ({ week_starting: week, version, students: [{ id: A, full_name: "Alya Putri", locked: false }, { id: B, full_name: "Budi Santoso", locked: false }], groups });
+const data = (groups: unknown[] = [], version = 0) => ({ week_starting: week, version, subjects: ["Math", "Science"], students: [{ id: A, full_name: "Alya Putri", locked: false }, { id: B, full_name: "Budi Santoso", locked: false }], groups });
 
 describe("the groups of the week narrative", () => {
   it("always has the group of everyone not named, first, and a student is in one group", () => {
@@ -174,7 +174,7 @@ describe("the outcome of the week", () => {
     expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("Calm and {nick_name}");
   });
 
-  it("puts the teacher of the subject typed in the words, and keeps Insert off until a subject is typed", async () => {
+  it("puts the teacher of a subject of the class in the words, and keeps Insert off until one is chosen", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data([], 1))] });
     render(Narrative, { week });
 
@@ -182,7 +182,8 @@ describe("the outcome of the week", () => {
     await userEvent.click(screen.getByLabelText("Strengths Observed This Week"));
     const insert = screen.getByRole("button", { name: "Insert" });
     expect(insert).toBeDisabled();
-    await userEvent.type(screen.getByRole("textbox", { name: "Subject" }), "Science");
+    await userEvent.click(screen.getByRole("button", { name: /Subject/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Science" }));
     await userEvent.click(insert);
 
     expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("{subject_teacher:Science}");

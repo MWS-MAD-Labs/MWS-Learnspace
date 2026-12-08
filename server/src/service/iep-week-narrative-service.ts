@@ -1,5 +1,5 @@
 import { IepErrorMessage } from "../constants/iep";
-import { IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
+import { IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, IepWeekPlanStatus, TeacherRole } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -18,6 +18,8 @@ export type IepWeekNarrativeResponse = {
   week_starting: string;
   version: number;
   students: { id: string; full_name: string; locked: boolean }[];
+  // The subjects taught in the classes of these students, for the word that names the teacher of one subject.
+  subjects: string[];
   groups: IepWeekNarrativeGroup[];
 };
 
@@ -53,7 +55,10 @@ export class IepWeekNarrativeService {
   static async get(week: string, principal: AuthPrincipal): Promise<IepWeekNarrativeResponse> {
     const targets = await targetsOf(week, principal);
     const saved = await prismaClient.iepWeekNarrative.findUnique({ where: { author_id_week_starting: { author_id: principal.user.id, week_starting: parseIsoDate(week) } } });
-    return { week_starting: week, version: saved?.version ?? 0, students: targets.map((t) => ({ id: t.student_id, full_name: t.full_name, locked: t.locked })), groups: (saved?.groups ?? []) as IepWeekNarrativeGroup[] };
+    const classes = await prismaClient.student.findMany({ where: { id: { in: targets.map((t) => t.student_id) }, class_id: { not: null } }, select: { class_id: true } });
+    const taught = await prismaClient.teachingAssignment.findMany({ where: { class_id: { in: [...new Set(classes.map((c) => c.class_id!))] }, role: TeacherRole.SUBJECT_TEACHER, subject_id: { not: null } }, select: { subject: { select: { name: true } } } });
+    const subjects = [...new Set(taught.flatMap((row) => (row.subject ? [row.subject.name] : [])))].sort((a, b) => a.localeCompare(b));
+    return { week_starting: week, version: saved?.version ?? 0, students: targets.map((t) => ({ id: t.student_id, full_name: t.full_name, locked: t.locked })), subjects, groups: (saved?.groups ?? []) as IepWeekNarrativeGroup[] };
   }
 
   static async save(request: IepWeekNarrativeRequest, principal: AuthPrincipal): Promise<IepWeekNarrativeResponse> {

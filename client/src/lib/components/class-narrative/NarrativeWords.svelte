@@ -1,12 +1,12 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
-  import { Card } from "#lib/components/ui/index.ts";
+  import { Card, Select } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
 
   // The words about the student a text may use, written between braces: for the teachers to see what they may write. Closed until it is needed.
   // With `oninsert`, a word is a button that puts it in the text being written.
-  let { oninsert }: { oninsert?: (token: string) => void } = $props();
+  let { oninsert, subjects = null }: { oninsert?: (token: string) => void; subjects?: string[] | null } = $props();
   let open = $state(false);
   // The teacher of one subject names the subject, so it is typed here and not left as an example.
   let subject = $state("");
@@ -44,7 +44,11 @@
             <td>
               <span class="subject">
                 <code>{"{subject_teacher:"}</code>
-                <input type="text" class="subject-input" aria-label={ClassNarrativeText.SUBJECT_INPUT} placeholder={ClassNarrativeText.SUBJECT_PLACEHOLDER} maxlength={60} bind:value={subject} />
+                {#if subjects}
+                  <Select id="narrative-words-subject" label={ClassNarrativeText.SUBJECT_INPUT} hideLabel placeholder={ClassNarrativeText.SUBJECT_PLACEHOLDER} options={subjects.map((name) => ({ value: name, label: name }))} value={subject} onchange={(value) => (subject = value)} />
+                {:else}
+                  <input type="text" class="subject-input" aria-label={ClassNarrativeText.SUBJECT_INPUT} placeholder={ClassNarrativeText.SUBJECT_PLACEHOLDER} maxlength={60} bind:value={subject} />
+                {/if}
                 <code>{"}"}</code>
                 {#if oninsert}<button type="button" class="token" disabled={subject.trim() === ""} onclick={() => oninsert(subjectWord)}>{ClassNarrativeText.SUBJECT_INSERT}</button>{/if}
               </span>

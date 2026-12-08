@@ -83,7 +83,7 @@
   {:else if reading || narrative.viewing || allLocked}
     {#if narrative.savedRows.length > 0}<IepWeekNarrativeSaved rows={narrative.savedRows} />{:else}<EmptyState title={IepWeekNarrativeText.NONE} />{/if}
   {:else}
-    <NarrativeWords oninsert={insert} />
+    <NarrativeWords oninsert={insert} subjects={narrative.data?.subjects ?? []} />
     {#each narrative.shown as group, index (group.key)}
       {@const title = group.is_rest ? IepWeekNarrativeText.REST_NAME : `${IepWeekNarrativeText.GROUP_NAME} ${index + 1}`}
       <article class="group" aria-label={title}>
