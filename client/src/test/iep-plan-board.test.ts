@@ -358,6 +358,7 @@ describe("the goals already written for the week", () => {
 
     expect(savedColumns(groups).map((column) => column.label)).toEqual(["Written", "Everyone", "Group 1"]);
     expect(savedFieldRows(groups).map((field) => field.label)).toEqual(["Students", "Status", "Goal", "Strategy and Support", "Goal", "Strategy and Support"]);
+    expect(savedFieldRows(groups, true).at(-1)!.kind).toBe("actions");
   });
 
   it("shows a table of the goals written for the week to read, with no Edit Group for the SE teacher", async () => {

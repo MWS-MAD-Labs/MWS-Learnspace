@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { Check, MessageSquareWarning } from "@lucide/svelte";
-  import { Badge, EmptyState, IconButton, ListPopover, Table } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ListPopover, Table } from "#lib/components/ui/index.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -13,7 +12,7 @@
   let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
 
   const columns = $derived(savedColumns(board.saved));
-  const fields = $derived(savedFieldRows(board.saved));
+  const fields = $derived(savedFieldRows(board.saved, decides));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
 </script>
 
@@ -21,19 +20,6 @@
   <EmptyState title={IepPlanBoardText.NO_GOALS_WRITTEN} />
 {:else}
   <Table columns={columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
-    {#snippet header(column)}
-      {@const group = board.saved.find((info, at) => savedGroupKey(info, at) === column.key)}
-      {#if group && decides}
-        {@const waiting = groupDecidable(group, board.rows, permissions).length}
-        <div class="head">
-          <span>{column.label}</span>
-          <IconButton label="{IepPlanBoardText.APPROVE}: {column.label}" icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
-          <IconButton label="{IepPlanBoardText.REQUEST_REVISION}: {column.label}" icon={MessageSquareWarning} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
-        </div>
-      {:else}
-        {column.label}
-      {/if}
-    {/snippet}
     {#snippet cell(field, column)}
       {@const index = board.saved.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
       {@const group = board.saved[index]}
@@ -46,6 +32,12 @@
       {:else if field.kind === "status"}
         {@const status = groupStatus(group, board.rows)}
         <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
+      {:else if field.kind === "actions"}
+        {@const waiting = groupDecidable(group, board.rows, permissions).length}
+          <span class="acts">
+            <Button label={IepPlanBoardText.APPROVE} ariaLabel="{IepPlanBoardText.APPROVE}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
+            <Button label={IepPlanBoardText.REQUEST_REVISION} ariaLabel="{IepPlanBoardText.REQUEST_REVISION}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
+          </span>
       {:else}
         {@const goal = group.goals[field.number - 1]}
         {#if goal}
@@ -65,10 +57,11 @@
 <style lang="scss">
 
 
-  .head {
+  .acts {
     display: flex;
     align-items: center;
-    gap: var(--space-1);
+    justify-content: flex-end;
+    gap: var(--space-3);
   }
 
   .note {
