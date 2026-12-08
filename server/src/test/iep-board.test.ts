@@ -43,6 +43,14 @@ describe("the plan of a month for all the students of an SE teacher", () => {
     expect((await call("GET", `/api/iep/plan-board?month=${MONTH}&week=soon`, cookie)).status).toBe(400);
   });
 
+  it("tells how far each week of the month is written: none at first, then the student with a goal that week", async () => {
+    await api.createPlan("ana", await signIn(teacherOne, WRITER), { period_start: START });
+
+    expect((await board()).body.data!.week_progress[0]).toEqual({ week: START, total: 1, written: 0, in_review: 0, approved: 0 });
+    expect((await apply({ month: MONTH, week: START, groups: [group()] })).status).toBe(201);
+    expect((await board()).body.data!.week_progress[0]).toEqual({ week: START, total: 1, written: 1, in_review: 0, approved: 0 });
+  });
+
   it("lists a student of another teacher as not fillable, so Apply never reaches them silently", async () => {
     await api.createPlan("ana", await signIn(teacherOne, WRITER), { period_start: START });
     const asCoordinator = await board(world.coordinator, MANAGER);

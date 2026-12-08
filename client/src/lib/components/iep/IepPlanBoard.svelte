@@ -2,14 +2,14 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
     import { onMount } from "svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, SegmentBar, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, planStepRoute, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, planStepRoute, weekSegments } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
@@ -35,10 +35,10 @@
 <section class="board">
   <div class="bar">
     <Select id="iep-plan-month" label={IepPlanBoardText.MONTH} hideLabel options={months} value={board.month} onchange={(value) => void board.setMonth(value)} />
-    {#if board.week && board.weeks.length > 0}
-      <Select id="iep-plan-week" label={IepPlanBoardText.WEEK} hideLabel options={weekOptions(board.weeks)} value={board.week} onchange={(value) => void board.setWeek(value)} />
-    {/if}
   </div>
+  {#if board.week && board.weeks.length > 0}
+    <SegmentBar label={IepPlanBoardText.WEEK} segments={weekSegments(board.weeks, board.progress).map((segment) => ({ key: segment.week, label: segment.label, status: segment.status, tone: segment.tone }))} selected={board.week} onselect={(value) => void board.setWeek(value)} />
+  {/if}
 
   {#if board.status === LoadStatus.LOADING && board.rows.length === 0}
     <InlineLoader label={IepPlanBoardText.LOADING} />

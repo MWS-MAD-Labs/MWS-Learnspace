@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekScoresPath } from "#lib/constants/api.ts";
+import { scoreTrend } from "#lib/utils/iep-plan-board.ts";
 import { canMark, changedScores, draftOf, isMarked, marksOf, withEveryoneMark, withMark, everyoneScore, offeredIn, studentsIn, withBucket, withEveryone } from "#lib/utils/iep-scoring.ts";
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -18,11 +19,17 @@ const GROUP: IepScoreGroup = {
   goal_text: "Greets a classmate",
   strategy_support: "Picture cards",
   items: [
-    { goal_id: G1, student: { id: S(1), full_name: "Alya Putri" }, score: 2, achieved: false, locked: false },
-    { goal_id: G2, student: { id: S(2), full_name: "Budi Santoso" }, score: null, achieved: false, locked: false },
-    { goal_id: G3, student: { id: S(3), full_name: "Citra Dewi" }, score: 5, achieved: false, locked: true },
+    { goal_id: G1, student: { id: S(1), full_name: "Alya Putri" }, score: 2, previous_score: null, achieved: false, locked: false },
+    { goal_id: G2, student: { id: S(2), full_name: "Budi Santoso" }, score: null, previous_score: null, achieved: false, locked: false },
+    { goal_id: G3, student: { id: S(3), full_name: "Citra Dewi" }, score: 5, previous_score: null, achieved: false, locked: true },
   ],
 };
+
+describe("how a score compares with the week before", () => {
+  it("is none without both, the same, up or down, and never blocks", () => {
+    expect([scoreTrend(null, 3), scoreTrend(3, null), scoreTrend(3, 3), scoreTrend(3, 5), scoreTrend(4, 2)]).toEqual(["NONE", "NONE", "SAME", "UP", "DOWN"]);
+  });
+});
 
 describe("the mark of an achieved goal", () => {
   it("is only possible from a score of 4, and goes when the score falls below it", () => {
@@ -102,7 +109,7 @@ describe("the scoring of a week", () => {
     render(Scoring, { week });
 
     await userEvent.click(await screen.findByRole("radio", { name: "Per Group" }));
-    const mark = screen.getByRole("checkbox", { name: "Mark Achieved Budi Santoso" });
+    const mark = screen.getAllByRole("switch", { name: "Achieved" })[1]!;
     expect(mark).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /Score Budi Santoso/ }));
     await userEvent.click(await screen.findByRole("option", { name: "4" }));

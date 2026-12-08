@@ -24,7 +24,7 @@ const goalSelect = {
 // Scores for a week written goal by goal, for many students at once: the draft of each student gets the score, the words stay as they are.
 export type IepScoreBoard = {
   week_starting: string;
-  groups: { key: string; goal_text: string; strategy_support: string; items: { goal_id: string; student: { id: string; full_name: string }; score: number | null; achieved: boolean; locked: boolean }[] }[];
+  groups: { key: string; goal_text: string; strategy_support: string; items: { goal_id: string; student: { id: string; full_name: string }; score: number | null; previous_score: number | null; achieved: boolean; locked: boolean }[] }[];
 };
 
 export class IepScoreService {
@@ -44,6 +44,8 @@ export class IepScoreService {
       select: { id: true, plan_id: true, introduced_week: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, owners: { select: { member_person_id: true } } } } },
     });
     const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: parseIsoDate(week) } }, select: { goal_id: true, score: true, achievement_confirmed: true, evidence: { select: { status: true } } } });
+    // The score each goal had in the last week before this one, for the person to compare with.
+    const before = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: { lt: parseIsoDate(week) } } }, orderBy: { evidence: { week_starting: "desc" } }, select: { goal_id: true, score: true } });
     const groups = new Map<string, IepScoreBoard["groups"][number]>();
     for (const goal of goals) {
       const plan = plans.find((p) => p.id === goal.plan_id)!;
@@ -52,7 +54,7 @@ export class IepScoreService {
       const key = `${version.goal_text}\n${version.strategy_support}`;
       const entry = entries.find((item) => item.goal_id === goal.id);
       const group = groups.get(key) ?? { key, goal_text: version.goal_text, strategy_support: version.strategy_support, items: [] };
-      group.items.push({ goal_id: goal.id, student: students.find((s) => s.id === plan.student_id)!, score: entry?.score ?? null, achieved: entry?.achievement_confirmed ?? false, locked: entry?.evidence.status === IepEvidenceStatus.SUBMITTED });
+      group.items.push({ goal_id: goal.id, student: students.find((s) => s.id === plan.student_id)!, score: entry?.score ?? null, previous_score: before.find((item) => item.goal_id === goal.id)?.score ?? null, achieved: entry?.achievement_confirmed ?? false, locked: entry?.evidence.status === IepEvidenceStatus.SUBMITTED });
       groups.set(key, group);
     }
     return { week_starting: week, groups: [...groups.values()] };

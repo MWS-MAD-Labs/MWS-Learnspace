@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { groupsForReader } from "#lib/utils/iep-plan-board.ts";
+import { groupsForReader, noNewGoals, weekStateOf, weekSegments } from "#lib/utils/iep-plan-board.ts";
 import { schoolYearMonths } from "#lib/utils/school-date.ts";
 import { hasEntries, isFilled, canRemoveGroup, boardFromSaved, changedGroups, saveBlockers, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -124,6 +124,19 @@ describe("what to revise in a plan sent back", () => {
   });
 });
 
+describe("the progress of the weeks and the goals carried", () => {
+  const progress = (over: Record<string, number> = {}) => ({ week: "2026-07-06", total: 3, written: 0, in_review: 0, approved: 0, ...over });
+
+  it("says a week is empty, a draft, in review or approved by how far it is written", () => {
+    expect([weekStateOf(undefined), weekStateOf(progress()), weekStateOf(progress({ written: 2 })), weekStateOf(progress({ written: 3, in_review: 1 })), weekStateOf(progress({ written: 3, approved: 3 }))]).toEqual(["EMPTY", "EMPTY", "DRAFT", "IN_REVIEW", "APPROVED"]);
+    expect(weekSegments(["2026-07-06", "2026-07-13"], [progress({ written: 1 })]).map((segment) => [segment.label, segment.status])).toEqual([["Week 1", "Draft"], ["Week 2", "Nothing written"]]);
+  });
+
+  it("warns only when nothing new is written while goals are carried in", () => {
+    expect([noNewGoals([], [{ active_goal_count: 1 }]), noNewGoals([], [{ active_goal_count: 0 }]), noNewGoals([{}], [{ active_goal_count: 1 }])]).toEqual([true, false, false]);
+  });
+});
+
 describe("the groups a reader sees", () => {
   it("shows the SE teacher every group and the coordinator only a group with a plan that was sent", () => {
     const draft = row(A, "Alya Putri");
@@ -181,7 +194,7 @@ describe("the Plan tab", () => {
 
   it("tells why Save Goals is off, next to the button", async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], week_progress: [], items: ROWS })] });
     render(Goals);
 
     expect(await screen.findByText("Write the goal and the strategy of every goal to apply them.")).toBeInTheDocument();
@@ -193,8 +206,8 @@ describe("the Plan tab", () => {
     const rows = [row(A, "Alya Putri", { active_goal_count: 2 }), row(B, "Budi Santoso", { active_goal_count: 0 })];
     const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows, groups })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "IN_REVIEW" }, rows[1]!], groups })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], week_progress: [], items: rows, groups })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], week_progress: [], items: [{ ...rows[0]!, week_status: "IN_REVIEW" }, rows[1]!], groups })],
       [iepWeekPlansAllPath("submit")]: [ok({ done: [A], skipped: [{ student_id: B, message: "Write at least one goal" }] })],
     });
     render(Board);
@@ -215,7 +228,7 @@ describe("the Plan tab", () => {
     expect(hasEditableRow([{ week_status: "APPROVED" as never }, { week_status: "REVISION_REQUESTED" as never }])).toBe(true);
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })] })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], week_progress: [], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })] })] });
     render(Board);
 
     expect(await screen.findByRole("button", { name: "Submit All" })).toBeInTheDocument();
@@ -223,11 +236,28 @@ describe("the Plan tab", () => {
     expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
   });
 
+  it("warns before sending a week with no new goal while goals are carried in, and sends once confirmed", async () => {
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-14`;
+    const rows = [row(A, "Alya Putri", { active_goal_count: 1 })];
+    mockApi({
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [`${month}-07`, week], week_progress: [], items: rows, groups: [] })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [`${month}-07`, week], week_progress: [], items: rows, groups: [] })],
+      [iepWeekPlansAllPath("submit")]: [ok({ done: [A], skipped: [] })],
+    });
+    render(Board);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Submit All" }));
+    await waitFor(() => expect(confirm.request?.title).toBe("No New Goal This Week"));
+    confirm.answer(true);
+    await waitFor(() => expect(confirm.request).toBeNull());
+  });
+
   it("titles the goals of earlier weeks Previous Goal, with no note under them", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-14`;
     const carried = { id: "7a000000-0000-4000-8000-0000000000f1", goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: `${month}-07` };
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [`${month}-07`, week], items: [row(A, "Alya Putri", { week_goals: [carried] })], groups: [] })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [`${month}-07`, week], week_progress: [], items: [row(A, "Alya Putri", { week_goals: [carried] })], groups: [] })] });
     render(Board);
 
     expect(await screen.findByRole("heading", { name: "Previous Goal" })).toBeInTheDocument();
@@ -235,9 +265,37 @@ describe("the Plan tab", () => {
     expect(screen.queryByText(/not achieved yet/)).toBeNull();
   });
 
+  it("reads the goals of earlier weeks one under the other, only the goal numbered, with a heavier line between", async () => {
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-14`;
+    const goal = (id: string, text: string) => ({ id, goal_text: text, strategy_support: "Picture cards", introduced_week: `${month}-07` });
+    const rows = [row(A, "Alya Putri", { week_goals: [goal("7a000000-0000-4000-8000-0000000000f1", "First goal"), goal("7a000000-0000-4000-8000-0000000000f2", "Second goal")] })];
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [`${month}-07`, week], week_progress: [], items: rows, groups: [] })] });
+    render(Board);
+
+    const table = (await screen.findByRole("heading", { name: "Previous Goal" })).parentElement!.querySelector("table")!;
+    const labels = [...table.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("td, th")?.textContent?.trim());
+    expect(labels).toEqual(["Goal 1", "Strategy and Support", "Since", "Students", "Goal 2", "Strategy and Support", "Since", "Students"]);
+    expect(table.querySelectorAll("tr.start")).toHaveLength(1);
+  });
+
+  it("shows each week of the month as a segment that says how far it is, and picks the week on a click", async () => {
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    mockApi({
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week, `${month}-14`], week_progress: [{ week, total: 2, written: 2, in_review: 0, approved: 0 }, { week: `${month}-14`, total: 2, written: 0, in_review: 0, approved: 0 }], items: [row(A, "Alya Putri")], groups: [] })],
+      [iepPlanBoardPath(month, `${month}-14`)]: [ok({ month, week: `${month}-14`, weeks: [week, `${month}-14`], week_progress: [], items: [row(A, "Alya Putri")], groups: [] })],
+    });
+    render(Board);
+
+    expect(await screen.findByRole("button", { name: "Week 1: Draft" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Week 2: Nothing written" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Week 2/ })).toHaveAttribute("aria-pressed", "true"));
+  });
+
   it("keeps Submit All off when no plan with a goal is a draft", async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: [row(A, "Alya Putri", { active_goal_count: 0 })] })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], week_progress: [], items: [row(A, "Alya Putri", { active_goal_count: 0 })] })] });
     render(Board);
 
     expect(await screen.findByRole("button", { name: "Submit All" })).toBeDisabled();
@@ -248,8 +306,8 @@ describe("the Plan tab", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "IN_REVIEW" as never, week_version: 2 })], groups: [info({ students: [{ id: A, full_name: "Alya Putri" }] })] })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })], groups: [info({ students: [{ id: A, full_name: "Alya Putri" }] })] })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], week_progress: [], items: [row(A, "Alya Putri", { week_status: "IN_REVIEW" as never, week_version: 2 })], groups: [info({ students: [{ id: A, full_name: "Alya Putri" }] })] })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], week_progress: [], items: [row(A, "Alya Putri", { week_status: "APPROVED" as never })], groups: [info({ students: [{ id: A, full_name: "Alya Putri" }] })] })],
       [iepWeekPlansAllPath("approve")]: [ok({ done: [A], skipped: [] })],
     });
     render(Board);
@@ -266,7 +324,7 @@ describe("the Plan tab", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE] });
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info()] })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], week_progress: [], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info()] })] });
     render(Board);
 
     expect(await screen.findByText("No plan has been sent for this week yet.")).toBeInTheDocument();
@@ -282,8 +340,8 @@ describe("the Plan tab", () => {
     const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07" }] })];
     const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows, groups })],
-      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], items: [{ ...rows[0]!, week_status: "REVISION_REQUESTED" }], groups })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], week_progress: [], items: rows, groups })],
+      [iepPlanBoardPath(month, week)]: [ok({ month, week, weeks: [week], week_progress: [], items: [{ ...rows[0]!, week_status: "REVISION_REQUESTED" }], groups })],
       [iepWeekDecisionPath(rows[0]!.plan_id, week)]: [ok({ plan_id: rows[0]!.plan_id, weeks: [] })],
     });
     render(Board);
@@ -307,7 +365,7 @@ describe("the Plan tab", () => {
 
   it("lists the plans of the month and keeps Save Goals off until the goals are written", async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], week_progress: [], items: ROWS })] });
     render(Goals);
 
     expect(await screen.findByRole("heading", { name: "Everyone" })).toBeInTheDocument();
@@ -320,7 +378,7 @@ describe("the Plan tab", () => {
   it("writes the goals once, asks first, applies them and says who was passed over", async () => {
     const month = monthOptions()[3]!.value;
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS }), ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })],
+      [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], week_progress: [], items: ROWS }), ok({ month, week: `${month}-07`, weeks: [`${month}-07`], week_progress: [], items: ROWS })],
       [iepPlanBoardGoalsPath()]: [{ status: 201, body: { data: { applied: [{ student_id: A, plan_id: A, goal_count: 1 }, { student_id: B, plan_id: B, goal_count: 1 }], skipped: [{ student_id: C, reason: "PLAN_NOT_FILLABLE" }] } } }],
     });
     render(Goals);
@@ -402,7 +460,7 @@ describe("the goals already written for the week", () => {
   it("shows a table of the goals written for the week to read, with no Edit Group for the SE teacher", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
-    const board = ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info(), info({ id: G2, is_rest: false, editable: false, students: [{ id: C, full_name: "Citra Dewi" }] })] });
+    const board = ok({ month, week, weeks: [week], week_progress: [], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info(), info({ id: G2, is_rest: false, editable: false, students: [{ id: C, full_name: "Citra Dewi" }] })] });
     mockApi({ [iepPlanBoardPath(month)]: [board] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
     render(Board);
@@ -419,8 +477,8 @@ describe("the goals already written, changed on the page of the goals", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] }), ok({ month, week, weeks: [week], items: [], groups: [] })],
-      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], items: [], groups: [] })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], week_progress: [], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] }), ok({ month, week, weeks: [week], week_progress: [], items: [], groups: [] })],
+      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], week_progress: [], items: [], groups: [] })],
     });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
     render(Goals);
@@ -444,7 +502,7 @@ describe("the goals already written, changed on the page of the goals", () => {
 describe("the form of new goals: for everyone or per group", () => {
   const open = async () => {
     const month = monthOptions()[3]!.value;
-    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], week_progress: [], items: ROWS })] });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
     render(Goals);
     await screen.findByRole("heading", { name: "Everyone" });

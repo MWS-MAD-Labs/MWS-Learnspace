@@ -3,7 +3,7 @@ import { ResponseError } from "../error/response-error";
 import { IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { IepPlanBoardApplied, IepPlanBoardGroup, IepPlanBoardResponse, IepPlanBoardRow } from "../model/iep-board-model";
+import type { IepPlanBoardApplied, IepPlanBoardGroup, IepPlanBoardResponse, IepPlanBoardRow, IepWeekProgress } from "../model/iep-board-model";
 import { planStatusOf } from "../model/iep-model";
 import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { joinPoints } from "../utils/iep-points";
@@ -66,10 +66,19 @@ export class IepPlanBoardService {
     const first = plans[0];
     const week = first ? weekIn(first, query.week) : null;
     const mine = new Set(rows.filter((row) => row.fillable || row.week_goals.length > 0).map((row) => row.plan_id));
+    const weeks = first ? weekUnitsOf(first).map((unit) => unit.start) : [];
+    const progress: IepWeekProgress[] = weeks.map((day) => ({
+      week: day,
+      total: plans.length,
+      written: new Set(goalRows.filter((goal) => goal.introduced_week && formatIsoDate(goal.introduced_week) === day).map((goal) => goal.plan_id)).size,
+      in_review: weekRows.filter((row) => formatIsoDate(row.week_starting) === day && row.status === IepWeekPlanStatus.IN_REVIEW).length,
+      approved: weekRows.filter((row) => formatIsoDate(row.week_starting) === day && row.status === IepWeekPlanStatus.APPROVED).length,
+    }));
     return {
       month: query.month,
       week,
-      weeks: first ? weekUnitsOf(first).map((unit) => unit.start) : [],
+      weeks,
+      week_progress: progress,
       items: rows,
       groups: week ? IepPlanBoardService.groupsOf(rows, plans, goalRows, week, mine) : [],
     };

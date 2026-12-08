@@ -2,11 +2,12 @@
   import { Pencil } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { untrack } from "svelte";
-  import { Button, Checkbox, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select, Switch, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepScoringText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize, SwitchSize } from "#lib/constants/ui.ts";
+  import { scoreTrend } from "#lib/utils/iep-plan-board.ts";
   import { IepScoringState } from "#lib/stores/iep-scoring.svelte.ts";
   import { MIXED, NO_SCORE, SCORE_COLUMNS, canMark, canMarkEveryone, everyoneMarked, everyoneOptions, everyoneScore, hasOpenScores, isMarked, scoreOptions, scoreRows } from "#lib/utils/iep-scoring.ts";
   import ClampedText from "./ClampedText.svelte";
@@ -61,10 +62,10 @@
             {#if reading}
               {isMarked(scoring.draft, scoring.marks, item.goal_id) ? IepScoringText.YES : IepScoringText.NO}
             {:else}
-              <Checkbox id="achieved-{item.goal_id}" label="{IepScoringText.MARK_ACHIEVED} {item.student.full_name}" hideLabel checked={isMarked(scoring.draft, scoring.marks, item.goal_id)} disabled={item.locked || !canMark(scoring.draft[item.goal_id])} onchange={(value) => scoring.setMark(item.goal_id, value)} />
+              <Switch id="achieved-{item.goal_id}" size={SwitchSize.COMPACT} label={IepScoringText.COL_ACHIEVED} checked={isMarked(scoring.draft, scoring.marks, item.goal_id)} disabled={item.locked || !canMark(scoring.draft[item.goal_id])} onchange={(value) => scoring.setMark(item.goal_id, value)} />
             {/if}
           {:else if !reading && scoring.mode === IepBoardMode.EVERYONE}
-            <Checkbox id="achieved-{row.group.items[0]!.goal_id}-everyone" label="{IepScoringText.MARK_ACHIEVED} {row.number}" hideLabel checked={everyoneMarked(row.group, scoring.draft, scoring.marks)} disabled={!canMarkEveryone(row.group, scoring.draft)} onchange={(value) => scoring.setEveryoneMark(row.group, value)} />
+            <Switch id="achieved-{row.group.items[0]!.goal_id}-everyone" size={SwitchSize.COMPACT} label={IepScoringText.COL_ACHIEVED} checked={everyoneMarked(row.group, scoring.draft, scoring.marks)} disabled={!canMarkEveryone(row.group, scoring.draft)} onchange={(value) => scoring.setEveryoneMark(row.group, value)} />
           {/if}
         {:else if row.item}
           {@const item = row.item}
@@ -80,6 +81,10 @@
             disabled={item.locked}
             onchange={(value) => scoring.setStudent(item.goal_id, value === NO_SCORE ? null : Number(value))}
           />
+          {/if}
+          {#if item.previous_score !== null}
+            {@const trend = scoreTrend(item.previous_score, scoring.draft[item.goal_id] ?? null)}
+            <span class="trend" class:down={trend === "DOWN"}>{trend === "DOWN" ? IepScoringText.DOWN_FROM : IepScoringText.LAST_SCORE} {item.previous_score}</span>
           {/if}
         {:else if !reading && scoring.mode === IepBoardMode.EVERYONE}
           {@const current = everyoneScore(row.group, scoring.draft)}
@@ -128,6 +133,18 @@
       margin: 0;
       font-family: var(--font-heading);
       font-size: var(--text-lg);
+    }
+  }
+
+  .trend {
+    display: block;
+    margin-top: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+
+    &.down {
+      color: var(--color-warning);
+      font-weight: 600;
     }
   }
 

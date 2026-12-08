@@ -179,6 +179,18 @@ describe("scores for many goals at once", () => {
     expect((await prismaClient.iepEvidenceEntry.findFirstOrThrow({ where: { goal_id: goalId } })).achievement_confirmed).toBe(false);
   });
 
+  it("gives the score a goal had the week before to compare with, and none for a goal not yet scored", async () => {
+    const { teacher, goalId } = await approvedWeek();
+    const board = async () => (await call<{ groups: { items: { previous_score: number | null }[] }[] }>("GET", `/api/iep/week-scores?week_starting=${WEEK_ONE}`, teacher)).body.data!.groups[0]!.items[0]!;
+    expect((await board()).previous_score).toBeNull();
+
+    const evidence = await prismaClient.iepWeeklyEvidence.create({ data: { student_id: (await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan: { select: { student_id: true } } } })).plan.student_id, plan_id: (await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId } })).plan_id, week_starting: new Date("2000-01-03T00:00:00Z"), author_id: (await prismaClient.user.findFirstOrThrow()).id }, select: { id: true } });
+    const goalRow = await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { versions: { orderBy: { version: "desc" }, take: 1, select: { id: true } }, lifecycle_version: true } });
+    await prismaClient.iepEvidenceEntry.create({ data: { evidence_id: evidence.id, goal_id: goalId, goal_version_id: goalRow.versions[0]!.id, goal_lifecycle_version: goalRow.lifecycle_version, score: 2, strategy_support: "x", response_outcome: "", author_id: evidence.id.length > 0 ? (await prismaClient.user.findFirstOrThrow()).id : "" } });
+
+    expect((await board()).previous_score).toBe(2);
+  });
+
   it("refuses a week that is not approved, a goal that is not the teacher's, and a score out of range", async () => {
     const planId = await twoWeekPlan();
     const teacher = await signIn(world.teacherOne, WRITER);

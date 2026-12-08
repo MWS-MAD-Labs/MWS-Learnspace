@@ -244,10 +244,12 @@ export const iepOverviewResponseSchema = z.object({ data: iepOverviewSchema });
 export type IepOverview = z.infer<typeof iepOverviewSchema>;
 
 // The plan of a month for all the students of the SE teacher, and what writing goals for many of them came to.
+export type IepWeekProgress = { week: string; total: number; written: number; in_review: number; approved: number };
 export const iepPlanBoardSchema = z.object({
   month: z.string(),
   week: z.string().nullable(),
   weeks: z.array(z.string()).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
+  week_progress: z.array(z.object({ week: z.string(), total: z.number().int().min(0), written: z.number().int().min(0), in_review: z.number().int().min(0), approved: z.number().int().min(0) })).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
   items: z.array(
     z.object({
       student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }),
@@ -306,7 +308,7 @@ export const iepScoreBoardResponseSchema = z.object({
           key: z.string().min(1).max(LIMITS.IEP_TEXT_MAX * 2 + 1),
           goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
           strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX),
-          items: z.array(z.object({ goal_id: z.uuid(), student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }), score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX).nullable(), achieved: z.boolean(), locked: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
+          items: z.array(z.object({ goal_id: z.uuid(), student: z.object({ id: z.uuid(), full_name: z.string().min(1).max(LIMITS.STUDENT_NAME_MAX) }), score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX).nullable(), previous_score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX).nullable(), achieved: z.boolean(), locked: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX * 10),
         }),
       )
       .max(LIMITS.IEP_PAGE_SIZE_MAX * 10),

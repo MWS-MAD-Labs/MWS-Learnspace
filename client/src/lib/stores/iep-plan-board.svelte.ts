@@ -5,9 +5,9 @@ import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepBoardMode, IepWeekDecision } from "#lib/constants/iep.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
 import { groupDecidable, groupRevisionOf, itemsForRow, bulkSummary, canSendBack, boardFromSaved, changedGroups, newGroups, saveBlockers, groupRequestOf, emptyRevision, revisionItems, type GroupRevision, type RevisionForm } from "#lib/utils/iep-plan-board.ts";
-import { availableFor, canAddBoardGoal, canAddGroup, canRemoveGroup, newGroup, filledGroups, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
+import { availableFor, noNewGoals, canAddBoardGoal, canAddGroup, canRemoveGroup, newGroup, filledGroups, reachedRows, requestOf, resultLines, restRows, withStudents, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
-import type { IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
+import type { IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow, IepWeekProgress } from "#lib/validation/iep.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
@@ -18,6 +18,7 @@ export class IepPlanBoardState {
   month = $state(todayIn(SCHOOL_TIME_ZONE).slice(0, 7));
   week = $state<string | null>(null);
   weeks = $state<string[]>([]);
+  progress = $state<IepWeekProgress[]>([]);
   rows = $state<IepPlanBoardRow[]>([]);
   acting = $state<string | null>(null);
   // The plan a coordinator is sending back, and what is to be revised in it.
@@ -62,6 +63,7 @@ export class IepPlanBoardState {
     this.rows = result.data.items;
     this.week = result.data.week;
     this.weeks = result.data.weeks;
+    this.progress = result.data.week_progress;
     this.saved = result.data.groups;
     this.#fill();
     this.status = LoadStatus.OK;
@@ -93,9 +95,11 @@ export class IepPlanBoardState {
   async bulk(action: "submit" | "approve") {
     if (!this.week || this.acting) return;
     const submit = action === "submit";
+    // Nothing new is written for the week, only the goals carried in: the teacher is told before they go.
+    const nothingNew = submit && noNewGoals(this.saved, this.rows);
     const sure = await confirm.ask({
-      title: submit ? IepPlanBoardText.SUBMIT_ALL_TITLE : IepPlanBoardText.APPROVE_ALL_TITLE,
-      message: submit ? IepPlanBoardText.SUBMIT_ALL_MESSAGE : IepPlanBoardText.APPROVE_ALL_MESSAGE,
+      title: nothingNew ? IepPlanBoardText.SUBMIT_NO_NEW_TITLE : submit ? IepPlanBoardText.SUBMIT_ALL_TITLE : IepPlanBoardText.APPROVE_ALL_TITLE,
+      message: nothingNew ? IepPlanBoardText.SUBMIT_NO_NEW_MESSAGE : submit ? IepPlanBoardText.SUBMIT_ALL_MESSAGE : IepPlanBoardText.APPROVE_ALL_MESSAGE,
       confirmLabel: submit ? IepPlanBoardText.SUBMIT_ALL : IepPlanBoardText.APPROVE_ALL,
     });
     if (!sure) return;

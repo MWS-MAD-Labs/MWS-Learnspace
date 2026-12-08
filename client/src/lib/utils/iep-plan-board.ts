@@ -1,4 +1,4 @@
-import { IepGoalListText, IepNoteText, IepText, IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel } from "#lib/constants/copy.ts";
+import { IepGoalListText, IepNoteText, IepText, IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel, IepWeeklySectionText } from "#lib/constants/copy.ts";
 import { IepGoalStatus, IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
@@ -10,7 +10,7 @@ import { IEP_PLAN_TAB } from "#lib/constants/routes.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
 import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
-import type { IepGoal, IepPlanBoardBody, IepPlanBoardGroupBody, IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow } from "#lib/validation/iep.ts";
+import type { IepGoal, IepPlanBoardBody, IepPlanBoardGroupBody, IepPlanBoardGroupInfo, IepPlanBoardResult, IepPlanBoardRow, IepWeekProgress } from "#lib/validation/iep.ts";
 
 // A group of the plan of a month: the goals its students follow. The first group is the one of everyone not named; the others name the students
 // whose plan is different.
@@ -342,3 +342,42 @@ export function planQuery(params: { get(name: string): string | null }): { month
   const week = params.get("week");
   return { month: month && /^\d{4}-\d{2}$/.test(month) ? month : null, week: week && /^\d{4}-\d{2}-\d{2}$/.test(week) ? week : null };
 }
+
+// Nothing new is written for the week while some student has goals carried in.
+export const noNewGoals = (saved: readonly unknown[], rows: readonly Pick<IepPlanBoardRow, "active_goal_count">[]) => saved.length === 0 && rows.some((row) => row.active_goal_count > 0);
+
+export type WeekState = "EMPTY" | "DRAFT" | "IN_REVIEW" | "APPROVED";
+export type WeekSegment = { week: string; label: string; state: WeekState; tone: BadgeTone; status: string };
+const WEEK_STATE_STATUS: Record<WeekState, string> = { EMPTY: IepPlanBoardText.WEEK_EMPTY, DRAFT: IepPlanBoardText.WEEK_DRAFT, IN_REVIEW: IepPlanBoardText.WEEK_IN_REVIEW, APPROVED: IepPlanBoardText.WEEK_APPROVED };
+const WEEK_STATE_TONE: Record<WeekState, BadgeTone> = { EMPTY: BadgeTone.NEUTRAL, DRAFT: BadgeTone.WARNING, IN_REVIEW: BadgeTone.INFO, APPROVED: BadgeTone.SUCCESS };
+
+// The state of a week from how far it is written: approved when every plan is, in review when one waits, a draft when goals are written, else empty.
+export const weekStateOf = (progress: Pick<IepWeekProgress, "total" | "written" | "in_review" | "approved"> | undefined): WeekState => {
+  if (!progress) return "EMPTY";
+  if (progress.total > 0 && progress.approved >= progress.total) return "APPROVED";
+  if (progress.in_review > 0) return "IN_REVIEW";
+  return progress.written > 0 ? "DRAFT" : "EMPTY";
+};
+export const weekSegments = (weeks: readonly string[], progress: readonly IepWeekProgress[]): WeekSegment[] =>
+  weeks.map((week, index) => {
+    const state = weekStateOf(progress.find((item) => item.week === week));
+    return { week, label: `${IepPlanBoardText.WEEK} ${index + 1}`, state, tone: WEEK_STATE_TONE[state], status: WEEK_STATE_STATUS[state] };
+  });
+
+// The carried goals read as rows, as the week is: each goal with its strategy, since when and who follows it, one under the other; only the goal is numbered.
+export type CarriedField = { key: string; label: string; kind: "text" | "since" | "students"; text: string; start: boolean; goal: CarriedGoal };
+export const carriedFieldRows = (goals: readonly CarriedGoal[]): CarriedField[] =>
+  goals.flatMap((goal, index) => {
+    const n = goals.length > 1 ? ` ${index + 1}` : "";
+    return [
+      { key: `goal-${goal.key}`, label: `${IepWeeklySectionText.COL_GOAL}${n}`, kind: "text" as const, text: goal.goal_text, start: index > 0, goal },
+      { key: `strategy-${goal.key}`, label: IepWeeklySectionText.COL_STRATEGY, kind: "text" as const, text: goal.strategy_support, start: false, goal },
+      { key: `since-${goal.key}`, label: IepPlanBoardText.CARRIED_SINCE, kind: "since" as const, text: "", start: false, goal },
+      { key: `students-${goal.key}`, label: IepPlanBoardText.CARRIED_STUDENTS, kind: "students" as const, text: "", start: false, goal },
+    ];
+  });
+
+// How a score compares with the one of the week before: nothing to compare, the same, up or down. Equal and lower are allowed; the person only sees it.
+export type ScoreTrend = "NONE" | "SAME" | "UP" | "DOWN";
+export const scoreTrend = (previous: number | null, current: number | null): ScoreTrend =>
+  previous === null || current === null ? "NONE" : current === previous ? "SAME" : current > previous ? "UP" : "DOWN";

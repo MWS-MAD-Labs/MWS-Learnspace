@@ -37,7 +37,10 @@ export type IepPlanBoardGroup = {
   editable: boolean;
 };
 
-export type IepPlanBoardResponse = { month: string; week: string | null; weeks: string[]; items: IepPlanBoardRow[]; groups: IepPlanBoardGroup[] };
+// How far each week of the month is written: of the students with a plan, how many have a new goal that week, and how many plans wait or are approved.
+export type IepWeekProgress = { week: string; total: number; written: number; in_review: number; approved: number };
+
+export type IepPlanBoardResponse = { month: string; week: string | null; weeks: string[]; week_progress: IepWeekProgress[]; items: IepPlanBoardRow[]; groups: IepPlanBoardGroup[] };
 
 export type IepPlanBoardApplied = {
   applied: { student_id: string; plan_id: string; goal_count: number }[];
