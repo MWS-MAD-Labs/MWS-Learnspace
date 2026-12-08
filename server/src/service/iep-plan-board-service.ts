@@ -57,7 +57,7 @@ export class IepPlanBoardService {
         previous_goal_count: previous,
         week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
         week_version: weekRow?.version ?? 0,
-        week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", introduced_week: formatIsoDate(goal.introduced_week ?? plan.period_start) })),
+        week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "" })),
         revision_notes: noteRows
           .filter((note) => note.plan_id === plan.id && formatIsoDate(note.week_starting!) === week)
           .map((note) => ({ id: note.id, goal_text: goalRows.find((goal) => goal.id === note.goal_id)?.versions[0]?.goal_text ?? null, field: note.field, text: note.text })),

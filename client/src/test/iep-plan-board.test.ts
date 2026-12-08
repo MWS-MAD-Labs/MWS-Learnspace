@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, showGoalForm, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -195,6 +195,24 @@ describe("the Plan tab", () => {
     expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
   });
 
+  it("opens the form of new goals at once with no goal written, and by its button once the week has goals", async () => {
+    const draft = [{ week_status: "DRAFT" as never }];
+    expect(showGoalForm(draft, 0, false)).toBe(true);
+    expect(showGoalForm(draft, 1, false)).toBe(false);
+    expect(showGoalForm(draft, 1, true)).toBe(true);
+    expect(showGoalForm([{ week_status: "APPROVED" as never }], 0, true)).toBe(false);
+    const month = monthOptions()[3]!.value;
+    const week = `${month}-07`;
+    const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
+    mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri", { active_goal_count: 1 })], groups })] });
+    render(Board);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Add Goals" }));
+    expect(await screen.findByRole("button", { name: "Apply Goals" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close Goal Form" }));
+    expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
+  });
+
   it("keeps Submit All off when no plan with a goal is a draft", async () => {
     const month = monthOptions()[3]!.value;
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: [row(A, "Alya Putri", { active_goal_count: 0 })] })] });
@@ -227,7 +245,7 @@ describe("the Plan tab", () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const goalId = "7a000000-0000-4000-8000-0000000000c1";
-    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07" }] })];
+    const rows = [row(A, "Alya Putri", { active_goal_count: 1, week_status: "IN_REVIEW" as never, week_version: 3, week_goals: [{ id: goalId, goal_text: "Greets a classmate", strategy_support: "Picture cards" }] })];
     const groups = [info({ students: [{ id: A, full_name: "Alya Putri" }] })];
     const fetchMock = mockApi({
       [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: rows, groups })],
@@ -334,7 +352,7 @@ describe("the goals already written for the week", () => {
     const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
 
     expect(savedColumns(groups).map((column) => column.label)).toEqual(["Written", "Everyone", "Group 1"]);
-    expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal 1", "Strategy and Support 1", "Goal 2", "Strategy and Support 2", "Actions"]);
+    expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal", "Strategy and Support", "Goal", "Strategy and Support", "Actions"]);
   });
 
   it("has the row of actions only when a group has an action", () => {
@@ -447,26 +465,16 @@ describe("where the plans of a group stand", () => {
     expect(savedStudentsList(both, rows)[0]!.items).toEqual([{ label: "Alya Putri", hint: "Approved" }, { label: "Budi Santoso", hint: "Revision Requested: Be specific" }]);
   });
 
-  it("names the students with no goal this week, and tells the goals of earlier weeks once with who follows them", () => {
-    const goal = (id: string, introduced_week: string) => ({ id, goal_text: "x", strategy_support: "y", introduced_week });
-    const mixed = [
-      row(A, "Alya Putri"),
-      row(B, "Budi Santoso", { week_goals: [goal("7a000000-0000-4000-8000-0000000000d2", "2026-12-07")] }),
-      row(C, "Citra Dewi", { week_goals: [goal("7a000000-0000-4000-8000-0000000000d3", "2026-12-07"), goal("7a000000-0000-4000-8000-0000000000d4", "2026-12-14")] }),
-    ];
+  it("names the students with no goal this week", () => {
+    const goal = (id: string) => ({ id, goal_text: "x", strategy_support: "y" });
+    const mixed = [row(A, "Alya Putri"), row(B, "Budi Santoso", { week_goals: [goal("7a000000-0000-4000-8000-0000000000d2")] })];
 
     expect(withoutGoals(mixed).map((item) => item.student.id)).toEqual([A]);
-    const carried = carriedGoals(mixed, "2026-12-14");
-    expect(carried).toHaveLength(1);
-    expect(carried[0]).toMatchObject({ since: "2026-12-07" });
-    expect(carried[0]!.students.map((student) => student.id)).toEqual([B, C]);
-    expect(carriedGoals(mixed, "2026-12-07")).toEqual([]);
-    expect(carriedGoals(mixed, null)).toEqual([]);
   });
 
   it("sends a group's notes to each student's goal with the same words, and leaves out one who has none", () => {
-    const mine = row(A, "Alya Putri", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e1", goal_text: "Greets a classmate", strategy_support: "Picture cards", introduced_week: "2026-12-07" }] });
-    const other = row(B, "Budi Santoso", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e2", goal_text: "Another goal", strategy_support: "Other", introduced_week: "2026-12-07" }] });
+    const mine = row(A, "Alya Putri", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e1", goal_text: "Greets a classmate", strategy_support: "Picture cards" }] });
+    const other = row(B, "Budi Santoso", { week_goals: [{ id: "7a000000-0000-4000-8000-0000000000e2", goal_text: "Another goal", strategy_support: "Other" }] });
     const group = groupRevisionOf("Everyone", info(), [mine, other]);
     const items = [{ goal_id: "goal-0", field: "GOAL" as never, text: "Be specific" }];
 

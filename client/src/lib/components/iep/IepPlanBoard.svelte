@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, RotateCcw } from "@lucide/svelte";
+  import { Plus, RotateCcw, X } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -8,7 +8,7 @@
   import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canAddGroup, canDecidePlans, hasEditableRow, canSubmitAll, canApproveAll, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
+  import { canAddGroup, canDecidePlans, hasEditableRow, showGoalForm, canSubmitAll, canApproveAll, canWritePlans, monthOptions, weekOptions } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
@@ -51,6 +51,9 @@
       <div class="intro">
         <div class="intro-head">
           <h2>{IepPlanBoardText.GROUPS_TITLE}</h2>
+          {#if writes && hasEditableRow(board.rows) && board.saved.length > 0}
+            <IconButton label={board.writing ? IepPlanBoardText.CLOSE_GOALS : IepPlanBoardText.ADD_GOALS} icon={board.writing ? X : Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => (board.writing = !board.writing)} />
+          {/if}
           <div class="bulk">
             {#if writes}<Button label={IepPlanBoardText.SUBMIT_ALL} size={ButtonSize.COMPACT} disabled={!canSubmitAll(board.rows, permissions) || board.acting !== null} loading={board.acting === "submit"} onclick={() => void board.bulk("submit")} />{/if}
             {#if decides}<Button label={IepPlanBoardText.APPROVE_ALL} size={ButtonSize.COMPACT} disabled={!canApproveAll(board.rows, permissions) || board.acting !== null} loading={board.acting === "approve"} onclick={() => void board.bulk("approve")} />{/if}
@@ -59,7 +62,7 @@
       </div>
       <IepPlanBoardSaved {board} {writes} {decides} {permissions} />
       {#if board.refusal && !writes}<p class="problem" role="alert">{board.refusal}</p>{/if}
-      {#if writes && hasEditableRow(board.rows)}
+      {#if writes && showGoalForm(board.rows, board.saved.length, board.writing)}
       <div class="controls">
         <SegmentedControl id="iep-board-mode" legend={IepPlanBoardText.MODE_LEGEND} options={modes} value={board.mode} onchange={(value) => board.setMode(value)} />
         <div class="tools">

@@ -28,6 +28,8 @@ export class IepPlanBoardState {
   // The goals already written for the week, by group, and the one being edited.
   saved = $state<IepPlanBoardGroupInfo[]>([]);
   editing = $state<{ id: string; group: BoardGroup } | null>(null);
+  // The form of new goals is opened by its button once the week has goals written; with none written it is always open.
+  writing = $state(false);
   #baseline = new Baseline<BoardGroup | undefined>(() => this.editing?.group);
   // Which new goals are shown: for everyone, or for named groups. What is written in the other one is kept.
   mode = $state<IepBoardMode>(IepBoardMode.EVERYONE);
@@ -68,12 +70,14 @@ export class IepPlanBoardState {
     this.month = month;
     this.week = null;
     this.result = null;
+    this.writing = false;
     return this.load();
   }
 
   setWeek(week: string) {
     this.week = week;
     this.result = null;
+    this.writing = false;
     return this.load();
   }
 
@@ -279,6 +283,7 @@ export class IepPlanBoardState {
     this.groups = [newGroup("group-0", true, "goal-0")];
     this.#next = 1;
     this.mode = IepBoardMode.EVERYONE;
+    this.writing = false;
     await this.load();
   }
 }

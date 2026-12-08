@@ -150,6 +150,8 @@ export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_
   canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0;
 // The goals can be written while some plan is a draft or was sent back; once all wait for a decision or are approved, nothing is written here.
 export const hasEditableRow = (rows: readonly Pick<IepPlanBoardRow, "week_status">[]) => rows.some((row) => row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED);
+// The form of new goals: open while the week has none written, else only once its button was pressed, and never when no plan can be written.
+export const showGoalForm = (rows: readonly Pick<IepPlanBoardRow, "week_status">[], savedCount: number, writing: boolean) => hasEditableRow(rows) && (savedCount === 0 || writing);
 // Submit All is on when a plan with a goal is a draft or was sent back; Approve All when a plan waits for a decision.
 export const canSubmitAll = (rows: readonly Pick<IepPlanBoardRow, "week_status" | "active_goal_count">[], permissions: readonly string[]) => rows.some((row) => canSubmitRow(row, permissions));
 export const canApproveAll = (rows: readonly Pick<IepPlanBoardRow, "week_status">[], permissions: readonly string[]) => rows.some((row) => canDecideRow(row, permissions));
@@ -230,8 +232,8 @@ export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], writes:
     { key: "students", kind: "students", number: 0, label: IepPlanBoardText.COL_STUDENTS },
     { key: "status", kind: "status", number: 0, label: IepPlanBoardText.COL_STATUS },
     ...Array.from({ length: most }, (_, index) => [
-      { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: `${IepPlanBoardText.COL_GOAL} ${index + 1}` },
-      { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: `${IepPlanBoardText.COL_STRATEGY} ${index + 1}` },
+      { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: IepPlanBoardText.COL_GOAL },
+      { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: IepPlanBoardText.COL_STRATEGY },
     ]).flat(),
     ...(withActions ? [{ key: "actions", kind: "actions" as const, number: 0, label: IepPlanBoardText.COL_ACTIONS }] : []),
   ];
@@ -260,22 +262,6 @@ export const savedStudentsList = (info: IepPlanBoardGroupInfo, rows: readonly Ie
 
 // Students with nothing for the week, and those who only follow goals written in earlier weeks: neither is in a group written this week.
 export const withoutGoals = (rows: readonly IepPlanBoardRow[]) => rows.filter((row) => row.week_goals.length === 0);
-// The goals of earlier weeks that still go on this week, each told once with the week it began in and the students who follow it.
-export type CarriedGoal = { key: string; goal_text: string; strategy_support: string; since: string; students: IepPlanBoardRow["student"][] };
-export function carriedGoals(rows: readonly IepPlanBoardRow[], week: string | null): CarriedGoal[] {
-  if (!week) return [];
-  const found = new Map<string, CarriedGoal>();
-  for (const row of rows) {
-    for (const goal of row.week_goals) {
-      if (goal.introduced_week >= week) continue;
-      const key = `${goal.introduced_week}\n${goal.goal_text}\n${goal.strategy_support}`;
-      const known = found.get(key);
-      if (known) known.students.push(row.student);
-      else found.set(key, { key, goal_text: goal.goal_text, strategy_support: goal.strategy_support, since: goal.introduced_week, students: [row.student] });
-    }
-  }
-  return [...found.values()].sort((a, b) => a.since.localeCompare(b.since));
-}
 export const namesList = (rows: readonly IepPlanBoardRow[]) => [{ items: rows.map((row) => ({ label: row.student.full_name })) }];
 
 // What a coordinator decides on for a group: the plans of its students that wait for it.
