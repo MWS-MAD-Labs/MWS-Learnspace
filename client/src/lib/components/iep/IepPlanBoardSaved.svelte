@@ -12,7 +12,7 @@
   let { board, writes, decides, permissions }: { board: IepPlanBoardState; writes: boolean; decides: boolean; permissions: readonly string[] } = $props();
 
   const columns = $derived(savedColumns(board.saved));
-  const fields = $derived(savedFieldRows(board.saved, decides));
+  const fields = $derived(savedFieldRows(board.saved));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
 </script>
 
@@ -20,6 +20,21 @@
   <EmptyState title={IepPlanBoardText.NO_GOALS_WRITTEN} />
 {:else}
   <Table columns={columns} rows={fields} rowKey={(field) => field.key} caption={IepPlanBoardText.SAVED_CAPTION} stackOnMobile={false} stickyFirst>
+    {#snippet header(column)}
+      {@const group = board.saved.find((info, at) => savedGroupKey(info, at) === column.key)}
+      {#if group && decides}
+        {@const waiting = groupDecidable(group, board.rows, permissions).length}
+        <div class="head">
+          <span>{column.label}</span>
+          <span class="acts">
+            <Button label={IepPlanBoardText.APPROVE} ariaLabel="{IepPlanBoardText.APPROVE}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
+            <Button label={IepPlanBoardText.REQUEST_REVISION} ariaLabel="{IepPlanBoardText.REQUEST_REVISION}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
+          </span>
+        </div>
+      {:else}
+        {column.label}
+      {/if}
+    {/snippet}
     {#snippet cell(field, column)}
       {@const index = board.saved.findIndex((info, at) => savedGroupKey(info, at) === column.key)}
       {@const group = board.saved[index]}
@@ -32,12 +47,6 @@
       {:else if field.kind === "status"}
         {@const status = groupStatus(group, board.rows)}
         <Badge label={WEEK_STATUS_LABEL[status]} tone={WEEK_STATUS_TONE[status]} />
-      {:else if field.kind === "actions"}
-        {@const waiting = groupDecidable(group, board.rows, permissions).length}
-          <span class="acts">
-            <Button label={IepPlanBoardText.APPROVE} ariaLabel="{IepPlanBoardText.APPROVE}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => void board.approveGroup(group, permissions)} />
-            <Button label={IepPlanBoardText.REQUEST_REVISION} ariaLabel="{IepPlanBoardText.REQUEST_REVISION}: {column.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={waiting === 0 || board.acting !== null} onclick={() => board.openRevision(column.label, group, permissions)} />
-          </span>
       {:else}
         {@const goal = group.goals[field.number - 1]}
         {#if goal}
@@ -56,6 +65,13 @@
 
 <style lang="scss">
 
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
 
   .acts {
     display: flex;

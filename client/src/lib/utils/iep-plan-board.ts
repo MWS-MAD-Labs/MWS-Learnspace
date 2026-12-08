@@ -218,10 +218,10 @@ export const savedColumns = (groups: readonly IepPlanBoardGroupInfo[]): TableCol
   ...groups.map((group, index) => ({ key: savedGroupKey(group, index), label: savedGroupTitle(groups, index) })),
 ];
 
-export type SavedField = { key: string; kind: "students" | "status" | "goal" | "strategy" | "actions"; number: number; label: string };
+export type SavedField = { key: string; kind: "students" | "status" | "goal" | "strategy"; number: number; label: string };
 
-// Students and status first, then each goal with its strategy as far as the group with the most goals reaches, then as far as the group with the most goals reaches. What the coordinator can do to a group is the last row.
-export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], decides = false): SavedField[] => {
+// Students and status first, then each goal with its strategy as far as the group with the most goals reaches, then as far as the group with the most goals reaches. What the coordinator can do to a group is in its heading.
+export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[]): SavedField[] => {
   const most = Math.max(0, ...groups.map((group) => group.goals.length));
   return [
     { key: "students", kind: "students", number: 0, label: IepPlanBoardText.COL_STUDENTS },
@@ -230,7 +230,6 @@ export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], decides
       { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: IepPlanBoardText.COL_GOAL },
       { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: IepPlanBoardText.COL_STRATEGY },
     ]).flat(),
-    ...(decides ? [{ key: "actions", kind: "actions" as const, number: 0, label: "" }] : []),
   ];
 };
 
