@@ -5,12 +5,14 @@
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { goalFormErrors } from "#lib/utils/iep.ts";
-  import { canAddBoardGoal, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
+  import { canAddBoardGoal, groupNumbering, type BoardGroup } from "#lib/utils/iep-plan-board.ts";
   import LongPointsInput from "./LongPointsInput.svelte";
 
   // One group of the plan of the month: who follows its goals (everyone not named, or the students chosen) and the goals themselves.
   let { board, group, title, editing = false }: { board: IepPlanBoardState; group: BoardGroup; title: string; editing?: boolean } = $props();
 
+  // The goals are called by the number the student has for them in every week, so the first one carries on from the goals they had.
+  const numbering = $derived(groupNumbering(group, board.rows, board.groups, board.saved.find((info) => board.editing !== null && info.id === board.editing.id) ?? null));
   const options = $derived(board.available(group.key).map((row) => ({ value: row.student.id, label: row.student.full_name })));
 </script>
 
@@ -35,12 +37,13 @@
       onchange={(values) => board.setStudents(group.key, values)}
     />
   {/if}
+  {#if numbering.differs}<p class="note">{IepPlanBoardText.NUMBERS_DIFFER}</p>{/if}
   {#each group.goals as goal, index (goal.key)}
     {@const written = goal.form.goal_points.some((point) => point !== "") || goal.form.strategy_points.some((point) => point !== "")}
     {@const errors = written ? goalFormErrors(goal.form) : {}}
     <div class="goal">
       <div class="goal-head">
-        <h4>{IepFormText.GOAL_LABEL} {index + 1}</h4>
+        <h4>{IepFormText.GOAL_LABEL} {numbering.start + index}</h4>
         {#if group.goals.length > 1}<IconButton label="{IepPlanBoardText.REMOVE_GOAL} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.removeGoal(group.key, goal.key)} />{/if}
       </div>
       <LongPointsInput id="plan-board-{goal.key}-goal" label={IepFormText.GOAL_LABEL} points={goal.form.goal_points} error={errors.goal_points} onchange={(points) => board.setPoints(group.key, goal.key, "goal_points", points)} />

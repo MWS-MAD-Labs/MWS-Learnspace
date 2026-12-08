@@ -107,6 +107,9 @@ describe("the plan of a month for all the students of an SE teacher", () => {
     expect(groups.find((item) => item.is_rest)!.goals[0]!.number).toBe(1);
     const bo = (await board(teacherTwo)).body.data!.items.find((item) => item.student.full_name === "Bo")!;
     expect(bo.week_goals.map((item) => item.number).sort()).toEqual([1, 2]);
+    // The next goal written for Bo is Goal 3, and for Dee, who follows only the first, Goal 2.
+    expect(bo.next_goal_number).toBe(3);
+    expect((await board(teacherTwo)).body.data!.items.find((item) => item.student.full_name === "Dee")!.next_goal_number).toBe(2);
   });
 
   it("gives a named student goals of their own and the rest the common ones", async () => {

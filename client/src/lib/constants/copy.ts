@@ -3395,6 +3395,7 @@ export enum IepPlanBoardText {
   WEEK = "Week",
   COL_STATUS = "Status",
   WITHOUT_GOALS = "Students without goals",
+  NUMBERS_DIFFER = "Goal numbers differ by student: each keeps their own.",
   CARRIED_TITLE = "Goals Carried from Earlier Weeks",
   CARRIED_NOTE = "These goals are not achieved yet, so they go on this week.",
   CARRIED_SINCE = "Since",

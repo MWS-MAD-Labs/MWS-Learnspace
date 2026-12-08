@@ -265,6 +265,16 @@ export const savedStudentsList = (info: IepPlanBoardGroupInfo, rows: readonly Ie
 
 // Students with nothing for the week, and those who only follow goals written in earlier weeks: neither is in a group written this week.
 export const withoutGoals = (rows: readonly IepPlanBoardRow[]) => rows.filter((row) => row.week_goals.length === 0);
+// The number the first goal of a group is called: the smallest next number among its students, or that of the first goal already saved when the
+// group is being edited. Each student keeps their own number, so a group of students with different histories says so.
+export function groupNumbering(group: BoardGroup, rows: readonly IepPlanBoardRow[], groups: readonly BoardGroup[], saved: IepPlanBoardGroupInfo | null): { start: number; differs: boolean } {
+  const students = group.is_rest ? restRows(groups, rows) : rows.filter((row) => group.student_ids.includes(row.student.id));
+  const starts = students.map((row) => row.next_goal_number);
+  const first = saved?.goals[0]?.number;
+  const start = first ?? (starts.length > 0 ? Math.min(...starts) : 1);
+  return { start, differs: first === undefined && new Set(starts).size > 1 };
+}
+
 // The goals of earlier weeks that still go on this week, each told once with the week it began in and the students who follow it.
 export type CarriedGoal = { key: string; number: number; goal_text: string; strategy_support: string; since: string; students: IepPlanBoardRow["student"][] };
 export function carriedGoals(rows: readonly IepPlanBoardRow[], week: string | null): CarriedGoal[] {

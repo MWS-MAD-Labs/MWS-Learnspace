@@ -19,6 +19,8 @@ export type IepPlanBoardRow = {
   active_goal_count: number;
   fillable: boolean;
   previous_goal_count: number;
+  // The number the next goal written for the student gets: one after the goals they have had in every plan.
+  next_goal_number: number;
   // The plan of the week looked at, for this student.
   week_status: IepWeekPlanStatus;
   week_version: number;
