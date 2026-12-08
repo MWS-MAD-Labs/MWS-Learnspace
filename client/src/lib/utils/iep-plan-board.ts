@@ -230,8 +230,8 @@ export const savedFieldRows = (groups: readonly IepPlanBoardGroupInfo[], writes:
     { key: "students", kind: "students", number: 0, label: IepPlanBoardText.COL_STUDENTS },
     { key: "status", kind: "status", number: 0, label: IepPlanBoardText.COL_STATUS },
     ...Array.from({ length: most }, (_, index) => [
-      { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: `${IepPlanBoardText.COL_GOAL} ${index + 1}` },
-      { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: `${IepPlanBoardText.COL_STRATEGY} ${index + 1}` },
+      { key: `goal-${index}`, kind: "goal" as const, number: index + 1, label: IepPlanBoardText.COL_GOAL },
+      { key: `strategy-${index}`, kind: "strategy" as const, number: index + 1, label: IepPlanBoardText.COL_STRATEGY },
     ]).flat(),
     ...(withActions ? [{ key: "actions", kind: "actions" as const, number: 0, label: IepPlanBoardText.COL_ACTIONS }] : []),
   ];

@@ -334,7 +334,7 @@ describe("the goals already written for the week", () => {
     const groups = [info({ goals: [{ goal_text: "One", strategy_support: "A" }, { goal_text: "Two", strategy_support: "B" }] }), info({ id: G2, is_rest: false })];
 
     expect(savedColumns(groups).map((column) => column.label)).toEqual(["Written", "Everyone", "Group 1"]);
-    expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal 1", "Strategy and Support 1", "Goal 2", "Strategy and Support 2", "Actions"]);
+    expect(savedFieldRows(groups, true, false).map((field) => field.label)).toEqual(["Students", "Status", "Goal", "Strategy and Support", "Goal", "Strategy and Support", "Actions"]);
   });
 
   it("has the row of actions only when a group has an action", () => {

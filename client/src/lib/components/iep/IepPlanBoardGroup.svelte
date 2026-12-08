@@ -40,7 +40,7 @@
     {@const errors = written ? goalFormErrors(goal.form) : {}}
     <div class="goal">
       <div class="goal-head">
-        <h4>{IepFormText.GOAL_LABEL} {index + 1}</h4>
+        <h4>{IepFormText.GOAL_LABEL}</h4>
         {#if group.goals.length > 1}<IconButton label="{IepPlanBoardText.REMOVE_GOAL} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.removeGoal(group.key, goal.key)} />{/if}
       </div>
       <LongPointsInput id="plan-board-{goal.key}-goal" label={IepFormText.GOAL_LABEL} points={goal.form.goal_points} error={errors.goal_points} onchange={(points) => board.setPoints(group.key, goal.key, "goal_points", points)} />
