@@ -13,7 +13,6 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { canOpenPlan } from "#lib/utils/iep-tabs.ts";
   import { planQuery, planRoute } from "#lib/utils/iep-plan-board.ts";
-  import { monthYearLabel } from "#lib/utils/school-date.ts";
 
   // The page of the goals of a week under the Plan tab: the month and the week come with the address, and Back to Plan returns to them.
   // The people who may not open the Plan tab go back to the overview.
@@ -34,9 +33,8 @@
 {#if allowed}
   <section class="step">
     <header class="head">
-      <IconButton label={IepPlanBoardText.BACK_TO_PLAN} icon={ArrowLeft} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(planRoute(board.month, board.week))} />
       <h1>{title}</h1>
-      <span class="when">{monthYearLabel(`${board.month}-01`)}</span>
+      <IconButton label={IepPlanBoardText.BACK_TO_PLAN} icon={ArrowLeft} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(planRoute(board.month, board.week))} />
     </header>
     {#if board.status === LoadStatus.LOADING && board.rows.length === 0}
       <InlineLoader label={IepPlanBoardText.LOADING} />
@@ -64,13 +62,8 @@
 
     h1 {
       margin: 0;
+      margin-inline-end: auto;
       font-size: var(--text-lg);
     }
-  }
-
-  .when {
-    margin-inline-start: auto;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 </style>

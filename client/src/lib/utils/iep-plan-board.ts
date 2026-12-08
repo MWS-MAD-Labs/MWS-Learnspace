@@ -14,7 +14,7 @@ import type { IepGoal, IepPlanBoardBody, IepPlanBoardGroupBody, IepPlanBoardGrou
 
 // A group of the plan of a month: the goals its students follow. The first group is the one of everyone not named; the others name the students
 // whose plan is different.
-export type BoardGroup = { key: string; is_rest: boolean; student_ids: string[]; goals: { key: string; form: GoalForm }[] };
+export type BoardGroup = { id?: string | null; key: string; is_rest: boolean; student_ids: string[]; goals: { key: string; form: GoalForm }[] };
 
 export const SKIP_LABEL: Record<IepPlanBoardSkip, IepPlanBoardSkipLabel> = {
   [IepPlanBoardSkip.PLAN_NOT_FILLABLE]: IepPlanBoardSkipLabel.PLAN_NOT_FILLABLE,
@@ -33,7 +33,7 @@ export function monthOptions(today: string = todayIn(SCHOOL_TIME_ZONE)): { value
 
 // A student named in a group leaves the group they were in, so they are in one place.
 export function withStudents(groups: readonly BoardGroup[], key: string, ids: readonly string[]): BoardGroup[] {
-  return groups.map((group) => (group.key === key ? { ...group, student_ids: [...ids] } : { ...group, student_ids: group.student_ids.filter((id) => !ids.includes(id)) }));
+  return groups.map((group) => (group.key === key ? { ...group, student_ids: [...ids] } : group.is_rest ? group : { ...group, student_ids: group.student_ids.filter((id) => !ids.includes(id)) }));
 }
 
 // The students a group may still take: those named in no other group.
@@ -193,19 +193,17 @@ export const revisionListGroups = (notes: IepPlanBoardRow["revision_notes"]) => 
   { items: notes.map((note) => ({ label: `${note.goal_text ?? IepPlanBoardText.REVISION_UNKNOWN_GOAL}${note.field ? ` (${NOTE_FIELD_LABEL[note.field]})` : ""}`, hint: note.text })) },
 ];
 
-// The group being edited is kept as a group of its own under this key, so the form of a new group is the form of an edit.
-export const EDIT_GROUP_KEY = "edit";
-
 const pointsOrBlank = (text: string) => {
   const points = splitPoints(text);
   return points.length > 0 ? points : emptyPoints();
 };
 
 export const groupFormOf = (info: IepPlanBoardGroupInfo): BoardGroup => ({
-  key: EDIT_GROUP_KEY,
+  id: info.id,
+  key: `saved-${info.id}`,
   is_rest: info.is_rest,
   student_ids: info.students.map((student) => student.id),
-  goals: info.goals.map((goal, index) => ({ key: `edit-goal-${index}`, form: { goal_points: pointsOrBlank(goal.goal_text), strategy_points: pointsOrBlank(goal.strategy_support), short_goal_id: null } })),
+  goals: info.goals.map((goal, index) => ({ key: `saved-${info.id}-goal-${index}`, form: { goal_points: pointsOrBlank(goal.goal_text), strategy_points: pointsOrBlank(goal.strategy_support), short_goal_id: null } })),
 });
 
 // The name of a written group: the rest, or a numbered group in the order they come.
@@ -298,12 +296,28 @@ export const itemsForRow = (items: ReturnType<typeof revisionItems>, group: Grou
     return mine ? [{ ...item, goal_id: mine.id }] : [];
   });
 
-// The students an edited group may hold: any whose plan of the week can be filled; a student may follow goals of several groups.
-export const availableForEdit = (rows: readonly IepPlanBoardRow[]): IepPlanBoardRow[] => rows.filter((row) => row.fillable);
+// The form of the week: the groups already written, to change in place, and the group of everyone to write in when none was written.
+export function boardFromSaved(saved: readonly IepPlanBoardGroupInfo[]): BoardGroup[] {
+  const written = saved.filter((info) => info.id !== null && info.editable).map(groupFormOf);
+  return written.some((group) => group.is_rest) ? written : [newGroup("group-0", true, "goal-0"), ...written];
+}
 
-// Save Goals waits for a change, and for goals with their words and a group with students.
-export const canSaveGroup = (group: BoardGroup | null, changed: boolean, working: boolean) =>
-  group !== null && changed && !working && !groupHasErrors(group) && group.student_ids.length > 0;
+const isSaved = (group: BoardGroup) => !!group.id;
+export const newGroups = (groups: readonly BoardGroup[]) => groups.filter((group) => !isSaved(group));
+
+// The groups already written that differ from how they were read, by what would be sent.
+export const changedGroups = (groups: readonly BoardGroup[], initial: Readonly<Record<string, string>>, month: string) =>
+  groups.filter((group) => isSaved(group) && JSON.stringify(groupRequestOf(month, group)) !== initial[group.id!]);
+
+// What keeps Save Goals off: nothing changed or written, a goal without its words, a named group without students, or no student to reach.
+export function saveBlockers(groups: readonly BoardGroup[], changed: readonly BoardGroup[], rows: readonly IepPlanBoardRow[]): IepPlanBoardText[] {
+  const fresh = filledGroups(newGroups(groups));
+  const touched = [...changed, ...fresh];
+  const found: IepPlanBoardText[] = [];
+  if (touched.length === 0 || touched.some(groupHasErrors)) found.push(IepPlanBoardText.GOAL_INCOMPLETE);
+  if (changed.some((group) => !group.is_rest && group.student_ids.length === 0)) found.push(IepPlanBoardText.GROUP_NEEDS_STUDENTS);
+  return [...found, ...boardProblems(newGroups(groups), rows)];
+}
 
 export const groupRequestOf = (month: string, group: BoardGroup): IepPlanBoardGroupBody => ({
   month,

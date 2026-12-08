@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { hasEntries, isFilled, availableForEdit, canRemoveGroup, canSaveGroup, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
+import { hasEntries, isFilled, canRemoveGroup, boardFromSaved, changedGroups, saveBlockers, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -94,7 +94,7 @@ describe("the groups of the plan of a month", () => {
   });
 });
 
-describe("why Apply Goals is off", () => {
+describe("why Save Goals is off", () => {
   it("names a goal without its words first, then who is missing, and nothing when it can be applied", () => {
     expect(applyBlockers([newGroup("rest", true, "g")], ROWS)).toEqual(["Write the goal and the strategy of every goal to apply them."]);
     expect(applyBlockers([filled("one", false)], ROWS)).toEqual(["A group needs students.", "No student is left for the goals to reach."]);
@@ -152,7 +152,7 @@ describe("the Plan tab", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("tells why Apply Goals is off, next to the button", async () => {
+  it("tells why Save Goals is off, next to the button", async () => {
     const month = monthOptions()[3]!.value;
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
     render(Goals);
@@ -192,7 +192,7 @@ describe("the Plan tab", () => {
     render(Board);
 
     expect(await screen.findByRole("button", { name: "Submit All" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Goals" })).toBeNull();
     expect(screen.queryByRole("radio", { name: "Per Group" })).toBeNull();
   });
 
@@ -267,14 +267,14 @@ describe("the Plan tab", () => {
     expect(JSON.parse(String(post![1].body))).toEqual({ decision: "REQUEST_REVISION", expected_version: 3, items: [{ goal_id: goalId, field: "BOTH", text: "Make the strategy concrete" }] });
   });
 
-  it("lists the plans of the month and keeps Apply Goals off until the goals are written", async () => {
+  it("lists the plans of the month and keeps Save Goals off until the goals are written", async () => {
     const month = monthOptions()[3]!.value;
     mockApi({ [iepPlanBoardPath(month)]: [ok({ month, week: `${month}-07`, weeks: [`${month}-07`], items: ROWS })] });
     render(Goals);
 
     expect(await screen.findByRole("heading", { name: "Everyone" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Apply Goals" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Goals" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add Group" })).toBeNull();
   });
@@ -290,7 +290,7 @@ describe("the Plan tab", () => {
 
     await userEvent.type(screen.getAllByRole("textbox")[0]!, "Greets a classmate");
     await userEvent.type(screen.getAllByRole("textbox")[1]!, "Picture cards");
-    const apply = screen.getByRole("button", { name: "Apply Goals" });
+    const apply = screen.getByRole("button", { name: "Save Goals" });
     await waitFor(() => expect(apply).toBeEnabled());
     await userEvent.click(apply);
     await waitFor(() => expect(confirm.request).not.toBeNull());
@@ -324,23 +324,34 @@ describe("the goals already written for the week", () => {
     expect(groupRequestOf("2026-12", groupFormOf(info()))).toHaveProperty("student_ids", [A, B]);
   });
 
-  it("keeps Save Goals off without a change, without the words, and without students in a named group", () => {
-    const form = groupFormOf(info({ is_rest: false }));
-
-    expect(canSaveGroup(form, false, false)).toBe(false);
-    expect(canSaveGroup(form, true, true)).toBe(false);
-    expect(canSaveGroup(form, true, false)).toBe(true);
-    expect(canSaveGroup({ ...form, student_ids: [] }, true, false)).toBe(false);
-    expect(canSaveGroup({ ...form, goals: [{ key: "x", form: { ...emptyGoalForm() } }] }, true, false)).toBe(false);
+  it("puts the goals written in the form, with a group of everyone to write in when there is none", () => {
+    expect(boardFromSaved([info()]).map((group) => [group.id, group.is_rest])).toEqual([[G1, true]]);
+    const named = boardFromSaved([info({ is_rest: false })]);
+    expect(named.map((group) => group.is_rest)).toEqual([true, false]);
+    expect(named[0]!.id ?? null).toBeNull();
+    expect(boardFromSaved([info({ editable: false })]).map((group) => group.id ?? null)).toEqual([null]);
   });
 
-  it("names the groups in order and offers an edited group every student who can be filled", () => {
+  it("keeps Save Goals off without a change, without the words, and without students in a named group", () => {
+    const form = groupFormOf(info({ is_rest: false }));
+    const initial = { [G1]: JSON.stringify(groupRequestOf("2026-12", form)) };
+    const changed = (group: typeof form) => changedGroups([group], initial, "2026-12");
+
+    expect(changed(form)).toEqual([]);
+    expect(saveBlockers([form], [], ROWS)).toEqual(["Write the goal and the strategy of every goal to apply them."]);
+    const edited = { ...form, goals: [{ ...form.goals[0]!, form: { ...form.goals[0]!.form, goal_points: ["Greets a classmate by name"] } }] };
+    expect(changed(edited)).toHaveLength(1);
+    expect(saveBlockers([edited], changed(edited), ROWS)).toEqual([]);
+    expect(saveBlockers([{ ...edited, student_ids: [] }], changed({ ...edited, student_ids: [] }), ROWS)).toEqual(["A group needs students."]);
+    const blank = { ...edited, goals: [{ key: "x", form: { ...emptyGoalForm() } }] };
+    expect(saveBlockers([blank], changed(blank), ROWS)).toEqual(["Write the goal and the strategy of every goal to apply them."]);
+  });
+
+  it("names the groups in order", () => {
     const groups = [info(), info({ id: G2, is_rest: false, students: [{ id: C, full_name: "Citra Dewi" }] })];
 
     expect(savedGroupTitle(groups, 0)).toBe("Everyone");
     expect(savedGroupTitle(groups, 1)).toBe("Group 1");
-    const rows = [row(A, "Alya Putri"), row(B, "Budi Santoso"), row(C, "Citra Dewi")];
-    expect(availableForEdit(rows).map((item) => item.student.id)).toEqual([A, B, C]);
   });
 
   it("turns the groups sideways: a column for each group, and a goal and a strategy row as far as the longest group reaches", () => {
@@ -369,27 +380,26 @@ describe("the goals already written for the week", () => {
     await screen.findByRole("table", { name: "Goals written for the week" });
 
     expect(screen.queryByRole("button", { name: /^Edit Group/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Apply Goals" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save Goals" })).toBeNull();
     expect(screen.getByRole("button", { name: "Add Goals" })).toBeInTheDocument();
   });
 });
 
 describe("the goals already written, changed on the page of the goals", () => {
-  it("picks a written group in the same form, and sends its goals and its students with Save Goals", async () => {
+  it("opens with the goals written, and sends them with Save Goals once one is changed", async () => {
     const month = monthOptions()[3]!.value;
     const week = `${month}-07`;
     const fetchMock = mockApi({
-      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info()] })],
-      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], items: [], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] })],
+      [iepPlanBoardPath(month)]: [ok({ month, week, weeks: [week], items: [row(A, "Alya Putri"), row(B, "Budi Santoso")], groups: [info({ goals: [{ goal_text: "Greets a classmate by name", strategy_support: "Picture cards" }] })] }), ok({ month, week, weeks: [week], items: [], groups: [] })],
+      [iepPlanBoardGroupPath(G1)]: [ok({ month, week, weeks: [week], items: [], groups: [] })],
     });
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
     render(Goals);
 
-    await userEvent.click(await screen.findByRole("button", { name: /Goals For/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "Everyone" }));
     const save = await screen.findByRole("button", { name: "Save Goals" });
+    expect(screen.getAllByRole("textbox")[0]).toHaveValue("Greets a classmate by name");
     expect(save).toBeDisabled();
-    await userEvent.type(screen.getAllByRole("textbox")[0]!, " by name");
+    await userEvent.type(screen.getAllByRole("textbox")[0]!, "!");
     await waitFor(() => expect(save).toBeEnabled());
     await userEvent.click(save);
     await waitFor(() => expect(confirm.request).not.toBeNull());
@@ -397,7 +407,7 @@ describe("the goals already written, changed on the page of the goals", () => {
 
     await waitFor(() => {
       const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url, init]) => String(url).includes("/plan-board/groups/") && init?.method === "PUT");
-      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, goals: [{ goal_points: ["Greets a classmate by name"] }] });
+      expect(JSON.parse(String(put![1].body))).toMatchObject({ month, goals: [{ goal_points: ["Greets a classmate by name!"] }] });
     });
   });
 });

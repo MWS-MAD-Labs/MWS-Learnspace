@@ -9,7 +9,7 @@
   import LongPointsInput from "./LongPointsInput.svelte";
 
   // One group of the plan of the month: who follows its goals (everyone not named, or the students chosen) and the goals themselves.
-  let { board, group, title, editing = false }: { board: IepPlanBoardState; group: BoardGroup; title: string; editing?: boolean } = $props();
+  let { board, group, title }: { board: IepPlanBoardState; group: BoardGroup; title: string } = $props();
 
   const options = $derived(board.available(group.key).map((row) => ({ value: row.student.id, label: row.student.full_name })));
 </script>
@@ -19,10 +19,10 @@
     <h3>{title}</h3>
     <div class="tools">
       {#if canAddBoardGoal(group)}<IconButton label={IepPlanBoardText.ADD_GOAL} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.addGoal(group.key)} />{/if}
-      {#if !group.is_rest && !editing && board.canRemoveGroup}<IconButton label={IepPlanBoardText.REMOVE_GROUP} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.removeGroup(group.key)} />{/if}
+      {#if !group.is_rest && !group.id && board.canRemoveGroup}<IconButton label={IepPlanBoardText.REMOVE_GROUP} icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => board.removeGroup(group.key)} />{/if}
     </div>
   </header>
-  {#if group.is_rest && !editing}
+  {#if group.is_rest}
     <p class="note">{board.restCount(group.key)} {IepPlanBoardText.REST_NOTE}</p>
   {:else}
     <MultiSelect
