@@ -38,7 +38,7 @@
     <Button label={labels.approve} size={ButtonSize.COMPACT} loading={saving} onclick={onapprove} />
   {/if}
   {#if canSubmit && !sendHosted && onsend}
-    <Button label={labels.send} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={saving} onclick={onsend} />
+    <Button label={labels.send} size={ButtonSize.COMPACT} loading={saving} onclick={onsend} />
   {/if}
 </div>
 

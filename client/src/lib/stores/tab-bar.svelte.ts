@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 
-// A button a page puts at the right of the row of tabs: Send to Coordinator, for the report of the page.
-export type BarAction = { key: string; label: string; primary: boolean; disabled: boolean; loading: boolean; title?: string; run: () => void };
+// A button a page puts at the right of the row of tabs: Send to Coordinator, for the report of the page. `plain` is text in the burgundy with no box.
+export type BarAction = { key: string; label: string; primary: boolean; plain?: boolean; disabled: boolean; loading: boolean; title?: string; run: () => void };
 
 // The buttons the pages below a row of tabs put in it. A page puts its buttons there and takes them out when it goes; the layout shows what is there
 // in the order it came. `hosted` is true while the layout draws the bar, so a page does not draw its own too.

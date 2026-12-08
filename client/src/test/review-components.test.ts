@@ -115,6 +115,13 @@ describe("the row of tabs and the bar of buttons at its right", () => {
     expect(screen.getByRole("button", { name: "Send to Coordinator" })).toBeInTheDocument();
   });
 
+  it("draws a plain action as text in the burgundy and the others in a box", () => {
+    render(TabRow, { label: "Sections", tabs, current: "/a", actions: [action({ plain: true }), action({ key: "other", label: "Approve" })] });
+
+    expect(screen.getByRole("button", { name: "Send to Coordinator" })).toHaveClass("link");
+    expect(screen.getByRole("button", { name: "Approve" })).not.toHaveClass("link");
+  });
+
   it("is not there at all with one tab and no button", () => {
     const { container } = render(TabRow, { label: "Sections", tabs: [tabs[0]!], current: "/a" });
     expect(container.querySelector(".tabrow")).toBeNull();

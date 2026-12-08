@@ -85,7 +85,7 @@ export class ClassReportReviewState {
   get sendAction(): BarAction[] {
     const report = this.report;
     if (!report?.can_send) return [];
-    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, disabled: this.saving, loading: this.saving, title: report.can_submit ? undefined : this.notReadyReason, run: () => void (report.can_submit ? this.submit() : this.openNotReady()) }];
+    return [{ key: "send-report", label: ReportReviewText.SEND, primary: true, plain: true, disabled: this.saving, loading: this.saving, title: report.can_submit ? undefined : this.notReadyReason, run: () => void (report.can_submit ? this.submit() : this.openNotReady()) }];
   }
 
   async load() {
