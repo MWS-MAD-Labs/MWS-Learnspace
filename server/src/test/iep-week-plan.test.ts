@@ -113,6 +113,9 @@ describe("the plan of a week", () => {
     expect((await submit(planId, addDays(WEEK_ONE, 3), teacher)).status).toBe(400);
 
     expect(await submit(planId, WEEK_TWO, teacher)).toMatchObject({ status: 409, body: { errors: IepErrorMessage.WEEK_PLAN_NEEDS_PREVIOUS_WEEK } });
+    const asked = (week: string) => call<{ items: { plan_id: string; needs_previous_week: string | null }[] }>("GET", `/api/iep/plan-board?month=${WEEK_TWO.slice(0, 7)}&week=${week}`, teacher);
+    expect((await asked(WEEK_TWO)).body.data!.items.find((row) => row.plan_id === planId)?.needs_previous_week).toBe(WEEK_ONE);
+    expect((await asked(WEEK_ONE)).body.data!.items.find((row) => row.plan_id === planId)?.needs_previous_week).toBeNull();
     const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } });
     await prismaClient.iepWeeklyEvidence.create({ data: { student_id: world.id("ana"), plan_id: planId, week_starting: parseIsoDate(WEEK_ONE), author_id: user.id, status: IepEvidenceStatus.SUBMITTED } });
     expect((await submit(planId, WEEK_TWO, teacher)).status).toBe(200);

@@ -9,7 +9,7 @@
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, planStepRoute, weekSegments } from "#lib/utils/iep-plan-board.ts";
+  import { canDecidePlans, canSubmitAll, previousWeekHold, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, planStepRoute, weekSegments } from "#lib/utils/iep-plan-board.ts";
   import IepRevisionDialog from "./IepRevisionDialog.svelte";
   import IepPlanBoardSaved from "./IepPlanBoardSaved.svelte";
   import IepWeekNarrative from "./IepWeekNarrative.svelte";
@@ -58,6 +58,10 @@
           </div>
         </div>
       </div>
+      {#if writes}
+        {@const hold = previousWeekHold(board.rows, board.weeks, permissions)}
+        {#if hold}<p class="hold" role="status">{IepPlanBoardText.SCORES_FIRST_LINE} {hold.label} {IepPlanBoardText.SCORES_FIRST_END} <a href={planStepRoute("scores", board.month, hold.week)}>{IepPlanBoardText.OPEN_SCORES}</a></p>{/if}
+      {/if}
       <IepPlanBoardSaved {board} {writes} {decides} {permissions} />
       {#if board.refusal}<p class="problem" role="alert">{board.refusal}</p>{/if}
     </div>
@@ -82,6 +86,12 @@
     :global(> *) {
       min-width: 12rem;
     }
+  }
+
+  .hold {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .bulk {

@@ -70,6 +70,16 @@ const log = (tx: Tx, planId: string, action: IepAction, principal: { user: { id:
 
 const planSelect = { id: true, student_id: true, closed_at: true, period_start: true, period_end: true, weeks: true } as const;
 
+// The week before this one when its scores were not sent yet: a goal for a week is decided after seeing how the one before went, unless that was a holiday.
+// The first week of the plan has none before it.
+export async function unsentPreviousWeek(db: Db, planId: string, plan: PlanDates, week: string): Promise<string | null> {
+  const units = weekUnitsOf(plan);
+  const before = units[units.findIndex((unit) => unit.start === week) - 1];
+  if (!before || (await IepCoverageService.holidayNamesOf(before)).length > 0) return null;
+  const scored = await db.iepWeeklyEvidence.count({ where: { plan_id: planId, week_starting: parseIsoDate(before.start), status: IepEvidenceStatus.SUBMITTED } });
+  return scored === 0 ? before.start : null;
+}
+
 // The plan of each week of a plan: written by the SE teacher, sent to the coordinator, approved, and then scored.
 export class IepWeekPlanService {
   static async list(planId: string, principal: AuthPrincipal): Promise<IepWeekPlanListResponse> {
@@ -106,11 +116,7 @@ export class IepWeekPlanService {
       const goals = await tx.iepGoal.findMany({ where: { plan_id: planId, status: IepGoalStatus.ACTIVE }, select: { introduced_week: true, versions: { orderBy: { version: "desc" }, take: 1, select: { owners: { select: { id: true } } } } } });
       if (!goals.some((goal) => goalIsIn(goal, plan, week) && (goal.versions[0]?.owners.length ?? 0) > 0)) throw new ResponseError(400, IepErrorMessage.WEEK_PLAN_NEEDS_GOAL);
       if ((await tx.iepPlanNote.count({ where: { plan_id: planId, resolved_at: null } })) > 0) throw new ResponseError(400, IepErrorMessage.WEEK_PLAN_OPEN_NOTES);
-      const before = units[index - 1];
-      if (before && (await IepCoverageService.holidayNamesOf(before)).length === 0) {
-        const scored = await tx.iepWeeklyEvidence.count({ where: { plan_id: planId, week_starting: parseIsoDate(before.start), status: IepEvidenceStatus.SUBMITTED } });
-        if (scored === 0) throw new ResponseError(409, IepErrorMessage.WEEK_PLAN_NEEDS_PREVIOUS_WEEK);
-      }
+      if (await unsentPreviousWeek(tx, planId, plan, week)) throw new ResponseError(409, IepErrorMessage.WEEK_PLAN_NEEDS_PREVIOUS_WEEK);
       const key = { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week) } };
       await tx.iepWeekPlan.upsert({
         where: key,

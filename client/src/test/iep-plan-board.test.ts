@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
-import { savedStackedRows, groupsForReader, noNewGoals, weekStateOf, weekSegments } from "#lib/utils/iep-plan-board.ts";
+import { previousWeekHold, savedStackedRows, groupsForReader, noNewGoals, weekStateOf, weekSegments } from "#lib/utils/iep-plan-board.ts";
 import { schoolYearMonths } from "#lib/utils/school-date.ts";
 import { hasEntries, isFilled, canRemoveGroup, boardFromSaved, changedGroups, saveBlockers, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
@@ -29,6 +29,7 @@ const row = (id: string, name: string, over: Partial<IepPlanBoardRow> = {}): Iep
   previous_goal_count: 0,
   week_status: "DRAFT" as never,
   week_version: 0,
+  needs_previous_week: null,
   week_goals: [],
   revision_notes: [],
   ...over,
@@ -178,12 +179,20 @@ describe("the plans of a week", () => {
   const MANAGE = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 
   it("lets the SE teacher send a plan with goals that is a draft or sent back, and no one else", () => {
-    expect(canSubmitRow({ week_status: "DRAFT" as never, active_goal_count: 1 }, WRITE)).toBe(true);
-    expect(canSubmitRow({ week_status: "REVISION_REQUESTED" as never, active_goal_count: 2 }, WRITE)).toBe(true);
-    expect(canSubmitRow({ week_status: "DRAFT" as never, active_goal_count: 0 }, WRITE)).toBe(false);
-    expect(canSubmitRow({ week_status: "IN_REVIEW" as never, active_goal_count: 1 }, WRITE)).toBe(false);
-    expect(canSubmitRow({ week_status: "APPROVED" as never, active_goal_count: 1 }, WRITE)).toBe(false);
-    expect(canSubmitRow({ week_status: "DRAFT" as never, active_goal_count: 1 }, MANAGE)).toBe(false);
+    expect(canSubmitRow({ week_status: "DRAFT" as never, active_goal_count: 1, needs_previous_week: null }, WRITE)).toBe(true);
+    expect(canSubmitRow({ week_status: "REVISION_REQUESTED" as never, active_goal_count: 2, needs_previous_week: null }, WRITE)).toBe(true);
+    expect(canSubmitRow({ week_status: "DRAFT" as never, active_goal_count: 0, needs_previous_week: null }, WRITE)).toBe(false);
+    expect(canSubmitRow({ week_status: "IN_REVIEW" as never, active_goal_count: 1, needs_previous_week: null }, WRITE)).toBe(false);
+    expect(canSubmitRow({ week_status: "APPROVED" as never, active_goal_count: 1, needs_previous_week: null }, WRITE)).toBe(false);
+    expect(canSubmitRow({ week_status: "DRAFT" as never, active_goal_count: 1, needs_previous_week: null }, MANAGE)).toBe(false);
+  });
+
+  it("holds a plan back until the scores of the week before were sent, and says which week", () => {
+    const held = { week_status: "DRAFT" as never, active_goal_count: 1, needs_previous_week: "2026-07-13" };
+    expect(canSubmitRow(held, WRITE)).toBe(false);
+    expect(previousWeekHold([held], ["2026-07-13", "2026-07-20"], WRITE)).toEqual({ week: "2026-07-13", label: "Week 1" });
+    expect(previousWeekHold([{ ...held, needs_previous_week: null }], ["2026-07-13"], WRITE)).toBeNull();
+    expect(previousWeekHold([{ ...held, active_goal_count: 0 }], ["2026-07-13"], WRITE)).toBeNull();
   });
 
   it("lets the coordinator decide only on a plan in review", () => {

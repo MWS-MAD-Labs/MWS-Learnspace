@@ -152,12 +152,22 @@ export const ownersList = (owners: readonly { person_id: string; name: string }[
 // Who sees what of the plans of a week: the SE teacher writes the goals and sends the plan, the coordinator decides on it.
 export const canWritePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);
 export const canDecidePlans = (permissions: readonly string[]) => permissions.includes(Permission.IEP_MANAGE);
-export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_goal_count">, permissions: readonly string[]) =>
-  canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0;
+// A plan is sent when it has a goal and the scores of the week before were sent: the server refuses it otherwise.
+export const canSubmitRow = (row: Pick<IepPlanBoardRow, "week_status" | "active_goal_count" | "needs_previous_week">, permissions: readonly string[]) =>
+  canWritePlans(permissions) && (row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED) && row.active_goal_count > 0 && row.needs_previous_week === null;
+
+// The week whose scores hold the plans back, when a plan that is otherwise ready waits for them: the earliest one, and its name.
+export function previousWeekHold(rows: readonly Pick<IepPlanBoardRow, "week_status" | "active_goal_count" | "needs_previous_week">[], weeks: readonly string[], permissions: readonly string[]): { week: string; label: string } | null {
+  const held = rows.filter((row) => row.needs_previous_week !== null && canSubmitRow({ ...row, needs_previous_week: null }, permissions)).map((row) => row.needs_previous_week!);
+  const week = held.sort()[0];
+  if (!week) return null;
+  const at = weeks.indexOf(week);
+  return { week, label: at >= 0 ? `${IepPlanBoardText.WEEK} ${at + 1}` : week };
+}
 // The goals can be written while some plan is a draft or was sent back; once all wait for a decision or are approved, nothing is written here.
 export const hasEditableRow = (rows: readonly Pick<IepPlanBoardRow, "week_status">[]) => rows.some((row) => row.week_status === IepWeekPlanStatus.DRAFT || row.week_status === IepWeekPlanStatus.REVISION_REQUESTED);
 // Submit All is on when a plan with a goal is a draft or was sent back; Approve All when a plan waits for a decision.
-export const canSubmitAll = (rows: readonly Pick<IepPlanBoardRow, "week_status" | "active_goal_count">[], permissions: readonly string[]) => rows.some((row) => canSubmitRow(row, permissions));
+export const canSubmitAll = (rows: readonly Pick<IepPlanBoardRow, "week_status" | "active_goal_count" | "needs_previous_week">[], permissions: readonly string[]) => rows.some((row) => canSubmitRow(row, permissions));
 export const canApproveAll = (rows: readonly Pick<IepPlanBoardRow, "week_status">[], permissions: readonly string[]) => rows.some((row) => canDecideRow(row, permissions));
 
 // One line for a toast: how many were done, and the students passed over with why.

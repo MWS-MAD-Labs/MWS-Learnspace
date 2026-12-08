@@ -11,7 +11,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepBoardGoalsRequest, IepBoardGroupRequest, IepBoardQuery } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepService } from "./iep-service";
-import { goalIsIn, weekIn, weekUnitsOf, isOpenWeek } from "./iep-week-plan-service";
+import { goalIsIn, weekIn, weekUnitsOf, isOpenWeek, unsentPreviousWeek } from "./iep-week-plan-service";
 
 const monthDays = (month: string) => {
   const start = parseIsoDate(`${month}-01`);
@@ -57,6 +57,7 @@ export class IepPlanBoardService {
         previous_goal_count: previous,
         week_status: weekRow?.status ?? IepWeekPlanStatus.DRAFT,
         week_version: weekRow?.version ?? 0,
+        needs_previous_week: await unsentPreviousWeek(prismaClient, plan.id, plan, week),
         week_goals: goalRows.filter((goal) => goal.plan_id === plan.id && goalIsIn(goal, plan, week)).map((goal) => ({ id: goal.id, goal_text: goal.versions[0]?.goal_text ?? "", strategy_support: goal.versions[0]?.strategy_support ?? "", introduced_week: formatIsoDate(goal.introduced_week ?? plan.period_start) })),
         revision_notes: noteRows
           .filter((note) => note.plan_id === plan.id && formatIsoDate(note.week_starting!) === week)

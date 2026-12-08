@@ -260,6 +260,7 @@ export const iepPlanBoardSchema = z.object({
       previous_goal_count: z.number().int().min(0),
       week_status: z.enum(IepWeekPlanStatus),
       week_version: z.number().int().min(0),
+      needs_previous_week: z.string().nullable().default(null),
       week_goals: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX), strategy_support: z.string().max(LIMITS.IEP_TEXT_MAX), introduced_week: z.string() })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
       revision_notes: z.array(z.object({ id: z.uuid(), goal_text: z.string().max(LIMITS.IEP_TEXT_MAX).nullable(), field: z.enum(IepNoteField).nullable(), text: z.string().max(LIMITS.IEP_NOTE_MAX) })).max(LIMITS.IEP_PLAN_BOARD_GOALS_MAX * 10),
     }),

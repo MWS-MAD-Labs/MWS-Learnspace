@@ -22,6 +22,8 @@ export type IepPlanBoardRow = {
   // The plan of the week looked at, for this student.
   week_status: IepWeekPlanStatus;
   week_version: number;
+  // The week before, when its scores were not sent yet: the plan of this week cannot be sent before.
+  needs_previous_week: string | null;
   // The active goals of the week, for the coordinator to choose from, and the notes still open from a plan sent back.
   week_goals: { id: string; goal_text: string; strategy_support: string; introduced_week: string }[];
   revision_notes: { id: string; goal_text: string | null; field: IepNoteField | null; text: string }[];
