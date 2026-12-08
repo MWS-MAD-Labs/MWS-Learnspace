@@ -260,8 +260,22 @@ export const savedStudentsList = (info: IepPlanBoardGroupInfo, rows: readonly Ie
 
 // Students with nothing for the week, and those who only follow goals written in earlier weeks: neither is in a group written this week.
 export const withoutGoals = (rows: readonly IepPlanBoardRow[]) => rows.filter((row) => row.week_goals.length === 0);
-export const earlierGoalsOnly = (rows: readonly IepPlanBoardRow[], groups: readonly IepPlanBoardGroupInfo[]) =>
-  rows.filter((row) => row.week_goals.length > 0 && !groups.some((group) => group.students.some((student) => student.id === row.student.id)));
+// The goals of earlier weeks that still go on this week, each told once with the week it began in and the students who follow it.
+export type CarriedGoal = { key: string; goal_text: string; strategy_support: string; since: string; students: IepPlanBoardRow["student"][] };
+export function carriedGoals(rows: readonly IepPlanBoardRow[], week: string | null): CarriedGoal[] {
+  if (!week) return [];
+  const found = new Map<string, CarriedGoal>();
+  for (const row of rows) {
+    for (const goal of row.week_goals) {
+      if (goal.introduced_week >= week) continue;
+      const key = `${goal.introduced_week}\n${goal.goal_text}\n${goal.strategy_support}`;
+      const known = found.get(key);
+      if (known) known.students.push(row.student);
+      else found.set(key, { key, goal_text: goal.goal_text, strategy_support: goal.strategy_support, since: goal.introduced_week, students: [row.student] });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.since.localeCompare(b.since));
+}
 export const namesList = (rows: readonly IepPlanBoardRow[]) => [{ items: rows.map((row) => ({ label: row.student.full_name })) }];
 
 // What a coordinator decides on for a group: the plans of its students that wait for it.

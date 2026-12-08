@@ -22,6 +22,8 @@ export class IepWeekNarrativeState {
   saving = $state(false);
   refusal = $state<string | null>(null);
   saved = $state(false);
+  // The words of the week before, read as an example for the ones being written; nothing of them is copied.
+  previous = $state<{ status: LoadStatus; rows: ReturnType<typeof narrativeSavedRows> } | null>(null);
   #week = "";
   #request = 0;
   #next = 1;
@@ -50,6 +52,12 @@ export class IepWeekNarrativeState {
     this.groups = this.#withNamed(withPointRow(withRest(result.data.groups)));
     this.#baseline.reset();
     this.status = LoadStatus.OK;
+  }
+
+  async loadPrevious(week: string) {
+    this.previous = { status: LoadStatus.LOADING, rows: [] };
+    const result = await fetchIepWeekNarrative(week);
+    this.previous = result.status === LoadStatus.OK ? { status: LoadStatus.OK, rows: narrativeSavedRows(result.data) } : { status: result.status, rows: [] };
   }
 
   // The named groups are at least one, so there is a place to write for the first group.

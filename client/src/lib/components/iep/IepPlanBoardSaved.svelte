@@ -5,8 +5,9 @@
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
-  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, earlierGoalsOnly, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedGroupTitle, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
+  import { WEEK_STATUS_LABEL, WEEK_STATUS_TONE, groupDecidable, groupStatus, namesList, savedColumns, savedFieldRows, savedGroupKey, savedGroupTitle, savedStudentsList, withoutGoals } from "#lib/utils/iep-plan-board.ts";
   import ClampedText from "./ClampedText.svelte";
+  import IepPlanBoardCarried from "./IepPlanBoardCarried.svelte";
   import IepPlanBoardGroup from "./IepPlanBoardGroup.svelte";
 
   // The goals written for the week, a row for each goal: who follows them, where their plans stand, and what can be done to a group.
@@ -17,7 +18,6 @@
   const fields = $derived(savedFieldRows(board.saved, writes, decides));
   const editingIndex = $derived(board.saved.findIndex((info) => board.editing !== null && info.id === board.editing.id));
   const missing = $derived(writes || decides ? withoutGoals(board.rows) : []);
-  const earlier = $derived(earlierGoalsOnly(board.rows, board.saved));
 </script>
 
 {#if board.editing && editingIndex >= 0}
@@ -76,9 +76,7 @@
 {#if missing.length > 0}
   <p class="note">{IepPlanBoardText.WITHOUT_GOALS}: <ListPopover id="without-goals" label={String(missing.length)} dialogLabel={IepPlanBoardText.WITHOUT_GOALS} groups={namesList(missing)} /></p>
 {/if}
-{#if earlier.length > 0}
-  <p class="note">{IepPlanBoardText.EARLIER_GOALS}: <ListPopover id="earlier-goals" label={String(earlier.length)} dialogLabel={IepPlanBoardText.EARLIER_GOALS} groups={namesList(earlier)} /></p>
-{/if}
+<IepPlanBoardCarried rows={board.rows} week={board.week} />
 
 <style lang="scss">
   .edit {

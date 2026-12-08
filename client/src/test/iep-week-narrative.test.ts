@@ -116,6 +116,17 @@ describe("the outcome of the week", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("offers the words of the week before as an example, and copies nothing of them", async () => {
+    const before = "2026-11-30";
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data())], [iepWeekNarrativePath(before)]: [ok(data(saved, 1))] });
+    render(Narrative, { week, previous: before });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Last Week" }));
+
+    expect(await screen.findByText("Greeted a classmate")).toBeInTheDocument();
+    expect((screen.getByLabelText("Response / Outcome") as HTMLTextAreaElement).value).toBe("");
+  });
+
   it("reads what is saved as a table with a column for each group, with a dash for what is empty, and Edit opens the form and Cancel puts it back", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data(saved, 1))] });
     render(Narrative, { week });

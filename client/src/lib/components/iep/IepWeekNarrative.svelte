@@ -4,7 +4,7 @@
   import IepWeekPhotos from "./IepWeekPhotos.svelte";
   import IepWeekNarrativeSaved from "./IepWeekNarrativeSaved.svelte";
   import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
-  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
@@ -14,7 +14,8 @@
   import { canAddNarrativeGroup, fieldOfId, insertAt, type NarrativeField } from "#lib/utils/iep-week-narrative.ts";
 
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
-  let { week, onphotos, onsaved }: { week: string; onphotos?: () => void; onsaved?: () => void } = $props();
+  let { week, previous = null, onphotos, onsaved }: { week: string; previous?: string | null; onphotos?: () => void; onsaved?: () => void } = $props();
+  let showPrevious = $state(false);
   const narrative = new IepWeekNarrativeState();
   narrative.onsaved = () => onsaved?.();
   // The text box written in last, for the words about the student to go into.
@@ -56,6 +57,9 @@
         <SegmentedControl id="iep-narrative-mode" legend={IepWeekNarrativeText.MODE_LEGEND} options={modes} value={narrative.mode} onchange={(value) => narrative.setMode(value)} />
         {#if narrative.mode === IepBoardMode.GROUPS && canAddNarrativeGroup(narrative.groups)}
           <IconButton label={IepWeekNarrativeText.ADD_GROUP} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => narrative.addGroup()} />
+        {/if}
+        {#if previous}
+          <Button label={IepWeekNarrativeText.LAST_WEEK} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => { showPrevious = true; void narrative.loadPrevious(previous); }} />
         {/if}
         {#if narrative.hasEntries}
           <IconButton label={IepWeekNarrativeText.RESET} icon={RotateCcw} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void narrative.reset()} />
@@ -101,6 +105,20 @@
     </div>
   {/if}
 </section>
+<Dialog id="iep-week-last" title={IepWeekNarrativeText.LAST_WEEK_TITLE} open={showPrevious} onclose={() => (showPrevious = false)}>
+  {#if !narrative.previous || narrative.previous.status === LoadStatus.LOADING}
+    <InlineLoader label={IepWeekNarrativeText.LOADING} />
+  {:else if narrative.previous.status !== LoadStatus.OK}
+    <ErrorState title={IepWeekNarrativeText.FAILED} />
+  {:else if narrative.previous.rows.length === 0}
+    <EmptyState title={IepWeekNarrativeText.LAST_WEEK_NONE} />
+  {:else}
+    <IepWeekNarrativeSaved rows={narrative.previous.rows} />
+  {/if}
+  {#snippet footer()}
+    <Button label={IepWeekNarrativeText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (showPrevious = false)} />
+  {/snippet}
+</Dialog>
 {#if narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
   <IepWeekPhotos {week} students={narrative.data.students} onchange={onphotos} />
 {/if}
