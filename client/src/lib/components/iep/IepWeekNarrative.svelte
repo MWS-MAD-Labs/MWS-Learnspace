@@ -16,7 +16,7 @@
 
   // The response, strengths, challenges, note and home-school points of the week, written once for a group of students; #N is each nickname.
   // Read on the Plan tab, where an icon opens the page that writes it (href).
-  let { week, previous = null, onphotos, onsaved, href = null }: { week: string; previous?: string | null; onphotos?: () => void; onsaved?: () => void; href?: string | null } = $props();
+  let { week, previous = null, onphotos, onsaved, href = null, heading = true }: { week: string; previous?: string | null; onphotos?: () => void; onsaved?: () => void; href?: string | null; heading?: boolean } = $props();
   const reading = $derived(href !== null);
   let showPrevious = $state(false);
   const narrative = new IepWeekNarrativeState();
@@ -52,7 +52,7 @@
 
 <section class="narrative" aria-label={IepWeekNarrativeText.TITLE} onfocusin={remember}>
   <div class="head">
-    <h2>{IepWeekNarrativeText.TITLE}</h2>
+    {#if heading}<h2>{IepWeekNarrativeText.TITLE}</h2>{/if}
     {#if reading}
       {#if narrative.status === LoadStatus.OK && !!narrative.data && narrative.data.students.length > 0 && !allLocked}
         <IconButton label={IepWeekNarrativeText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(href!)} />

@@ -11,6 +11,6 @@
 
 <IepPlanStep title={IepScoringText.TITLE}>
   {#snippet children(board)}
-    {#if writes}<IepWeekScoring week={board.week!} />{/if}
+    {#if writes}<IepWeekScoring week={board.week!} heading={false} />{/if}
   {/snippet}
 </IepPlanStep>

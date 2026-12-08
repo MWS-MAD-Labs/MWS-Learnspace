@@ -174,6 +174,20 @@ describe("the outcome of the week", () => {
     expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("Calm and {nick_name}");
   });
 
+  it("puts the teacher of the subject typed in the words, and keeps Insert off until a subject is typed", async () => {
+    mockApi({ [iepWeekNarrativePath(week)]: [ok(data([], 1))] });
+    render(Narrative, { week });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Words About the Student" }));
+    await userEvent.click(screen.getByLabelText("Strengths Observed This Week"));
+    const insert = screen.getByRole("button", { name: "Insert" });
+    expect(insert).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Subject" }), "Science");
+    await userEvent.click(insert);
+
+    expect(screen.getByLabelText("Strengths Observed This Week")).toHaveValue("{subject_teacher:Science}");
+  });
+
   it("puts a word into the Response / Outcome, both when it was written in last and when nothing was written yet", async () => {
     mockApi({ [iepWeekNarrativePath(week)]: [ok(data())] });
     render(Narrative, { week });

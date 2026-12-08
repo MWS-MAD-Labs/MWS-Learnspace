@@ -13,7 +13,7 @@
 
   // The goals of the week: one score for everyone who follows a goal, or the students put in the box of the score they earned.
   // Read on the Plan tab, where an icon opens the page that writes them (href).
-  let { week, onsaved, href = null }: { week: string; onsaved?: () => void; href?: string | null } = $props();
+  let { week, onsaved, href = null, heading = true }: { week: string; onsaved?: () => void; href?: string | null; heading?: boolean } = $props();
   const reading = $derived(href !== null);
   const scoring = new IepScoringState();
   scoring.onsaved = () => onsaved?.();
@@ -29,7 +29,7 @@
 
 <section class="scoring" aria-label={IepScoringText.TITLE}>
   <div class="head">
-    <h2>{IepScoringText.TITLE}</h2>
+    {#if heading}<h2>{IepScoringText.TITLE}</h2>{/if}
     {#if reading}
       {#if scoring.status === LoadStatus.OK && scoring.groups.some(hasOpenScores)}
         <IconButton label={IepScoringText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => void goto(href!)} />

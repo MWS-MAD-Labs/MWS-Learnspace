@@ -11,6 +11,6 @@
 
 <IepPlanStep title={IepWeekNarrativeText.TITLE}>
   {#snippet children(board)}
-    {#if writes}<IepWeekNarrative week={board.week!} previous={board.weeks[board.weeks.indexOf(board.week!) - 1] ?? null} />{/if}
+    {#if writes}<IepWeekNarrative week={board.week!} heading={false} previous={board.weeks[board.weeks.indexOf(board.week!) - 1] ?? null} />{/if}
   {/snippet}
 </IepPlanStep>

@@ -3,12 +3,14 @@
   import { Card } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
-  import { SUBJECT_TEACHER_EXAMPLE } from "#lib/utils/iep-narrative-tokens.ts";
 
   // The words about the student a text may use, written between braces: for the teachers to see what they may write. Closed until it is needed.
   // With `oninsert`, a word is a button that puts it in the text being written.
   let { oninsert }: { oninsert?: (token: string) => void } = $props();
   let open = $state(false);
+  // The teacher of one subject names the subject, so it is typed here and not left as an example.
+  let subject = $state("");
+  const subjectWord = $derived(`{subject_teacher:${subject.trim()}}`);
 </script>
 
 {#snippet word(token: string)}
@@ -28,7 +30,6 @@
       </button>
     </h2>
     {#if open}
-      <p class="muted">{ClassNarrativeText.TOKENS_NOTE}</p>
       <table>
         <thead><tr><th scope="col">{ClassNarrativeText.TOKEN_COLUMN}</th><th scope="col">{ClassNarrativeText.MEANING_COLUMN}</th></tr></thead>
         <tbody>
@@ -38,7 +39,18 @@
               <tr><td>{@render word(item.token)}</td><td>{item.label}</td></tr>
             {/each}
           {/each}
-          <tr><td>{@render word(SUBJECT_TEACHER_EXAMPLE)}</td><td>{ClassNarrativeText.SUBJECT_TEACHER}</td></tr>
+          <tr class="group"><th scope="rowgroup" colspan="2">{ClassNarrativeText.SUBJECT_GROUP}</th></tr>
+          <tr>
+            <td>
+              <span class="subject">
+                <code>{"{subject_teacher:"}</code>
+                <input type="text" class="subject-input" aria-label={ClassNarrativeText.SUBJECT_INPUT} placeholder={ClassNarrativeText.SUBJECT_PLACEHOLDER} maxlength={60} bind:value={subject} />
+                <code>{"}"}</code>
+                {#if oninsert}<button type="button" class="token" disabled={subject.trim() === ""} onclick={() => oninsert(subjectWord)}>{ClassNarrativeText.SUBJECT_INSERT}</button>{/if}
+              </span>
+            </td>
+            <td>{ClassNarrativeText.SUBJECT_TEACHER}</td>
+          </tr>
         </tbody>
       </table>
     {/if}
@@ -74,6 +86,28 @@
     padding: 0;
     color: var(--color-primary);
     text-decoration: underline;
+  }
+
+  .subject {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .subject-input {
+    width: 8rem;
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-card);
+    color: inherit;
+    font: inherit;
+  }
+
+  .token:disabled {
+    color: var(--color-text-muted);
+    cursor: default;
+    text-decoration: none;
   }
 
   .muted {
