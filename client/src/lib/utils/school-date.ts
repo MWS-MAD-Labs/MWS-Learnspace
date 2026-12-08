@@ -115,3 +115,11 @@ export const formatSchoolDateTime = (iso: string, timeZone: string) =>
 
 // "Monday", so a date can be told apart from the day it falls on without reading it.
 export const weekdayName = (isoDate: string): WeekdayName => Object.values(WeekdayName)[parse(isoDate).getUTCDay()]!;
+
+// The months of a school year, as YYYY-MM, from the month it starts to the month it ends (twelve from the start when it has no end yet); none without a year.
+export function schoolYearMonths(year: { start_date: string; end_date: string | null } | null): string[] {
+  if (!year) return [];
+  const first = year.start_date.slice(0, 7);
+  const count = year.end_date ? Math.max(1, (Number(year.end_date.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(year.end_date.slice(5, 7)) - Number(first.slice(5, 7)) + 1) : 12;
+  return Array.from({ length: count }, (_, index) => addCalendarMonthsClamped(`${first}-01`, index).slice(0, 7));
+}

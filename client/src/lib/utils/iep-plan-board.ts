@@ -25,8 +25,13 @@ export const SKIP_LABEL: Record<IepPlanBoardSkip, IepPlanBoardSkipLabel> = {
 
 export const newGroup = (key: string, isRest: boolean, goalKey: string): BoardGroup => ({ key, is_rest: isRest, student_ids: [], goals: [{ key: goalKey, form: emptyGoalForm() }] });
 
-// The months the picker offers: three before this month and six after it, as YYYY-MM.
-export function monthOptions(today: string = todayIn(SCHOOL_TIME_ZONE)): { value: string; label: string }[] {
+// The months the picker offers: those of the school year when it is known, else three before this month and six after it, as YYYY-MM.
+// A month asked for that is outside the year is kept, so the choice is never empty.
+export function monthOptions(today: string = todayIn(SCHOOL_TIME_ZONE), year: readonly string[] = [], also: string | null = null): { value: string; label: string }[] {
+  if (year.length > 0) {
+    const months = also && !year.includes(also) ? [...year, also].sort() : year;
+    return months.map((month) => ({ value: month, label: monthYearLabel(`${month}-01`) }));
+  }
   const first = `${today.slice(0, 7)}-01`;
   return Array.from({ length: 10 }, (_, index) => addCalendarMonthsClamped(first, index - 3)).map((day) => ({ value: day.slice(0, 7), label: monthYearLabel(day) }));
 }

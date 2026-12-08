@@ -119,9 +119,11 @@ export type MonthStand = { stage: ReportRailStage; status: ClassReportStatus; na
 
 const STAGE_LEVEL: Record<ReportRailStage, StageLevel> = { [ReportRailStage.NONE]: StageLevel.NONE, [ReportRailStage.HALF]: StageLevel.HALF, [ReportRailStage.FULL]: StageLevel.FULL };
 
-export function monthRailRows(selected: string, stands: ReadonlyMap<string, MonthStand> = new Map(), now: Date = new Date()): MonthPanelRow[] {
+// The months of the school year when they are known (a month chosen outside it is added), else the twelve months up to this one.
+export function monthRailRows(selected: string, stands: ReadonlyMap<string, MonthStand> = new Map(), now: Date = new Date(), year: readonly string[] = []): MonthPanelRow[] {
   const last = [monthOf(now), selected].sort().at(-1)!;
-  return Array.from({ length: 12 }, (_, index) => shiftMonth(last, index - 11)).map((month) => {
+  const months = year.length > 0 ? (year.includes(selected) ? [...year] : [...year, selected].sort()) : Array.from({ length: 12 }, (_, index) => shiftMonth(last, index - 11));
+  return months.map((month) => {
     const stand = stands.get(month);
     // Once the report is sent on its way the report says where it stands; before that the narrative does.
     const word = stand ? (stand.narrative !== null && stand.status === ClassReportStatus.DRAFT ? NARRATIVE_STATUS_LABEL[stand.narrative] : STATUS_LABEL[stand.status]) : ClassReportText.OPEN;

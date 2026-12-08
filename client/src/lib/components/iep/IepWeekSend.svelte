@@ -84,7 +84,7 @@
       {/snippet}
     </Table>
     {#if send.refusal}<p class="problem" role="alert">{send.refusal}</p>{/if}
-    {#if !review}<div class="actions"><Button label={IepWeekSendText.SEND} disabled={!send.canSend} loading={send.sending} onclick={() => void send.send()} /></div>{/if}
+    {#if !review}<div class="actions"><Button label={IepWeekSendText.SEND} variant={ButtonVariant.LINK} disabled={!send.canSend} loading={send.sending} onclick={() => void send.send()} /></div>{/if}
   {/if}
 </section>
 {#if review}<IepWeekReviewDialog {send} />{/if}

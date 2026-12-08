@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepPlanBoardGoalsPath, iepPlanBoardGroupPath, iepPlanBoardPath, iepWeekDecisionPath, iepWeekPlansAllPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { emptyGoalForm } from "#lib/utils/iep.ts";
+import { schoolYearMonths } from "#lib/utils/school-date.ts";
 import { hasEntries, isFilled, canRemoveGroup, boardFromSaved, changedGroups, saveBlockers, groupStatus, withoutGoals, carriedGoals, groupRevisionOf, itemsForRow, savedStudentsList, groupFormOf, groupRequestOf, savedGroupTitle, savedColumns, savedFieldRows, canSendBack, emptyRevision, revisionItems, revisionListGroups, applyBlockers, availableFor, boardProblems, canApply, canDecideRow, canSubmitRow, hasEditableRow, weekOptions, monthOptions, newGroup, reachedRows, requestOf, restRows, resultLines, withStudents } from "#lib/utils/iep-plan-board.ts";
 import type { IepPlanBoardGroupInfo, IepPlanBoardRow } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -119,6 +120,19 @@ describe("what to revise in a plan sent back", () => {
   it("lists the open notes with the part to revise", () => {
     const groups = revisionListGroups([{ id: "n1", goal_text: "Greets", field: "STRATEGY" as never, text: "Be concrete" }]);
     expect(groups[0]!.items).toEqual([{ label: "Greets (Strategy and Support)", hint: "Be concrete" }]);
+  });
+});
+
+describe("the months of the school year", () => {
+  it("offers the months of the school year when it is known, and the one asked for when it is outside", () => {
+    const year = schoolYearMonths({ start_date: "2026-07-13", end_date: "2027-06-30" });
+
+    expect(year).toHaveLength(12);
+    expect([year[0], year.at(-1)]).toEqual(["2026-07", "2027-06"]);
+    expect(monthOptions("2026-12-04", year).map((option) => option.label).slice(0, 2)).toEqual(["July 2026", "August 2026"]);
+    expect(monthOptions("2026-12-04", year, "2026-05").map((option) => option.value)[0]).toBe("2026-05");
+    expect(schoolYearMonths(null)).toEqual([]);
+    expect(schoolYearMonths({ start_date: "2026-07-13", end_date: null })).toHaveLength(12);
   });
 });
 

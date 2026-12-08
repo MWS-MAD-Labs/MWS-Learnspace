@@ -7,6 +7,13 @@ import { StageLevel } from "#lib/utils/iep-week-panel.ts";
 import type { StudentReportSubject } from "#lib/validation/class-report.ts";
 
 describe("class report months", () => {
+  it("lists the months of the school year in the rail, and adds a month chosen outside it", () => {
+    const year = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"];
+
+    expect(monthRailRows("2026-12", new Map(), new Date(2026, 11, 4), year).map((row) => row.month)).toEqual(year);
+    expect(monthRailRows("2026-05", new Map(), new Date(2026, 11, 4), year).map((row) => row.month)[0]).toBe("2026-05");
+  });
+
   it("reads a month from the address, or takes this month when it is missing or wrong", () => {
     const now = new Date(2026, 10, 15);
     expect(readMonth("2026-09", now)).toBe("2026-09");

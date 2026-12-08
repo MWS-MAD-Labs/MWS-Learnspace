@@ -7,6 +7,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepPlanBoardText } from "#lib/constants/copy.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { IepPlanBoardState } from "#lib/stores/iep-plan-board.svelte.ts";
   import { canDecidePlans, canSubmitAll, canApproveAll, canWritePlans, hasEditableRow, monthOptions, planGoalsRoute, planQuery, planStepRoute, weekOptions } from "#lib/utils/iep-plan-board.ts";
@@ -19,12 +20,13 @@
   // The plan of a month for all the students of the SE teacher, to read: the goals written for the week and where each plan stands. The goals are written,
   // and the scores, the words and the results of the week are done, on a page of their own for each step.
   const board = new IepPlanBoardState();
-  const months = monthOptions();
+  const months = $derived(monthOptions(undefined, schoolYear.months, board.month));
   const permissions = $derived(session.user?.permissions ?? []);
   const writes = $derived(canWritePlans(permissions));
   const decides = $derived(canDecidePlans(permissions));
   // The scores, the words and the results of the week are done below the goals, once the plans are approved.
   onMount(() => {
+    void schoolYear.load();
     const { month, week } = planQuery(page.url.searchParams);
     board.start(month, week);
     void board.load();

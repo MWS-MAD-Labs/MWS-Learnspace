@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -45,10 +46,13 @@
     void review.changes;
     untrack(() => void current.load());
   });
+  $effect(() => {
+    void schoolYear.load();
+  });
 </script>
 
 {#snippet side()}
-  <IepMonthPanel rows={monthRailRows(month, months.stands)} selected={month} onselect={(next) => goto(classMonthlyReportRoute(classId, next), { replaceState: true })} />
+  <IepMonthPanel rows={monthRailRows(month, months.stands, undefined, schoolYear.months)} selected={month} onselect={(next) => goto(classMonthlyReportRoute(classId, next), { replaceState: true })} />
 {/snippet}
 
 {#if report.status === LoadStatus.OK && report.overview && report.report}
