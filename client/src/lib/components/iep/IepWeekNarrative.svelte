@@ -6,7 +6,7 @@
   import IepWeekLastField from "./IepWeekLastField.svelte";
   import IepWeekNarrativeSaved from "./IepWeekNarrativeSaved.svelte";
   import NarrativeWords from "#lib/components/class-narrative/NarrativeWords.svelte";
-  import { Button, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PointsInput, SegmentedControl, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWeekNarrativeText } from "#lib/constants/copy.ts";
   import { IepBoardMode } from "#lib/constants/iep.ts";
@@ -20,10 +20,16 @@
   // Read on the Plan tab, where an icon opens the page that writes it (href).
   let { week, previous = null, onphotos, onsaved, href = null, heading = true }: { week: string; previous?: string | null; onphotos?: () => void; onsaved?: () => void; href?: string | null; heading?: boolean } = $props();
   const reading = $derived(href !== null);
-  let lastField = $state<{ key: NarrativeFieldKey; label: string } | null>(null);
-  function openLast(key: NarrativeFieldKey, label: string) {
-    lastField = { key, label };
-    if (previous) void narrative.loadPrevious(previous);
+  // The boxes whose last week is shown under them, as "group:box".
+  let shownLast = $state<string[]>([]);
+  const isLast = (group: string, key: NarrativeFieldKey) => shownLast.includes(`${group}:${key}`);
+  function toggleLast(group: string, key: NarrativeFieldKey) {
+    const id = `${group}:${key}`;
+    if (shownLast.includes(id)) shownLast = shownLast.filter((item) => item !== id);
+    else {
+      shownLast = [...shownLast, id];
+      if (previous && !narrative.previous) void narrative.loadPrevious(previous);
+    }
   }
   const narrative = new IepWeekNarrativeState();
   narrative.onsaved = () => onsaved?.();
@@ -105,16 +111,26 @@
         {:else}
           <MultiSelect id="week-narrative-{group.key}-students" label={IepWeekNarrativeText.STUDENTS} placeholder={IepWeekNarrativeText.PICK} manyLabel={IepWeekNarrativeText.STUDENTS} options={narrative.options(group.key)} values={group.student_ids} onchange={(values) => narrative.setStudents(group.key, values)} />
         {/if}
-        {#snippet last_outcome()}{#if previous}<Button label={IepWeekNarrativeText.LAST_WEEK} ariaLabel="{IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.OUTCOME}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => openLast("outcome", IepWeekNarrativeText.OUTCOME)} />{/if}{/snippet}
+        {#snippet last_outcome()}{#if previous}<Button label={isLast(group.key, "outcome") ? IepWeekNarrativeText.LAST_WEEK_HIDE : IepWeekNarrativeText.LAST_WEEK} ariaLabel="{isLast(group.key, "outcome") ? `${IepWeekNarrativeText.LAST_WEEK_HIDE}:` : IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.OUTCOME}" expanded={isLast(group.key, "outcome")} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => toggleLast(group.key, "outcome")} />{/if}{/snippet}
+        {#snippet below_outcome()}{#if previous && isLast(group.key, "outcome")}<IepWeekLastField rows={narrative.previous?.rows ?? []} status={narrative.previous?.status ?? LoadStatus.LOADING} field="outcome" label={IepWeekNarrativeText.OUTCOME} groupKey={group.key} />{/if}{/snippet}
         <Textarea id="week-narrative-{group.key}-outcome" label={IepWeekNarrativeText.OUTCOME} value={group.response_outcome} maxlength={LIMITS.IEP_EVIDENCE_OUTCOME_MAX} oninput={(value) => narrative.set(group.key, "response_outcome", value)} action={last_outcome} />
-        {#snippet last_strengths()}{#if previous}<Button label={IepWeekNarrativeText.LAST_WEEK} ariaLabel="{IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.STRENGTHS}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => openLast("strengths", IepWeekNarrativeText.STRENGTHS)} />{/if}{/snippet}
+        {@render below_outcome()}
+        {#snippet last_strengths()}{#if previous}<Button label={isLast(group.key, "strengths") ? IepWeekNarrativeText.LAST_WEEK_HIDE : IepWeekNarrativeText.LAST_WEEK} ariaLabel="{isLast(group.key, "strengths") ? `${IepWeekNarrativeText.LAST_WEEK_HIDE}:` : IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.STRENGTHS}" expanded={isLast(group.key, "strengths")} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => toggleLast(group.key, "strengths")} />{/if}{/snippet}
+        {#snippet below_strengths()}{#if previous && isLast(group.key, "strengths")}<IepWeekLastField rows={narrative.previous?.rows ?? []} status={narrative.previous?.status ?? LoadStatus.LOADING} field="strengths" label={IepWeekNarrativeText.STRENGTHS} groupKey={group.key} />{/if}{/snippet}
         <Textarea id="week-narrative-{group.key}-strengths" label={IepWeekNarrativeText.STRENGTHS} value={group.strengths} maxlength={LIMITS.IEP_EVIDENCE_TEXT_MAX} oninput={(value) => narrative.set(group.key, "strengths", value)} action={last_strengths} />
-        {#snippet last_challenges()}{#if previous}<Button label={IepWeekNarrativeText.LAST_WEEK} ariaLabel="{IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.CHALLENGES}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => openLast("challenges", IepWeekNarrativeText.CHALLENGES)} />{/if}{/snippet}
+        {@render below_strengths()}
+        {#snippet last_challenges()}{#if previous}<Button label={isLast(group.key, "challenges") ? IepWeekNarrativeText.LAST_WEEK_HIDE : IepWeekNarrativeText.LAST_WEEK} ariaLabel="{isLast(group.key, "challenges") ? `${IepWeekNarrativeText.LAST_WEEK_HIDE}:` : IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.CHALLENGES}" expanded={isLast(group.key, "challenges")} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => toggleLast(group.key, "challenges")} />{/if}{/snippet}
+        {#snippet below_challenges()}{#if previous && isLast(group.key, "challenges")}<IepWeekLastField rows={narrative.previous?.rows ?? []} status={narrative.previous?.status ?? LoadStatus.LOADING} field="challenges" label={IepWeekNarrativeText.CHALLENGES} groupKey={group.key} />{/if}{/snippet}
         <Textarea id="week-narrative-{group.key}-challenges" label={IepWeekNarrativeText.CHALLENGES} value={group.challenges} maxlength={LIMITS.IEP_EVIDENCE_TEXT_MAX} oninput={(value) => narrative.set(group.key, "challenges", value)} action={last_challenges} />
-        {#snippet last_note()}{#if previous}<Button label={IepWeekNarrativeText.LAST_WEEK} ariaLabel="{IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.SPECIAL_NOTE}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => openLast("note", IepWeekNarrativeText.SPECIAL_NOTE)} />{/if}{/snippet}
+        {@render below_challenges()}
+        {#snippet last_note()}{#if previous}<Button label={isLast(group.key, "note") ? IepWeekNarrativeText.LAST_WEEK_HIDE : IepWeekNarrativeText.LAST_WEEK} ariaLabel="{isLast(group.key, "note") ? `${IepWeekNarrativeText.LAST_WEEK_HIDE}:` : IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.SPECIAL_NOTE}" expanded={isLast(group.key, "note")} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => toggleLast(group.key, "note")} />{/if}{/snippet}
+        {#snippet below_note()}{#if previous && isLast(group.key, "note")}<IepWeekLastField rows={narrative.previous?.rows ?? []} status={narrative.previous?.status ?? LoadStatus.LOADING} field="note" label={IepWeekNarrativeText.SPECIAL_NOTE} groupKey={group.key} />{/if}{/snippet}
         <Textarea id="week-narrative-{group.key}-note" label={IepWeekNarrativeText.SPECIAL_NOTE} value={group.special_note ?? ""} maxlength={LIMITS.IEP_EVIDENCE_TEXT_MAX} oninput={(value) => narrative.set(group.key, "special_note", value)} action={last_note} />
-        {#snippet last_home()}{#if previous}<Button label={IepWeekNarrativeText.LAST_WEEK} ariaLabel="{IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.HOME_POINTS}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => openLast("home", IepWeekNarrativeText.HOME_POINTS)} />{/if}{/snippet}
+        {@render below_note()}
+        {#snippet last_home()}{#if previous}<Button label={isLast(group.key, "home") ? IepWeekNarrativeText.LAST_WEEK_HIDE : IepWeekNarrativeText.LAST_WEEK} ariaLabel="{isLast(group.key, "home") ? `${IepWeekNarrativeText.LAST_WEEK_HIDE}:` : IepWeekNarrativeText.LAST_WEEK_OF} {IepWeekNarrativeText.HOME_POINTS}" expanded={isLast(group.key, "home")} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => toggleLast(group.key, "home")} />{/if}{/snippet}
+        {#snippet below_home()}{#if previous && isLast(group.key, "home")}<IepWeekLastField rows={narrative.previous?.rows ?? []} status={narrative.previous?.status ?? LoadStatus.LOADING} field="home" label={IepWeekNarrativeText.HOME_POINTS} groupKey={group.key} />{/if}{/snippet}
         <PointsInput id="week-narrative-{group.key}-home" label={IepWeekNarrativeText.HOME_POINTS} points={group.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} onchange={(points) => narrative.setPoints(group.key, points)} action={last_home} />
+        {@render below_home()}
       </article>
     {/each}
     {#each narrative.problems as problem (problem)}<p class="problem" role="alert">{problem}</p>{/each}
@@ -126,20 +142,6 @@
     </div>
   {/if}
 </section>
-<Dialog id="iep-week-last" title="{IepWeekNarrativeText.LAST_WEEK_OF} {lastField?.label ?? ''}" open={lastField !== null} onclose={() => (lastField = null)}>
-  {#if !narrative.previous || narrative.previous.status === LoadStatus.LOADING}
-    <InlineLoader label={IepWeekNarrativeText.LOADING} />
-  {:else if narrative.previous.status !== LoadStatus.OK}
-    <ErrorState title={IepWeekNarrativeText.FAILED} />
-  {:else if narrative.previous.rows.length === 0}
-    <EmptyState title={IepWeekNarrativeText.LAST_WEEK_NONE} />
-  {:else}
-    <IepWeekLastField rows={narrative.previous.rows} field={lastField?.key ?? "outcome"} />
-  {/if}
-  {#snippet footer()}
-    <Button label={IepWeekNarrativeText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => (lastField = null)} />
-  {/snippet}
-</Dialog>
 {#if !reading && narrative.status === LoadStatus.OK && narrative.data && narrative.data.students.length > 0}
   <IepWeekPhotos {week} students={narrative.data.students} onchange={onphotos} />
 {/if}

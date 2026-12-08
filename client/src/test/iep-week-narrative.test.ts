@@ -135,6 +135,9 @@ describe("the outcome of the week", () => {
     await userEvent.click(screen.getByRole("button", { name: "Last Week: Response / Outcome" }));
 
     expect(await screen.findByText("Greeted a classmate")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Hide Last Week: Response / Outcome" }));
+    expect(screen.queryByText("Greeted a classmate")).toBeNull();
     expect((screen.getByLabelText("Response / Outcome") as HTMLTextAreaElement).value).toBe("");
   });
 

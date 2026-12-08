@@ -3514,6 +3514,7 @@ export enum IepWeekNarrativeText {
   EDIT = "Edit Outcome",
   LAST_WEEK = "Last Week",
   LAST_WEEK_OF = "Last Week:",
+  LAST_WEEK_HIDE = "Hide Last Week",
   LAST_WEEK_NONE = "Nothing was written last week.",
   CLOSE = "Close",
   CANCEL = "Cancel",
