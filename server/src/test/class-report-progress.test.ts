@@ -100,6 +100,10 @@ describe("how a class stands over the months of its monthly reports", () => {
     expect(before["2026-10"]![0]).not.toBe("NONE");
     await prismaClient.classReport.upsert({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: new Date("2026-07-01T00:00:00Z") } }, create: { class_id: classId, kind: "MONTHLY", month: new Date("2026-07-01T00:00:00Z"), created_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id }, update: {} });
     expect((await months())["2026-07"]).toEqual(["NONE", null]);
+    // A Mid Semester or Semester report that starts on the same day is not that month again.
+    const by = (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id;
+    for (const kind of ["MID_SEMESTER", "SEMESTER"] as const) await prismaClient.classReport.create({ data: { class_id: classId, kind, month: new Date("2026-07-01T00:00:00Z"), created_by_id: by } });
+    expect((await progress(await signIn(homeroom))).body.data!.months.filter((row) => row.month === "2026-07")).toHaveLength(1);
     await prismaClient.classNarrative.create({ data: { class_id: classId, kind: "MONTHLY", month: new Date("2026-07-01T00:00:00Z"), status: "EDITOR_REVIEW", created_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id } });
     expect((await months())["2026-07"]).toEqual(["HALF", "EDITOR_REVIEW"]);
     await prismaClient.classNarrative.deleteMany({ where: { class_id: classId, month: new Date("2026-07-01T00:00:00Z") } });
