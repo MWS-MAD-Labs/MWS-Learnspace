@@ -5,7 +5,7 @@ import { IepEvidenceStatus, IepGoalReviewStatus, IepGoalStatus } from "../genera
 import { prismaClient } from "../lib/prisma";
 import type { IepWeekGoalsResponse } from "../model/iep-week-goal-model";
 import { addDays, parseIsoDate } from "../utils/date";
-import { goal, iepWorld, MANAGER, monday, WRITER } from "./iep-world";
+import { goal, iepWorld, MANAGER, monday, WRITER, approveGoals } from "./iep-world";
 
 const world = iepWorld("iepwg");
 const { api, signIn, call } = world;
@@ -32,7 +32,7 @@ async function plan() {
   }
   const goals = await prismaClient.iepGoal.findMany({ where: { plan_id: row.id }, orderBy: { created_at: "asc" }, select: { id: true } });
   const [a, b, c] = goals.map((entry) => entry.id) as [string, string, string];
-  await prismaClient.iepGoal.updateMany({ where: { id: { in: [a, b] } }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+  await approveGoals({ id: { in: [a, b] } });
   await prismaClient.iepGoal.update({ where: { id: c }, data: { review_status: IepGoalReviewStatus.PENDING_REVIEW } });
   return { planId: row.id, teacher, a, b, c, studentId: row.student_id };
 }
@@ -43,6 +43,24 @@ const send = async (planId: string, studentId: string, week: string, authorId: s
 const authorOf = async (planId: string) => (await prismaClient.iepGoalVersion.findFirstOrThrow({ where: { goal: { plan_id: planId } }, select: { created_by_id: true } })).created_by_id;
 
 describe("the goals of a week", () => {
+  it("keeps the approved words in force while a new version waits for review, and takes the new words once they are approved", async () => {
+    const { planId, teacher, a } = await plan();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    const revised = await api.reviseGoal(a, teacher, { ...goal({ week_starting: WEEK_ONE, goal_points: ["Greets two classmates"] }), expected_lifecycle_version: 1 });
+    expect(revised.status).toBe(200);
+
+    // The goal waits for review with its new words, but is still there to pick, with the words that were approved.
+    const waiting = (await weekGoals(planId, WEEK_ONE, teacher)).body.data!;
+    const item = waiting.available.find((entry) => entry.id === a)!;
+    expect(item.review_status).toBe(IepGoalReviewStatus.PENDING_REVIEW);
+    expect(item.goal_points).toEqual(["Greets a classmate"]);
+
+    const lifecycle = (await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: a }, select: { lifecycle_version: true } })).lifecycle_version;
+    expect((await call("PUT", `/api/iep/goals/${a}/review`, coordinator, { decision: "APPROVE", expected_lifecycle_version: lifecycle })).status).toBe(200);
+    const approved = (await weekGoals(planId, WEEK_ONE, teacher)).body.data!;
+    expect(approved.available.find((entry) => entry.id === a)!.goal_points).toEqual(["Greets two classmates"]);
+  });
+
   it("lists the approved goals to pick from, and counts those still waiting for review", async () => {
     const { planId, teacher, a, b } = await plan();
     const read = (await weekGoals(planId, WEEK_ONE, teacher)).body.data!;
@@ -106,7 +124,7 @@ describe("the goals of a week", () => {
 
     // Picking in the next week keeps what was carried.
     const [d] = [await prismaClient.iepGoal.findFirstOrThrow({ where: { plan_id: planId, id: { notIn: [a, b] } } })];
-    await prismaClient.iepGoal.update({ where: { id: d.id }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+    await approveGoals({ id: d.id });
     const picked = await pick(planId, WEEK_TWO, teacher, { goal_ids: [d.id] });
     expect(picked.body.data!.goals.map((entry) => entry.source).sort()).toEqual(["CARRIED", "PICKED"]);
     expect(await prismaClient.iepWeekGoal.count({ where: { plan_id: planId, week_starting: parseIsoDate(WEEK_TWO) } })).toBe(2);

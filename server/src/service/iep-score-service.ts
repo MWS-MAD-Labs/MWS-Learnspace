@@ -1,3 +1,4 @@
+import { IN_FORCE_ORDER } from "../utils/iep-goal-version";
 import { IepErrorMessage } from "../constants/iep";
 import { IepYearlyErrorMessage } from "../constants/iep-yearly";
 import { LIMITS } from "../constants/limits";
@@ -19,7 +20,7 @@ const goalSelect = {
   lifecycle_version: true,
   introduced_week: true,
   plan: { select: { id: true, student_id: true, closed_at: true, period_start: true, period_end: true, weeks: true } },
-  versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, strategy_support: true, owners: { select: { member_person_id: true } } } },
+  versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { id: true, strategy_support: true, owners: { select: { member_person_id: true } } } },
 } as const;
 
 // Scores for a week written goal by goal, for many students at once: the draft of each student gets the score, the words stay as they are.
@@ -41,7 +42,7 @@ export class IepScoreService {
     const goals = await prismaClient.iepGoal.findMany({
       where: { plan_id: { in: [...open] }, status: IepGoalStatus.ACTIVE },
       orderBy: { created_at: "asc" },
-      select: { id: true, plan_id: true, introduced_week: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, owners: { select: { member_person_id: true } } } } },
+      select: { id: true, plan_id: true, introduced_week: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { goal_text: true, strategy_support: true, owners: { select: { member_person_id: true } } } } },
     });
     const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: parseIsoDate(week) } }, select: { goal_id: true, score: true, achievement_confirmed: true, evidence: { select: { status: true } } } });
     // The score each goal had in the last week before this one, for the person to compare with.

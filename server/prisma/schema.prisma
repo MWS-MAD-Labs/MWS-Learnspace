@@ -1116,6 +1116,8 @@ model IepGoalVersion {
   // What the teacher saw before the plan, both optional and never needed to approve the goal.
   baseline_score    Int?
   baseline_response String?            @db.VarChar(2000)
+  // When the coordinator approved these words. The latest approved version stays in force in the weeks until a newer one is approved; null for one never approved.
+  approved_at       DateTime?
   // The week these words were written for. Null is the first week of the plan.
   week_starting    DateTime?          @db.Date
   // The short term goal of the IEP of the semester the words come from. Null for a goal written without one.

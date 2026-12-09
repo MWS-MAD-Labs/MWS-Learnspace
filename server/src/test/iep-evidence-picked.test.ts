@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { IepErrorMessage, IepEvidenceState } from "../constants/iep";
 import { IepYearlyErrorMessage } from "../constants/iep-yearly";
-import { IepGoalReviewStatus, IepGoalStatus } from "../generated/prisma/client";
+import { IepGoalStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { IepEvidenceResponse } from "../model/iep-evidence-model";
 import type { IepWeekGoalsResponse } from "../model/iep-week-goal-model";
 import { addDays, parseIsoDate } from "../utils/date";
-import { goal, iepWorld, monday, WEEK_NOTES, WRITER } from "./iep-world";
+import { goal, iepWorld, monday, WEEK_NOTES, WRITER, approveGoals } from "./iep-world";
 import { seedPhoto } from "./test-utils";
 
 const world = iepWorld("iepep");
@@ -37,7 +37,7 @@ async function plan() {
   const row = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), period_start: parseIsoDate(WEEK_ONE) } });
   await prismaClient.iepPlan.update({ where: { id: row.id }, data: { weeks: 2, period_end: parseIsoDate(addDays(WEEK_ONE, 13)) } });
   for (const text of ["Greets a classmate", "Asks for help"]) expect((await api.addGoal(row.id, teacher, goal({ week_starting: WEEK_ONE, goal_points: [text] }))).status).toBe(201);
-  await prismaClient.iepGoal.updateMany({ where: { plan_id: row.id }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+  await approveGoals({ plan_id: row.id });
   const [a, b] = (await prismaClient.iepGoal.findMany({ where: { plan_id: row.id }, orderBy: { created_at: "asc" }, select: { id: true } })).map((item) => item.id) as [string, string];
   const pick = (week: string, ids: string[]) => call<IepWeekGoalsResponse>("POST", `/api/iep/plans/${row.id}/weeks/${week}/goals`, teacher, { goal_ids: ids });
   const save = (payload: unknown) => call<IepEvidenceResponse>("PUT", `/api/iep/plans/${row.id}/evidence`, teacher, payload);

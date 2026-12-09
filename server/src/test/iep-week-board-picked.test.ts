@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { IepYearlyErrorMessage } from "../constants/iep-yearly";
-import { IepGoalReviewStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { IepScoreBoard } from "../service/iep-score-service";
-import { goal, iepWorld, monday, WRITER } from "./iep-world";
+import { goal, iepWorld, monday, WRITER, approveGoals } from "./iep-world";
 
 const world = iepWorld("iepwb");
 const { api, signIn, call } = world;
@@ -20,7 +19,7 @@ async function plan(pickFirst: boolean) {
   await api.createPlan("ana", teacher, { period_start: WEEK });
   const row = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana") } });
   for (const text of ["Greets a classmate", "Asks for help"]) await api.addGoal(row.id, teacher, goal({ week_starting: WEEK, goal_points: [text] }));
-  await prismaClient.iepGoal.updateMany({ where: { plan_id: row.id }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+  await approveGoals({ plan_id: row.id });
   const [a, b] = (await prismaClient.iepGoal.findMany({ where: { plan_id: row.id }, orderBy: { created_at: "asc" }, select: { id: true } })).map((item) => item.id) as [string, string];
   if (pickFirst) await call("POST", `/api/iep/plans/${row.id}/weeks/${WEEK}/goals`, teacher, { goal_ids: [a] });
   return { teacher, a, b };

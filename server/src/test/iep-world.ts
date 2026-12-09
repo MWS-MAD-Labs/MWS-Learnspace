@@ -6,7 +6,7 @@ import { redis } from "../lib/redis";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { IepAction } from "../generated/prisma/client";
+import { IepAction, IepGoalReviewStatus, type Prisma } from "../generated/prisma/client";
 import { parseIsoDate } from "../utils/date";
 import type { PlanPeriod } from "../service/iep-plan-automation-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -41,6 +41,13 @@ export const goal = (overrides: Record<string, unknown> = {}) => ({
 });
 
 // People, students and support teachers of the IEP tests: Ana is supported by teacher one, Dee and Bo by teacher two, Cy by nobody.
+// The coordinator approving goals, as the review does: the goal is approved and its latest words are the ones in force.
+export async function approveGoals(where: Prisma.IepGoalWhereInput): Promise<void> {
+  const goals = await prismaClient.iepGoal.findMany({ where, select: { id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { id: true } } } });
+  await prismaClient.iepGoal.updateMany({ where: { id: { in: goals.map((goal) => goal.id) } }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+  await prismaClient.iepGoalVersion.updateMany({ where: { id: { in: goals.map((goal) => goal.versions[0]!.id) } }, data: { approved_at: new Date() } });
+}
+
 // Plans of a week or a month, as the system made them before the plan of the year, for the tests of what carries from one plan to the next.
 // They belong to no academic year, so a student may have many of them; with a year a student has one plan (unique index of iep_plans).
 // Like the job, a stretch a plan already covers is left out.
