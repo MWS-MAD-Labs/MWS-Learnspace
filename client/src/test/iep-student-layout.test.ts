@@ -58,12 +58,14 @@ describe("the layout of a student", () => {
     expect(screen.getByText("Tab content")).toBeInTheDocument();
   });
 
-  it("always has the way to the plan, since the plan is not one of the tabs, and not on the plan itself", async () => {
+  it("has the tabs of the student under its name, the plan among them, lit on the plan page and not on the others", async () => {
     await open(IepPlanStatus.READY);
-    expect(screen.getByRole("link", { name: "Open Plan" })).toHaveAttribute("href", expect.stringContaining(`/plan/${IEP_STUDENT_ID}`));
+    const sub = within(screen.getByRole("navigation", { name: "Student IEP sections" }));
+    expect(sub.getByRole("link", { name: "Plan" })).toHaveAttribute("href", iepPlanRoute(IEP_STUDENT_ID));
+    expect(sub.getByRole("link", { name: "Plan" })).not.toHaveAttribute("aria-current");
     cleanup();
     await open(IepPlanStatus.READY, iepPlanRoute(IEP_STUDENT_ID));
-    expect(screen.queryByRole("link", { name: "Open Plan" })).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Student IEP sections" })).getByRole("link", { name: "Plan" })).toHaveAttribute("aria-current", "page");
   });
 
   describe("the way back", () => {
