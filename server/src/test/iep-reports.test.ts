@@ -12,7 +12,7 @@ import { prismaClient } from "../lib/prisma";
 import type { IepProgressResponse, IepStudentListResponse, IepStudentProgressResponse } from "../model/iep-model";
 import type { IepProgramResponse } from "../model/iep-program-model";
 import { type GuardianCopy, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
-import { addDays, todayIn } from "../utils/date";
+import { addDays, parseIsoDate, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
@@ -65,6 +65,9 @@ async function submitEvidence(planId: string, who: TestPerson, goalId: string, s
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
   await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
+  // A plan of one week counts as the last week of its month, which the submit asks the notes of the month for. These tests write the cards of the
+  // month themselves, so the notes are taken off again: approving the week would fill and finish the cards from them.
+  await prismaClient.iepWeeklyEvidence.updateMany({ where: { plan_id: planId, week_starting: parseIsoDate(start) }, data: { month_observation: null, month_recommendations: [] } });
 }
 
 // Reports are built by the system when a week is submitted and when a weekly report is approved. These read what it built.
