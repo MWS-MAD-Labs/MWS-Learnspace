@@ -58,6 +58,14 @@ describe("the layout of a student", () => {
     expect(screen.getByText("Tab content")).toBeInTheDocument();
   });
 
+  it("always has the way to the plan, since the plan is not one of the tabs, and not on the plan itself", async () => {
+    await open(IepPlanStatus.READY);
+    expect(screen.getByRole("link", { name: "Open Plan" })).toHaveAttribute("href", expect.stringContaining(`/plan/${IEP_STUDENT_ID}`));
+    cleanup();
+    await open(IepPlanStatus.READY, iepPlanRoute(IEP_STUDENT_ID));
+    expect(screen.queryByRole("link", { name: "Open Plan" })).toBeNull();
+  });
+
   describe("the way back", () => {
     const cameFrom = async (from: string | null) => {
       navigated.callback?.({ from: from ? { url: new URL(`http://app.test${from}`) } : null });

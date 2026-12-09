@@ -316,6 +316,9 @@ export const onWeekPage = (pathname: string, studentId: string) => {
 };
 
 // The pages of a month: the months of the school year are beside them, in place of the weeks.
+// The plan of a student is read on its own page, from any page of the student: the tabs are for the whole IEP, so the plan is not one of them.
+export const onPlanPage = (pathname: string, studentId: string) => [iepPlanRoute(studentId), `${iepStudentRoute(studentId)}/plan`].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+
 export const onMonthPage = (pathname: string, studentId: string) => pathname === iepMonthlyRoute(studentId) || pathname.startsWith(`${iepMonthlyRoute(studentId)}/`);
 
 // The pages that wait for a ready plan: the weeks, the evidence, the months and the reports. Until then the address goes to the plan.

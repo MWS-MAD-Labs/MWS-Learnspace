@@ -10,7 +10,7 @@
   import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
-  import { IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepJourneyText, IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { prettyAddress } from "#lib/utils/iep-address.ts";
@@ -23,7 +23,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { visibleIepTabs } from "#lib/utils/iep-tabs.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, iepBackTarget, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, iepBackTarget, leavesForPlan, iepPlanRoute, onMonthPage, onPlanPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -73,6 +73,7 @@
   // The overview is of the whole year, so no week is picked beside it.
   // The middle of the semester has its reports beside it, and no plan is needed to read them.
   const midPage = $derived(page.url.pathname === iepMidSemesterRoute(studentId));
+  const atPlan = $derived(onPlanPage(page.url.pathname, studentId));
   const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
   const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
   // What the page puts at the right of the row of tabs, such as Send to Coordinator.
@@ -116,6 +117,7 @@
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
+        {#if !atPlan && !waiting}<a class="plan-link" href={withWeek(iepPlanRoute(studentId), week)}>{IepJourneyText.OPEN_PLAN}</a>{/if}
       </p>
       <div class="body" class:with-panel={showSide}>
         <div class="content">
@@ -194,6 +196,11 @@
     flex-direction: column;
     gap: var(--space-6);
     min-width: 0;
+  }
+
+  .plan-link {
+    color: var(--color-primary);
+    font-weight: 600;
   }
 
   .state {
