@@ -19,7 +19,8 @@ const daysBetween = (start: string, end: string) => Math.round((Date.parse(end) 
 export function planWeeksFrom(plan: PlanDates, calendar: CalendarWeek[]): PlanWeek[] {
   const start = formatIsoDate(plan.period_start);
   const end = formatIsoDate(plan.period_end);
-  const inside = daysBetween(start, end) > MONTH_PLAN_DAYS_MAX ? calendar.filter((week) => week.start <= end && start <= week.end) : [];
+  // Two years of the calendar should not share days; if they do, a week is counted once.
+  const inside = daysBetween(start, end) > MONTH_PLAN_DAYS_MAX ? calendar.filter((week, index, all) => week.start <= end && start <= week.end && all.findIndex((other) => other.start === week.start) === index) : [];
   if (inside.length === 0) return planUnits(start, end, plan.weeks).map((unit, index, all) => ({ ...unit, last: index === all.length - 1 }));
   return inside.map((week, index) => ({ start: week.start < start ? start : week.start, end: week.end > end ? end : week.end, last: inside[index + 1]?.month !== week.month }));
 }
