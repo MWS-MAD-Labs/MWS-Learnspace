@@ -940,6 +940,24 @@ export enum IepPlanStatusLabel {
   CLOSED = "Closed",
 }
 
+export enum IepWeekGoalsText {
+  TITLE = "Goals for This Week",
+  CARRIED = "Carried",
+  PICKED = "Picked",
+  CARRIED_HINT = "Keep going until achieved",
+  PICKED_HINT = "A goal in the week stays until it is achieved",
+  LEGEND = "Goals of the week",
+  PICK = "Pick Goals",
+  NONE_AVAILABLE = "No approved goal is left to pick",
+  ALL_ACHIEVED = "All goals are achieved. Add a new goal to continue",
+  ADD_GOAL = "Add Goal",
+  PREVIOUS_UNSENT = "Send the scores of the week before first",
+  SUBMITTED = "The week was sent, so its goals stay as they are",
+  PICKED_TOAST = "Goals picked for the week.",
+  LOADING = "Loading the goals of the week",
+  FAILED = "The goals of the week could not be loaded",
+}
+
 export enum IepGoalReviewLabel {
   DRAFT = "Draft",
   PENDING_REVIEW = "Pending Review",

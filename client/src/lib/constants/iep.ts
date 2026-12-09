@@ -70,6 +70,11 @@ export enum IepGoalReviewStatus {
   APPROVED = "APPROVED",
 }
 
+export enum IepWeekGoalSource {
+  PICKED = "PICKED",
+  CARRIED = "CARRIED",
+}
+
 export enum IepGoalDecision {
   APPROVE = "APPROVE",
   REQUEST_REVISION = "REQUEST_REVISION",

@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import IepDocSection from "./IepDocSection.svelte";
   import IepEvidenceAttachments from "./IepEvidenceAttachments.svelte";
+  import IepWeekGoals from "./IepWeekGoals.svelte";
   import IepWeeklyTables from "./IepWeeklyTables.svelte";
   import { Badge, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -12,6 +13,7 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { IepWeekGoalsState } from "#lib/stores/iep-week-goals.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabelParts, weekProgress, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
   import { weeklySectionItems } from "#lib/utils/iep-sections.ts";
@@ -44,6 +46,24 @@
     const week = student.weekLooked;
     untrack(() => {
       if (student.plan && allowed && ws.planId === student.planId && ws.week !== week && ws.status === LoadStatus.OK) void ws.load(week);
+    });
+  });
+
+  // The goals of the week are picked by the teacher of the student, from the goals the coordinator approved.
+  const pickerKey = $derived(student.design?.can_write === true && student.planId && ws.evidence && !ws.evidence.no_school ? `${student.planId}|${ws.week}` : null);
+  let picker = $state.raw<IepWeekGoalsState | null>(null);
+
+  // A new state for each plan and week, so what was ticked for one is not carried to another.
+  $effect(() => {
+    const key = pickerKey;
+    untrack(() => {
+      if (!key) {
+        picker = null;
+        return;
+      }
+      const [planId, week] = key.split("|") as [string, string];
+      picker = new IepWeekGoalsState(planId, week, () => void ws.load(ws.week));
+      void picker.load();
     });
   });
 
@@ -93,6 +113,10 @@
         {/if}
         {#if review}<div class="actions">{@render review()}</div>{/if}
       </header>
+
+      {#if picker}
+        <IepWeekGoals state={picker} planGoalCount={student.design?.goals.length ?? 0} addGoalHref={student.goalAddress(null)} />
+      {/if}
 
       <div class="sections">
         <IepDocSection id={weeklySectionId(WeeklySection.GOALS)} number={weeklySectionNumber(WeeklySection.GOALS)} title={WEEKLY_SECTION_TITLE[WeeklySection.GOALS]}>
