@@ -70,7 +70,7 @@ export class ClassReportService {
   private static async read(classId: string, month: string, principal: AuthPrincipal): Promise<ClassReportResponse> {
     const report = await prismaClient.classReport.findUniqueOrThrow({
       where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } },
-      select: { id: true, status: true, version: true, month: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } } },
+      select: { id: true, status: true, version: true, month: true, focus_general: true, delivery_state: true, send_on: true, delivery_note: true, class: { select: { id: true, name: true } } },
     });
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true, subject: { select: { pillar: true, homeroom_held: true } } } });
     const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
@@ -104,6 +104,7 @@ export class ClassReportService {
       month: formatIsoDate(report.month).slice(0, 7),
       status: report.status,
       version: report.version,
+      focus_general: report.focus_general,
       subjects,
       can_send: homeroom,
       can_submit: homeroom && readiness.ready,

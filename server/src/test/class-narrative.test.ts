@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
+import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { StudentReportResponse } from "../model/class-report-model";
@@ -49,7 +50,7 @@ const objectivesOf = (levels: [Record<string, number>, Record<string, number>] =
 ];
 const save = (person: TestPerson, subject: string, expected_version: number, objectives: unknown[] = objectivesOf(), focus = "Focus.", extra: object = {}) => call<ClassNarrativeResponse>("PUT", `${base()}/subjects/${subject}`, person, { expected_version, focus, objectives, ...extra });
 const wordsFor = (suffix: string) => ({ highlights: `#N shone${suffix}.`, areas_of_growth: "#N is learning to plan.", goals_next_month: "#N will plan.", classroom_support: "We guide #N.", parental_support: "Ask #N.", closing: "Keep going, #N!" });
-const summary = (person: TestPerson, expected_version: number, groups: unknown[]) => call<ClassNarrativeResponse>("PUT", `${base()}/summary`, person, { expected_version, groups });
+const summary = (person: TestPerson, expected_version: number, groups: unknown[], focus_general = "This month the class explored enterprise.") => call<ClassNarrativeResponse>("PUT", `${base()}/summary`, person, { expected_version, focus_general, groups });
 const fullSummary = () => [group(3, [ana], wordsFor(" brightly")), group(2, [], wordsFor(""), true)];
 const done = (person: TestPerson, subject: string) => call<ClassNarrativeResponse>("POST", `${base()}/subjects/${subject}/done`, person);
 const summaryDone = (person: TestPerson) => call<ClassNarrativeResponse>("POST", `${base()}/summary/done`, person);
@@ -147,7 +148,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // A part is missing from the group of the rest.
     expect((await summaryDone(homeroom)).status).toBe(409);
     expect((await summary(homeroom, 0, fullSummary())).status).toBe(409);
-    expect((await summary(homeroom, 1, fullSummary())).status).toBe(200);
+    // The general focus is kept with the summary and is needed to mark it as done.
+    expect(incomplete.body.data!.summary).toMatchObject({ focus_general: "This month the class explored enterprise." });
+    expect((await summary(homeroom, 1, fullSummary(), "x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX + 1))).status).toBe(400);
+    expect((await summary(homeroom, 1, fullSummary(), "  ")).status).toBe(200);
+    expect((await summaryDone(homeroom)).status).toBe(409);
+    expect((await summary(homeroom, 2, fullSummary())).status).toBe(200);
     expect((await summaryDone(artTeacher)).status).toBe(403);
   });
 

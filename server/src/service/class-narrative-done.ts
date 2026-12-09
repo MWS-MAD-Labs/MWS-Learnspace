@@ -27,9 +27,10 @@ export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
   return found.concat(groupProblems(input));
 }
 
-// The homeroom summary: every student in a group (or a group of the rest) and every part written in every group.
-export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named">): NarrativeDoneProblem[] {
-  return groupProblems(input);
+// The homeroom summary: the general focus, every student in a group (or a group of the rest) and every part written in every group.
+export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named"> & { focus_general: string }): NarrativeDoneProblem[] {
+  const found = input.focus_general.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : [];
+  return found.concat(groupProblems(input));
 }
 
 function groupProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named">): NarrativeDoneProblem[] {

@@ -23,7 +23,7 @@ export class ClassReportSheetService {
   static async build(reportId: string, studentId: string): Promise<ClassReportSheetResponse> {
     const report = await prismaClient.classReport.findUniqueOrThrow({
       where: { id: reportId },
-      select: { month: true, status: true, class: { select: { id: true, name: true } }, subjects: { select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true } } },
+      select: { month: true, status: true, focus_general: true, class: { select: { id: true, name: true } }, subjects: { select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true } } },
     });
     const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { id: true, full_name: true, nick_name: true, gender: true } });
     const row = await prismaClient.studentReport.findUnique({
@@ -43,6 +43,7 @@ export class ClassReportSheetService {
       ...(found ? { profile: found.profile } : {}),
       month: report.month.toISOString().slice(0, 7),
       status: report.status,
+      focus_general: report.focus_general,
       subjects,
       highlights: row?.highlights ?? "",
       areas_of_growth: row?.areas_of_growth ?? "",

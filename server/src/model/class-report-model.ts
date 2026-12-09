@@ -75,6 +75,8 @@ export type ClassReportResponse = {
   month: string;
   status: ClassReportStatus;
   version: number;
+  // The general learning focus of the month, read before the focus of each subject; empty until the narrative is approved.
+  focus_general: string;
   subjects: ClassReportSectionResponse[];
   // The person is the homeroom teacher and the report is still being written: the one who sends it, now or once every student is done.
   can_send: boolean;
@@ -181,6 +183,8 @@ export type ClassReportSheetResponse = {
   profile?: StudentProfile;
   month: string;
   status: ClassReportStatus;
+  // Missing from the copies kept before the general focus existed.
+  focus_general?: string;
   subjects: { subject: { id: string; name: string }; scale: ReportScale; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];
   // Missing from the copies kept before the highlights were one text for the student.
   highlights?: string;

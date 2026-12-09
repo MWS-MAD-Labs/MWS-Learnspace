@@ -68,7 +68,7 @@ export const partsFor = (kind: ClassReportKind): readonly NarrativePart[] => (is
 export class ClassNarrativeService {
   static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
-    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true, summary_version: true, summary_done_at: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true, summary_version: true, summary_done_at: true, focus_general: true } });
     const chain = await ReviewChainService.forClass(target.classId);
     const holding = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative.review_phase) : null;
     const approvals = narrative && holding !== null ? await prismaClient.classNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase: holding }, select: { user_id: true } }) : [];
@@ -106,6 +106,7 @@ export class ClassNarrativeService {
       ? null
       : {
           version: narrative?.summary_version ?? 0,
+          focus_general: narrative?.focus_general ?? "",
           done: summaryDone,
           can_reopen: summaryDone && (status === ClassNarrativeStatus.EDITOR_REVIEW || writable) && homeroomWrites,
           has_writer: context.homeroom.length > 0,
@@ -243,7 +244,7 @@ export class ClassNarrativeService {
         const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: null, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
         if (group.student_ids.length > 0) await tx.classNarrativeMember.createMany({ data: group.student_ids.map((studentId) => ({ narrative_id: narrative.id, group_id: created.id, subject_id: null, student_id: studentId })) });
       }
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_version: { increment: 1 } } });
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_version: { increment: 1 }, focus_general: request.focus_general } });
     });
     return ClassNarrativeService.get(target, principal);
   }
@@ -251,14 +252,14 @@ export class ClassNarrativeService {
   static async markSummaryDone(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.homeroomContext(target, principal);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true } });
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true, focus_general: true } });
       if (!narrative || narrative.summary_version === 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { is_rest: true, texts: true } });
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { student_id: true } });
       const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
       const ids = new Set(students.map((student) => student.id));
-      const problems = summaryProblems({ parts: SUMMARY_PARTS, groups: groups.map((group) => ({ is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length });
+      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, groups: groups.map((group) => ({ is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length });
       if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
@@ -479,6 +480,7 @@ export class ClassNarrativeService {
     const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
     const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
     await ClassNarrativeService.applyFocus(narrativeId, context.reportId, userId);
+    if (!isPeriod(context.kind)) await ClassNarrativeService.applyGeneralFocus(narrativeId, context.reportId);
     for (const student of students) {
       const resolved = ClassNarrativeService.resolve(data, student.id, await ClassNarrativeService.valuesOf(student.id, context.period));
       const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.summary, resolved.levels, userId);
@@ -498,6 +500,13 @@ export class ClassNarrativeService {
       if (Object.keys(data).length === 0) continue;
       await prismaClient.classReportSubject.updateMany({ where: { report_id: reportId, subject_id: row.subject_id }, data: { ...data, version: { increment: 1 }, updated_by_id: userId } });
     }
+  }
+
+  // The general focus of the month into the report; one that was not written leaves the report's as it is.
+  private static async applyGeneralFocus(narrativeId: string, reportId: string) {
+    const row = await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrativeId }, select: { focus_general: true } });
+    if (row.focus_general.trim() === "") return;
+    await prismaClient.classReport.update({ where: { id: reportId }, data: { focus_general: row.focus_general } });
   }
 
   private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, userId: string) {

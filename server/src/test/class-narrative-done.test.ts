@@ -30,6 +30,8 @@ describe("what a Mid Semester or Semester subject, and the homeroom summary, sti
     expect(doneProblems(period({ groups: [] }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
     expect(doneProblems(period({ groups: [{ is_rest: false, texts: full }], named: 1 }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
     expect(doneProblems(period({ groups: [{ is_rest: true, texts: { accomplishments: "a" } }] }))).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
-    expect(summaryProblems({ parts: ALL, groups: [{ is_rest: true, texts: { closing: "c" } }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, groups: [{ is_rest: true, texts: { closing: "c" } }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryProblems({ focus_general: "  ", parts: ALL, groups: [{ is_rest: true, texts: full }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.NO_FOCUS]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, groups: [{ is_rest: true, texts: full }], students: 2, named: 0 })).toEqual([]);
   });
 });

@@ -45,9 +45,9 @@ export class ClassNarrativeValidation {
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
     .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
 
-  // The homeroom summary of a monthly narrative: the words for each group of students, level by level.
+  // The homeroom summary of a monthly narrative: the general learning focus and the words for each group of students, level by level.
   static readonly SAVE_SUMMARY = z
-    .object({ expected_version: z.number().int().min(0), groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX) })
+    .object({ expected_version: z.number().int().min(0), focus_general: z.string().trim().max(LIMITS.REPORT_FOCUS_GENERAL_MAX), groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX) })
     .strict()
     .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
