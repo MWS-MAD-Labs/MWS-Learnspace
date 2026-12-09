@@ -3,6 +3,7 @@ import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage, IepPlanStatus } from "../constants/iep";
 import { prismaClient } from "../lib/prisma";
 import type { IepPlanListResponse } from "../model/iep-model";
+import { parseIsoDate } from "../utils/date";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { addDays } from "../utils/date";
 import { goal, iepWorld, MANAGER, monday, READER, SECONDARY, THIS_MONDAY, WIDE, WRITER } from "./iep-world";
@@ -51,29 +52,35 @@ describe("the plans the system prepares", () => {
     expect((await api.addGoal(design.plan!.id, cookie)).status).toBe(201);
   });
 
-  it("is prepared for every month of every semester of the school year", async () => {
+  it("is prepared once for the school year, from the first week of its first semester", async () => {
     await IepPlanAutomationService.run(THIS_MONDAY);
 
-    const starts = (await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana") }, orderBy: { period_start: "asc" }, select: { period_start: true } })).map((plan) => plan.period_start.toISOString().slice(0, 10));
-    expect(starts[0]).toBe("2026-07-13");
-    expect(starts).toContain("2026-11-01");
-    expect(starts.length).toBeGreaterThan(4);
-    expect(new Set(starts).size).toBe(starts.length);
-    expect(starts).not.toContain("2026-12-21");
-    expect(await prismaClient.iepChange.count({ where: { action: "PLAN_CREATED", changed_by_id: null, plan: { student_id: world.id("ana") } } })).toBe(starts.length);
+    const plans = await prismaClient.iepPlan.findMany({ where: { student_id: world.id("ana") }, select: { id: true, period_start: true, period_end: true, weeks: true, academic_year_id: true } });
+    expect(plans).toHaveLength(1);
+    expect(plans[0]!.period_start.toISOString().slice(0, 10)).toBe("2026-07-13");
+    expect(plans[0]!.period_end.getTime()).toBeGreaterThan(parseIsoDate("2026-12-01").getTime());
+    expect(plans[0]!.weeks).toBeGreaterThan(20);
+    expect(plans[0]!.academic_year_id).not.toBeNull();
+    expect(await prismaClient.iepChange.count({ where: { action: "PLAN_CREATED", changed_by_id: null, plan: { student_id: world.id("ana") } } })).toBe(1);
     expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("cy") } })).toBe(0);
+    // Run again: the plan of the year is left as it is.
+    await IepPlanAutomationService.run(THIS_MONDAY);
+    expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana") } })).toBe(1);
   });
 });
 
 describe("the calendar of a plan", () => {
-  it("tells the month, the week of the month and the period it closes", async () => {
+  it("holds every week of the school year as a unit of the one plan, each with its month and its week of the month", async () => {
     await IepPlanAutomationService.run(THIS_MONDAY);
     const cookie = await signIn(world.teacherOne, WRITER);
     const items = (await plansOf("ana", cookie)).body.data!.items;
-    const nov = (start: string) => items.find((item) => item.period_start === start)!;
-    expect(nov("2026-11-01")).toMatchObject({ month: "2026-11", week_number: 1, weeks: 4, days: 30, closing: ["MONTH"] });
-    expect(nov("2026-11-01").units.map((unit) => [unit.week_starting, unit.week_number])).toEqual([["2026-11-01", 1], ["2026-11-09", 2], ["2026-11-16", 3], ["2026-11-23", 4]]);
-    expect(nov("2026-12-01")).toMatchObject({ month: "2026-12", week_number: 1, weeks: 2, days: 18, closing: ["MONTH", "SEMESTER"] });
+    expect(items).toHaveLength(1);
+    const plan = items[0]!;
+    expect(plan.units).toHaveLength(plan.weeks);
+    expect(plan.units[0]!.week_starting).toBe("2026-07-13");
+    const november = plan.units.filter((unit) => unit.week_starting.startsWith("2026-11"));
+    expect(november.length).toBeGreaterThanOrEqual(4);
+    expect(november.map((unit) => unit.week_number)).toEqual(november.map((_, index) => index + 1));
   });
 });
 

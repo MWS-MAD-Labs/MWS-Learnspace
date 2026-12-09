@@ -44,6 +44,20 @@ export class IepWeekFormState {
     this.#baseline.reset();
   }
 
+  // The week read again while something is typed: what was typed stays, goals new to the week get their blank cards.
+  // A week with nothing typed is taken as it came.
+  refresh(evidence: Evidence) {
+    if (!this.dirty || evidence.week_starting !== this.evidence.week_starting) {
+      this.#take(evidence);
+      return;
+    }
+    const typed = this.forms;
+    const fresh = entryFormsOf(evidence);
+    for (const form of Object.values(fresh)) form.included = true;
+    this.evidence = evidence;
+    this.forms = Object.fromEntries(Object.entries(fresh).map(([id, form]) => [id, typed[id] ?? form]));
+  }
+
   async save() {
     if (!this.canSave) return;
     await this.#run(() => saveEvidence(this.planId, weekBody(this.evidence, this.forms, this.notes, this.month)), IepWeekFormText.SAVED);
