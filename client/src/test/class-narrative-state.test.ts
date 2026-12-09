@@ -112,7 +112,7 @@ describe("the narrative of a class in a month", () => {
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
-    expect(state.doneProblems(SCIENCE)).toEqual(["NO_FOCUS", "NO_OBJECTIVES"]);
+    expect(state.doneProblems(SCIENCE)).toEqual(["NO_OBJECTIVES"]);
     expect(state.canMarkDone(SCIENCE)).toBe(false);
     // With an objective, the students still need a level at it.
     state.setFocus(SCIENCE, "Plants.");

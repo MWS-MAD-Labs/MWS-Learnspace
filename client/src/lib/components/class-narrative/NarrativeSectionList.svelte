@@ -8,13 +8,16 @@
 
 <nav aria-label={ClassNarrativeText.SECTIONS}>
   <ul>
-    {#each sections as row (row.key)}
+    {#each sections as row, index (row.key)}
       {@const status = sectionStatus(row)}
+      {#if row.group && row.group !== sections[index - 1]?.group}<li class="group">{row.group}</li>{/if}
+      {#if !row.group && sections[index - 1]?.group}<li class="group">{ClassNarrativeText.SUBJECTS}</li>{/if}
       <li>
-        <button type="button" class:active={row.key === active} aria-current={row.key === active ? "true" : undefined} onclick={() => onpick(row.key)}>
+        <button type="button" class:active={row.key === active} aria-current={row.key === active ? "true" : undefined} title={row.hint} onclick={() => onpick(row.key)}>
           <span class="line">
+            <span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>
             <span class="name">{row.label}</span>
-            {#if status}<span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>{/if}
+            {#if row.count !== undefined}<span class="count">{row.count}</span>{/if}
           </span>
           {#if row.writer}<span class="writer">{row.writer}</span>{/if}
         </button>
@@ -61,11 +64,28 @@
   .line {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-3);
   }
 
+  .group {
+    padding: var(--space-4) var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+
+    &:first-child {
+      padding-top: 0;
+    }
+  }
+
+  .count {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
   .name {
+    flex: 1;
     min-width: 0;
     font-size: var(--text-sm);
     font-weight: 500;
@@ -88,6 +108,7 @@
   }
 
   .writer {
+    padding-left: calc(0.5rem + var(--space-3));
     overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--text-xs);

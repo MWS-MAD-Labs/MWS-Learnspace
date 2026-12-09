@@ -13,7 +13,8 @@ describe("what a monthly subject still needs before it is marked as done", () =>
   });
 
   it("names each thing that is missing", () => {
-    expect(doneProblems(monthly({ focus: "  " }))).toEqual([NarrativeDoneProblem.NO_FOCUS]);
+    // A month has no focus for each subject: the homeroom summary writes it.
+    expect(doneProblems(monthly({ focus: "  " }))).toEqual([]);
     expect(doneProblems(monthly({ objectives: 0 }))).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
     expect(doneProblems(monthly({ unleveled: 3 }))).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
   });

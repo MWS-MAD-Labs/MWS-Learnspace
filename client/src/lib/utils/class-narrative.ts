@@ -6,7 +6,6 @@ import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { TrackStep } from "#lib/utils/delivery-track.ts";
 import { formatSchoolDateTime, shortDateLabel } from "#lib/utils/school-date.ts";
-import { composeLearningFocus, type FocusBlock } from "#lib/utils/learning-focus.ts";
 import type { ClassNarrative, NarrativeReview, NarrativeSubject, NarrativeSummary } from "#lib/validation/class-narrative.ts";
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
@@ -258,9 +257,6 @@ export const setObjectiveStudents = (draft: SubjectDraft, objectiveId: string, l
 // The name of a level at an objective: the words of the subject's scale, or the general name when it has none.
 export const levelName = (scale: ReportScale | null, level: number): string => (scale ? SCALE_LEVEL_NAMES[scale][level - 1] : undefined) ?? NARRATIVE_LEVEL_NAME[level] ?? `${ClassNarrativeText.LEVEL} ${level}`;
 
-// The learning focus of the narrative as one text: the general focus of the summary, then the subjects in their order.
-export const narrativeFocus = (narrative: ClassNarrative, general: string): FocusBlock[] => composeLearningFocus(general, narrative.subjects.map((subject) => ({ name: subject.subject_name, focus: subject.focus })));
-
 export const fillObjective = (draft: SubjectDraft, objectiveId: string, level: number, students: readonly StudentRow[]): SubjectDraft => ({
   ...draft,
   objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(withoutLevel(row, students).map((student) => [student.id, level])) } } : row)),
@@ -274,16 +270,16 @@ const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], stu
   return found;
 };
 
-// What is still missing before the subject can be marked as done; the rules of the server. A monthly subject: the learning focus, an objective, and a level for every
-// student at every objective. A Mid Semester or Semester one: the learning focus, every student in a level or The Rest, and every text of every level.
+// What is still missing before the subject can be marked as done; the rules of the server. A monthly subject: an objective and a level for every student at
+// every objective (its learning focus is the one of the summary). A Mid Semester or Semester one: the learning focus, every student in a level or The Rest, and every text of every level.
 export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, students: readonly StudentRow[]): NarrativeDoneProblem[] {
   const found: NarrativeDoneProblem[] = [];
-  if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
   if (!isPeriodKind(kind)) {
     if (draft.objectives.filter((row) => row.text.trim() !== "").length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
     else if (unleveled(draft, students) > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
     return found;
   }
+  if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
   return [...found, ...groupProblems(draft, PERIOD_PARTS, students)];
 }
 

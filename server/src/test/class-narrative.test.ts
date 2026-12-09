@@ -87,7 +87,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     await people.cleanup();
   });
 
-  it("is written by the writer of each subject: the focus, the objectives and the level of every student at each", async () => {
+  it("is written by the writer of each subject: the objectives and the level of every student at each, and no focus of its own", async () => {
     expect((await save(artTeacher, math, 0)).status).toBe(403);
     // A monthly subject writes no groups of words.
     expect((await save(homeroom, math, 0, objectivesOf(), "Focus.", { groups: [group(3, [ana], { accomplishments: "x" })] })).status).toBe(400);
@@ -98,7 +98,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(first.status).toBe(200);
     expect(first.body.data!.status).toBe("DRAFT");
     const own = first.body.data!.subjects.find((row) => row.subject_id === math)!;
-    expect(own).toMatchObject({ version: 1, focus: "Focus.", can_write: true });
+    // The learning focus of a month is the one of the summary: what a subject sends for it is not kept.
+    expect(own).toMatchObject({ version: 1, focus: "", can_write: true });
     // The levels are kept by the id the objective was given.
     expect(own.objective_levels).toEqual({ [own.objectives[0]!.id]: { [ana]: 3, [budi]: 1 }, [own.objectives[1]!.id]: { [ana]: 2, [budi]: 1 } });
     expect((await save(homeroom, math, 0)).status).toBe(409);
@@ -116,12 +117,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("PUT", url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(200);
   });
 
-  it("is marked done only when complete: the focus, the objectives and a level for every student at every objective", async () => {
+  it("is marked done only when complete: the objectives and a level for every student at every objective", async () => {
     expect((await done(artTeacher, math)).status).toBe(403);
     // A subject that was not written cannot be marked done.
     expect((await done(artTeacher, art)).status).toBe(409);
     expect((await save(artTeacher, art, 0, objectivesOf([{ [ana]: 3 }, { [ana]: 2, [budi]: 1 }]), "")).status).toBe(200);
-    // No focus, and Budi has no level (not even "not assessed") at the first objective.
+    // Budi has no level (not even "not assessed") at the first objective.
     expect((await done(artTeacher, art)).status).toBe(409);
     expect((await save(artTeacher, art, 1, objectivesOf([{ [ana]: 3 }, { [ana]: 2, [budi]: 1 }]))).status).toBe(200);
     expect((await done(artTeacher, art)).status).toBe(409);
@@ -347,9 +348,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: budi } }, create: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, update: { closing: "Mine." }, select: { id: true } });
     await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id } });
+    // A focus kept on a subject before the month had one focus does not reach the report.
+    await prismaClient.classNarrativeSubject.updateMany({ where: { subject_id: math, narrative: { class_id: classId, kind: "MONTHLY" } }, data: { focus: "Old focus of Math." } });
     const done = await decide("APPROVE");
     expect(done.status).toBe(200);
     expect(done.body.data).toEqual({ written: expect.any(Number), kept: 1, too_long: 0 });
+    expect((await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { focus: true } })).focus).not.toBe("Old focus of Math.");
     // The objectives the narrative wrote become the ones of the report, with the ids it gave them.
     const objectives = (await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { objectives: true } })).objectives as { id: string; text: string }[];
     expect(objectives.map((objective) => objective.text)).toEqual(["One", "Two"]);

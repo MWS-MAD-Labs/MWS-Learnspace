@@ -8,6 +8,7 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, fillObjective, restCount, leftOut, problemsOf, removeGroup, requestOf, setLevel, setObjectiveStudents, setRest, setStudents, setText, summaryDoneProblemsOf, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
+import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
 // The narrative of one class and month: what each subject wrote, kept as drafts until saved, and what the person may do with it as a whole.
@@ -29,7 +30,7 @@ export class ClassNarrativeState {
   // `month` is the month of a monthly report, or the semester of a Mid Semester or a Semester report.
   constructor(
     private readonly classId: string,
-    private readonly month: string,
+    readonly month: string,
     readonly kind: NarrativeKind = NarrativeKind.MONTHLY,
   ) {}
 
@@ -89,6 +90,8 @@ export class ClassNarrativeState {
   removeObjective = (subjectId: string, id: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.filter((row) => row.id !== id) }));
   // The level of each student at an objective is set group by group, the way the students of a level are chosen.
   setObjectiveStudents = (subjectId: string, objectiveId: string, level: number, ids: string[]) => this.edit(subjectId, (draft) => setObjectiveStudents(draft, objectiveId, level, ids));
+  // One cell of the grid: a student at an objective, or cleared with null.
+  setStudentLevel = (subjectId: string, objectiveId: string, studentId: string, level: number | null) => this.edit(subjectId, (draft) => setStudentLevel(draft, objectiveId, studentId, level));
   fillObjective = (subjectId: string, objectiveId: string, level: number) => this.edit(subjectId, (draft) => fillObjective(draft, objectiveId, level, this.students));
   setText = (subjectId: string, level: number, part: NarrativePart, text: string) => this.edit(subjectId, (draft) => setText(draft, level, part, text));
   addGroup = (subjectId: string, level?: number) => this.edit(subjectId, (draft) => addGroup(draft, level));

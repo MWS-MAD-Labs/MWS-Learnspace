@@ -35,10 +35,10 @@ describe("the draft of a narrative", () => {
     expect(requestOf(next, 1).groups).toEqual([]);
   });
 
-  it("is ready to mark as done once the focus, an objective and every level are there, for a monthly subject", () => {
+  it("is ready to mark as done once an objective and every level are there, for a monthly subject, with no focus of its own", () => {
     const students = [ANA, BUDI];
     const base: SubjectDraft = { focus: "F", objectives: [{ id: "o1", text: "One", levels: { a: 3 } }], groups: [] };
-    expect(doneProblemsOf({ ...base, focus: " " }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.NO_FOCUS, NarrativeDoneProblem.LEVELS_MISSING]);
+    expect(doneProblemsOf({ ...base, focus: " " }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
     expect(doneProblemsOf({ ...base, objectives: [] }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
     expect(doneProblemsOf(base, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
     expect(doneProblemsOf({ ...base, objectives: [{ id: "o1", text: "One", levels: { a: 3, b: 0 } }] }, NarrativeKind.MONTHLY, students)).toEqual([]);
