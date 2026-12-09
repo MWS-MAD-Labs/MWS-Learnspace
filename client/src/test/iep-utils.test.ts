@@ -88,7 +88,19 @@ describe("the goal form", () => {
       goal_points: ["Goal", "Second point"],
       strategy_points: ["Strategy"],
       short_goal_id: null,
+      baseline_score: null,
+      baseline_response: null,
     });
+  });
+
+  it("sends a baseline when one is written, and none when it is left out", () => {
+    expect(toGoalBody(complete({ baseline_score: 3, baseline_response: "  Needs a reminder  " }))).toMatchObject({ baseline_score: 3, baseline_response: "Needs a reminder" });
+    expect(toGoalBody(complete({ baseline_response: "   " }))).toMatchObject({ baseline_score: null, baseline_response: null });
+  });
+
+  it("reads the baseline of the version a goal stands on into its form", () => {
+    const form = goalFormOf(iepGoal({ current: iepVersion({ baseline_score: 2, baseline_response: "Waited for help" }) }));
+    expect(form).toMatchObject({ baseline_score: 2, baseline_response: "Waited for help" });
   });
 
   it("makes the form of a goal as it stands now, to write the next version from", () => {
@@ -98,6 +110,8 @@ describe("the goal form", () => {
       goal_points: ["Now", "And this"],
       strategy_points: ["Picture cards at the door"],
       short_goal_id: null,
+      baseline_score: null,
+      baseline_response: "",
     });
     expect(goalFormOf(iepGoal({ current: iepVersion({ short_goal: { id: "e4d40000-0000-4000-8000-000000000001", number: "1.1" } }) })).short_goal_id).toBe("e4d40000-0000-4000-8000-000000000001");
   });
@@ -105,7 +119,7 @@ describe("the goal form", () => {
   it("starts a goal from a short term goal: its words are the goal, each strategy a point, and the link is kept", () => {
     const form = goalFormOfShortGoal({ id: "e4d40000-0000-4000-8000-000000000001", statement: "Follows steps\nin a group", strategies: [{ title: "Self-Monitoring", description: "A checklist." }, { title: "Visual Supports", description: "Short steps." }] });
 
-    expect(form).toEqual({ goal_points: ["Follows steps", "in a group"], strategy_points: ["Self-Monitoring: A checklist.", "Visual Supports: Short steps."], short_goal_id: "e4d40000-0000-4000-8000-000000000001" });
+    expect(form).toEqual({ goal_points: ["Follows steps", "in a group"], strategy_points: ["Self-Monitoring: A checklist.", "Visual Supports: Short steps."], short_goal_id: "e4d40000-0000-4000-8000-000000000001", baseline_score: null, baseline_response: "" });
     expect(toGoalBody(form).short_goal_id).toBe("e4d40000-0000-4000-8000-000000000001");
   });
 

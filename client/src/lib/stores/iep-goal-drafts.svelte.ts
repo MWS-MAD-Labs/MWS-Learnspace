@@ -88,6 +88,14 @@ export class IepGoalDraftsState {
     this.refusal = null;
   }
 
+  // The baseline is optional: a score from 1 to 5 or none, and what the teacher saw.
+  setBaseline(key: string, change: Partial<Pick<GoalForm, "baseline_score" | "baseline_response">>) {
+    const draft = this.drafts.find((item) => item.key === key);
+    if (!draft) return;
+    draft.form = { ...draft.form, ...change, ...(change.baseline_response !== undefined ? { baseline_response: change.baseline_response.slice(0, LIMITS.IEP_BASELINE_RESPONSE_MAX) } : {}) };
+    this.refusal = null;
+  }
+
   addBlank() {
     if (this.canAddMore) this.drafts = [...this.drafts, this.#draft(emptyGoalForm())];
   }

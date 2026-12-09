@@ -5,7 +5,7 @@
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { NOTE_FIELD_LABEL } from "#lib/utils/iep-plan-board.ts";
+  import { NOTE_FIELD_LABEL } from "#lib/utils/iep-goal-table.ts";
   import { canResolveNote, canWithdrawNote } from "#lib/utils/iep.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { IepNote } from "#lib/validation/iep.ts";

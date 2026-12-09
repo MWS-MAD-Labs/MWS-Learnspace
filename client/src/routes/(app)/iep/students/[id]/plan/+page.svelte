@@ -4,6 +4,7 @@
   import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
   import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
   import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
+  import IepGoalRevisionDialog from "#lib/components/iep/IepGoalRevisionDialog.svelte";
   import ClampedText from "#lib/components/iep/ClampedText.svelte";
   import GoalStatus from "#lib/components/iep/GoalStatus.svelte";
   import GoalTag from "#lib/components/iep/GoalTag.svelte";
@@ -14,8 +15,8 @@
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import { Button, EmptyState, ActionsMenu, ListPopover, Pagination, SegmentedControl, Table } from "#lib/components/ui/index.ts";
   import IepEvidenceHint from "#lib/components/iep/IepEvidenceHint.svelte";
-  import { IepClosingText, IepGoalListText, IepNoteText, IepPlanText, IepReviewText, IepText } from "#lib/constants/copy.ts";
-  import { ALL_GOAL_STATUSES, IepGoalStatus, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
+  import { IepClosingText, IepGoalListText, IepGoalReviewLabel, IepNoteText, IepPlanText, IepReviewText, IepText } from "#lib/constants/copy.ts";
+  import { ALL_GOAL_STATUSES, IepGoalReviewStatus, IepGoalStatus, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
@@ -23,7 +24,7 @@
   import { PLAN_SECTION, planSectionItems } from "#lib/utils/iep-sections.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
   import { GOAL_STATUS_LABEL, hasBothGoalStatuses, iepNextStep, readyBlock, reviewHref } from "#lib/utils/iep.ts";
-  import { GOAL_TABLE_COLUMNS, goalMenuItems, ownersList } from "#lib/utils/iep-plan-board.ts";
+  import { GOAL_TABLE_COLUMNS, goalMenuItems, ownersList } from "#lib/utils/iep-goal-table.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();
@@ -107,6 +108,14 @@
             <ClampedText text={goal.current.goal_points.join(" ")} lines={3} />
           {:else if column.key === "status"}
             <GoalStatus label={GOAL_STATUS_LABEL[goal.status]} achieved={goal.status !== IepGoalStatus.ACTIVE} />
+          {:else if column.key === "review"}
+            <GoalStatus label={IepGoalReviewLabel[goal.review_status]} achieved={goal.review_status === IepGoalReviewStatus.APPROVED} />
+          {:else if column.key === "baseline"}
+            {#if goal.current.baseline_score}
+              <span title={goal.current.baseline_response ?? undefined}>{goal.current.baseline_score}</span>
+            {:else}
+              <span class="muted">{IepGoalListText.NO_BASELINE}</span>
+            {/if}
           {:else if column.key === "version"}
             {goal.current.version}
           {:else if column.key === "owners"}
@@ -132,6 +141,7 @@
   </IepDocSection>
   <IepNoteDialog {state} />
   <IepReopenDialog {state} />
+  <IepGoalRevisionDialog {state} />
   <IepHistoryDialog {state} />
 {/if}
 

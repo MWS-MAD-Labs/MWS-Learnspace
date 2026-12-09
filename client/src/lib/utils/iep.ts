@@ -176,17 +176,22 @@ export type GoalForm = {
   strategy_points: string[];
   // The short term goal of the IEP of the semester the words come from; null for a goal written on its own.
   short_goal_id: string | null;
+  // Where the student stood before the goal began; both are optional.
+  baseline_score: number | null;
+  baseline_response: string;
 };
 
 export type GoalFormErrors = { goal_points?: string; strategy_points?: string };
 
-export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), short_goal_id: null });
+export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), short_goal_id: null, baseline_score: null, baseline_response: "" });
 
 // The form of a goal as it stands now, to write the next version from.
 export const goalFormOf = (goal: IepGoal): GoalForm => ({
   goal_points: [...goal.current.goal_points],
   strategy_points: [...goal.current.strategy_points],
   short_goal_id: goal.current.short_goal?.id ?? null,
+  baseline_score: goal.current.baseline_score ?? null,
+  baseline_response: goal.current.baseline_response ?? "",
 });
 
 // At least one point with something in it, and none past the limit of a point.
@@ -213,6 +218,8 @@ export const goalFormOfShortGoal = (short: { id: string; statement: string; stra
   // A short term goal may have no strategy yet: the card still has the box to write one in.
   strategy_points: withARow(short.strategies.map((strategy) => `${strategy.title}: ${strategy.description}`).slice(0, LIMITS.IEP_POINTS_MAX)),
   short_goal_id: short.id,
+  baseline_score: null,
+  baseline_response: "",
 });
 
 export const hasGoalFormErrors = (errors: GoalFormErrors) => Object.keys(errors).length > 0;
@@ -221,6 +228,8 @@ export const toGoalBody = (form: GoalForm): IepGoalBody => ({
   goal_points: cleanPoints(form.goal_points),
   strategy_points: cleanPoints(form.strategy_points),
   short_goal_id: form.short_goal_id,
+  baseline_score: form.baseline_score,
+  baseline_response: form.baseline_response.trim() === "" ? null : form.baseline_response.trim(),
 });
 
 // The address of the page where a goal is written: this plan's week stays in it, and a goal being revised is named.
