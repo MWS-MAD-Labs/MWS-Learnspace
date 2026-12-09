@@ -37,7 +37,7 @@ export async function reopenNarrative(classId: string, key: string, subjectId: s
   return change(await postJsonWithRefresh(classNarrativeReopenPath(classId, key, subjectId, kind), {}), [HttpStatus.OK], () => true as const);
 }
 
-export async function saveNarrativeSummary(classId: string, key: string, body: { expected_version: number; groups: NarrativeSaveBody["groups"] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
+export async function saveNarrativeSummary(classId: string, key: string, body: { expected_version: number; focus_general: string; groups: NarrativeSaveBody["groups"] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
   return change(await putJsonWithRefresh(classNarrativeSummaryPath(classId, key, kind), body), [HttpStatus.OK], parse);
 }
 

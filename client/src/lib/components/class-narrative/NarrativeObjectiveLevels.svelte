@@ -1,15 +1,16 @@
 <script lang="ts">
   import { ListChecks } from "@lucide/svelte";
   import { ActionsMenu, MultiSelect } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_LEVELS } from "#lib/constants/class-narrative.ts";
+  import type { ReportScale } from "#lib/constants/class-report.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
-  import { withoutLevel, type ObjectiveRow } from "#lib/utils/class-narrative.ts";
+  import { levelName, withoutLevel, type ObjectiveRow } from "#lib/utils/class-narrative.ts";
 
   // The level of each student at one objective, chosen level by level.
-  let { state, subjectId, row, disabled }: { state: ClassNarrativeState; subjectId: string; row: ObjectiveRow; disabled: boolean } = $props();
+  let { state, subjectId, row, disabled, scale = null }: { state: ClassNarrativeState; subjectId: string; row: ObjectiveRow; disabled: boolean; scale?: ReportScale | null } = $props();
 
   const choices = NARRATIVE_LEVELS;
-  const label = (level: number) => NARRATIVE_LEVEL_NAME[level]!;
+  const label = (level: number) => levelName(scale, level);
   const options = (level: number) => state.students.filter((student) => row.levels[student.id] === undefined || row.levels[student.id] === level).map((student) => ({ value: student.id, label: student.full_name }));
   const values = (level: number) => state.students.filter((student) => row.levels[student.id] === level).map((student) => student.id);
   const missing = $derived(withoutLevel(row, state.students).length);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { NarrativePart, NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { ReportScale } from "#lib/constants/class-report.ts";
 
 const group = z.object({
   level: z.number().int().min(1).max(3),
@@ -13,6 +14,8 @@ const subject = z.object({
   subject_id: z.string(),
   subject_name: z.string(),
   homeroom_held: z.boolean(),
+  // The scale of the levels of a monthly subject; null for a Mid Semester or Semester activity.
+  scale: z.enum(ReportScale).nullable().default(null),
   writers: z.array(z.object({ person_id: z.string(), name: z.string() })).default([]),
   focus: z.string(),
   objectives: z.array(z.object({ id: z.string(), text: z.string() })).default([]),
@@ -27,6 +30,7 @@ const subject = z.object({
 
 const summary = z.object({
   version: z.number().int().min(0),
+  focus_general: z.string().max(LIMITS.REPORT_FOCUS_GENERAL_MAX).default(""),
   done: z.boolean(),
   can_reopen: z.boolean().default(false),
   has_writer: z.boolean(),
@@ -36,7 +40,7 @@ const summary = z.object({
 });
 
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ summary: summary.nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable() }).default({ phases: [], phase: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
+  data: z.object({ summary: summary.nullable().default(null), sees_all: z.boolean().default(true), progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0) }).nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable() }).default({ phases: [], phase: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable() }).nullable().default(null) }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];

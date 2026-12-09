@@ -8,6 +8,7 @@
   import { nameInitials, sheetDate } from "#lib/utils/mid-sheet.ts";
   import { orderedPhotos } from "#lib/utils/class-report-photos.ts";
   import { sheetTables } from "#lib/utils/class-report-sheet.ts";
+  import { composeLearningFocus, readsAsOneText } from "#lib/utils/learning-focus.ts";
   import type { ReportSheet } from "#lib/validation/class-report.ts";
 
   // The report of the month for one student as the school keeps it on paper: the words of the teachers on the first page, and on the next the
@@ -18,6 +19,10 @@
   let { sheet, forFamily = false, screen = false, photoPath }: { sheet: ReportSheet; forFamily?: boolean; screen?: boolean; photoPath?: (photoId: string) => string } = $props();
 
   const tables = $derived(sheetTables(sheet));
+  // A month written with a general focus reads as one text, then the highlights a subject wrote on its own; the months before keep the table.
+  const oneText = $derived(readsAsOneText(sheet.focus_general));
+  const focus = $derived(composeLearningFocus(sheet.focus_general ?? "", sheet.subjects.map((entry) => ({ name: entry.subject.name, focus: entry.focus }))));
+  const ownHighlights = $derived(sheet.subjects.filter((entry) => entry.highlight.trim() !== ""));
   const photos = $derived(photoPath ? orderedPhotos(sheet.photos) : []);
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
   // The profile of the student as on the cover of the Mid Semester report; a copy kept before it was on the sheet has none.
@@ -66,6 +71,16 @@
 {/snippet}
 
 {#snippet written()}
+  {#if oneText}
+  <section class="learning">
+    <h3>{ClassReportText.LEARNING_FOCUS}</h3>
+    {#each focus as block, index (index)}<p class="words">{block.text}</p>{/each}
+    {#if ownHighlights.length > 0}
+      <h3>{ClassReportText.HIGHLIGHT}</h3>
+      {#each ownHighlights as entry (entry.subject.id)}<p class="words"><strong>{entry.subject.name}:</strong> {entry.highlight}</p>{/each}
+    {/if}
+  </section>
+  {:else}
   <table class="focus">
     <thead>
       <tr><th scope="col">{ReportSheetText.SUBJECT}</th><th scope="col">{ClassReportText.LEARNING_FOCUS}</th><th scope="col">{ClassReportText.HIGHLIGHT}</th></tr>
@@ -80,6 +95,7 @@
       {/each}
     </tbody>
   </table>
+  {/if}
 
   <div class="home">
     {#each home as part (part.title)}
@@ -365,6 +381,21 @@
     td {
       text-align: justify;
       overflow-wrap: anywhere;
+    }
+  }
+
+  // The learning focus of the month as one text.
+  .learning {
+    margin: 4mm 0;
+    break-inside: auto;
+
+    h3 {
+      margin: 0 0 1mm;
+      color: var(--color-primary);
+    }
+
+    .words + h3 {
+      margin-top: 3mm;
     }
   }
 

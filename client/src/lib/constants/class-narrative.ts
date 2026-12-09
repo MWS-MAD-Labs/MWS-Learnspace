@@ -41,11 +41,15 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
 export const SUMMARY_PARTS: readonly NarrativePart[] = [NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 // The key the drafts keep the homeroom summary under, next to the subjects.
 export const SUMMARY_KEY = "summary";
+// The section that reads the learning focus as one text.
+export const PREVIEW_KEY = "preview";
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
+// What the level stands for, to read after "Level n".
+export const NARRATIVE_LEVEL_HINT: Record<number, string> = { 1: "Exploring or Beginner", 2: "Emerging or Developing", 3: "Thriving or Achieved" };
 export const NARRATIVE_LEVEL_NAME: Record<number, string> = { 1: "Level 1 (Exploring or Beginner)", 2: "Level 2 (Emerging or Developing)", 3: "Level 3 (Thriving or Achieved)" };
 
 // Why a subject cannot be saved yet.
@@ -129,7 +133,12 @@ export enum ClassNarrativeText {
   SUBJECT_PLACEHOLDER = "Subject",
   SUBJECT_INSERT = "Insert",
   FOCUS = "Learning Focus",
+  FOCUS_GENERAL = "General Learning Focus",
+  SECTION = "Section",
+  PREVIOUS = "Previous",
+  NEXT = "Next",
   ADD_LEVEL = "Add",
+  LEVELS = "Levels",
   EVERYONE_NOT_NAMED = "Everyone",
   PICK_STUDENTS = "Choose students",
   PICK_OR_REST = "Choose students, or turn on Everyone",
@@ -149,6 +158,12 @@ export enum ClassNarrativeText {
   MARK_DONE = "Mark as Done",
   WRITTEN_BY = "Written by",
   NOT_STARTED = "Not Started",
+  IN_PROGRESS = "In Progress",
+  WORDS = "Words",
+  PREVIEW = "Preview",
+  PREVIEW_TITLE = "Learning Focus Preview",
+  PREVIEW_EMPTY = "No learning focus has been written yet",
+  SECTIONS = "Sections",
   BEFORE_DONE = "Before it can be marked as done:",
   OBJECTIVE_START = "For each objective, put every student at a level. The levels go into the reports when the editor approves.",
   LEVELS_FOR = "Levels for",
@@ -157,7 +172,6 @@ export enum ClassNarrativeText {
   FILL_THE_REST_TO = "Everyone else to",
   NO_LEVEL_YET = "Students without a level",
   SUMMARY_TITLE = "Homeroom Summary",
-  SUMMARY_NOTE = "Written by the homeroom teacher: the highlights across the subjects and the parts about the whole student, for each group of students.",
   SUMMARY_NO_GROUPS = "No group yet. Add a level to write for the students who are at it.",
   NEXT_SUMMARY_NAME = "Homeroom Summary",
   REOPEN = "Reopen",
