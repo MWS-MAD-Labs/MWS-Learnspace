@@ -1,6 +1,6 @@
 import { LIMITS } from "../constants/limits";
 import { IepWeekSubmitSkip } from "../constants/iep";
-import { IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepWeekPlanStatus } from "../generated/prisma/client";
+import { IepEvidenceReview, IepEvidenceStatus, IepGoalStatus } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -8,7 +8,7 @@ import { parseIsoDate } from "../utils/date";
 import type { IepEvidenceSubmitRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepEvidenceService } from "./iep-evidence-service";
-import { goalIsIn, weekUnitsOf } from "./iep-week-plan-service";
+import { goalIsIn, weekUnitsOf } from "./iep-week-goal-picked";
 
 export type IepWeekSubmitRow = { student: { id: string; full_name: string }; plan_id: string; goals: number; scored: number; written: number; notes_ready: boolean; last_week: boolean; documents: number; submitted: boolean; ready: boolean; review_status: IepEvidenceReview | null; review_note: string | null };
 export type IepWeekSubmitResponse = { week_starting: string; items: IepWeekSubmitRow[] };
@@ -24,10 +24,8 @@ async function draftsOf(week: string, principal: AuthPrincipal, all = false): Pr
     orderBy: [{ full_name: "asc" }, { id: "asc" }],
   });
   const plans = await prismaClient.iepPlan.findMany({ where: { student_id: { in: students.map((s) => s.id) }, closed_at: null, period_start: { lte: parseIsoDate(week) }, period_end: { gte: parseIsoDate(week) } }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
-  const approved = await prismaClient.iepWeekPlan.findMany({ where: { plan_id: { in: plans.map((p) => p.id) }, week_starting: parseIsoDate(week), status: IepWeekPlanStatus.APPROVED }, select: { plan_id: true } });
   const drafts: Draft[] = [];
   for (const plan of plans) {
-    if (!approved.some((row) => row.plan_id === plan.id)) continue;
     const student = students.find((s) => s.id === plan.student_id)!;
     const goals = (
       await prismaClient.iepGoal.findMany({
@@ -42,7 +40,7 @@ async function draftsOf(week: string, principal: AuthPrincipal, all = false): Pr
     const entries = (evidence?.entries ?? []).filter((entry) => goals.some((goal) => goal.id === entry.goal_id));
     const written = entries.filter((entry) => entry.response_outcome !== "" && entry.strategy_support !== "").length;
     // The last week of the month also asks for the observation and the recommendations of the month.
-    const last = weekUnitsOf(plan).at(-1)?.start === week;
+    const last = (await weekUnitsOf(plan)).find((unit) => unit.start === week)?.last ?? false;
     const monthReady = !last || (!!evidence && (evidence.month_observation ?? "") !== "" && evidence.month_recommendations.length > 0);
     const notesReady = !!evidence && evidence.strengths !== "" && evidence.challenges !== "" && evidence.home_school_points.length > 0 && monthReady;
     const submitted = evidence?.status === IepEvidenceStatus.SUBMITTED;

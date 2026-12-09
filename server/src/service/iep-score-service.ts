@@ -1,7 +1,7 @@
 import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { Permission } from "../permissions";
-import { IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, IepWeekPlanStatus, type Prisma } from "../generated/prisma/client";
+import { IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, type Prisma } from "../generated/prisma/client";
 import { ResponseError } from "../error/response-error";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
@@ -10,7 +10,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepScoresRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { assertPlanWeek, assertSchoolWeek, assertWeekStarted, recordVersion } from "./iep-evidence-service";
-import { assertWeekApproved, goalIsIn } from "./iep-week-plan-service";
+import { goalIsIn } from "./iep-week-goal-picked";
 
 const goalSelect = {
   id: true,
@@ -36,8 +36,7 @@ export class IepScoreService {
       orderBy: [{ full_name: "asc" }, { id: "asc" }],
     });
     const plans = await prismaClient.iepPlan.findMany({ where: { student_id: { in: students.map((s) => s.id) }, closed_at: null, period_start: { lte: parseIsoDate(week) }, period_end: { gte: parseIsoDate(week) } }, select: { id: true, student_id: true, period_start: true } });
-    const approved = await prismaClient.iepWeekPlan.findMany({ where: { plan_id: { in: plans.map((p) => p.id) }, week_starting: parseIsoDate(week), status: IepWeekPlanStatus.APPROVED }, select: { plan_id: true } });
-    const open = new Set(approved.map((row) => row.plan_id));
+    const open = new Set(plans.map((plan) => plan.id));
     const goals = await prismaClient.iepGoal.findMany({
       where: { plan_id: { in: [...open] }, status: IepGoalStatus.ACTIVE },
       orderBy: { created_at: "asc" },
@@ -67,7 +66,7 @@ export class IepScoreService {
       if (!goal) throw new ResponseError(400, IepErrorMessage.EVIDENCE_GOAL_UNKNOWN);
       await IepAccessService.assertCanWrite(goal.plan.student_id, principal);
       if (!principal.user.permissions.includes(Permission.IEP_WRITE) || !goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub)) throw new ResponseError(403, IepErrorMessage.EVIDENCE_GOAL_NOT_YOURS);
-      assertPlanWeek(goal.plan, request.week_starting);
+      await assertPlanWeek(goal.plan, request.week_starting);
       await assertSchoolWeek(goal.plan, request.week_starting);
       goals.push({ goal, score: item.score, achieved: item.achieved });
     }
@@ -83,7 +82,6 @@ export class IepScoreService {
       for (const { goal, score, achieved } of goals) {
         const plan = goal.plan;
         if (goal.status !== IepGoalStatus.ACTIVE || !goalIsIn(goal, plan, request.week_starting)) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
-        await assertWeekApproved(tx, plan.id, request.week_starting);
         const key = { plan_id_week_starting: { plan_id: plan.id, week_starting: parseIsoDate(request.week_starting) } };
         let evidence = await tx.iepWeeklyEvidence.findUnique({ where: key, select: { id: true, status: true } });
         if (!evidence && plan.closed_at !== null) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);

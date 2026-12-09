@@ -8,7 +8,7 @@ import { parseIsoDate } from "../utils/date";
 import type { IepWeekPhotoRemoveQuery, IepWeekPhotoStudentsRequest, IepWeekPhotoUploadRequest } from "../validation/iep-week-photo-validation";
 import { IepAttachmentService, cleanFileName } from "./iep-attachment-service";
 import { assertWeekStarted } from "./iep-evidence-service";
-import { targetsOf, type Target } from "./iep-week-narrative-service";
+import { targetsOf, type Target } from "./iep-week-targets";
 
 export type IepWeekPhotoResponse = {
   key: string;

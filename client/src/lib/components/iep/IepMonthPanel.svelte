@@ -34,8 +34,8 @@
   .rail {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-3);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
@@ -44,34 +44,41 @@
 
   h2 {
     margin: 0;
-    font-size: var(--text-base);
+    padding-inline: var(--space-3);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-weight: 500;
   }
 
   ul {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
+    gap: 2px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .month {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 6px var(--space-2);
     width: 100%;
     padding: var(--space-2) var(--space-3);
-    border: 2px solid transparent;
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: none;
     color: var(--color-text);
     font: inherit;
     text-align: left;
     cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
 
     &:hover:not(:disabled) {
-      border-color: var(--color-border-strong);
+      background: var(--color-surface-sunken);
     }
 
     &:focus-visible {
@@ -81,19 +88,16 @@
     &:disabled {
       color: var(--color-text-muted);
       cursor: not-allowed;
-      background: none;
-      border-style: dashed;
-      border-color: var(--color-border-subtle);
     }
 
     &.selected {
-      border-color: var(--color-surface-card);
-      box-shadow: 0 0 0 2px var(--color-text);
+      border-color: var(--color-border-subtle);
+      background: var(--color-surface-sunken);
     }
   }
 
   .name {
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .year {
@@ -106,18 +110,19 @@
   .word {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
+    text-align: right;
   }
 
   .bar {
     display: grid;
+    grid-column: 1 / -1;
     grid-template-columns: repeat(var(--n), 1fr);
     gap: 3px;
-    margin-top: 2px;
   }
 
   .stage {
-    height: 0.4rem;
-    border-radius: var(--radius-sm);
+    height: 3px;
+    border-radius: 2px;
     background: color-mix(in srgb, currentColor 22%, transparent);
     color: var(--color-primary);
 

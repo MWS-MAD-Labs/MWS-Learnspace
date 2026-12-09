@@ -173,7 +173,6 @@ model User {
   iep_notes_resolved             IepPlanNote[]                 @relation("IepNoteResolver")
   iep_publications               IepReportPublication[]
   iep_evidence_entries           IepEvidenceEntry[]            @relation("IepEvidenceEntryAuthor")
-  iep_week_narratives            IepWeekNarrative[]            @relation("IepWeekNarrativeAuthor")
   iep_evidence_versions          IepEvidenceVersion[]          @relation("IepEvidenceVersionAuthor")
   mtss_strategies                MtssStrategy[]
   mtss_focus_areas               MtssFocusArea[]
@@ -208,6 +207,7 @@ model AcademicYear {
   semesters  Semester[]
   classes    Class[]
   pc_rooms   PcRoom[]
+  iep_plans  IepPlan[]
   created_at DateTime   @default(now())
   updated_at DateTime   @updatedAt
 
@@ -936,17 +936,22 @@ enum IepReadiness {
   READY
 }
 
-// Where the plan of one week stands: written by the SE teacher, reviewed by the coordinator, then the week can be scored.
-enum IepWeekPlanStatus {
-  DRAFT
-  IN_REVIEW
-  REVISION_REQUESTED
-  APPROVED
-}
-
 enum IepGoalStatus {
   ACTIVE
   ACHIEVED
+}
+
+// Where a goal stands with the coordinator: written, waiting for review, or approved to be picked for a week.
+enum IepGoalReviewStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+}
+
+// How a goal came into a week: picked by the teacher, or carried over because it was not achieved.
+enum IepWeekGoalSource {
+  PICKED
+  CARRIED
 }
 
 enum IepAction {
@@ -958,6 +963,9 @@ enum IepAction {
   WEEK_SUBMITTED
   WEEK_APPROVED
   WEEK_REVISION_REQUESTED
+  GOAL_APPROVED
+  GOAL_REVISION_REQUESTED
+  WEEK_GOALS_PICKED
   EVIDENCE_SUBMITTED
   EVIDENCE_REOPENED
   GOAL_ACHIEVED
@@ -1025,6 +1033,9 @@ model IepPlan {
   period_start   DateTime            @db.Date
   weeks          Int
   period_end     DateTime            @db.Date
+  // The academic year the plan belongs to; null for a plan outside every semester, until plans are merged into one a year.
+  academic_year_id String?           @db.Uuid
+  academic_year  AcademicYear?       @relation(fields: [academic_year_id], references: [id], onDelete: Restrict)
   readiness      IepReadiness        @default(DRAFT)
   // Set when the report of the plan is made: the goals are not changed any more.
   closed_at      DateTime?
@@ -1036,48 +1047,28 @@ model IepPlan {
   changes        IepChange[]
   notes          IepPlanNote[]
   evidence       IepWeeklyEvidence[]
-  week_plans     IepWeekPlan[]
+  week_goals     IepWeekGoal[]
   reports        IepReport[]
   created_at     DateTime            @default(now())
   updated_at     DateTime            @updatedAt
 
   @@index([student_id, period_start])
+  @@index([student_id, academic_year_id])
   @@map("iep_plans")
 }
 
 // A goal of a plan. Its words live in versions that never change; lifecycle_version rises with every new version or reopening.
-// The plan of one week of a plan: the goals the week works on, reviewed by the coordinator before the week is scored. A week
-// that has no row yet is a draft nobody has opened.
-model IepWeekPlan {
-  id            String            @id @default(uuid()) @db.Uuid
-  plan_id       String            @db.Uuid
-  plan          IepPlan           @relation(fields: [plan_id], references: [id], onDelete: Cascade)
-  week_starting DateTime          @db.Date
-  status        IepWeekPlanStatus @default(DRAFT)
-  version       Int               @default(1)
-  submitted_at  DateTime?
-  decided_by_id String?           @db.Uuid
-  decided_at    DateTime?
-  created_at    DateTime          @default(now())
-  updated_at    DateTime          @updatedAt
-
-  @@unique([plan_id, week_starting])
-  @@map("iep_week_plans")
-}
-
 model IepGoal {
   id                String             @id @default(uuid()) @db.Uuid
   plan_id           String             @db.Uuid
   plan              IepPlan            @relation(fields: [plan_id], references: [id], onDelete: Cascade)
   status            IepGoalStatus      @default(ACTIVE)
+  review_status     IepGoalReviewStatus @default(DRAFT)
   lifecycle_version Int                @default(1)
   achieved_at       DateTime?
   // The week the goal was first written in. Null is the first week of its plan.
   introduced_week   DateTime?          @db.Date
   // The first goal of the chain this goal carries on: a goal carried into the next week is the same goal. Null for the first one.
-  // The group of students whose goals were written together; null for a goal written alone or carried on.
-  group_id          String?            @db.Uuid
-  group             IepGoalGroup?      @relation(fields: [group_id], references: [id], onDelete: SetNull)
   origin_goal_id    String?            @db.Uuid
   origin            IepGoal?           @relation("IepGoalChain", fields: [origin_goal_id], references: [id], onDelete: SetNull)
   carried           IepGoal[]          @relation("IepGoalChain")
@@ -1085,25 +1076,32 @@ model IepGoal {
   changes           IepChange[]
   notes             IepPlanNote[]
   evidence_entries  IepEvidenceEntry[]
+  week_goals        IepWeekGoal[]
   created_at        DateTime           @default(now())
   updated_at        DateTime           @updatedAt
 
+  @@index([plan_id, review_status])
   @@index([plan_id, status])
   @@index([origin_goal_id])
-  @@index([group_id])
   @@map("iep_goals")
 }
 
-// The goals of a week written once for a group of students; the group is edited as one.
-model IepGoalGroup {
-  id            String    @id @default(uuid()) @db.Uuid
-  week_starting DateTime  @db.Date
-  is_rest       Boolean   @default(false)
-  created_at    DateTime  @default(now())
-  goals         IepGoal[]
+// A goal of a plan in one week: picked by the teacher, or carried over from the week before until it is achieved.
+model IepWeekGoal {
+  id            String            @id @default(uuid()) @db.Uuid
+  plan_id       String            @db.Uuid
+  plan          IepPlan           @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  week_starting DateTime          @db.Date
+  goal_id       String            @db.Uuid
+  goal          IepGoal           @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  source        IepWeekGoalSource
+  // The teacher who picked it; null for a goal carried over.
+  picked_by_id  String?           @db.Uuid
+  created_at    DateTime          @default(now())
 
-  @@index([week_starting])
-  @@map("iep_goal_groups")
+  @@unique([plan_id, week_starting, goal_id])
+  @@index([goal_id])
+  @@map("iep_week_goals")
 }
 
 model IepGoalVersion {
@@ -1113,6 +1111,9 @@ model IepGoalVersion {
   version          Int
   goal_text        String             @db.VarChar(2000)
   strategy_support String             @db.VarChar(2000)
+  // What the teacher saw before the plan, both optional and never needed to approve the goal.
+  baseline_score    Int?
+  baseline_response String?            @db.VarChar(2000)
   // The week these words were written for. Null is the first week of the plan.
   week_starting    DateTime?          @db.Date
   // The short term goal of the IEP of the semester the words come from. Null for a goal written without one.
@@ -1193,21 +1194,6 @@ model Guardian {
 
 // What happened for a student in one week (the Monday it starts). Entries are per goal and are written while it is
 // a draft; once submitted the week is locked until a manager reopens it. version rises on every save.
-// What an SE teacher wrote about the week for groups of students, with #N for the nickname. Written into the evidence of each student when saved.
-model IepWeekNarrative {
-  id            String   @id @default(uuid()) @db.Uuid
-  author_id     String   @db.Uuid
-  author        User     @relation("IepWeekNarrativeAuthor", fields: [author_id], references: [id], onDelete: Restrict)
-  week_starting DateTime @db.Date
-  groups        Json     @default("[]")
-  version       Int      @default(1)
-  created_at    DateTime @default(now())
-  updated_at    DateTime @updatedAt
-
-  @@unique([author_id, week_starting])
-  @@map("iep_week_narratives")
-}
-
 model IepWeeklyEvidence {
   id                 String               @id @default(uuid()) @db.Uuid
   student_id         String               @db.Uuid

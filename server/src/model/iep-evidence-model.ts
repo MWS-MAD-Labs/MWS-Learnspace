@@ -70,6 +70,9 @@ export type IepEvidenceResponse = {
   challenges: string;
   special_note: string | null;
   home_school_points: string[];
+  // Written in the last week of the month, for the monthly report.
+  month_observation: string;
+  month_recommendations: string[];
   attachments: IepAttachmentResponse[];
   // True when every day of the week is a school holiday: nothing can be written.
   no_school: boolean;

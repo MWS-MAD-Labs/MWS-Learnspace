@@ -86,9 +86,6 @@ iepRouter.post(
 // The weekly work of the SE teacher: the students whose evidence of this week is still to write.
 // The students of the SE teacher together: the charts of the overview, and the plan of a month written for many of them at once.
 iepRouter.get("/overview", readLimiterMiddleware, ...canRead, (c) => IepController.overview(c));
-iepRouter.get("/plan-board", readLimiterMiddleware, ...canRead, (c) => IepController.planBoard(c));
-iepRouter.post("/plan-board/goals", writeLimiterMiddleware, ...canWrite, (c) => IepController.applyPlanBoard(c));
-iepRouter.put("/plan-board/groups/:id", writeLimiterMiddleware, ...canWrite, (c) => IepController.editPlanBoardGroup(c));
 iepRouter.get("/work", readLimiterMiddleware, ...canWrite, (c) =>
   IepController.work(c),
 );
@@ -128,15 +125,10 @@ iepRouter.get("/week-submit", readLimiterMiddleware, ...canRead, (c) => IepContr
 iepRouter.post("/week-submit", writeLimiterMiddleware, ...canWrite, (c) => IepController.submitWeek(c));
 iepRouter.get("/week-review", readLimiterMiddleware, ...canManage, (c) => IepController.weekReviewStatus(c));
 iepRouter.post("/week-review/decision", writeLimiterMiddleware, ...canManage, (c) => IepController.decideWeekReview(c));
-iepRouter.get("/week-narrative", readLimiterMiddleware, ...canRead, (c) => IepController.weekNarrative(c));
-iepRouter.put("/week-narrative", writeLimiterMiddleware, ...canWrite, (c) => IepController.saveWeekNarrative(c));
 iepRouter.get("/week-scores", readLimiterMiddleware, ...canRead, (c) => IepController.scoreBoard(c));
 iepRouter.put("/week-scores", writeLimiterMiddleware, ...canWrite, (c) => IepController.saveScores(c));
-iepRouter.post("/week-plans/submit", writeLimiterMiddleware, ...canWrite, (c) => IepController.submitWeekPlans(c));
-iepRouter.post("/week-plans/approve", writeLimiterMiddleware, ...canManage, (c) => IepController.approveWeekPlans(c));
-iepRouter.get("/plans/:id/week-plans", readLimiterMiddleware, ...canRead, (c) => IepController.weekPlans(c));
-iepRouter.post("/plans/:id/week-plans/:week/submit", writeLimiterMiddleware, ...canWrite, (c) => IepController.submitWeekPlan(c));
-iepRouter.post("/plans/:id/week-plans/:week/decision", writeLimiterMiddleware, ...canManage, (c) => IepController.decideWeekPlan(c));
+iepRouter.get("/plans/:id/weeks/:week/goals", readLimiterMiddleware, ...canRead, (c) => IepController.weekGoals(c));
+iepRouter.post("/plans/:id/weeks/:week/goals", writeLimiterMiddleware, ...canWrite, (c) => IepController.pickWeekGoals(c));
 iepRouter.put(
   "/plans/:id/readiness",
   writeLimiterMiddleware,
@@ -154,6 +146,9 @@ iepRouter.delete("/goals/:id", writeLimiterMiddleware, ...canWrite, (c) =>
 );
 iepRouter.post("/goals/:id/reopen", writeLimiterMiddleware, ...canManage, (c) =>
   IepController.reopenGoal(c),
+);
+iepRouter.put("/goals/:id/review", writeLimiterMiddleware, ...canManage, (c) =>
+  IepController.reviewGoal(c),
 );
 
 iepRouter.get("/plans/:id/evidence/weeks", readLimiterMiddleware, ...canRead, (c) =>

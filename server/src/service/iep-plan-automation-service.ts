@@ -64,8 +64,11 @@ export class IepPlanAutomationService {
         return !plans.some((plan) => plan.period_start.getTime() <= end && plan.period_end.getTime() >= start);
       });
       if (missing.length === 0) return 0;
+      // The academic year whose semester holds the first day of the plan; none when it falls outside every semester.
+      const semesters = await tx.semester.findMany({ select: { academic_year_id: true, start_date: true, end_date: true } });
+      const yearOf = (start: string) => semesters.find((row) => row.start_date <= parseIsoDate(start) && parseIsoDate(start) <= row.end_date)?.academic_year_id ?? null;
       const made = await tx.iepPlan.createManyAndReturn({
-        data: missing.map((period) => ({ student_id: studentId, period_start: parseIsoDate(period.start), weeks: period.weeks ?? 1, period_end: parseIsoDate(period.end) })),
+        data: missing.map((period) => ({ student_id: studentId, period_start: parseIsoDate(period.start), weeks: period.weeks ?? 1, period_end: parseIsoDate(period.end), academic_year_id: yearOf(period.start) })),
         select: { id: true },
       });
       await tx.iepChange.createMany({ data: made.map((plan) => ({ plan_id: plan.id, action: IepAction.PLAN_CREATED, changed_by_id: null })) });

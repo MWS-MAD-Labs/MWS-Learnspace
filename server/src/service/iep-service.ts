@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage, IepQueue } from "../constants/iep";
 import { ResponseError } from "../error/response-error";
-import { IepWeekPlanStatus, IepAction, IepGoalStatus, IepReadiness, Prisma } from "../generated/prisma/client";
+import { IepAction, IepGoalReviewStatus, IepGoalStatus, IepReadiness, Prisma } from "../generated/prisma/client";
 import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
@@ -28,10 +28,10 @@ import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { evidenceStateOf } from "../model/iep-evidence-model";
 import { IepWeekService } from "./iep-week-service";
-import { IepWeekPlanService, assertWeekOpen, currentWeekOf, goalIsIn, isOpenWeek, setAllWeeks, weekIn } from "./iep-week-plan-service";
+import { planWeeksFrom } from "./iep-plan-weeks";
+import { currentWeekOf, goalIsIn, weekIn, weekUnitsOf } from "./iep-week-goal-picked";
 import { weekOfDay } from "../utils/iep-calendar";
 import { joinPoints, splitPoints } from "../utils/iep-points";
-import { planUnits } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
 import type {
   IepDeleteGoalQuery,
@@ -59,6 +59,8 @@ const studentSelect = {
 } as const satisfies Prisma.StudentSelect;
 
 type Tx = Prisma.TransactionClient;
+// What a goal holds beside its words: both are optional.
+type Baseline = Partial<Pick<IepGoalRequest, "baseline_score" | "baseline_response">>;
 type Owner = { member_person_id: string; member_name: string; member_email: string };
 
 // What the rules need to know of a plan, and nothing more.
@@ -166,8 +168,8 @@ export class IepService {
         student: { AND: [await IepAccessService.reach(principal), { supports: { some: {} } }] },
         notes: { none: { resolved_at: null } },
         goals: { some: { status: IepGoalStatus.ACTIVE } },
-        // A plan not ready yet, or one with a week the SE teacher sent for approval.
-        OR: [{ readiness: IepReadiness.DRAFT }, { week_plans: { some: { status: IepWeekPlanStatus.IN_REVIEW } } }],
+        // A plan not ready yet, or one with a goal that waits for review.
+        OR: [{ readiness: IepReadiness.DRAFT }, { goals: { some: { review_status: IepGoalReviewStatus.PENDING_REVIEW } } }],
       },
       select: { id: true, goals: { where: { status: IepGoalStatus.ACTIVE }, select: { status: true, versions: { orderBy: { version: "desc" }, take: 1, select: { owners: { select: { id: true } } } } } } },
     });
@@ -216,7 +218,7 @@ export class IepService {
     const calendar = await IepWeekService.calendar(prismaClient);
     return {
       items: rows.map((row) => {
-        const units: IepPlanUnit[] = planUnits(formatIsoDate(row.period_start), formatIsoDate(row.period_end), row.weeks).map((unit) => ({
+        const units: IepPlanUnit[] = planWeeksFrom(row, calendar.weeks).map((unit) => ({
           week_starting: unit.start,
           week_number: weekOfDay(calendar.weeks, unit.start)?.week_number ?? 1,
           evidence_state: evidenceStateOf(row.evidence.find((item) => formatIsoDate(item.week_starting) === unit.start) ?? null),
@@ -293,9 +295,8 @@ export class IepService {
       IepService.assertOpen(current);
       const student = await tx.student.findUniqueOrThrow({ where: { id: plan.student_id }, select: studentSelect });
       if (student.supports.length === 0) throw new ResponseError(400, IepErrorMessage.NO_SUPPORT_TEACHER);
-      // Goals are written for a week of the plan, the current one unless one is named, and only while the plan of that week is open.
-      const week = IepService.weekOfWrite(current, requests[0]?.week_starting);
-      await assertWeekOpen(tx, planId, week);
+      // Goals are written for a week of the plan, the current one unless one is named.
+      const week = await IepService.weekOfWrite(current, requests[0]?.week_starting);
       await IepService.writeGoals(tx, planId, plan.student_id, requests, student.supports, principal, week);
     });
     return IepService.design(prismaClient, plan.student_id, planId, principal, requests[0]?.week_starting);
@@ -303,10 +304,12 @@ export class IepService {
 
   // The goals are made in the plan one after the other, and the plan moves on one version. The student has one SE teacher, and the goal is theirs
   // whoever writes it. Used for one student and for the plan written for many.
-  static async writeGoals(tx: Tx, planId: string, studentId: string, requests: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">[], owners: Owner[], principal: Actor, week: string, groupId: string | null = null) {
+  static async writeGoals(tx: Tx, planId: string, studentId: string, requests: (Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id"> & Baseline)[], owners: Owner[], principal: Actor, week: string) {
+    const ready = (await tx.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { readiness: true } })).readiness === IepReadiness.READY;
     for (const request of requests) {
       await assertShortGoalOf(tx, studentId, request.short_goal_id);
-      const goal = await tx.iepGoal.create({ data: { plan_id: planId, introduced_week: parseIsoDate(week), group_id: groupId } });
+      // A goal written once the plan is ready waits for the coordinator; before that the coordinator approves them all when marking it ready.
+      const goal = await tx.iepGoal.create({ data: { plan_id: planId, introduced_week: parseIsoDate(week), review_status: ready ? IepGoalReviewStatus.PENDING_REVIEW : IepGoalReviewStatus.DRAFT } });
       await IepService.createVersion(tx, goal.id, 1, request, owners, principal, parseIsoDate(week));
       await log(tx, planId, goal.id, IepAction.GOAL_ADDED, principal);
     }
@@ -336,16 +339,17 @@ export class IepService {
       const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, include: { versions: { select: { version: true }, orderBy: { version: "desc" }, take: 1 } } });
       const plan = await IepService.planInTx(tx, goal.plan_id);
       IepService.assertOpen(plan);
-      // The new words are for a week of the plan whose plan is still open, and a goal is revised only from the week it was written in.
-      const week = IepService.weekOfWrite(plan, request.week_starting);
-      await assertWeekOpen(tx, goal.plan_id, week);
+      // The new words are for a week of the plan, and a goal is revised only from the week it was written in.
+      const week = await IepService.weekOfWrite(plan, request.week_starting);
       if (!goalIsIn(goal, plan, week)) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_IN_WEEK);
       if (goal.lifecycle_version !== request.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (goal.status !== IepGoalStatus.ACTIVE) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_ACTIVE);
       const student = await tx.student.findUniqueOrThrow({ where: { id: found.student_id }, select: studentSelect });
       await assertShortGoalOf(tx, found.student_id, request.short_goal_id);
       await IepService.createVersion(tx, goalId, goal.versions[0]!.version + 1, request, student.supports, principal, parseIsoDate(week));
-      await tx.iepGoal.update({ where: { id: goalId }, data: { lifecycle_version: { increment: 1 } } });
+      // New words wait for the coordinator once the plan is ready.
+      const waits = plan.readiness === IepReadiness.READY;
+      await tx.iepGoal.update({ where: { id: goalId }, data: { lifecycle_version: { increment: 1 }, ...(waits ? { review_status: IepGoalReviewStatus.PENDING_REVIEW } : {}) } });
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
       await log(tx, goal.plan_id, goalId, IepAction.GOAL_REVISED, principal);
     });
@@ -376,12 +380,12 @@ export class IepService {
     const found = await IepService.planOfGoal(goalId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
     await serializable(async (tx) => {
-      const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true, lifecycle_version: true, introduced_week: true } });
+      const goal = await tx.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true, lifecycle_version: true, review_status: true } });
       if (goal.lifecycle_version !== query.expected_lifecycle_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       const plan = await IepService.planInTx(tx, goal.plan_id);
       if (plan.closed_at !== null) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
-      // A goal of a week the coordinator approved stands.
-      if (!(await IepWeekPlanService.isOpenWeek(tx, goal.plan_id, formatIsoDate(goal.introduced_week ?? plan.period_start)))) throw new ResponseError(403, IepErrorMessage.GOAL_DELETE_DENIED);
+      // A goal the coordinator approved stands.
+      if (goal.review_status === IepGoalReviewStatus.APPROVED) throw new ResponseError(403, IepErrorMessage.GOAL_DELETE_DENIED);
       if ((await tx.iepEvidenceEntry.count({ where: { goal_id: goalId } })) > 0) throw new ResponseError(409, IepErrorMessage.GOAL_HAS_EVIDENCE);
       const latest = await tx.iepGoalVersion.findFirstOrThrow({ where: { goal_id: goalId }, orderBy: { version: "desc" }, select: { goal_text: true } });
       await tx.iepGoal.delete({ where: { id: goalId } });
@@ -412,11 +416,9 @@ export class IepService {
       if (plan.readiness === request.readiness) return;
       if (request.readiness === IepReadiness.READY && !IepService.isReady(plan)) throw new ResponseError(400, IepErrorMessage.NOT_READY_YET);
       if (request.readiness === IepReadiness.READY && (await tx.iepPlanNote.count({ where: { plan_id: plan.id, resolved_at: null } })) > 0) throw new ResponseError(400, IepErrorMessage.PLAN_HAS_OPEN_NOTES);
-      // Marking ready approves every week of the plan at once, and putting it back to draft opens them all.
-      const dates = await tx.iepPlan.findUniqueOrThrow({ where: { id: plan.id }, select: { period_start: true, period_end: true, weeks: true } });
-      await setAllWeeks(tx, plan.id, dates, request.readiness === IepReadiness.READY ? IepWeekPlanStatus.APPROVED : IepWeekPlanStatus.DRAFT, principal);
-      await IepWeekPlanService.mirror(tx, plan.id);
-      await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
+      // Marking the plan ready approves the goals written so far.
+      if (request.readiness === IepReadiness.READY) await tx.iepGoal.updateMany({ where: { plan_id: plan.id, review_status: { not: IepGoalReviewStatus.APPROVED } }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+      await tx.iepPlan.update({ where: { id: plan.id }, data: { readiness: request.readiness, version: { increment: 1 } } });
       await log(tx, plan.id, null, IepAction.READINESS_CHANGED, principal);
     });
     return IepService.design(prismaClient, found.student_id, planId, principal);
@@ -434,9 +436,9 @@ export class IepService {
   }
 
   // The week goals are written for: the one named, which must be a week of the plan, or the current one.
-  static weekOfWrite(plan: { period_start: Date; period_end: Date; weeks: number }, named: string | undefined): string {
+  static async weekOfWrite(plan: { period_start: Date; period_end: Date; weeks: number }, named: string | undefined): Promise<string> {
     if (named === undefined) return currentWeekOf(plan);
-    if (!planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks).some((unit) => unit.start === named)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
+    if (!(await weekUnitsOf(plan)).some((unit) => unit.start === named)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
     return named;
   }
 
@@ -462,7 +464,7 @@ export class IepService {
     tx: Tx,
     goalId: string,
     version: number,
-    request: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id">,
+    request: Pick<IepGoalRequest, "goal_points" | "strategy_points" | "short_goal_id"> & Baseline,
     owners: Owner[],
     principal: Actor,
     week: Date,
@@ -475,6 +477,8 @@ export class IepService {
         goal_text: joinPoints(request.goal_points),
         strategy_support: joinPoints(request.strategy_points),
         short_goal_id: request.short_goal_id,
+        baseline_score: request.baseline_score ?? null,
+        baseline_response: request.baseline_response ?? null,
         created_by_id: principal.user.id,
         owners: { create: owners.map((owner) => ({ member_person_id: owner.member_person_id, member_name: owner.member_name, member_email: owner.member_email })) },
       },
@@ -493,10 +497,8 @@ export class IepService {
     ]);
     const canManage = has(principal, Permission.IEP_MANAGE) && student.supports.length > 0 && (await IepAccessService.inReach(studentId, principal));
     const canWrite = await IepAccessService.canWrite(studentId, principal);
-    // The goals are written and changed in a week whose plan is still a draft or sent back, so what is open depends on the week looked at.
-    const week = plan ? weekIn(plan, named) : null;
-    const weekStatus = plan && week ? await IepWeekPlanService.statusIn(db, plan.id, week) : null;
-    const open = plan !== null && plan.closed_at === null && week !== null && (await isOpenWeek(db, plan.id, week));
+    const week = plan ? await weekIn(plan, named) : null;
+    const open = plan !== null && plan.closed_at === null;
     return {
       plan: plan ? toPlanInfo(plan, await IepWeekService.calendar(db)) : null,
       student: {
@@ -511,7 +513,7 @@ export class IepService {
       plan_status: planStatusOf(plan),
       version: plan?.version ?? 0,
       goals: plan ? await IepService.goalsOf(db, { ...plan, goals: plan.goals.filter((goal) => goalIsIn(goal, plan, week!)) }, open && canWrite) : [],
-      week: week && weekStatus ? { starting: week, status: weekStatus } : null,
+      week: week ? { starting: week } : null,
       supports: student.supports.map(toPerson),
       // Writing the goals of a plan is for the SE teacher while it is a draft.
       can_write: canWrite && plan !== null && open,

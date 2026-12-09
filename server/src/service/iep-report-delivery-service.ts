@@ -27,7 +27,7 @@ export class IepReportDeliveryService {
     return { delivery_state: null, send_on: null, delivery_note: null };
   }
 
-  // The job: sends the reports whose day has come, on behalf of the coordinator who approved each (for a weekly report, the plan of its week). A report that cannot go is marked failed with
+  // The job: sends the reports whose day has come, on behalf of the coordinator who approved each. A report that cannot go is marked failed with
   // the reason, never left scheduled to fail every hour. Returns how many went.
   static async run(today: string): Promise<number> {
     const due = await prismaClient.iepReport.findMany({
@@ -43,9 +43,9 @@ export class IepReportDeliveryService {
     });
     let sent = 0;
     for (const report of due) {
-      // A weekly report is approved with the plan of its week, so it goes in the name of the coordinator who approved that plan.
-      const planned = report.plan_id ? (await prismaClient.iepWeekPlan.findUnique({ where: { plan_id_week_starting: { plan_id: report.plan_id, week_starting: report.period_start } }, select: { decided_by_id: true } }))?.decided_by_id : null;
-      const approver = report.narrative?.reviews[0]?.actor_id ?? report.reviews[0]?.actor_id ?? planned;
+      // A weekly report goes in the name of the coordinator who approved the evidence of its week.
+      const evidence = report.plan_id ? await prismaClient.iepWeeklyEvidence.findFirst({ where: { plan_id: report.plan_id, week_starting: report.period_start }, select: { reviewed_by: true } }) : null;
+      const approver = report.narrative?.reviews[0]?.actor_id ?? report.reviews[0]?.actor_id ?? evidence?.reviewed_by;
       try {
         if (!approver) throw new ResponseError(409, IepErrorMessage.DELIVERY_NOTE_FAILED);
         await IepReportPublicationService.issue(report.id, null, approver);
