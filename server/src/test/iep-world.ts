@@ -6,7 +6,9 @@ import { redis } from "../lib/redis";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
+import { IepAction } from "../generated/prisma/client";
+import { parseIsoDate } from "../utils/date";
+import type { PlanPeriod } from "../service/iep-plan-automation-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { addDays, mondayOf, todayIn } from "../utils/date";
@@ -39,6 +41,20 @@ export const goal = (overrides: Record<string, unknown> = {}) => ({
 });
 
 // People, students and support teachers of the IEP tests: Ana is supported by teacher one, Dee and Bo by teacher two, Cy by nobody.
+// Plans of a week or a month, as the system made them before the plan of the year, for the tests of what carries from one plan to the next.
+// They belong to no academic year, so a student may have many of them; with a year a student has one plan (unique index of iep_plans).
+// Like the job, a stretch a plan already covers is left out.
+export async function prepareLegacyPlans(studentId: string, periods: PlanPeriod[]): Promise<number> {
+  const plans = await prismaClient.iepPlan.findMany({ where: { student_id: studentId }, select: { period_start: true, period_end: true } });
+  const missing = periods.filter((period) => !plans.some((plan) => plan.period_start <= parseIsoDate(period.end) && plan.period_end >= parseIsoDate(period.start)));
+  const made = await prismaClient.iepPlan.createManyAndReturn({
+    data: missing.map((period) => ({ student_id: studentId, period_start: parseIsoDate(period.start), period_end: parseIsoDate(period.end), weeks: period.weeks ?? 1 })),
+    select: { id: true },
+  });
+  await prismaClient.iepChange.createMany({ data: made.map((plan) => ({ plan_id: plan.id, action: IepAction.PLAN_CREATED, changed_by_id: null })) });
+  return made.length;
+}
+
 export function iepWorld(label: string) {
   const people = createPersonTracker();
   const person = {
@@ -74,7 +90,7 @@ export function iepWorld(label: string) {
     // student, as the job does, and reads its design as the person of the cookie.
     createPlan: async (student: string, cookie: string, over: { period_start?: string } = {}) => {
       const start = over.period_start ?? monday(0);
-      await IepPlanAutomationService.prepare(ids[student]!, [{ start, end: weekEndOf(start) }]);
+      await prepareLegacyPlans(ids[student]!, [{ start, end: weekEndOf(start) }]);
       const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: ids[student], period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
       return call<IepDesignResponse>("GET", `/api/iep/plans/${plan.id}`, cookie);
     },
