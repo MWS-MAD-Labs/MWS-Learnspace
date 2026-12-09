@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { prismaClient } from "../lib/prisma";
+import { parseIsoDate } from "../utils/date";
 import type { IepReportNarrativeResponse } from "../model/iep-report-narrative-model";
 import { Permission } from "../permissions";
 import { iepWorld, MANAGER, DIRECTOR, WEEK_NOTES, WRITER } from "./iep-world";
@@ -27,6 +28,13 @@ async function week(start: string) {
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
   await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
+  // A plan of one week counts as the last week of its month, which the submit asks the notes of the month for. These tests write the cards of the
+  // month themselves, so the notes are taken off before the coordinator approves the week, which would fill and finish the cards from them.
+  await prismaClient.iepWeeklyEvidence.updateMany({ where: { plan_id: planId, week_starting: parseIsoDate(start) }, data: { month_observation: null, month_recommendations: [] } });
+  // The weekly report is approved with the results of its week, which the coordinator approves.
+  const sent = await prismaClient.iepWeeklyEvidence.findFirstOrThrow({ where: { plan_id: planId, week_starting: parseIsoDate(start) }, select: { student_id: true } });
+  const decided = await call("POST", "/api/iep/week-review/decision", await signIn(coordinator, MANAGER), { week_starting: start, student_ids: [sent.student_id], decision: "APPROVE" });
+  expect(decided.status).toBe(200);
   const report = await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId }, select: { id: true } });
   return { planId, reportId: report.id };
 }

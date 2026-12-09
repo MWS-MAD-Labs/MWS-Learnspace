@@ -2,10 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { IepEvidenceStatus } from "../generated/prisma/client";
 import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepWeekService } from "../service/iep-week-service";
 import { addDays, parseIsoDate } from "../utils/date";
-import { iepWorld, MANAGER, THIS_MONDAY, WRITER } from "./iep-world";
+import { iepWorld, MANAGER, prepareLegacyPlans, THIS_MONDAY, WRITER } from "./iep-world";
 import { TEST_RUN_ID } from "./test-utils";
 
 const world = iepWorld("wk");
@@ -138,9 +137,10 @@ describe("moving the dates of a week", () => {
   });
 
   it("is refused when the week beside it has submitted evidence", async () => {
-    await IepPlanAutomationService.run(TODAY);
     const cookie = await signIn(world.coordinator, CALENDAR);
     const { week, after } = await trio(cookie);
+    // The plans of the weeks that move are plans of a week, as the system made them before the plan of the year.
+    await prepareLegacyPlans(world.id("ana"), [week, after].map((entry) => ({ start: entry.start_date, end: entry.end_date })));
     const user = await teacher();
     const plan = await planOf(after.start_date);
     await prismaClient.iepWeeklyEvidence.create({ data: { student_id: world.id("ana"), plan_id: plan.id, week_starting: dateOf(after.start_date), author_id: user.id, status: IepEvidenceStatus.SUBMITTED, submitted_at: new Date() } });
@@ -151,9 +151,10 @@ describe("moving the dates of a week", () => {
   });
 
   it("moves the plans of the weeks that moved, with their drafts of evidence", async () => {
-    await IepPlanAutomationService.run(TODAY);
     const cookie = await signIn(world.coordinator, CALENDAR);
     const { week, after } = await trio(cookie);
+    // The plans of the weeks that move are plans of a week, as the system made them before the plan of the year.
+    await prepareLegacyPlans(world.id("ana"), [week, after].map((entry) => ({ start: entry.start_date, end: entry.end_date })));
     const user = await teacher();
     const plan = await planOf(after.start_date);
     await prismaClient.iepWeeklyEvidence.create({ data: { student_id: world.id("ana"), plan_id: plan.id, week_starting: dateOf(after.start_date), author_id: user.id } });
