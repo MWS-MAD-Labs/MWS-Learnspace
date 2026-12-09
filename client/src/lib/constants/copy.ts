@@ -940,6 +940,19 @@ export enum IepPlanStatusLabel {
   CLOSED = "Closed",
 }
 
+export enum IepWeekFormText {
+  LOCKED = "Pick at least one goal first",
+  SAVE = "Save Draft",
+  SUBMIT = "Submit",
+  SAVED = "Week saved.",
+  SUBMITTED = "Week submitted.",
+  NEED_ENTRIES = "Add the score, strategy and response of every goal",
+  NEED_NOTES = "Add Strengths, Challenges and a point for the home",
+  NEED_PHOTOS = "Add the photos of the week",
+  ACHIEVED = "Achieved",
+  FAILED = "The week could not be saved",
+}
+
 export enum IepWeekGoalsText {
   TITLE = "Goals for This Week",
   CARRIED = "Carried",

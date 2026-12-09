@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import IepDocSection from "./IepDocSection.svelte";
   import IepEvidenceAttachments from "./IepEvidenceAttachments.svelte";
+  import IepWeekForm from "./IepWeekForm.svelte";
   import IepWeekGoals from "./IepWeekGoals.svelte";
   import IepWeeklyTables from "./IepWeeklyTables.svelte";
   import { Badge, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
@@ -13,6 +14,7 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { IepWeekFormState } from "#lib/stores/iep-week-form.svelte.ts";
   import { IepWeekGoalsState } from "#lib/stores/iep-week-goals.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabelParts, weekProgress, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
@@ -64,6 +66,17 @@
       const [planId, week] = key.split("|") as [string, string];
       picker = new IepWeekGoalsState(planId, week, () => void ws.load(ws.week));
       void picker.load();
+    });
+  });
+
+  // The form follows the evidence read: a week read again after a save or a pick is a fresh form.
+  let form = $state.raw<IepWeekFormState | null>(null);
+
+  $effect(() => {
+    const current = ws.evidence;
+    const planId = student.planId;
+    untrack(() => {
+      form = current && planId && current.can_write && !current.no_school && current.goals.length > 0 ? new IepWeekFormState(current, planId, () => void ws.load(ws.week)) : null;
     });
   });
 
@@ -124,10 +137,18 @@
             <EmptyState title={IepPeriodText.NO_SCHOOL_TITLE} message="{IepPeriodText.NO_SCHOOL_MESSAGE} {evidence.holiday_names.join(', ')}" />
           {:else if evidence.goals.length === 0 && evidence.entries.length === 0}
             <EmptyState title={IepEvidenceText.NO_GOALS} />
+          {:else if form}
+            <IepWeekForm state={form} part="goals" />
           {:else}
             <IepWeeklyTables {evidence} />
           {/if}
         </IepDocSection>
+
+        {#if form}
+          <IepDocSection id={weeklySectionId(WeeklySection.NOTES)} number={weeklySectionNumber(WeeklySection.NOTES)} title={WEEKLY_SECTION_TITLE[WeeklySection.NOTES]}>
+            <IepWeekForm state={form} part="notes" />
+          </IepDocSection>
+        {/if}
 
         <IepDocSection id={weeklySectionId(WeeklySection.ATTACHMENTS)} number={weeklySectionNumber(WeeklySection.ATTACHMENTS)} title={WEEKLY_SECTION_TITLE[WeeklySection.ATTACHMENTS]}>
           <IepEvidenceAttachments state={ws} />
