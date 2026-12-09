@@ -187,6 +187,8 @@ export const reportSheetResponseSchema = z.object({
     profile: z.object({ birth_date: z.string().nullable(), father: z.string().nullable(), mother: z.string().nullable(), father_phone: z.string().nullable(), mother_phone: z.string().nullable(), address: z.string().nullable() }).optional(),
     month: z.string(),
     status: z.enum(ClassReportStatus),
+    // Missing from the copies kept before the general focus existed.
+    focus_general: z.string().max(LIMITS.REPORT_FOCUS_GENERAL_MAX).optional(),
     subjects: z
       .array(
         z.object({

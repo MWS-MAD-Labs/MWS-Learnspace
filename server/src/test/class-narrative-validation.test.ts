@@ -39,6 +39,16 @@ describe("narrative validation", () => {
     expect(save([named], { focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1) }).success).toBe(false);
   });
 
+  it("holds the general focus of the summary to its limit and refuses a summary without it", () => {
+    const rest = { level: 2, is_rest: true, student_ids: [], texts: {} };
+    const summary = (focus_general: unknown) => V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general, groups: [rest] });
+    expect(summary("x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX)).success).toBe(true);
+    expect(summary("x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX + 1)).success).toBe(false);
+    expect(summary(undefined).success).toBe(false);
+    expect(summary(5).success).toBe(false);
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, groups: [rest] }).success).toBe(false);
+  });
+
   it("holds the groups and the students of a group to their limits", () => {
     const many = Array.from({ length: LIMITS.NARRATIVE_STUDENTS_MAX + 1 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
     expect(save([{ ...named, student_ids: many }]).success).toBe(false);

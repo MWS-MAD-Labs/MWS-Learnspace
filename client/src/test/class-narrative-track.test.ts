@@ -3,8 +3,8 @@ import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { namesOf, narrativeTrack, withStatus } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
-const subject = (name: string, done: boolean) => ({ subject_id: name, subject_name: name, homeroom_held: false, focus: "", objectives: [], objective_levels: {}, version: 1, done, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [] });
-const narrative = (status: ClassNarrative["status"], subjects: ReturnType<typeof subject>[], delivery: ClassNarrative["delivery"] = null): ClassNarrative => ({ status, version: 1, summary: null, subjects, can_decide: false, review: { phases: [], phase: null }, delivery });
+const subject = (name: string, done: boolean) => ({ subject_id: name, subject_name: name, homeroom_held: false, scale: null, focus: "", objectives: [], objective_levels: {}, version: 1, done, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [] });
+const narrative = (status: ClassNarrative["status"], subjects: ReturnType<typeof subject>[], delivery: ClassNarrative["delivery"] = null): ClassNarrative => ({ status, version: 1, summary: null, sees_all: true, progress: null, subjects, can_decide: false, review: { phases: [], phase: null }, delivery });
 const review = (decision: string, comment = "") => ({ decision, comment, actor_name: "Editor", created_at: "2026-11-05T03:00:00.000Z", narrative_version: 1 }) as never;
 
 describe("where the narrative goes next", () => {

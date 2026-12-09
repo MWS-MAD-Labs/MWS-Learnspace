@@ -1,10 +1,12 @@
-import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { TrackStep } from "#lib/utils/delivery-track.ts";
 import { formatSchoolDateTime, shortDateLabel } from "#lib/utils/school-date.ts";
+import { composeLearningFocus, type FocusBlock } from "#lib/utils/learning-focus.ts";
 import type { ClassNarrative, NarrativeReview, NarrativeSubject, NarrativeSummary } from "#lib/validation/class-narrative.ts";
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
@@ -44,7 +46,8 @@ export function draftOf(subject: NarrativeSubject): SubjectDraft {
 const groupsOf = (groups: NarrativeSubject["groups"]): GroupDraft[] => groups.map((group) => ({ level: group.level, is_rest: group.is_rest, student_ids: [...group.student_ids], texts: { ...emptyTexts(), ...group.texts } }));
 
 // The homeroom summary as a draft: groups with words, and no focus or objectives.
-export const draftOfSummary = (summary: NarrativeSummary): SubjectDraft => ({ focus: "", objectives: [], groups: groupsOf(summary.groups) });
+// The draft of the summary keeps the general learning focus in `focus`.
+export const draftOfSummary = (summary: NarrativeSummary): SubjectDraft => ({ focus: summary.focus_general, objectives: [], groups: groupsOf(summary.groups) });
 
 const requestGroups = (draft: SubjectDraft) =>
   draft.groups.map((group) => ({
@@ -54,7 +57,7 @@ const requestGroups = (draft: SubjectDraft) =>
     texts: Object.fromEntries(Object.entries(group.texts).filter(([, text]) => text.trim() !== "").map(([part, text]) => [part, text.trim()])),
   }));
 
-export const summaryRequestOf = (draft: SubjectDraft, version: number) => ({ expected_version: version, groups: requestGroups(draft) });
+export const summaryRequestOf = (draft: SubjectDraft, version: number) => ({ expected_version: version, focus_general: draft.focus.trim(), groups: requestGroups(draft) });
 
 // What is sent: a part with no words is left out, and the words are trimmed.
 export function requestOf(draft: SubjectDraft, version: number): NarrativeSaveBody {
@@ -252,6 +255,12 @@ export const setObjectiveStudents = (draft: SubjectDraft, objectiveId: string, l
 });
 
 // Every student without a level at the objective goes to the level.
+// The name of a level at an objective: the words of the subject's scale, or the general name when it has none.
+export const levelName = (scale: ReportScale | null, level: number): string => (scale ? SCALE_LEVEL_NAMES[scale][level - 1] : undefined) ?? NARRATIVE_LEVEL_NAME[level] ?? `${ClassNarrativeText.LEVEL} ${level}`;
+
+// The learning focus of the narrative as one text: the general focus of the summary, then the subjects in their order.
+export const narrativeFocus = (narrative: ClassNarrative, general: string): FocusBlock[] => composeLearningFocus(general, narrative.subjects.map((subject) => ({ name: subject.subject_name, focus: subject.focus })));
+
 export const fillObjective = (draft: SubjectDraft, objectiveId: string, level: number, students: readonly StudentRow[]): SubjectDraft => ({
   ...draft,
   objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(withoutLevel(row, students).map((student) => [student.id, level])) } } : row)),
@@ -278,5 +287,5 @@ export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, student
   return [...found, ...groupProblems(draft, PERIOD_PARTS, students)];
 }
 
-// What the homeroom summary still needs: every student in a level or The Rest, and every part of every level.
-export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[]): NarrativeDoneProblem[] => groupProblems(draft, SUMMARY_PARTS, students);
+// What the homeroom summary still needs: the general focus, every student in a level or The Rest, and every part of every level.
+export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[]): NarrativeDoneProblem[] => [...(draft.focus.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : []), ...groupProblems(draft, SUMMARY_PARTS, students)];

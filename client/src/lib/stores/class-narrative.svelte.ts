@@ -172,6 +172,8 @@ export class ClassNarrativeState {
 
   // How many of the subjects that have a writer are done: the narrative goes to the editor when all are.
   get progress() {
+    // The server counts every subject, also those the person does not see.
+    if (this.narrative?.progress) return this.narrative.progress;
     const needed = [...(this.narrative?.subjects ?? []).filter((subject) => subject.has_writer), ...(this.narrative?.summary?.has_writer ? [this.narrative.summary] : [])];
     return { done: needed.filter((subject) => subject.done).length, total: needed.length };
   }

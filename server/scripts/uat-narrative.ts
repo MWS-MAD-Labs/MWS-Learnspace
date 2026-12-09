@@ -106,7 +106,7 @@ try {
     const summary = (await ClassNarrativeService.get(target, homeroom)).summary!;
     if (summary.done) await ClassNarrativeService.reopenSummary(target, homeroom);
     const version = (await ClassNarrativeService.get(target, homeroom)).summary!.version;
-    await ClassNarrativeService.saveSummary(target, { expected_version: version, groups: [{ level: 3, is_rest: false, student_ids: at3, texts: WORDS(3) }, { level: 1, is_rest: false, student_ids: at1, texts: WORDS(1) }, { level: 2, is_rest: true, student_ids: [], texts: WORDS(2) }] }, homeroom);
+    await ClassNarrativeService.saveSummary(target, { expected_version: version, focus_general: "This month the class explored how businesses can create positive change.", groups: [{ level: 3, is_rest: false, student_ids: at3, texts: WORDS(3) }, { level: 1, is_rest: false, student_ids: at1, texts: WORDS(1) }, { level: 2, is_rest: true, student_ids: [], texts: WORDS(2) }] }, homeroom);
     await ClassNarrativeService.markSummaryDone(target, homeroom);
     const after = await ClassNarrativeService.get(target, coordinator);
     if (!stop && after.status === "EDITOR_REVIEW") await ClassNarrativeService.decide(target, { command: ClassReportCommand.APPROVE, comment: "", expected_version: after.version }, coordinator);

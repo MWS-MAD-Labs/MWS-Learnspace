@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
+import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { StudentReportResponse } from "../model/class-report-model";
@@ -49,7 +50,7 @@ const objectivesOf = (levels: [Record<string, number>, Record<string, number>] =
 ];
 const save = (person: TestPerson, subject: string, expected_version: number, objectives: unknown[] = objectivesOf(), focus = "Focus.", extra: object = {}) => call<ClassNarrativeResponse>("PUT", `${base()}/subjects/${subject}`, person, { expected_version, focus, objectives, ...extra });
 const wordsFor = (suffix: string) => ({ highlights: `#N shone${suffix}.`, areas_of_growth: "#N is learning to plan.", goals_next_month: "#N will plan.", classroom_support: "We guide #N.", parental_support: "Ask #N.", closing: "Keep going, #N!" });
-const summary = (person: TestPerson, expected_version: number, groups: unknown[]) => call<ClassNarrativeResponse>("PUT", `${base()}/summary`, person, { expected_version, groups });
+const summary = (person: TestPerson, expected_version: number, groups: unknown[], focus_general = "This month the class explored enterprise.") => call<ClassNarrativeResponse>("PUT", `${base()}/summary`, person, { expected_version, focus_general, groups });
 const fullSummary = () => [group(3, [ana], wordsFor(" brightly")), group(2, [], wordsFor(""), true)];
 const done = (person: TestPerson, subject: string) => call<ClassNarrativeResponse>("POST", `${base()}/subjects/${subject}/done`, person);
 const summaryDone = (person: TestPerson) => call<ClassNarrativeResponse>("POST", `${base()}/summary/done`, person);
@@ -136,7 +137,17 @@ describe("the narrative of a class: written, checked by the editor, and put into
 
   it("has a homeroom summary written by the homeroom teacher alone, with the highlights and the parts of the homeroom teacher for each group", async () => {
     expect((await read()).summary).toMatchObject({ version: 0, done: false, has_writer: true, can_write: true, groups: [] });
-    expect((await read(artTeacher)).summary).toMatchObject({ can_write: false });
+    // A teacher who only writes a subject sees neither the summary nor the other subjects.
+    expect((await read(artTeacher)).summary).toBeNull();
+    const art_ = await read(artTeacher);
+    expect(art_).toMatchObject({ sees_all: false });
+    expect(art_.subjects.map((row) => row.subject_id)).toEqual([art]);
+    const all = (await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!;
+    expect(all.sees_all).toBe(true);
+    expect(all.subjects.map((row) => row.subject_id).sort()).toEqual([art, math].sort());
+    expect(all.summary).not.toBeNull();
+    // The progress counts every subject and the summary, whoever reads it.
+    expect(art_.progress).toEqual(all.progress);
     expect((await summary(artTeacher, 0, fullSummary())).status).toBe(403);
     expect((await summary(homeroom, 0, [group(3, [ana], { accomplishments: "x" })])).status).toBe(400);
     expect((await summary(homeroom, 0, [group(3, ["00000000-0000-4000-8000-000000000000"], wordsFor(""))])).status).toBe(400);
@@ -147,7 +158,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // A part is missing from the group of the rest.
     expect((await summaryDone(homeroom)).status).toBe(409);
     expect((await summary(homeroom, 0, fullSummary())).status).toBe(409);
-    expect((await summary(homeroom, 1, fullSummary())).status).toBe(200);
+    // The general focus is kept with the summary and is needed to mark it as done.
+    expect(incomplete.body.data!.summary).toMatchObject({ focus_general: "This month the class explored enterprise." });
+    expect((await summary(homeroom, 1, fullSummary(), "x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX + 1))).status).toBe(400);
+    expect((await summary(homeroom, 1, fullSummary(), "  ")).status).toBe(200);
+    expect((await summaryDone(homeroom)).status).toBe(409);
+    expect((await summary(homeroom, 2, fullSummary())).status).toBe(200);
     expect((await summaryDone(artTeacher)).status).toBe(403);
   });
 
@@ -346,8 +362,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(anaReport.subjects.find((row) => row.subject.id === math)!.highlight).toBe("");
     const budiReport = await student(budi);
     expect(budiReport).toMatchObject({ highlights: "budi shone.", closing: "Mine." });
-    const after = await prismaClient.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, delivery_state: true } });
-    expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED" });
+    const after = await prismaClient.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, delivery_state: true, focus_general: true } });
+    expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED", focus_general: "This month the class explored enterprise." });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
     expect(trail.body.data![0]!.decision).toBe("APPROVED");
     expect((await decide("APPROVE")).status).toBe(409);

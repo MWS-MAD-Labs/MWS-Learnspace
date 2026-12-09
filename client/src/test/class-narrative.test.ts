@@ -6,7 +6,7 @@ import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
 const BUDI = { id: "b", full_name: "Budi Santoso" };
-const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, focus: "Focus.", objectives: [], objective_levels: {}, version: 2, done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [], ...overrides });
+const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, scale: null, focus: "Focus.", objectives: [], objective_levels: {}, version: 2, done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [], ...overrides });
 const empty: SubjectDraft = { focus: "", objectives: [], groups: [] };
 
 describe("the draft of a narrative", () => {
@@ -47,9 +47,11 @@ describe("the draft of a narrative", () => {
   it("asks the homeroom summary for every student in a level and every part of every level", () => {
     const students = [ANA, BUDI];
     const words = { [NarrativePart.HIGHLIGHTS]: "h", [NarrativePart.AREAS_OF_GROWTH]: "a", [NarrativePart.GOALS_NEXT_MONTH]: "g", [NarrativePart.CLASSROOM_SUPPORT]: "c", [NarrativePart.PARENTAL_SUPPORT]: "p", [NarrativePart.CLOSING]: "x", [NarrativePart.ACCOMPLISHMENTS]: "" };
-    expect(summaryDoneProblemsOf(empty, students)).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
-    expect(summaryDoneProblemsOf({ ...empty, groups: [{ level: 2, is_rest: true, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }] }, students)).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
-    expect(summaryDoneProblemsOf({ ...empty, groups: [{ level: 2, is_rest: true, student_ids: [], texts: words }] }, students)).toEqual([]);
+    const focused = { ...empty, focus: "This month." };
+    expect(summaryDoneProblemsOf(empty, students)).toEqual([NarrativeDoneProblem.NO_FOCUS, NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    expect(summaryDoneProblemsOf(focused, students)).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    expect(summaryDoneProblemsOf({ ...focused, groups: [{ level: 2, is_rest: true, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }] }, students)).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryDoneProblemsOf({ ...focused, groups: [{ level: 2, is_rest: true, student_ids: [], texts: words }] }, students)).toEqual([]);
   });
 
   it("gives every activity of a Mid Semester or Semester report the five texts, with no goals", () => {

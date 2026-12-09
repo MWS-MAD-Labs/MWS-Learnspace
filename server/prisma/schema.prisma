@@ -498,6 +498,8 @@ model ClassReport {
   // The day it is sent to the guardians: the end of the month, or the day it was approved when that was later.
   send_on        DateTime?                 @db.Date
   delivery_note  String?                   @db.VarChar(300)
+  // The general learning focus of a monthly report, put in when its narrative is approved; the focus of each subject follows it.
+  focus_general  String                    @default("") @db.VarChar(4000)
   created_at     DateTime                  @default(now())
   updated_at     DateTime                  @updatedAt
 
@@ -2346,6 +2348,8 @@ model ClassNarrative {
   // The homeroom summary of a monthly narrative (highlights and the parts of the homeroom teacher, by group): its version, and when the homeroom teacher marked it as done.
   summary_version Int                      @default(0)
   summary_done_at DateTime?
+  // The learning focus of a monthly narrative that is not of one subject: written by the homeroom teacher with the summary, read first in the report.
+  focus_general   String                   @default("") @db.VarChar(4000)
   created_by_id   String                   @db.Uuid
   created_by      User                     @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
   subjects        ClassNarrativeSubject[]
