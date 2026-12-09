@@ -1401,6 +1401,9 @@ export enum IepGoalPageText {
 }
 
 export enum IepFormText {
+  BASELINE_SCORE_LABEL = "Baseline Score",
+  BASELINE_RESPONSE_LABEL = "Baseline Response",
+  BASELINE_NONE = "None",
   ADD_TITLE = "Add Goal",
   VERSION_TITLE = "New Version",
   REOPEN_TITLE = "Reopen Goal",

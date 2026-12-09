@@ -223,7 +223,7 @@ export const groupFormOf = (info: IepPlanBoardGroupInfo): BoardGroup => ({
   key: `saved-${info.id}`,
   is_rest: info.is_rest,
   student_ids: info.students.map((student) => student.id),
-  goals: info.goals.map((goal, index) => ({ key: `saved-${info.id}-goal-${index}`, form: { goal_points: pointsOrBlank(goal.goal_text), strategy_points: pointsOrBlank(goal.strategy_support), short_goal_id: null } })),
+  goals: info.goals.map((goal, index) => ({ key: `saved-${info.id}-goal-${index}`, form: { goal_points: pointsOrBlank(goal.goal_text), strategy_points: pointsOrBlank(goal.strategy_support), short_goal_id: null, baseline_score: null, baseline_response: "" } })),
 });
 
 // The name of a written group: the rest, or a numbered group in the order they come.

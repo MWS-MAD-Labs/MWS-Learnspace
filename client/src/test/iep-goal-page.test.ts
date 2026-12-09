@@ -124,7 +124,7 @@ describe("the page where a goal is written", () => {
     await userEvent.click(screen.getByRole("button", { name: IepGoalPageText.SAVE }));
 
     await vi.waitFor(() => expect(calls(sentTo, "POST")).toHaveLength(1));
-    expect(sent(sentTo, "POST")).toEqual({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards"], short_goal_id: null });
+    expect(sent(sentTo, "POST")).toEqual({ goal_points: ["Greets a classmate", "Waits for a turn"], strategy_points: ["Picture cards"], short_goal_id: null, baseline_score: null, baseline_response: null });
   });
 
   it("takes a point of a thousand letters, counts it and the whole, and refuses points that together do not fit the column", async () => {
@@ -184,6 +184,8 @@ describe("the page where a goal is written", () => {
       goal_points: ["Follows two to three steps in a small group"],
       strategy_points: ["Self-Monitoring: The teacher trains a checklist.", "Visual Supports: Short written steps."],
       short_goal_id: SHORT,
+      baseline_score: null,
+      baseline_response: null,
     });
   });
 

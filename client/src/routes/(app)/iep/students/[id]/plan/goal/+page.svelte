@@ -78,6 +78,7 @@
           removable={writing.revising === null}
           onpoints={(field, points) => writing.setPoints(draft.key, field, points)}
           onremove={() => writing.remove(draft.key)}
+          onbaseline={(change) => writing.setBaseline(draft.key, change)}
         />
       {/each}
       {#if writing.canAddMore}
