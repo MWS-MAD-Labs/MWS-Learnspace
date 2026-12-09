@@ -8,7 +8,7 @@ import { parseIsoDate } from "../utils/date";
 import type { IepEvidenceSubmitRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepEvidenceService } from "./iep-evidence-service";
-import { goalIsIn, weekUnitsOf } from "./iep-week-goal-picked";
+import { goalIsIn, pickedGoalIds, weekUnitsOf } from "./iep-week-goal-picked";
 
 export type IepWeekSubmitRow = { student: { id: string; full_name: string }; plan_id: string; goals: number; scored: number; written: number; notes_ready: boolean; last_week: boolean; documents: number; submitted: boolean; ready: boolean; review_status: IepEvidenceReview | null; review_note: string | null };
 export type IepWeekSubmitResponse = { week_starting: string; items: IepWeekSubmitRow[] };
@@ -27,12 +27,13 @@ async function draftsOf(week: string, principal: AuthPrincipal, all = false): Pr
   const drafts: Draft[] = [];
   for (const plan of plans) {
     const student = students.find((s) => s.id === plan.student_id)!;
+    const picked = await pickedGoalIds(prismaClient, plan.id, week);
     const goals = (
       await prismaClient.iepGoal.findMany({
         where: { plan_id: plan.id, status: IepGoalStatus.ACTIVE, ...(all ? {} : { versions: { some: { owners: { some: { member_person_id: principal.claims.sub } } } } }) },
         select: { id: true, lifecycle_version: true, introduced_week: true },
       })
-    ).filter((goal) => goalIsIn(goal, plan, week));
+    ).filter((goal) => (picked ? picked.has(goal.id) : goalIsIn(goal, plan, week)));
     const evidence = await prismaClient.iepWeeklyEvidence.findUnique({
       where: { plan_id_week_starting: { plan_id: plan.id, week_starting: parseIsoDate(week) } },
       select: { version: true, status: true, review_status: true, review_note: true, strengths: true, challenges: true, special_note: true, home_school_points: true, month_observation: true, month_recommendations: true, entries: { select: { goal_id: true, score: true, achievement_confirmed: true, strategy_support: true, response_outcome: true } }, _count: { select: { attachments: true } } },

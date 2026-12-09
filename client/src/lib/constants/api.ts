@@ -287,6 +287,7 @@ export enum IepEvidenceQuery {
 
 const query = (params: Partial<Record<IepEvidenceQuery, string>>) => new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""));
 export const iepEvidencePath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/evidence`;
+export const iepWeekGoalsPath = (planId: string, week: string): IepPath => `${iepPlanReadPath(planId)}/weeks/${encodeURIComponent(week)}/goals`;
 export const iepEvidenceWeekPath = (planId: string, week: string): IepPath => `${iepEvidencePath(planId)}?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
 export const iepEvidenceWeeksPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/weeks`;
 export const iepAttachmentsPath = (planId: string): IepPath => `${iepEvidencePath(planId)}/attachments`;

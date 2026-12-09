@@ -73,6 +73,8 @@ export type IepEvidenceResponse = {
   // Written in the last week of the month, for the monthly report.
   month_observation: string;
   month_recommendations: string[];
+  // True for the last week of the month, which also asks for the two above before it is submitted.
+  last_week_of_month: boolean;
   attachments: IepAttachmentResponse[];
   // True when every day of the week is a school holiday: nothing can be written.
   no_school: boolean;

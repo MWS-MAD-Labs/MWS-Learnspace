@@ -52,7 +52,7 @@ describe("where the week stands", () => {
 
 describe("/iep/students/[id]/evidence, to read", () => {
   it("shows the goals as a table with each goal under the one before, and the notes with the points for the home", async () => {
-    await open(evidenceWeek({ entries: [evidenceEntry()], strengths: "Warm and eager", challenges: "A reminder at the door", home_school_points: ["Practise names at dinner", "Read together"], review_status: "APPROVED", state: IepEvidenceState.SUBMITTED }));
+    await open(evidenceWeek({ can_write: false, entries: [evidenceEntry()], strengths: "Warm and eager", challenges: "A reminder at the door", home_school_points: ["Practise names at dinner", "Read together"], review_status: "APPROVED", state: IepEvidenceState.SUBMITTED }));
 
     expect(screen.getByText("Approved")).toBeInTheDocument();
     expect(screen.getByText("Goal")).toBeInTheDocument();
@@ -63,8 +63,8 @@ describe("/iep/students/[id]/evidence, to read", () => {
     expect(screen.getByText("Read together")).toBeInTheDocument();
   });
 
-  it("has nothing to write: no submit, no discard, no edit, no box to add a photo", async () => {
-    await open(evidenceWeek({ can_write: true, entries: [evidenceEntry()] }));
+  it("has nothing to write in a week that is locked: no submit, no discard, no edit, no box to add a photo", async () => {
+    await open(evidenceWeek({ can_write: false, entries: [evidenceEntry()] }));
 
     for (const name of [/Submit/, /Save/, /Discard/, /Edit Section/, /Choose Photo/]) expect(screen.queryByRole("button", { name })).toBeNull();
     expect(screen.queryByLabelText("Choose Photo")).toBeNull();

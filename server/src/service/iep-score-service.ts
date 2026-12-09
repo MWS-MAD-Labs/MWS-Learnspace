@@ -1,4 +1,5 @@
 import { IepErrorMessage } from "../constants/iep";
+import { IepYearlyErrorMessage } from "../constants/iep-yearly";
 import { LIMITS } from "../constants/limits";
 import { Permission } from "../permissions";
 import { IepEvidenceStatus, IepEvidenceVersionAction, IepGoalStatus, type Prisma } from "../generated/prisma/client";
@@ -10,7 +11,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepScoresRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { assertPlanWeek, assertSchoolWeek, assertWeekStarted, recordVersion } from "./iep-evidence-service";
-import { goalIsIn } from "./iep-week-goal-picked";
+import { goalIsIn, pickedGoalIds } from "./iep-week-goal-picked";
 
 const goalSelect = {
   id: true,
@@ -45,11 +46,14 @@ export class IepScoreService {
     const entries = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: parseIsoDate(week) } }, select: { goal_id: true, score: true, achievement_confirmed: true, evidence: { select: { status: true } } } });
     // The score each goal had in the last week before this one, for the person to compare with.
     const before = await prismaClient.iepEvidenceEntry.findMany({ where: { goal_id: { in: goals.map((g) => g.id) }, evidence: { week_starting: { lt: parseIsoDate(week) }, status: IepEvidenceStatus.SUBMITTED } }, orderBy: { evidence: { week_starting: "desc" } }, select: { goal_id: true, score: true } });
+    const picked = new Map<string, Set<string> | null>();
+    for (const plan of plans) picked.set(plan.id, await pickedGoalIds(prismaClient, plan.id, week));
     const groups = new Map<string, IepScoreBoard["groups"][number]>();
     for (const goal of goals) {
       const plan = plans.find((p) => p.id === goal.plan_id)!;
       const version = goal.versions[0]!;
-      if (!goalIsIn(goal, plan, week) || !version.owners.some((owner) => owner.member_person_id === principal.claims.sub)) continue;
+      const own = picked.get(plan.id) ?? null;
+      if (!(own ? own.has(goal.id) : goalIsIn(goal, plan, week)) || !version.owners.some((owner) => owner.member_person_id === principal.claims.sub)) continue;
       const key = `${version.goal_text}\n${version.strategy_support}`;
       const entry = entries.find((item) => item.goal_id === goal.id);
       const group = groups.get(key) ?? { key, goal_text: version.goal_text, strategy_support: version.strategy_support, items: [] };
@@ -81,7 +85,9 @@ export class IepScoreService {
       const touched = new Set<string>();
       for (const { goal, score, achieved } of goals) {
         const plan = goal.plan;
-        if (goal.status !== IepGoalStatus.ACTIVE || !goalIsIn(goal, plan, request.week_starting)) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
+        const own = await pickedGoalIds(tx, plan.id, request.week_starting);
+        if (own && !own.has(goal.id)) throw new ResponseError(400, IepYearlyErrorMessage.GOAL_NOT_PICKED);
+        if (goal.status !== IepGoalStatus.ACTIVE || (!own && !goalIsIn(goal, plan, request.week_starting))) throw new ResponseError(409, IepErrorMessage.EVIDENCE_GOAL_STALE);
         const key = { plan_id_week_starting: { plan_id: plan.id, week_starting: parseIsoDate(request.week_starting) } };
         let evidence = await tx.iepWeeklyEvidence.findUnique({ where: key, select: { id: true, status: true } });
         if (!evidence && plan.closed_at !== null) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);

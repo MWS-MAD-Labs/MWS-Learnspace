@@ -50,6 +50,12 @@ async function plan() {
 }
 
 describe("the evidence of a week with picked goals", () => {
+  it("says which week is the last of the month, the one that also asks for the notes of the month", async () => {
+    const { read } = await plan();
+    expect((await read(WEEK_ONE)).body.data!.last_week_of_month).toBe(false);
+    expect((await read(WEEK_TWO)).body.data!.last_week_of_month).toBe(true);
+  });
+
   it("lists only the picked goals and takes entries for them, without the week of the plan being approved", async () => {
     const { a, b, pick, save, read } = await plan();
     expect((await pick(WEEK_ONE, [a])).status).toBe(200);
