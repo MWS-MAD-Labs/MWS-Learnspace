@@ -5,8 +5,10 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { IepAttachmentService } from "../service/iep-attachment-service";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
-import { reviewIepByNarrative, writeIepCards } from "./iep-narrative-flow";
+import { writeIepCards } from "./iep-narrative-flow";
 import { IepService } from "../service/iep-service";
+import { IepWeekReviewService } from "../service/iep-week-review-service";
+import { IepWeekGoalService } from "../service/iep-week-goal-service";
 import { serializable } from "../utils/iep-transaction";
 import { parseIsoDate } from "../utils/date";
 import { planUnits } from "../utils/iep-plan-period";
@@ -112,6 +114,9 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
 
   let photos = 0;
   for (const [index, week] of weeks.entries()) {
+    // The goals the week works on are picked from the approved ones: those that still have a score this week.
+    const working = goals.filter((_, position) => (written.goals[position]?.scores[index] ?? 0) !== 0).map((goal) => goal.id);
+    await IepWeekGoalService.pick(planId, week, { goal_ids: working }, teacher);
     const entries: IepEvidenceEntryRequest[] = goals.flatMap((goal, position) => {
       const source = written.goals[position]!;
       const score = source.scores[index] ?? 0;
@@ -120,25 +125,21 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
       return [{ goal_id: goal.id, expected_goal_lifecycle_version: goal.lifecycle_version, score, achievement_confirmed: reached, strategy_support: source.strategy.join("\n"), response_outcome: source.outcomes[index]! }];
     });
     const notes = written.notes[index % written.notes.length]!;
-    const body = { week_starting: week, entries, strengths: notes.strengths, challenges: notes.challenges, special_note: notes.special_note, home_school_points: notes.home };
+    const body = { week_starting: week, entries, strengths: notes.strengths, challenges: notes.challenges, special_note: notes.special_note, home_school_points: notes.home, month_observation: written.narrative, month_recommendations: written.recommendations };
     await IepEvidenceService.save(planId, { ...body, expected_version: 0 }, teacher);
     // Two weeks have a photo of the work.
-    if (written.photoWeeks.includes(index)) {
+    {
       await IepAttachmentService.upload(planId, { week_starting: week }, new File([new Uint8Array(await picture(index))], `work-week-${index + 1}.png`, { type: "image/png" }), teacher);
       photos += 1;
     }
     const saved = await prismaClient.iepWeeklyEvidence.findUniqueOrThrow({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week) } }, select: { version: true } });
     await IepEvidenceService.submit(planId, { ...body, expected_version: saved.version }, teacher);
-    // The narrative of the week goes through the coordinator, which approves the weekly report.
-    const found = await prismaClient.iepReport.findFirstOrThrow({ where: { plan_id: planId, period_start: parseIsoDate(week) }, select: { id: true } });
-    await reviewIepByNarrative({ reportId: found.id, writer: teacher, reviewers: [[coordinator]] });
+    // The coordinator approves the evidence of the week, which approves its weekly report.
+    await IepWeekReviewService.decide({ week_starting: week, student_ids: [studentId], decision: "APPROVE" }, coordinator);
   }
 
-  // The monthly report was built as the weeks were approved; the teacher writes what the month shows.
+  // The monthly report was built as the weeks were approved, and its observation and recommendations come from the last week.
   const monthly = await prismaClient.iepReport.findFirst({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate(period.start) }, period_end: { lte: parseIsoDate(period.end) } }, select: { id: true } });
-  if (monthly) {
-    await writeIepCards(monthly.id, teacher, { NARRATIVE: written.narrative, RECOMMENDATIONS: written.recommendations });
-  }
   return { weeks: weeks.length, goals: goals.length, photos, reportId: monthly?.id ?? null };
 }
 

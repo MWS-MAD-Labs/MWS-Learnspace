@@ -940,6 +940,12 @@ export enum IepPlanStatusLabel {
   CLOSED = "Closed",
 }
 
+export enum IepGoalReviewLabel {
+  DRAFT = "Draft",
+  PENDING_REVIEW = "Pending Review",
+  APPROVED = "Approved",
+}
+
 export enum IepGoalStatusLabel {
   ACTIVE = "Active",
   ACHIEVED = "Achieved",
@@ -1811,6 +1817,15 @@ export enum IepGoalListText {
   COLUMN_NUMBER = "No.",
   COLUMN_GOAL = "Goal",
   COLUMN_STATUS = "Status",
+  COLUMN_REVIEW = "Review",
+  COLUMN_BASELINE = "Baseline",
+  APPROVE = "Approve Goal",
+  APPROVED_TOAST = "Goal approved.",
+  REVISION = "Request Revision",
+  REVISION_TITLE = "Request Revision",
+  REVISION_CONFIRM = "Send Back",
+  REVISION_TOAST = "Goal sent back to the teacher.",
+  NO_BASELINE = "None",
   COLUMN_VERSION = "Version",
   COLUMN_OWNERS = "Responsible Teachers",
   COLUMN_STRATEGY = "Strategy and Support",

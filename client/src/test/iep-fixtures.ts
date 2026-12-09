@@ -1,4 +1,4 @@
-import { IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
+import { IepGoalReviewStatus, IepGoalStatus, IepOutstanding, IepPlanStatus, SpecialNeedType } from "#lib/constants/iep.ts";
 import type { IepDesign, IepGoal, IepList, IepPlanInfo, IepProgress, IepStudent, IepVersion } from "#lib/validation/iep.ts";
 
 export const IEP_STUDENT_ID = "5d2c0000-0000-4000-8000-000000000001";
@@ -22,6 +22,7 @@ export const iepGoal = (overrides: Partial<IepGoal> = {}): IepGoal => ({
   id: GOAL_ID,
   number: 1,
   status: IepGoalStatus.ACTIVE,
+  review_status: IepGoalReviewStatus.APPROVED,
   lifecycle_version: 1,
   achieved_at: null,
   can_delete: true,

@@ -1,5 +1,5 @@
 import { IepGoalListText, IepNoteText, IepText, IepPlanBoardSkipLabel, IepPlanBoardText, IepWeekPlanStatusLabel, IepWeeklySectionText } from "#lib/constants/copy.ts";
-import { IepGoalStatus, IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
+import { IepGoalReviewStatus, IepGoalStatus, IepNoteField, IepPlanBoardSkip, IepWeekPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -134,6 +134,8 @@ export const GOAL_TABLE_COLUMNS: TableColumn[] = [
   { key: "number", label: IepGoalListText.COLUMN_NUMBER },
   { key: "goal", label: IepGoalListText.COLUMN_GOAL },
   { key: "status", label: IepGoalListText.COLUMN_STATUS },
+  { key: "review", label: IepGoalListText.COLUMN_REVIEW },
+  { key: "baseline", label: IepGoalListText.COLUMN_BASELINE },
   { key: "version", label: IepGoalListText.COLUMN_VERSION },
   { key: "owners", label: IepGoalListText.COLUMN_OWNERS },
   { key: "strategy", label: IepGoalListText.COLUMN_STRATEGY },
@@ -142,6 +144,9 @@ export const GOAL_TABLE_COLUMNS: TableColumn[] = [
 
 // What can still be done to a goal from the table: a note, reopening an achieved goal, and its history. Changing the words is for the group.
 export const goalMenuItems = (goal: IepGoal, canManage: boolean, plan: IepDesignState): ActionMenuItem[] => [
+  ...(canManage && goal.review_status === IepGoalReviewStatus.PENDING_REVIEW
+    ? [{ label: IepGoalListText.APPROVE, action: () => plan.approveGoal(goal) }, { label: IepGoalListText.REVISION, action: () => plan.openRevision(goal) }]
+    : []),
   ...(canManage ? [{ label: IepNoteText.ADD, action: () => plan.openNote(goal.id) }] : []),
   ...(canManage && goal.status !== IepGoalStatus.ACTIVE ? [{ label: IepText.REOPEN, action: () => plan.openReopen(goal) }] : []),
   ...(goal.history.length > 0 ? [{ label: IepText.HISTORY, action: () => plan.openHistory(goal) }] : []),

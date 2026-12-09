@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepEvidenceState, IepGoalStatus, IepOutstanding, IepOverviewReason, IepNoteField, IepPlanBoardSkip, IepPlanStatus, IepWeekPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
+import { IepEvidenceState, IepGoalReviewStatus, IepGoalStatus, IepOutstanding, IepOverviewReason, IepNoteField, IepPlanBoardSkip, IepPlanStatus, IepWeekPlanStatus, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-iep.md.
@@ -16,6 +16,9 @@ export const iepVersionSchema = z.object({
   // The short term goal of the IEP of the semester this goal follows, with its number ("1.1"); null when it was written without one.
   short_goal: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),
+  // Where the student stood before the goal began; both are optional.
+  baseline_score: z.number().int().min(1).max(5).nullable().optional(),
+  baseline_response: z.string().max(LIMITS.IEP_BASELINE_RESPONSE_MAX).nullable().optional(),
   created_at: z.string(),
   created_by: z.string().max(LIMITS.EMAIL_MAX),
 });
@@ -24,6 +27,7 @@ export const iepGoalSchema = z.object({
   id: z.uuid(),
   number: z.number().int().positive(),
   status: z.enum(IepGoalStatus),
+  review_status: z.enum(IepGoalReviewStatus),
   lifecycle_version: z.number().int().positive(),
   achieved_at: z.string().nullable(),
   can_delete: z.boolean(),
@@ -179,6 +183,8 @@ export type IepGoalBody = {
   goal_points: string[];
   strategy_points: string[];
   short_goal_id: string | null;
+  baseline_score?: number | null;
+  baseline_response?: string | null;
   // The week of the plan the goal is written for; the current week when left out.
   week_starting?: string;
 };

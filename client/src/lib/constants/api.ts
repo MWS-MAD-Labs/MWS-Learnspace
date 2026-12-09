@@ -245,6 +245,7 @@ export const iepGoalVersionsPath = (goalId: string): IepPath => `/api/iep/goals/
 export const iepNotesPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/notes`;
 export const iepNotePath = (noteId: string): IepPath => `/api/iep/notes/${encodeURIComponent(noteId)}`;
 export const iepNoteResolvePath = (noteId: string): IepPath => `${iepNotePath(noteId)}/resolve`;
+export const iepGoalReviewPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/review`;
 export const iepGoalReopenPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/reopen`;
 
 export enum IepReportQuery {

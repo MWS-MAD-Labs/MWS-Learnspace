@@ -1,11 +1,11 @@
 import { TabBarState, type BarAction } from "./tab-bar.svelte.ts";
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, reviewIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepGoalListText, IepNoteText, IepText, ToastMessage } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepEvidenceState, IepReadiness, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalDecision, IepReadiness, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
@@ -91,6 +91,8 @@ export class IepDesignState {
   noteText = $state("");
   noteTouched = $state(false);
   reopening = $state<IepGoal | null>(null);
+  // The goal the coordinator is sending back; the reason is the one the reopen dialog uses.
+  revising = $state<IepGoal | null>(null);
   reason = $state("");
   reasonTouched = $state(false);
   history = $state<IepGoal | null>(null);
@@ -462,6 +464,36 @@ export class IepDesignState {
     const result = await reopenIepGoal(goal.id, { expected_lifecycle_version: goal.lifecycle_version, reason: this.reason.trim(), confirmed: true });
     this.saving = false;
     await this.#settle(result, () => this.closeReopen(), IepText.GOAL_REOPENED);
+  }
+
+  // ---- Review of a goal
+
+  async approveGoal(goal: IepGoal) {
+    this.saving = true;
+    const result = await reviewIepGoal(goal.id, { expected_lifecycle_version: goal.lifecycle_version, decision: IepGoalDecision.APPROVE });
+    this.saving = false;
+    await this.#settle(result, () => {}, IepGoalListText.APPROVED_TOAST);
+  }
+
+  openRevision(goal: IepGoal) {
+    this.revising = goal;
+    this.reason = "";
+    this.reasonTouched = false;
+    this.refusal = null;
+  }
+
+  closeRevision() {
+    this.revising = null;
+  }
+
+  async confirmRevision() {
+    const goal = this.revising;
+    this.reasonTouched = true;
+    if (!goal || this.reason.trim() === "") return;
+    this.saving = true;
+    const result = await reviewIepGoal(goal.id, { expected_lifecycle_version: goal.lifecycle_version, decision: IepGoalDecision.REQUEST_REVISION, comment: this.reason.trim() });
+    this.saving = false;
+    await this.#settle(result, () => this.closeRevision(), IepGoalListText.REVISION_TOAST);
   }
 
   // ---- History

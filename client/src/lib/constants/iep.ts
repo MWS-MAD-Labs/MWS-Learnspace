@@ -76,6 +76,18 @@ export enum IepNoticeState {
   SKIPPED = "SKIPPED",
 }
 
+// Where a goal stands with the coordinator: written, waiting for review, or approved.
+export enum IepGoalReviewStatus {
+  DRAFT = "DRAFT",
+  PENDING_REVIEW = "PENDING_REVIEW",
+  APPROVED = "APPROVED",
+}
+
+export enum IepGoalDecision {
+  APPROVE = "APPROVE",
+  REQUEST_REVISION = "REQUEST_REVISION",
+}
+
 export enum IepGoalStatus {
   ACTIVE = "ACTIVE",
   ACHIEVED = "ACHIEVED",
