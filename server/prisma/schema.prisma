@@ -1055,7 +1055,7 @@ model IepPlan {
   updated_at     DateTime            @updatedAt
 
   @@index([student_id, period_start])
-  @@index([student_id, academic_year_id])
+  @@unique([student_id, academic_year_id])
   @@map("iep_plans")
 }
 

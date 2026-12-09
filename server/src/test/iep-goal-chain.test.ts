@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { prismaClient } from "../lib/prisma";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { goalNumberOf } from "../service/iep-goal-number";
 import { IepService } from "../service/iep-service";
 import { serializable } from "../utils/iep-transaction";
 import { weekEndOf } from "../utils/iep-plan-period";
-import { goal, iepWorld, monday, WRITER } from "./iep-world";
+import { goal, iepWorld, monday, WRITER, prepareLegacyPlans } from "./iep-world";
 
 const world = iepWorld("gc");
 const { api, signIn } = world;
@@ -15,7 +14,7 @@ beforeAll(() => world.setup());
 afterAll(() => world.teardown());
 beforeEach(() => world.reset());
 
-const prepare = (start: string) => IepPlanAutomationService.prepare(world.id("ana"), [{ start, end: weekEndOf(start) }]);
+const prepare = (start: string) => prepareLegacyPlans(world.id("ana"), [{ start, end: weekEndOf(start) }]);
 const planAt = (start: string) => prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
 const carry = async (start: string) => {
   const plan = await planAt(start);
