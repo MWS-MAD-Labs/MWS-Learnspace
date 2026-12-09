@@ -72,7 +72,7 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
     expect((await write(reportId, "NARRATIVE", "A good month.")).status).toBe(200);
     return doneAll(reportId);
   };
-  const monthly = () => prismaClient.iepReport.findFirstOrThrow({ where: { student: { nick_name: "ana" }, report_type: "MONTHLY" }, select: { id: true, status: true } });
+  const monthly = () => prismaClient.iepReport.findFirstOrThrow({ where: { student_id: world.id("ana"), report_type: "MONTHLY" }, select: { id: true, status: true } });
 
   it("has no narrative for a weekly report, which is approved with the plan of its week", async () => {
     first = await week(W1);
