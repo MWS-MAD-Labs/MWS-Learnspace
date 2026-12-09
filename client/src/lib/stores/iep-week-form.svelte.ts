@@ -2,7 +2,7 @@ import { saveEvidence, submitEvidence } from "#lib/api/iep-evidence-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepEvidenceFormText, IepWeekFormText } from "#lib/constants/copy.ts";
 import { entryFormsOf, weekNotesOf, type EntryForms, type WeekNotesForm } from "#lib/utils/iep-evidence.ts";
-import { carriedCount, carryText, submitHold, weekBody } from "#lib/utils/iep-week-form.ts";
+import { carriedCount, carryText, monthFormOf, submitHold, weekBody, type MonthForm } from "#lib/utils/iep-week-form.ts";
 import type { Evidence } from "#lib/validation/iep-evidence.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -15,11 +15,12 @@ export class IepWeekFormState {
   notes = $state<WeekNotesForm>({ strengths: "", challenges: "", special_note: "", home_school_points: [""] });
   working = $state(false);
   refusal = $state<string | null>(null);
-  readonly #baseline = new Baseline(() => [this.forms, this.notes]);
+  month = $state<MonthForm>({ observation: "", recommendations: [""] });
+  readonly #baseline = new Baseline(() => [this.forms, this.notes, this.month]);
 
   readonly dirty = $derived(this.#baseline.dirty);
   readonly editable = $derived(this.evidence.can_write && !this.evidence.no_school && this.evidence.goals.length > 0);
-  readonly hold = $derived(submitHold(this.evidence, this.forms, this.notes));
+  readonly hold = $derived(submitHold(this.evidence, this.forms, this.notes, this.month));
   readonly canSave = $derived(this.editable && this.dirty && !this.working);
   readonly canSubmit = $derived(this.editable && this.hold === null && !this.working);
 
@@ -39,12 +40,13 @@ export class IepWeekFormState {
     for (const form of Object.values(forms)) form.included = true;
     this.forms = forms;
     this.notes = weekNotesOf(evidence);
+    this.month = monthFormOf(evidence);
     this.#baseline.reset();
   }
 
   async save() {
     if (!this.canSave) return;
-    await this.#run(() => saveEvidence(this.planId, weekBody(this.evidence, this.forms, this.notes)), IepWeekFormText.SAVED);
+    await this.#run(() => saveEvidence(this.planId, weekBody(this.evidence, this.forms, this.notes, this.month)), IepWeekFormText.SAVED);
   }
 
   async submit() {
@@ -52,7 +54,7 @@ export class IepWeekFormState {
     const sure = await confirm.ask({ title: IepEvidenceFormText.SUBMIT_TITLE, message: IepEvidenceFormText.SUBMIT_MESSAGE, confirmLabel: IepEvidenceFormText.SUBMIT_CONFIRM });
     if (!sure) return;
     const carried = carriedCount(this.forms);
-    const done = await this.#run(() => submitEvidence(this.planId, weekBody(this.evidence, this.forms, this.notes)), IepWeekFormText.SUBMITTED);
+    const done = await this.#run(() => submitEvidence(this.planId, weekBody(this.evidence, this.forms, this.notes, this.month)), IepWeekFormText.SUBMITTED);
     if (done && carried > 0) toast.success(carryText(carried));
   }
 

@@ -949,6 +949,9 @@ export enum IepWeekFormText {
   NEED_ENTRIES = "Add the score, strategy and response of every goal",
   NEED_NOTES = "Add Strengths, Challenges and a point for the home",
   NEED_PHOTOS = "Add the photos of the week",
+  NEED_MONTH = "Add the observation and recommendations of the month",
+  MONTH_OBSERVATION = "Descriptive Observation of the Month",
+  MONTH_RECOMMENDATIONS = "Recommendations for Parents",
   ACHIEVED = "Achieved",
   FAILED = "The week could not be saved",
 }

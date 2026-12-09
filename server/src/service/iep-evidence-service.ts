@@ -207,10 +207,11 @@ export async function respond(planId: string, week: string, principal: AuthPrinc
   const [plan, evidence] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week)]);
   const holidayNames = await IepCoverageService.holidayNamesOf((await unitsOf(plan)).find((unit) => unit.start === week)!);
   const picked = await pickedGoalIds(prismaClient, planId, week);
-  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), picked);
+  const last = (await unitsOf(plan)).find((unit) => unit.start === week)?.last ?? false;
+  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), picked, last);
 }
 
-function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, picked: ReadonlySet<string> | null): IepEvidenceResponse {
+function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, picked: ReadonlySet<string> | null, last: boolean): IepEvidenceResponse {
   const goals = plan.goals.filter((goal) => (picked ? picked.has(goal.id) : goalIsIn(goal, plan, week)));
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
@@ -241,6 +242,7 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
     home_school_points: evidence?.home_school_points ?? [],
     month_observation: evidence?.month_observation ?? "",
     month_recommendations: evidence?.month_recommendations ?? [],
+    last_week_of_month: last,
     attachments: (evidence?.attachments ?? []).map((row) => toAttachmentResponse(row, canAttach)),
     no_school: holidayNames.length > 0,
     holiday_names: holidayNames,

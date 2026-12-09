@@ -37,6 +37,10 @@
     <Textarea id="week-challenges" label={IepEvidenceFormText.CHALLENGES_LABEL} bind:value={state.notes.challenges} maxlength={WEEK_NOTES_LIMIT.challenges} rows={3} />
     <Textarea id="week-special" label={IepEvidenceFormText.SPECIAL_NOTE_LABEL} bind:value={state.notes.special_note} maxlength={WEEK_NOTES_LIMIT.special_note} rows={2} />
     <PointsInput id="week-home" label={IepEvidenceFormText.HOME_SCHOOL_LABEL} points={state.notes.home_school_points} pointMax={LIMITS.IEP_HOME_POINT_MAX} onchange={(points) => (state.notes.home_school_points = points)} />
+    {#if state.evidence.last_week_of_month}
+      <Textarea id="month-observation" label={IepWeekFormText.MONTH_OBSERVATION} bind:value={state.month.observation} maxlength={LIMITS.IEP_NARRATIVE_MAX} rows={5} />
+      <PointsInput id="month-recommendations" label={IepWeekFormText.MONTH_RECOMMENDATIONS} points={state.month.recommendations} max={LIMITS.IEP_RECOMMENDATIONS_MAX} pointMax={LIMITS.IEP_RECOMMENDATION_MAX} onchange={(points) => (state.month.recommendations = points)} />
+    {/if}
     {#if state.refusal}<p class="refusal" role="alert">{state.refusal}</p>{/if}
     <div class="footer">
       {#if state.hold}<p class="hold">{state.hold}</p>{/if}

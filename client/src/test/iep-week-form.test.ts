@@ -77,3 +77,22 @@ describe("the form of a week", () => {
     expect(new IepWeekFormState(evidenceWeek({ goals: [] }), PLAN_ID).editable).toBe(false);
   });
 });
+
+describe("the last week of the month", () => {
+  const last = () => ({ ...full(), last_week_of_month: true });
+
+  it("also asks for the observation and the recommendations of the month before it is sent", () => {
+    const week = last();
+    const form = new IepWeekFormState(week, PLAN_ID);
+    expect(form.hold).toBe(IepWeekFormText.NEED_MONTH);
+    form.month.observation = "Grew in turn taking";
+    form.month.recommendations = ["Keep the routine"];
+    expect(form.hold).toBeNull();
+    expect(weekBody(week, entryFormsOf(week), weekNotesOf(week), form.month)).toMatchObject({ month_observation: "Grew in turn taking", month_recommendations: ["Keep the routine"] });
+  });
+
+  it("leaves the month out of the body of any other week", () => {
+    const week = full();
+    expect(weekBody(week, entryFormsOf(week), weekNotesOf(week), { observation: "x", recommendations: ["y"] })).not.toHaveProperty("month_observation");
+  });
+});
