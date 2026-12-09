@@ -1,12 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { MtssCaseStatus, MtssDecisionType, MtssTier } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { Permission } from "../permissions";
-import { addDays, todayIn } from "../utils/date";
+import { addDays } from "../utils/date";
 import { decisionResult } from "../utils/mtss-decision";
 import { deleteTestMtssData } from "./class-fixtures";
-import { iepWorld } from "./iep-world";
+import { iepWorld, TEST_TODAY } from "./iep-world";
 
 const world = iepWorld("md");
 const { call, signIn } = world;
@@ -35,7 +34,8 @@ type Decision = {
 type Case = { id: string; can_propose: boolean; status: string; tier: string | null; next_review_at: string | null; version: number; pending_decision: { id: string; type: string } | null };
 type Page<T> = { items: T[]; paging: { total: number } };
 
-const today = todayIn(SCHOOL_TIME_ZONE);
+// The server runs on the day the IEP world fixes, not on the day of the machine.
+const today = TEST_TODAY;
 const inDays = (days: number) => addDays(today, days);
 
 const clear = { immediate_danger: false, safeguarding: false, self_harm_or_threat: false, medical_concern: false, developmental_need: false, formal_request: false };
