@@ -50,7 +50,7 @@ function profile(sheet: ClassReportSheetResponse): Content {
   } as Content;
 }
 
-// What the class did, a row for each subject, and under it the highlights of the student: one text across the subjects (the copies kept before that, and the
+// What the class did (one text when the month has a general focus, else a row for each subject), and under it the highlights of the student: one text across the subjects (the copies kept before that, and the
 // Passion activities, have one for each subject, which are set down under the subject name).
 function focusTable(sheet: ClassReportSheetResponse): Content {
   const said = (text: string): TableCell => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777" } : { text, alignment: "justify" });
@@ -60,6 +60,11 @@ function focusTable(sheet: ClassReportSheetResponse): Content {
     paragraph(sheet.highlights ?? ""),
     ...own.map((entry): Content => ({ text: [{ text: `${entry.subject.name}: `, bold: true }, entry.highlight], alignment: "justify", margin: [0, 2, 0, 0] })),
   ];
+  // A month written with a general focus reads as one text, as the school writes it: the general paragraph, then a paragraph for each subject.
+  if ((sheet.focus_general ?? "").trim() !== "") {
+    const subjects = sheet.subjects.filter((entry) => entry.focus.trim() !== "").map((entry) => paragraph(entry.focus.trim()));
+    return { stack: [{ text: "Learning Focus", bold: true, color: SCHOOL_COLOR, margin: [0, 10, 0, 2] }, paragraph(sheet.focus_general!.trim()), ...subjects, ...highlights] } as Content;
+  }
   return { stack: [grid([[label("Subject"), label("Learning Focus")], ...sheet.subjects.map((entry): TableCell[] => [{ text: entry.subject.name, bold: true, color: SCHOOL_COLOR }, said(entry.focus)])], [84, "*"], { headerRows: 1 }), ...highlights] } as Content;
 }
 

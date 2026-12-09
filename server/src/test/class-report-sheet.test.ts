@@ -135,6 +135,18 @@ describe("the sheet and the PDF of a student for the month", () => {
     expect(text).not.toContain('"text":"X"');
   });
 
+  it("reads the learning focus as one text when the month has a general focus: the general paragraph, then each subject, with no table", async () => {
+    const sheet = (await call<ClassReportSheetResponse>("GET", sheetUrl(ana), await signIn(homeroom))).body.data!;
+    const one = { ...sheet, focus_general: "This month the class explored enterprise." };
+    const content = JSON.stringify(classReportDocument(one).content);
+    expect(content).toContain("This month the class explored enterprise.");
+    expect(content.indexOf("This month the class explored enterprise.")).toBeLessThan(content.indexOf("Circles and volume."));
+    // Only the tables of objectives are left.
+    expect(content.match(/"headerRows":1/g) ?? []).toHaveLength(2);
+    // Without a general focus the month keeps the table of subjects.
+    expect(JSON.stringify(classReportDocument({ ...sheet, focus_general: "  " }).content).match(/"headerRows":1/g) ?? []).toHaveLength(3);
+  });
+
   it("is a PDF to keep, with a file name of plain letters, never cached", async () => {
     const res = await web.request(`${sheetUrl(ana)}/pdf`, { headers: { cookie: await signIn(homeroom) } });
 

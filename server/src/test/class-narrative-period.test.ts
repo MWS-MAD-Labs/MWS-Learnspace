@@ -97,7 +97,9 @@ describe.each([
     expect((await save(artTeacher, dance, 0, own)).status).toBe(403);
     expect((await save(homeroom, math, 0, own)).status).toBe(200);
     const read = await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, artTeacher);
-    expect(read.body.data!.subjects.find((row) => row.subject_id === math)).toMatchObject({ version: 1, can_write: false });
+    // A teacher who only writes sees the activities they write: not Math, and not Passion, which the mentor writes.
+    expect(read.body.data!.subjects.map((row) => row.subject_id)).toEqual([art]);
+    expect(read.body.data).toMatchObject({ sees_all: false, summary: null });
     expect(read.body.data!.subjects.find((row) => row.subject_id === art)!.can_write).toBe(true);
     expect((await save(artTeacher, art, 0, [group(3, [budi], { accomplishments: "#N paints." })])).status).toBe(200);
   });

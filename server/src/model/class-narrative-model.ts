@@ -1,10 +1,10 @@
 import type { ReportObjective } from "./class-report-model";
-import type { ClassNarrativeStatus, ClassReportDeliveryState, ReviewKind } from "../generated/prisma/client";
+import type { ClassNarrativeStatus, ClassReportDeliveryState, ReportScale, ReviewKind } from "../generated/prisma/client";
 import type { NarrativePart } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
 
-export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 // The homeroom summary of a monthly narrative: the highlights and the parts of the homeroom teacher, written for groups of students; null for a Mid Semester or Semester narrative.
 export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
@@ -16,6 +16,10 @@ export type ReviewCandidateResponse = { id: string; name: string };
 
 export type ClassNarrativeResponse = {
   summary: NarrativeSummaryResponse | null;
+  // Whether the person sees every subject and the summary, or only what they write.
+  sees_all: boolean;
+  // Over every subject that has a writer and the summary, whatever the person sees.
+  progress: { done: number; total: number };
   status: ClassNarrativeStatus | null;
   version: number;
   subjects: NarrativeSubjectResponse[];

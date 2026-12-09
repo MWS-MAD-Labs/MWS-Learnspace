@@ -68,6 +68,12 @@ export class ReviewChainService {
     return chain.phases[phase]?.reviewers.some((reviewer) => reviewer.id === userId) ?? false;
   }
 
+  // Whether the user reviews in any phase of the chain; with no phases set, whoever has report.manage.
+  static isReviewer(chain: ReviewChain, userId: string, permissions: readonly string[]) {
+    if (chain.fallback) return permissions.includes(Permission.REPORT_MANAGE);
+    return chain.phases.some((phase) => phase.reviewers.some((reviewer) => reviewer.id === userId));
+  }
+
   // The reviewers of a phase that still have to approve; the fallback phase needs only one approval.
   static pending(chain: ReviewChain, phase: number, approved: ReadonlySet<string>) {
     if (chain.fallback) return approved.size > 0 ? 0 : 1;

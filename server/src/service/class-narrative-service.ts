@@ -1,4 +1,5 @@
 import { doneProblems, summaryProblems } from "./class-narrative-done";
+import { progressOf, seesAll, seesSummary, visibleSections, type NarrativeViewer } from "./class-narrative-visibility";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart, NARRATIVE_LEVELS } from "../constants/class-narrative";
@@ -6,7 +7,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, ReportPillar, TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, ReportPillar, type ReportScale, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
@@ -51,7 +52,7 @@ export type NarrativeContext = {
   names: Map<string, { person_id: string; name: string }[]>;
   homeroom: string[];
   homeroomNames: { person_id: string; name: string }[];
-  sections: { subject_id: string; subject_name: string; homeroom_held: boolean }[];
+  sections: { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null }[];
   monthKey: Date;
   semesterId: string | null;
   period: string;
@@ -86,6 +87,7 @@ export class ClassNarrativeService {
         subject_id: section.subject_id,
         subject_name: section.subject_name,
         homeroom_held: section.homeroom_held,
+        scale: section.scale,
         focus: own?.focus ?? "",
         objectives: (own?.objectives ?? []) as unknown as ReportObjective[],
         objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>,
@@ -116,11 +118,20 @@ export class ClassNarrativeService {
             .filter((group) => group.subject_id === null)
             .map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id).map((member) => member.student_id), texts: group.texts as Texts })),
         };
+    const viewer: NarrativeViewer = {
+      personId: principal.claims.sub,
+      reviewer: ReviewChainService.isReviewer(chain, principal.user.id, permissions),
+      manages: permissions.includes(Permission.REPORT_MANAGE),
+      readsAll: permissions.includes(Permission.STUDENTS_READ_ALL),
+      homeroom: context.homeroom.includes(principal.claims.sub),
+    };
     return {
       status,
       version: narrative?.version ?? 0,
-      summary,
-      subjects,
+      summary: summary && seesSummary(viewer) ? summary : null,
+      sees_all: seesAll(viewer),
+      progress: progressOf(subjects, summary),
+      subjects: visibleSections(subjects, context.writers, viewer),
       can_decide: holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions),
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note } : null,
@@ -387,7 +398,7 @@ export class ClassNarrativeService {
       await ClassReportService.ensure(target.classId, target.key, principal);
       const context = await StudentReportService.open(target.classId, target.key, principal);
       const homeroomRows = await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true, member_name: true }, orderBy: { member_name: "asc" } });
-      const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, subject: { select: { homeroom_held: true } } }, orderBy: { subject_name: "asc" } });
+      const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, subject: { select: { homeroom_held: true } } }, orderBy: { subject_name: "asc" } });
       return {
         kind: target.kind,
         classId: target.classId,
@@ -397,7 +408,7 @@ export class ClassNarrativeService {
         names: context.names,
         homeroom: context.homeroom,
         homeroomNames: homeroomRows.map((row) => ({ person_id: row.member_person_id, name: row.member_name })),
-        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held })),
+        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held, scale: row.scale })),
         monthKey: monthStart(target.key),
         semesterId: null,
         period: monthLabel(target.key),
@@ -417,7 +428,7 @@ export class ClassNarrativeService {
       names: new Map(context.activities.map((row) => [row.subject.id, row.pillar === ReportPillar.PASSION ? [] : row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))])),
       homeroom,
       homeroomNames: [],
-      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false })),
+      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, scale: null })),
       monthKey: context.semester.start_date,
       semesterId: context.semester.id,
       period: context.semester.name,
