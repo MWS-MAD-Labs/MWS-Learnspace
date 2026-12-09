@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // docs/client/design.md: what a component may not do. Only <style> blocks are read.
@@ -78,6 +80,25 @@ describe("component style rules", () => {
     it("accepts the normal tokens", () => {
       expect(style("border-radius: var(--radius-md); font-weight: 600; box-shadow: var(--shadow-xs);")).toEqual([]);
     });
+  });
+});
+
+// The base styles, read as text: the corner of the app and the spacing of headings.
+const baseStyle = (name: string) => readFileSync(resolve(process.cwd(), "src/styles", name), "utf8");
+
+describe("base styles", () => {
+  const tokens = baseStyle("_tokens.scss");
+  const global = baseStyle("global.scss");
+
+  it("give every corner the same 4px radius", () => {
+    for (const name of ["sm", "md", "lg"]) {
+      expect(tokens).toMatch(new RegExp(`--radius-${name}: 0\\.25rem;`));
+    }
+  });
+
+  it("never tighten the letters of a heading", () => {
+    expect(global).toContain("h1");
+    expect(global).not.toMatch(/letter-spacing:\s*-/);
   });
 });
 
