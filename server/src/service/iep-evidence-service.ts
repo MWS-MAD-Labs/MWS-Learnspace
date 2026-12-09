@@ -1,3 +1,4 @@
+import { IN_FORCE_ORDER } from "../utils/iep-goal-version";
 import { AuthErrorMessage } from "../constants/auth";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepErrorMessage } from "../constants/iep";
@@ -57,7 +58,7 @@ const planWithGoals = {
   goals: {
     where: { status: IepGoalStatus.ACTIVE },
     orderBy: { created_at: "asc" },
-    include: { versions: { orderBy: { version: "desc" }, take: 1, include: goalVersionInclude } },
+    include: { versions: { orderBy: IN_FORCE_ORDER, take: 1, include: goalVersionInclude } },
   },
   student: { select: studentSelect },
 } as const satisfies Prisma.IepPlanInclude;
@@ -79,7 +80,7 @@ const planForWrite = {
       id: true,
       lifecycle_version: true,
       introduced_week: true,
-      versions: { orderBy: { version: "desc" }, take: 1, select: { id: true, owners: { select: { member_person_id: true } } } },
+      versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { id: true, owners: { select: { member_person_id: true } } } },
     },
   },
 } as const satisfies Prisma.IepPlanSelect;

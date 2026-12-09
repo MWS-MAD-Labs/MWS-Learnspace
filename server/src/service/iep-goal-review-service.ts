@@ -25,6 +25,11 @@ export class IepGoalReviewService {
       if (row.review_status !== IepGoalReviewStatus.PENDING_REVIEW) throw new ResponseError(409, IepYearlyErrorMessage.GOAL_NOT_PENDING_REVIEW);
       const approved = request.decision === IepGoalDecision.APPROVE;
       await tx.iepGoal.update({ where: { id: goalId }, data: { review_status: approved ? IepGoalReviewStatus.APPROVED : IepGoalReviewStatus.DRAFT } });
+      // The words approved are the latest ones; from now they are the ones in force.
+      if (approved) {
+        const latest = await tx.iepGoalVersion.findFirstOrThrow({ where: { goal_id: goalId }, orderBy: { version: "desc" }, select: { id: true } });
+        await tx.iepGoalVersion.update({ where: { id: latest.id }, data: { approved_at: new Date() } });
+      }
       // A goal sent back keeps the words of the coordinator as a note, which the teacher resolves before the plan is marked ready again.
       if (!approved) await tx.iepPlanNote.create({ data: { plan_id: goal.plan_id, goal_id: goalId, field: IepNoteField.BOTH, text: request.comment, author_id: principal.user.id } });
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
