@@ -7,8 +7,19 @@ import { goal, iepWorld, monday, WRITER } from "./iep-world";
 const world = iepWorld("iepmerge");
 const { api, signIn } = world;
 
-beforeAll(() => world.setup());
-afterAll(() => world.teardown());
+const INDEX = "iep_plans_student_id_academic_year_id_key";
+
+// The merge is for the data of before the plan of the year, which the unique index forbids, so the index is off while these tests hold plans of
+// one year in pieces, and back after their plans are gone.
+beforeAll(async () => {
+  await world.setup();
+  await prismaClient.$executeRawUnsafe(`DROP INDEX IF EXISTS "${INDEX}"`);
+});
+afterAll(async () => {
+  await world.reset();
+  await prismaClient.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "${INDEX}" ON "iep_plans"("student_id", "academic_year_id")`);
+  await world.teardown();
+});
 beforeEach(() => world.reset());
 
 const statements = (() => {

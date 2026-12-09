@@ -1,7 +1,7 @@
 import { IepErrorMessage } from "../constants/iep";
 import { IepYearlyErrorMessage } from "../constants/iep-yearly";
 import { ResponseError } from "../error/response-error";
-import { IepAction, IepEvidenceStatus, IepGoalReviewStatus, IepGoalStatus, IepWeekGoalSource, type Prisma } from "../generated/prisma/client";
+import { IepAction, IepEvidenceStatus, IepGoalStatus, IepWeekGoalSource, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepWeekGoalItem, IepWeekGoalsResponse } from "../model/iep-week-goal-model";
@@ -12,6 +12,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepWeekGoalsRequest } from "../validation/iep-yearly-validation";
 import { IepAccessService } from "./iep-access-service";
 import { assertPlanWeek, assertSchoolWeek, assertWeekStarted } from "./iep-evidence-service";
+import { IN_FORCE_ORDER } from "../utils/iep-goal-version";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 type Db = Prisma.TransactionClient | typeof prismaClient;
@@ -51,9 +52,9 @@ export class IepWeekGoalService {
       if (evidence?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       const carried = await carriedOf(tx, planId, week);
       if (carried.previous_week_to_send) throw new ResponseError(409, IepYearlyErrorMessage.PREVIOUS_WEEK_NOT_SUBMITTED);
-      const goals = await tx.iepGoal.findMany({ where: { id: { in: request.goal_ids }, plan_id: planId }, select: { id: true, status: true, review_status: true } });
+      const goals = await tx.iepGoal.findMany({ where: { id: { in: request.goal_ids }, plan_id: planId }, select: { id: true, status: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { approved_at: true } } } });
       if (goals.length !== request.goal_ids.length) throw new ResponseError(404, IepErrorMessage.GOAL_NOT_FOUND);
-      if (goals.some((goal) => goal.review_status !== IepGoalReviewStatus.APPROVED)) throw new ResponseError(409, IepYearlyErrorMessage.GOAL_NOT_APPROVED);
+      if (goals.some((goal) => goal.versions[0]!.approved_at === null)) throw new ResponseError(409, IepYearlyErrorMessage.GOAL_NOT_APPROVED);
       if (goals.some((goal) => goal.status !== IepGoalStatus.ACTIVE)) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_ACTIVE);
       const date = parseIsoDate(week);
       await tx.iepWeekGoal.createMany({ data: carried.ids.map((goalId) => ({ plan_id: planId, week_starting: date, goal_id: goalId, source: IepWeekGoalSource.CARRIED })), skipDuplicates: true });
@@ -78,7 +79,7 @@ export class IepWeekGoalService {
       prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: plan.id, week_starting: date } }, select: { status: true } }),
       prismaClient.iepGoal.findMany({
         where: { plan_id: plan.id },
-        select: { id: true, origin_goal_id: true, status: true, review_status: true, lifecycle_version: true, versions: { orderBy: { version: "desc" }, take: 1, select: { goal_text: true, strategy_support: true, baseline_score: true, baseline_response: true } } },
+        select: { id: true, origin_goal_id: true, status: true, review_status: true, lifecycle_version: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { approved_at: true, goal_text: true, strategy_support: true, baseline_score: true, baseline_response: true } } },
       }),
       goalNumbersOf(prismaClient, plan.student_id),
       IepAccessService.canWrite(plan.student_id, principal),
@@ -111,8 +112,8 @@ export class IepWeekGoalService {
       no_school: noSchool,
       can_write: canWrite && plan.closed_at === null && evidence?.status !== IepEvidenceStatus.SUBMITTED,
       goals: goals.filter((goal) => source.has(goal.id)).map((goal) => item(goal, source.get(goal.id)!)).sort(byNumber),
-      available: goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && goal.review_status === IepGoalReviewStatus.APPROVED).map((goal) => item(goal, null)).sort(byNumber),
-      pending_review: goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && goal.review_status !== IepGoalReviewStatus.APPROVED).length,
+      available: goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && goal.versions[0]!.approved_at !== null).map((goal) => item(goal, null)).sort(byNumber),
+      pending_review: goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && goal.versions[0]!.approved_at === null).length,
       previous_week_to_send: carried.previous_week_to_send,
     };
   }

@@ -2,11 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test"
 import { IepProgramSection } from "../constants/iep-program";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramResponse } from "../model/iep-program-model";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepService } from "../service/iep-service";
 import { serializable } from "../utils/iep-transaction";
 import { weekEndOf } from "../utils/iep-plan-period";
-import { goal, iepWorld, monday, WRITER } from "./iep-world";
+import { goal, iepWorld, monday, WRITER, prepareLegacyPlans } from "./iep-world";
 
 const world = iepWorld("sg");
 const { api, call, signIn } = world;
@@ -15,7 +14,7 @@ beforeAll(() => world.setup());
 afterAll(() => world.teardown());
 beforeEach(() => world.reset());
 
-const prepare = (student: string, start: string) => IepPlanAutomationService.prepare(world.id(student), [{ start, end: weekEndOf(start) }]);
+const prepare = (student: string, start: string) => prepareLegacyPlans(world.id(student), [{ start, end: weekEndOf(start) }]);
 const carry = async (student: string, start: string) => {
   const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id(student), period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
   const user = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.teacherOne.sub } });

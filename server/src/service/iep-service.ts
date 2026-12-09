@@ -347,8 +347,8 @@ export class IepService {
       const student = await tx.student.findUniqueOrThrow({ where: { id: found.student_id }, select: studentSelect });
       await assertShortGoalOf(tx, found.student_id, request.short_goal_id);
       await IepService.createVersion(tx, goalId, goal.versions[0]!.version + 1, request, student.supports, principal, parseIsoDate(week));
-      // New words wait for the coordinator once the plan is ready.
-      const waits = plan.readiness === IepReadiness.READY;
+      // New words wait for the coordinator once the plan is ready, and always for a goal already approved, whose approved words stay in force meanwhile.
+      const waits = plan.readiness === IepReadiness.READY || goal.review_status === IepGoalReviewStatus.APPROVED;
       await tx.iepGoal.update({ where: { id: goalId }, data: { lifecycle_version: { increment: 1 }, ...(waits ? { review_status: IepGoalReviewStatus.PENDING_REVIEW } : {}) } });
       await tx.iepPlan.update({ where: { id: goal.plan_id }, data: { version: { increment: 1 } } });
       await log(tx, goal.plan_id, goalId, IepAction.GOAL_REVISED, principal);

@@ -12,12 +12,11 @@ import { prismaClient } from "../lib/prisma";
 import type { IepProgressResponse, IepStudentListResponse, IepStudentProgressResponse } from "../model/iep-model";
 import type { IepProgramResponse } from "../model/iep-program-model";
 import { type GuardianCopy, type IepCoverageResponse, type IepReportListResponse, type IepReportResponse } from "../model/iep-report-model";
-import { addDays, todayIn } from "../utils/date";
+import { addDays, parseIsoDate, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
-import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER } from "./iep-world";
+import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER, prepareLegacyPlans } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { TEST_RUN_ID, type TestPerson, seedPhoto } from "./test-utils";
 
@@ -66,6 +65,9 @@ async function submitEvidence(planId: string, who: TestPerson, goalId: string, s
   expect((await call("PUT", `/api/iep/plans/${planId}/evidence`, cookie, body)).status).toBe(200);
   await seedPhoto(planId, body.week_starting);
   expect((await call("POST", `/api/iep/plans/${planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
+  // A plan of one week counts as the last week of its month, which the submit asks the notes of the month for. These tests write the cards of the
+  // month themselves, so the notes are taken off again: approving the week would fill and finish the cards from them.
+  await prismaClient.iepWeeklyEvidence.updateMany({ where: { plan_id: planId, week_starting: parseIsoDate(start) }, data: { month_observation: null, month_recommendations: [] } });
 }
 
 // Reports are built by the system when a week is submitted and when a weekly report is approved. These read what it built.
@@ -449,7 +451,7 @@ describe("the week a plan asks for, in the calendar", () => {
 describe("the monthly, mid semester and semester reports", () => {
   it("sums up every approved weekly report of the month, and keeps where each came from", async () => {
     // The plans are prepared before the weeks are written, so each week carries the goal of the one before: one chain.
-    await IepPlanAutomationService.prepare(world.id("ana"), [W2, W3].map((start) => ({ start, end: addDays(start, 6) })));
+    await prepareLegacyPlans(world.id("ana"), [W2, W3].map((start) => ({ start, end: addDays(start, 6) })));
     const made = await approvedWeeks([W1, W2, W3]);
 
     const res = await summaryOf(await signIn(teacher, WRITER), "ana");
@@ -467,7 +469,7 @@ describe("the monthly, mid semester and semester reports", () => {
   });
 
   it("lets the SE teacher write the narrative cards over the month, keeps them when the month is built again, and refuses them once the report is in review", async () => {
-    await IepPlanAutomationService.prepare(world.id("ana"), [W2, W3].map((start) => ({ start, end: addDays(start, 6) })));
+    await prepareLegacyPlans(world.id("ana"), [W2, W3].map((start) => ({ start, end: addDays(start, 6) })));
     await approvedWeeks([W1, W2]);
     const cookie = await signIn(teacher, WRITER);
     const month = (await summarize(cookie, "ana")).body.data!;

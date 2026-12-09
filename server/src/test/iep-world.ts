@@ -1,15 +1,17 @@
+import { setSystemTime } from "bun:test";
 import { web } from "../application/web";
-import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
+import { IepAction, IepGoalReviewStatus, type Prisma } from "../generated/prisma/client";
+import { parseIsoDate } from "../utils/date";
+import type { PlanPeriod } from "../service/iep-plan-automation-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
-import { addDays, mondayOf, todayIn } from "../utils/date";
+import { addDays, mondayOf } from "../utils/date";
 import { weekEndOf } from "../utils/iep-plan-period";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
@@ -27,7 +29,25 @@ export const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APP
 
 // The Mondays the tests build plans on, relative to today so that they never overlap by accident.
 export const WEEK_NOTES = { strengths: "Warm and eager", challenges: "A reminder at the door", special_note: null, home_school_points: ["Practise at home"] };
-export const THIS_MONDAY = mondayOf(todayIn(SCHOOL_TIME_ZONE));
+// The IEP tests run on a fixed day inside the first semester of the test year, so they do not depend on the day they run.
+export const TEST_TODAY = "2026-11-03";
+export const THIS_MONDAY = mondayOf(TEST_TODAY);
+
+// The clock starts on that day and goes on from there: a frozen clock would give every row the same time and order nothing.
+let clock: ReturnType<typeof setInterval> | null = null;
+function startTestClock() {
+  stopTestClock();
+  const start = Date.parse(`${TEST_TODAY}T05:00:00Z`);
+  const began = performance.now();
+  const set = () => setSystemTime(new Date(start + (performance.now() - began)));
+  set();
+  clock = setInterval(set, 1);
+}
+function stopTestClock() {
+  if (clock) clearInterval(clock);
+  clock = null;
+  setSystemTime();
+}
 export const monday = (weeksFromNow: number) => addDays(THIS_MONDAY, 7 * weeksFromNow);
 
 export type Result<T> = { status: number; body: { data?: T; errors?: string } };
@@ -39,6 +59,27 @@ export const goal = (overrides: Record<string, unknown> = {}) => ({
 });
 
 // People, students and support teachers of the IEP tests: Ana is supported by teacher one, Dee and Bo by teacher two, Cy by nobody.
+// The coordinator approving goals, as the review does: the goal is approved and its latest words are the ones in force.
+export async function approveGoals(where: Prisma.IepGoalWhereInput): Promise<void> {
+  const goals = await prismaClient.iepGoal.findMany({ where, select: { id: true, versions: { orderBy: { version: "desc" }, take: 1, select: { id: true } } } });
+  await prismaClient.iepGoal.updateMany({ where: { id: { in: goals.map((goal) => goal.id) } }, data: { review_status: IepGoalReviewStatus.APPROVED } });
+  await prismaClient.iepGoalVersion.updateMany({ where: { id: { in: goals.map((goal) => goal.versions[0]!.id) } }, data: { approved_at: new Date() } });
+}
+
+// Plans of a week or a month, as the system made them before the plan of the year, for the tests of what carries from one plan to the next.
+// They belong to no academic year, so a student may have many of them; with a year a student has one plan (unique index of iep_plans).
+// Like the job, a stretch a plan already covers is left out.
+export async function prepareLegacyPlans(studentId: string, periods: PlanPeriod[]): Promise<number> {
+  const plans = await prismaClient.iepPlan.findMany({ where: { student_id: studentId }, select: { period_start: true, period_end: true } });
+  const missing = periods.filter((period) => !plans.some((plan) => plan.period_start <= parseIsoDate(period.end) && plan.period_end >= parseIsoDate(period.start)));
+  const made = await prismaClient.iepPlan.createManyAndReturn({
+    data: missing.map((period) => ({ student_id: studentId, period_start: parseIsoDate(period.start), period_end: parseIsoDate(period.end), weeks: period.weeks ?? 1 })),
+    select: { id: true },
+  });
+  await prismaClient.iepChange.createMany({ data: made.map((plan) => ({ plan_id: plan.id, action: IepAction.PLAN_CREATED, changed_by_id: null })) });
+  return made.length;
+}
+
 export function iepWorld(label: string) {
   const people = createPersonTracker();
   const person = {
@@ -74,7 +115,7 @@ export function iepWorld(label: string) {
     // student, as the job does, and reads its design as the person of the cookie.
     createPlan: async (student: string, cookie: string, over: { period_start?: string } = {}) => {
       const start = over.period_start ?? monday(0);
-      await IepPlanAutomationService.prepare(ids[student]!, [{ start, end: weekEndOf(start) }]);
+      await prepareLegacyPlans(ids[student]!, [{ start, end: weekEndOf(start) }]);
       const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: ids[student], period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
       return call<IepDesignResponse>("GET", `/api/iep/plans/${plan.id}`, cookie);
     },
@@ -109,6 +150,8 @@ export function iepWorld(label: string) {
     ids: () => ids,
     id: (student: string) => ids[student]!,
     async setup() {
+      // Noon at the school, so the day is the same in every time zone the school may use.
+      startTestClock();
       await deleteAllTestData();
       await syncTestYear();
       FakeCentral.classes([
@@ -148,6 +191,7 @@ export function iepWorld(label: string) {
       await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
     },
     async teardown() {
+      stopTestClock();
       FakeCentral.resetStudents();
       FakeCentral.specialEducation([]);
       FakeCentral.resetSupports();

@@ -34,14 +34,14 @@ const fill = async (planId: string) => {
   return serializable((tx) => IepService.fillFromPrevious(tx, planId, { user }));
 };
 
-describe("the plans prepared for every month", () => {
+describe("the plan prepared for the school year", () => {
   it("prepares a draft for each student with an SE teacher, whether or not the teacher ever signed in", async () => {
     await IepPlanAutomationService.run(THIS_MONDAY);
 
     for (const student of ["ana", "dee", "bo"]) {
-      const made = (await planOf(student, THIS_MONDAY))!;
-      expect(made).toMatchObject({ readiness: "DRAFT", weeks: 4, copied_from_id: null, closed_at: null });
-      expect(made.period_end).toEqual(parseIsoDate("2026-11-30"));
+      const made = (await planOf(student, "2026-07-13"))!;
+      expect(made).toMatchObject({ readiness: "DRAFT", copied_from_id: null, closed_at: null });
+      expect(made.weeks).toBeGreaterThan(20);
       expect(made.goals).toHaveLength(0);
     }
     expect(await startsOf("cy")).toEqual([]);
