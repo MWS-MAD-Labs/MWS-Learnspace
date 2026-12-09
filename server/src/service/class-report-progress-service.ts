@@ -18,8 +18,9 @@ export class ClassReportProgressService {
     await ClassAccessService.assertCanSee(classId, principal);
     const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, full_name: true } });
     const active = new Set(students.map((student) => student.id));
+    // Only the reports of a month: a Mid Semester or Semester report starts on the first day of a month too, and would read as that month again.
     const reports = await prismaClient.classReport.findMany({
-      where: { class_id: classId },
+      where: { class_id: classId, kind: ClassReportKind.MONTHLY },
       orderBy: { month: "asc" },
       select: {
         month: true,
