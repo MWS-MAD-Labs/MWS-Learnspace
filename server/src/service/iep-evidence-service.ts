@@ -22,7 +22,6 @@ import {
 import { goalVersionInclude, toPerson } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
-import { planUnits } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
 import type {
   IepEvidenceDiscardQuery,
@@ -38,7 +37,9 @@ import { IepAccessService } from "./iep-access-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
-import { assertWeekApproved, goalIsIn, isWeekApproved } from "./iep-week-plan-service";
+import { IepYearlyErrorMessage } from "../constants/iep-yearly";
+import { planWeeksOf } from "./iep-plan-weeks";
+import { goalIsIn, pickedGoalIds } from "./iep-week-goal-picked";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 type Tx = Prisma.TransactionClient;
@@ -89,13 +90,18 @@ type LeanGoal = Prisma.IepGoalGetPayload<{ select: (typeof planForWrite)["goals"
 const canWriteGoal = (goal: LeanGoal, principal: AuthPrincipal) =>
   has(principal, Permission.IEP_WRITE) && goal.versions[0]!.owners.some((owner) => owner.member_person_id === principal.claims.sub);
 
-// A week is one of the weeks of the plan: evidence is written for no other.
-function unitsOf(plan: { period_start: Date; period_end: Date; weeks: number }) {
-  return planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks);
+// The goals of a week: those picked for it once the plan holds picked goals, else every goal written up to it.
+function goalsOfWeek<P extends { period_start: Date; weeks: number; goals: LeanGoal[] }>(plan: P, week: string, picked: ReadonlySet<string> | null): LeanGoal[] {
+  return plan.goals.filter((goal) => (picked ? picked.has(goal.id) : goalIsIn(goal, plan, week)));
 }
 
-export function assertPlanWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
-  if (!unitsOf(plan).some((unit) => unit.start === week)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
+// A week is one of the weeks of the plan: evidence is written for no other.
+function unitsOf(plan: { period_start: Date; period_end: Date; weeks: number }) {
+  return planWeeksOf(prismaClient, plan);
+}
+
+export async function assertPlanWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
+  if (!(await unitsOf(plan)).some((unit) => unit.start === week)) throw new ResponseError(400, IepErrorMessage.EVIDENCE_WEEK_OUTSIDE_PLAN);
 }
 
 export function assertWeekStarted(week: string) {
@@ -104,7 +110,7 @@ export function assertWeekStarted(week: string) {
 
 // A week with no school day has nothing to write.
 export async function assertSchoolWeek(plan: { period_start: Date; period_end: Date; weeks: number }, week: string) {
-  const unit = unitsOf(plan).find((entry) => entry.start === week)!;
+  const unit = (await unitsOf(plan)).find((entry) => entry.start === week)!;
   if ((await IepCoverageService.holidayNamesOf(unit)).length > 0) throw new ResponseError(400, IepErrorMessage.WEEK_NO_SCHOOL);
 }
 
@@ -167,11 +173,13 @@ async function writeEntries(tx: Tx, evidenceId: string, entries: IepEvidenceEntr
 }
 
 // The notes of the whole week, the same for every goal. A save of the week writes them as they are in the request.
-const weekNotesOf = (request: { strengths: string; challenges: string; special_note: string | null; home_school_points: string[] }) => ({
+const weekNotesOf = (request: { strengths: string; challenges: string; special_note: string | null; home_school_points: string[]; month_observation?: string; month_recommendations?: string[] }) => ({
   strengths: request.strengths,
   challenges: request.challenges,
   special_note: request.special_note,
   home_school_points: request.home_school_points,
+  month_observation: request.month_observation,
+  month_recommendations: request.month_recommendations,
 });
 
 // Keeps the week as it is now as the next version of it. It runs inside the transaction of the change, one query at a time.
@@ -197,19 +205,19 @@ export const log = (tx: Tx, planId: string, evidenceId: string, goalId: string |
 
 export async function respond(planId: string, week: string, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
   const [plan, evidence] = await Promise.all([loadPlan(prismaClient, planId), findEvidence(prismaClient, planId, week)]);
-  const holidayNames = await IepCoverageService.holidayNamesOf(unitsOf(plan).find((unit) => unit.start === week)!);
-  const approved = await isWeekApproved(prismaClient, planId, week);
-  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), approved);
+  const holidayNames = await IepCoverageService.holidayNamesOf((await unitsOf(plan)).find((unit) => unit.start === week)!);
+  const picked = await pickedGoalIds(prismaClient, planId, week);
+  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), picked);
 }
 
-function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, approved: boolean): IepEvidenceResponse {
-  const goals = plan.goals.filter((goal) => goalIsIn(goal, plan, week));
+function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, picked: ReadonlySet<string> | null): IepEvidenceResponse {
+  const goals = plan.goals.filter((goal) => (picked ? picked.has(goal.id) : goalIsIn(goal, plan, week)));
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
   // A closed plan is written again only for a week the coordinator reopened.
   const open = plan.closed_at === null || state === "DRAFT";
   // A file is added or taken away while the week is a draft, by the teacher of the student.
-  const canAttach = writable && open && state !== "SUBMITTED" && approved;
+  const canAttach = writable && open && state !== "SUBMITTED";
   return {
     plan_id: plan.id,
     student: { id: plan.student.id, nis: plan.student.nis, full_name: plan.student.full_name },
@@ -231,10 +239,12 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
     challenges: evidence?.challenges ?? "",
     special_note: evidence?.special_note ?? null,
     home_school_points: evidence?.home_school_points ?? [],
+    month_observation: evidence?.month_observation ?? "",
+    month_recommendations: evidence?.month_recommendations ?? [],
     attachments: (evidence?.attachments ?? []).map((row) => toAttachmentResponse(row, canAttach)),
     no_school: holidayNames.length > 0,
     holiday_names: holidayNames,
-    can_write: writable && open && state !== "SUBMITTED" && approved && holidayNames.length === 0,
+    can_write: writable && open && state !== "SUBMITTED" && holidayNames.length === 0,
     can_manage: has(principal, Permission.IEP_MANAGE),
     review_status: evidence?.review_status ?? null,
     review_note: evidence?.review_note ?? null,
@@ -253,7 +263,7 @@ export class IepEvidenceService {
       select: { week_starting: true, status: true, version: true, submitted_at: true, _count: { select: { entries: true } } },
     });
     const byWeek = new Map(rows.map((row) => [formatIsoDate(row.week_starting), row]));
-    const units = unitsOf(plan);
+    const units = await unitsOf(plan);
     const items = units.map(({ start }) => {
       const row = byWeek.get(start);
       return row ? toWeekItem(row) : { week_starting: start, state: evidenceStateOf(null), version: 0, entry_count: 0, submitted_at: null };
@@ -264,21 +274,23 @@ export class IepEvidenceService {
   static async get(planId: string, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const plan = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanRead(plan.student_id, principal);
-    assertPlanWeek(plan, query.week_starting);
+    await assertPlanWeek(plan, query.week_starting);
     return respond(planId, query.week_starting, principal);
   }
 
   static async save(planId: string, request: IepEvidenceSaveRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
-    assertPlanWeek(found, request.week_starting);
+    await assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
     await assertSchoolWeek(found, request.week_starting);
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
-      await assertWeekApproved(tx, planId, request.week_starting);
-      const goals = plan.goals.filter((goal) => goalIsIn(goal, plan, request.week_starting));
+      const picked = await pickedGoalIds(tx, planId, request.week_starting);
+      const goals = goalsOfWeek(plan, request.week_starting, picked);
+      if (picked && goals.length === 0) throw new ResponseError(400, IepYearlyErrorMessage.WEEK_HAS_NO_GOALS);
       if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      if (picked && request.entries.some((entry) => !picked.has(entry.goal_id) && plan.goals.some((goal) => goal.id === entry.goal_id))) throw new ResponseError(400, IepYearlyErrorMessage.GOAL_NOT_PICKED);
       checkEntries(request.entries, goals, principal);
       const existing = await evidenceForWrite(tx, planId, request.week_starting);
       if (plan.closed_at !== null && !existing) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
@@ -296,15 +308,17 @@ export class IepEvidenceService {
   static async submit(planId: string, request: IepEvidenceSubmitRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
-    assertPlanWeek(found, request.week_starting);
+    await assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
     await assertSchoolWeek(found, request.week_starting);
     const now = new Date();
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
-      await assertWeekApproved(tx, planId, request.week_starting);
-      const goals = plan.goals.filter((goal) => goalIsIn(goal, plan, request.week_starting));
+      const picked = await pickedGoalIds(tx, planId, request.week_starting);
+      const goals = goalsOfWeek(plan, request.week_starting, picked);
+      if (picked && goals.length === 0) throw new ResponseError(400, IepYearlyErrorMessage.WEEK_HAS_NO_GOALS);
       if (!goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+      if (picked && request.entries.some((entry) => !picked.has(entry.goal_id) && plan.goals.some((goal) => goal.id === entry.goal_id))) throw new ResponseError(400, IepYearlyErrorMessage.GOAL_NOT_PICKED);
       checkEntries(request.entries, goals, principal);
       const existing = await evidenceForWrite(tx, planId, request.week_starting);
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
@@ -312,11 +326,12 @@ export class IepEvidenceService {
       if (existing.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       if ((await tx.iepAttachment.count({ where: { evidence_id: existing.id } })) < LIMITS.IEP_ATTACHMENTS_MIN) throw new ResponseError(409, IepErrorMessage.EVIDENCE_PHOTO_REQUIRED);
       // The last week of the month also asks for the observation and the recommendations of the month.
-      if (unitsOf(found).at(-1)?.start === request.week_starting) {
+      if ((await unitsOf(found)).find((unit) => unit.start === request.week_starting)?.last) {
         const month = await tx.iepWeeklyEvidence.findUniqueOrThrow({ where: { id: existing.id }, select: { month_observation: true, month_recommendations: true } });
         if ((month.month_observation ?? "") === "" || month.month_recommendations.length === 0) throw new ResponseError(409, IepErrorMessage.MONTH_NOTES_REQUIRED);
       }
       await writeEntries(tx, existing.id, request.entries, goals, principal);
+      if (picked && (await tx.iepEvidenceEntry.count({ where: { evidence_id: existing.id, goal_id: { in: [...picked] } } })) < picked.size) throw new ResponseError(400, IepYearlyErrorMessage.GOAL_UNSCORED);
       await tx.iepWeeklyEvidence.update({ where: { id: existing.id }, data: { ...weekNotesOf(request), status: IepEvidenceStatus.SUBMITTED, submitted_at: now, review_status: IepEvidenceReview.IN_REVIEW, review_note: null, reviewed_by: null, reviewed_at: null, version: { increment: 1 } } });
       await recordVersion(tx, existing.id, IepEvidenceVersionAction.SUBMITTED, principal);
       await log(tx, plan.id, existing.id, null, IepAction.EVIDENCE_SUBMITTED, principal);
@@ -332,8 +347,7 @@ export class IepEvidenceService {
       }
       if (achieved.length > 0) await tx.iepPlan.update({ where: { id: plan.id }, data: { version: { increment: 1 } } });
       // The goals still active carry into the plan that follows when the week that ends this plan was submitted, if nobody has touched it.
-      const last = unitsOf(found).at(-1);
-      if (last?.start === request.week_starting) {
+      if ((await unitsOf(found)).at(-1)?.start === request.week_starting) {
         const next = await tx.iepPlan.findFirst({ where: { student_id: plan.student_id, period_start: { gt: plan.period_start } }, orderBy: { period_start: "asc" }, select: { id: true } });
         if (next) await IepService.fillFromPrevious(tx, next.id, principal);
       }
@@ -346,7 +360,7 @@ export class IepEvidenceService {
   static async versions(planId: string, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<{ items: IepEvidenceVersionResponse[] }> {
     const plan = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanRead(plan.student_id, principal);
-    assertPlanWeek(plan, query.week_starting);
+    await assertPlanWeek(plan, query.week_starting);
     const evidence = await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(query.week_starting) } }, select: { id: true } });
     if (!evidence) return { items: [] };
     const rows = await prismaClient.iepEvidenceVersion.findMany({ where: { evidence_id: evidence.id }, orderBy: { version_number: "desc" }, take: LIMITS.IEP_EVIDENCE_VERSIONS_MAX, include: { author: { select: { email: true } } } });
@@ -356,7 +370,7 @@ export class IepEvidenceService {
   static async version(planId: string, number: number, query: IepEvidenceWeekQuery, principal: AuthPrincipal): Promise<IepEvidenceVersionResponse> {
     const plan = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanRead(plan.student_id, principal);
-    assertPlanWeek(plan, query.week_starting);
+    await assertPlanWeek(plan, query.week_starting);
     const row = await prismaClient.iepEvidenceVersion.findFirst({
       where: { version_number: number, evidence: { plan_id: planId, week_starting: parseIsoDate(query.week_starting) } },
       include: { author: { select: { email: true } } },
@@ -370,10 +384,10 @@ export class IepEvidenceService {
   static async restore(planId: string, number: number, request: IepEvidenceRestoreRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
-    assertPlanWeek(found, request.week_starting);
+    await assertPlanWeek(found, request.week_starting);
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
-      await assertWeekApproved(tx, planId, request.week_starting);
+      const picked = await pickedGoalIds(tx, planId, request.week_starting);
       if (!plan.goals.some((goal) => canWriteGoal(goal, principal))) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
       const existing = await evidenceForWrite(tx, planId, request.week_starting);
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
@@ -382,7 +396,7 @@ export class IepEvidenceService {
       const row = await tx.iepEvidenceVersion.findUnique({ where: { evidence_id_version_number: { evidence_id: existing.id, version_number: number } } });
       if (!row) throw new ResponseError(404, IepErrorMessage.EVIDENCE_VERSION_NOT_FOUND);
       const snapshot = row.snapshot as unknown as IepEvidenceVersionSnapshot;
-      const byId = new Map(plan.goals.map((goal) => [goal.id, goal]));
+      const byId = new Map(goalsOfWeek(plan, request.week_starting, picked).map((goal) => [goal.id, goal]));
       const entries: IepEvidenceEntryRequest[] = snapshot.entries.flatMap((item) => {
         const goal = byId.get(item.goal_id);
         if (!goal || !canWriteGoal(goal, principal)) return [];

@@ -11,6 +11,7 @@
     "db:migrate:test": "NODE_ENV=test bun --env-file=.env.test run prisma migrate deploy",
     "test": "NODE_ENV=test bun test",
     "typecheck": "tsc --noEmit",
+    "iep:merge-plans": "bun run scripts/iep-merge-plans.ts",
     "permissions:sync": "bun run scripts/permissions.ts sync",
     "permissions:check": "bun run scripts/permissions.ts check",
     "sync:academic": "bun run scripts/sync-academic.ts",

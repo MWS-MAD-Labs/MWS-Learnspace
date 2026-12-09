@@ -170,7 +170,7 @@ describe("adding a file to the evidence of a week", () => {
     expect(await prismaClient.iepAttachment.count()).toBe(LIMITS.IEP_ATTACHMENTS_MAX);
   });
 
-  it("is for the SE teacher of the student, a ready plan, and a week that was not submitted", async () => {
+  it("is for the SE teacher of the student, and a week that was not submitted", async () => {
     const { planId, design } = await ready();
     expect((await upload(planId, await signIn(world.teacherTwo, WRITER), { bytes: PHOTO, name: "x.png" })).status).toBe(403);
     expect((await upload(planId, await signIn(world.coordinator, MANAGER), { bytes: PHOTO, name: "x.png" })).status).toBe(403);
@@ -184,10 +184,6 @@ describe("adding a file to the evidence of a week", () => {
     const locked = await upload(planId, cookie, { bytes: PHOTO, name: "late.png" });
     expect(locked.status).toBe(409);
     expect(locked.body.errors).toBe(IepErrorMessage.EVIDENCE_LOCKED);
-
-    await world.reset();
-    const draft = await api.draftPlan("ana", world.teacherOne, { period_start: THIS_MONDAY });
-    expect((await upload(draft.planId, await signIn(world.teacherOne, WRITER), { bytes: PHOTO, name: "x.png" })).status).toBe(409);
   });
 
   it("refuses a week that is not one of the plan, and one that has not started", async () => {

@@ -141,17 +141,6 @@ describe("goals", () => {
     expect(await api.deleteGoal(only.id, cookie, only.lifecycle_version)).toEqual({ status: 403, body: { errors: IepErrorMessage.GOAL_DELETE_DENIED } });
     expect(design.goals).toHaveLength(1);
   });
-
-  it("locks the goals of an approved week until the coordinator puts it back to draft", async () => {
-    const { planId, design } = await api.readyPlan("ana", world.teacherOne);
-    const cookie = await signIn(world.teacherOne, WRITER);
-    expect(await api.addGoal(planId, cookie)).toEqual({ status: 409, body: { errors: IepErrorMessage.WEEK_PLAN_NOT_OPEN } });
-    const g = design.goals[0]!;
-    expect((await api.reviseGoal(g.id, cookie, { ...goal(), expected_lifecycle_version: g.lifecycle_version })).status).toBe(409);
-    const back = await api.readiness(planId, await signIn(world.coordinator, MANAGER), { expected_version: design.version, readiness: "DRAFT" });
-    expect(back.body.data!.plan_status).toBe(IepPlanStatus.DRAFT);
-    expect((await api.addGoal(planId, cookie)).status).toBe(201);
-  });
 });
 
 describe("readiness", () => {

@@ -4,13 +4,13 @@ import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
 import { IepReportService } from "../service/iep-report-service";
+import { IepGoalReviewService } from "../service/iep-goal-review-service";
+import { IepWeekGoalService } from "../service/iep-week-goal-service";
 import { IepService } from "../service/iep-service";
 import { IepWeekReviewService } from "../service/iep-week-review-service";
 import { IepWeekSubmitService } from "../service/iep-week-submit-service";
-import { IepWeekNarrativeService } from "../service/iep-week-narrative-service";
 import { IepScoreService } from "../service/iep-score-service";
 import { IepWeekService } from "../service/iep-week-service";
-import { IepWeekPlanService } from "../service/iep-week-plan-service";
 import { IepWorkService } from "../service/iep-work-service";
 import { IepAttachmentService } from "../service/iep-attachment-service";
 import { IepWeekPhotoService } from "../service/iep-week-photo-service";
@@ -24,7 +24,7 @@ import { IepEvidenceValidation } from "../validation/iep-evidence-validation";
 import { IepReportValidation } from "../validation/iep-report-validation";
 import { IepBoardValidation, IepValidation } from "../validation/iep-validation";
 import { IepOverviewService } from "../service/iep-overview-service";
-import { IepPlanBoardService } from "../service/iep-plan-board-service";
+import { IepYearlyValidation } from "../validation/iep-yearly-validation";
 import { Validation } from "../validation/validation";
 import { IepCoverageService } from "../service/iep-coverage-service";
 import { IepNoteService } from "../service/iep-note-service";
@@ -132,22 +132,6 @@ export class IepController {
     return c.json({ data: await IepOverviewService.get(query, c.get("principal")) });
   }
 
-  static async planBoard(c: Ctx) {
-    const query = Validation.validate(IepBoardValidation.BOARD_QUERY, c.req.query());
-    return c.json({ data: await IepPlanBoardService.get(query, c.get("principal")) });
-  }
-
-  static async applyPlanBoard(c: Ctx) {
-    const request = Validation.validate(IepBoardValidation.BOARD_GOALS, await body(c));
-    return c.json({ data: await IepPlanBoardService.apply(request, c.get("principal")) }, 201);
-  }
-
-  static async editPlanBoardGroup(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepBoardValidation.BOARD_GROUP, await body(c));
-    return c.json({ data: await IepPlanBoardService.editGroup(params.id, request, c.get("principal")) });
-  }
-
   static async addGoals(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepValidation.GOALS_BATCH, await body(c));
@@ -198,35 +182,26 @@ export class IepController {
     return c.json({ data: await IepService.reopenGoal(params.id, request, c.get("principal")) });
   }
 
-  static async weekPlans(c: Ctx) {
+  static async reviewGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    return c.json({ data: await IepWeekPlanService.list(params.id, c.get("principal")) });
+    const request = Validation.validate(IepYearlyValidation.GOAL_REVIEW, await body(c));
+    return c.json({ data: await IepGoalReviewService.review(params.id, request, c.get("principal")) });
   }
 
-  static async submitWeekPlan(c: Ctx) {
+  static async weekGoals(c: Ctx) {
     const params = Validation.validate(IepValidation.WEEK_PARAMS, c.req.param());
-    return c.json({ data: await IepWeekPlanService.submit(params.id, params.week, c.get("principal")) });
+    return c.json({ data: await IepWeekGoalService.get(params.id, params.week, c.get("principal")) });
   }
 
-  static async decideWeekPlan(c: Ctx) {
+  static async pickWeekGoals(c: Ctx) {
     const params = Validation.validate(IepValidation.WEEK_PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.WEEK_DECISION, await body(c));
-    return c.json({ data: await IepWeekPlanService.decide(params.id, params.week, request, c.get("principal")) });
+    const request = Validation.validate(IepYearlyValidation.WEEK_GOALS, await body(c));
+    return c.json({ data: await IepWeekGoalService.pick(params.id, params.week, request, c.get("principal")) });
   }
 
   static async scoreBoard(c: Ctx) {
     const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, c.req.query());
     return c.json({ data: await IepScoreService.board(query.week_starting, c.get("principal")) });
-  }
-
-  static async submitWeekPlans(c: Ctx) {
-    const request = Validation.validate(IepEvidenceValidation.SCORES_QUERY, await body(c));
-    return c.json({ data: await IepWeekPlanService.submitAll(request.week_starting, c.get("principal")) });
-  }
-
-  static async approveWeekPlans(c: Ctx) {
-    const request = Validation.validate(IepEvidenceValidation.SCORES_QUERY, await body(c));
-    return c.json({ data: await IepWeekPlanService.approveAll(request.week_starting, c.get("principal")) });
   }
 
   static async weekSubmitStatus(c: Ctx) {
@@ -247,16 +222,6 @@ export class IepController {
   static async submitWeek(c: Ctx) {
     const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, await body(c));
     return c.json({ data: await IepWeekSubmitService.submit(query.week_starting, c.get("principal")) });
-  }
-
-  static async weekNarrative(c: Ctx) {
-    const query = Validation.validate(IepEvidenceValidation.SCORES_QUERY, c.req.query());
-    return c.json({ data: await IepWeekNarrativeService.get(query.week_starting, c.get("principal")) });
-  }
-
-  static async saveWeekNarrative(c: Ctx) {
-    const request = Validation.validate(IepEvidenceValidation.NARRATIVE, await body(c));
-    return c.json({ data: await IepWeekNarrativeService.save(request, c.get("principal")) });
   }
 
   static async saveScores(c: Ctx) {

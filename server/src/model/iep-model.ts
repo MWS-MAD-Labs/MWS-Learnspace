@@ -1,4 +1,4 @@
-import type { IepNoteField, IepWeekPlanStatus, Prisma, SpecialNeedType } from "../generated/prisma/client";
+import type { IepGoalReviewStatus, IepNoteField, Prisma, SpecialNeedType } from "../generated/prisma/client";
 import { IepEvidenceState, IepOutstanding, IepPlanStatus } from "../constants/iep";
 import { formatIsoDate } from "../utils/date";
 import { closingOf, daysInWeek, weekOfDay, type CalendarSemester, type CalendarWeek, type IepClosing } from "../utils/iep-calendar";
@@ -12,6 +12,9 @@ export type IepGoalVersionResponse = {
   // One entry for each point, in the order they were written.
   goal_points: string[];
   strategy_points: string[];
+  // What the teacher saw before the plan; null when not written.
+  baseline_score: number | null;
+  baseline_response: string | null;
   // The short term goal of the IEP of the semester this goal follows, with its number (1.1); null when written without one.
   short_goal: { id: string; number: string | null } | null;
   owners: Person[];
@@ -24,6 +27,8 @@ export type IepGoalResponse = {
   // Goal 1, Goal 2: the same for a goal in every week it is carried to.
   number: number;
   status: "ACTIVE" | "ACHIEVED";
+  // Where the goal stands with the coordinator.
+  review_status: IepGoalReviewStatus;
   lifecycle_version: number;
   achieved_at: string | null;
   // False when the goal holds evidence or is the last active goal with someone responsible in a ready plan.
@@ -58,7 +63,7 @@ export type IepDesignResponse = {
   };
   plan_status: IepPlanStatus;
   // The week the goals are shown and written for, and where its plan stands; null while there is no plan.
-  week: { starting: string; status: IepWeekPlanStatus } | null;
+  week: { starting: string } | null;
   // 0 while the student has no plan.
   version: number;
   goals: IepGoalResponse[];
@@ -127,6 +132,8 @@ export const toVersionResponse = (row: VersionRow, shortGoals: ReadonlyMap<strin
   version: row.version,
   goal_points: splitPoints(row.goal_text),
   strategy_points: splitPoints(row.strategy_support),
+  baseline_score: row.baseline_score,
+  baseline_response: row.baseline_response,
   short_goal: row.short_goal_id ? { id: row.short_goal_id, number: shortGoals.get(row.short_goal_id) ?? null } : null,
   owners: row.owners.map(toPerson),
   created_at: row.created_at.toISOString(),
@@ -150,6 +157,7 @@ export const toGoalResponse = (goal: PlanRow["goals"][number], number: number, c
     id: goal.id,
     number,
     status: goal.status,
+    review_status: goal.review_status,
     lifecycle_version: goal.lifecycle_version,
     achieved_at: goal.achieved_at?.toISOString() ?? null,
     can_delete: canDelete,

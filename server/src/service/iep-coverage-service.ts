@@ -6,7 +6,8 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
 import { formatIsoDate, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
-import { planUnits, type PlanUnit } from "../utils/iep-plan-period";
+import { type PlanUnit } from "../utils/iep-plan-period";
+import { planWeeksOf } from "./iep-plan-weeks";
 import { IepAccessService } from "./iep-access-service";
 
 // A day the student was away for a reason the school accepts.
@@ -114,7 +115,7 @@ export class IepCoverageService {
     const owed: string[] = [];
     for (const plan of plans) {
       const { weeks } = await IepCoverageService.forPlan(plan);
-      const ends = new Map(planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks).map((unit) => [unit.start, unit.end]));
+      const ends = new Map((await planWeeksOf(prismaClient, plan)).map((unit) => [unit.start, unit.end]));
       owed.push(...weeks.filter((week) => OWED.includes(week.status) && ends.get(week.week_starting)! >= from && week.week_starting <= to).map((week) => week.week_starting));
     }
     return owed;
@@ -152,7 +153,7 @@ export class IepCoverageService {
   }
 
   private static async weeks(plan: PlanLite): Promise<IepCoverageWeek[]> {
-    const units = planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks);
+    const units = await planWeeksOf(prismaClient, plan);
     const from = units[0]!.start;
     const lastDay = units[units.length - 1]!.end;
     const [evidence, goals, away, holidays] = await Promise.all([

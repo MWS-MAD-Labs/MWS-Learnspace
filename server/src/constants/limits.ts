@@ -88,6 +88,10 @@ export const LIMITS = {
   IEP_GOAL_POINT_MAX: 1000,
   // Goals written at once from the short term goals of the IEP of a semester.
   IEP_GOALS_BATCH_MAX: 6,
+  // A baseline response is what the teacher saw before the plan, in the words of a weekly response.
+  IEP_BASELINE_RESPONSE_MAX: 2000,
+  // Goals of one student picked for one week.
+  IEP_WEEK_GOALS_MAX: 20,
   LEARNING_SUPPORT_SUMMARY_MAX: 500,
   STUDENT_ADDRESS_MAX: 1000,
   STUDENT_PHONE_MAX: 50,

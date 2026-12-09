@@ -1,10 +1,10 @@
-import { IepEvidenceReview, IepNarrativeStatus, IepReportStatus, IepReportType, IepWeekPlanStatus, type Prisma } from "../generated/prisma/client";
+import { IepEvidenceReview, IepNarrativeStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import { shortGoalLinksOf } from "./iep-short-goal";
 import { buildSnapshot, buildSummarySnapshot, coverageHash, summaryHash, type IepReportSnapshot } from "../model/iep-report-model";
 import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { summaryWindowsOf, type SummaryWindow } from "../utils/iep-calendar";
-import { planUnits } from "../utils/iep-plan-period";
+import { planWeeksFrom, planWeeksOf } from "./iep-plan-weeks";
 import { serializable } from "../utils/iep-transaction";
 import { IepCoverageService } from "./iep-coverage-service";
 import { approvedPlanVersionIds, IN_REVIEW, loadCoverage, reportCoreSelect, staleIds, type ReportCore } from "./iep-report-query";
@@ -47,7 +47,7 @@ export class IepReportAutomationService {
   static async syncWeekly(planId: string, generatedById: string, week?: string): Promise<boolean> {
     const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
     if (!plan) return false;
-    const units = planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks);
+    const units = await planWeeksOf(prismaClient, plan);
     const unit = week ? units.find((item) => item.start === week) : units[0];
     if (!unit) return false;
     const [from, to] = [parseIsoDate(unit.start), parseIsoDate(unit.end)];
@@ -69,15 +69,14 @@ export class IepReportAutomationService {
     });
   }
 
-  // The weekly report is approved with the results of its week: once the plan of the week is approved and the coordinator approved the evidence the SE
+  // The weekly report is approved with the results of its week: once the coordinator approved the evidence the SE
   // teacher sent. Its narrative is the notes written in the week, so no review of its own is held. Returns whether it was approved.
   static async settleWeekly(planId: string, week: string): Promise<boolean> {
     const plan = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { student_id: true } });
     if (!plan) return false;
     const from = parseIsoDate(week);
     const report = await prismaClient.iepReport.findUnique({ where: { student_id_report_type_period_start: { student_id: plan.student_id, report_type: IepReportType.WEEKLY, period_start: from } }, select: { id: true, status: true, period_end: true } });
-    const row = await prismaClient.iepWeekPlan.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: from } }, select: { status: true } });
-    if (!report || row?.status !== IepWeekPlanStatus.APPROVED) return false;
+    if (!report) return false;
     const evidence = await prismaClient.iepWeeklyEvidence.findFirst({ where: { plan_id: planId, week_starting: from }, select: { review_status: true } });
     if (evidence?.review_status !== IepEvidenceReview.APPROVED) return false;
     if (report.status !== IepReportStatus.GENERATED && report.status !== IepReportStatus.REVISION_REQUESTED) return false;
@@ -141,7 +140,8 @@ export class IepReportAutomationService {
       if (existing && !(await staleIds(tx, [existing])).has(existing.id)) return false;
       // The weeks of the plans of the days, those with no approved weekly report being the ones the summary is still missing.
       const plans = await tx.iepPlan.findMany({ where: { student_id: studentId, period_start: { lte: end }, period_end: { gte: start } }, select: { period_start: true, period_end: true, weeks: true }, orderBy: { period_start: "asc" } });
-      const weeksOfPlans = plans.flatMap((plan) => planUnits(formatIsoDate(plan.period_start), formatIsoDate(plan.period_end), plan.weeks)).filter((unit) => unit.start >= window.start && unit.start <= window.end);
+      const calendar = (await IepWeekService.calendar(prismaClient)).weeks;
+      const weeksOfPlans = plans.flatMap((plan) => planWeeksFrom(plan, calendar)).filter((unit) => unit.start >= window.start && unit.start <= window.end);
       const reported = new Set(reports.map((report) => formatIsoDate(report.period_start)));
       const missing = weeksOfPlans.filter((unit) => !reported.has(unit.start)).map((unit) => unit.start);
       const sources = reports.map((report) => ({

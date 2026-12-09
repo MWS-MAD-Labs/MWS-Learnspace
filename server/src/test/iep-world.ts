@@ -145,8 +145,6 @@ export function iepWorld(label: string) {
       await prismaClient.iepReport.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepPlan.deleteMany({ where: { student_id: studentIds } });
-      await prismaClient.iepWeekNarrative.deleteMany({});
-      await prismaClient.iepGoalGroup.deleteMany({});
       await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
     },
     async teardown() {

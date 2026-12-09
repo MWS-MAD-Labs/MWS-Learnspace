@@ -3,9 +3,8 @@ import sharp from "sharp";
 import { web } from "../application/web";
 import { env } from "../lib/env";
 import { IepErrorMessage } from "../constants/iep";
-import { IepWeekPlanStatus } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
-import { goal, iepWorld, MANAGER, monday, WRITER } from "./iep-world";
+import { goal, iepWorld, MANAGER, monday, WEEK_NOTES, WRITER } from "./iep-world";
 
 const world = iepWorld("iepph");
 const { api, signIn, call } = world;
@@ -35,8 +34,6 @@ async function approvedWeek() {
     const created = await api.createPlan(student, teacher, { period_start: WEEK });
     const planId = created.body.data!.plan!.id;
     await api.addGoal(planId, teacher, goal({ week_starting: WEEK }));
-    await call("POST", `/api/iep/plans/${planId}/week-plans/${WEEK}/submit`, teacher);
-    await prismaClient.iepWeekPlan.updateMany({ where: { plan_id: planId }, data: { status: IepWeekPlanStatus.APPROVED } });
   }
   return { teacher, manager, dee: world.id("dee"), bo: world.id("bo") };
 }
@@ -134,8 +131,9 @@ describe("the photos of the week for many students", () => {
   it("needs a photo before the week can be sent", async () => {
     const { teacher, dee } = await approvedWeek();
     const goalId = (await prismaClient.iepGoal.findFirstOrThrow({ where: { plan: { student_id: dee } }, select: { id: true } })).id;
-    await call("PUT", "/api/iep/week-scores", teacher, { week_starting: WEEK, scores: [{ goal_id: goalId, score: 3 }] });
-    await call("PUT", "/api/iep/week-narrative", teacher, { week_starting: WEEK, expected_version: 0, groups: [{ key: "rest", is_rest: true, student_ids: [], response_outcome: "#N greeted a classmate", strengths: "Calm", challenges: "Noise", special_note: null, observation: "A steady month", recommendations: ["Read together"], home_school_points: ["Practice"] }] });
+    const planId = (await prismaClient.iepGoal.findUniqueOrThrow({ where: { id: goalId }, select: { plan_id: true } })).plan_id;
+    const entry = { goal_id: goalId, expected_goal_lifecycle_version: 1, score: 3, achievement_confirmed: false, strategy_support: "Cards", response_outcome: "Greeted" };
+    await call("PUT", `/api/iep/plans/${planId}/evidence`, teacher, { week_starting: WEEK, expected_version: 0, entries: [entry], ...WEEK_NOTES, month_observation: "Settled well", month_recommendations: ["Keep the routine"] });
     const status = () => call<{ items: { student: { id: string }; ready: boolean; documents: number }[] }>("GET", `/api/iep/week-submit?week_starting=${WEEK}`, teacher);
     const row = async () => (await status()).body.data!.items.find((i) => i.student.id === dee)!;
 

@@ -13,7 +13,6 @@ import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
 import { serializable } from "../utils/iep-transaction";
 import type { IepAttachmentUploadRequest } from "../validation/iep-attachment-validation";
 import { IepAccessService } from "./iep-access-service";
-import { assertWeekApproved } from "./iep-week-plan-service";
 import { assertPlanWeek, assertSchoolWeek, assertWeekStarted, evidenceForWrite, log, planForWriteIn, respond } from "./iep-evidence-service";
 
 // Only the name of the file as a person wrote it, without folders and control characters, and never longer than the column.
@@ -57,7 +56,6 @@ export class IepAttachmentService {
     try {
       await serializable(async (tx) => {
         const plan = await planForWriteIn(tx, planId);
-        await assertWeekApproved(tx, planId, week);
         const existing = await evidenceForWrite(tx, planId, week);
         if (plan.closed_at !== null && !existing) throw new ResponseError(409, IepErrorMessage.PLAN_CLOSED);
         if (existing?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
@@ -92,7 +90,7 @@ export class IepAttachmentService {
     const found = await prismaClient.iepPlan.findUnique({ where: { id: planId }, select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true } });
     if (!found) throw new ResponseError(404, IepErrorMessage.PLAN_NOT_FOUND);
     await IepAccessService.assertCanWrite(found.student_id, principal);
-    assertPlanWeek(found, request.week_starting);
+    await assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
     await assertSchoolWeek(found, request.week_starting);
     const bytes = await IepAttachmentService.prepare(file);
