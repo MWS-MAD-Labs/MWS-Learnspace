@@ -76,7 +76,10 @@
     const current = ws.evidence;
     const planId = student.planId;
     untrack(() => {
-      form = current && planId && current.can_write && !current.no_school && current.goals.length > 0 ? new IepWeekFormState(current, planId, () => void ws.load(ws.week)) : null;
+      const open = current && planId && current.can_write && !current.no_school && current.goals.length > 0;
+      if (!open) form = null;
+      else if (form && form.planId === planId && form.evidence.week_starting === current.week_starting) form.refresh(current);
+      else form = new IepWeekFormState(current, planId, () => void ws.load(ws.week));
     });
   });
 

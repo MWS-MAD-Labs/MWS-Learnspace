@@ -5,7 +5,7 @@ import { IepWeekFormState } from "#lib/stores/iep-week-form.svelte.ts";
 import { carriedCount, carryText, submitHold, weekBody } from "#lib/utils/iep-week-form.ts";
 import { entryFormsOf, weekNotesOf } from "#lib/utils/iep-evidence.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
-import { evidenceEntry, evidenceWeek } from "./iep-evidence-fixtures.ts";
+import { evidenceEntry, evidenceGoal as evidenceGoalFixture, evidenceWeek } from "./iep-evidence-fixtures.ts";
 import { PLAN_ID, GOAL_ID } from "./iep-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -94,5 +94,22 @@ describe("the last week of the month", () => {
   it("leaves the month out of the body of any other week", () => {
     const week = full();
     expect(weekBody(week, entryFormsOf(week), weekNotesOf(week), { observation: "x", recommendations: ["y"] })).not.toHaveProperty("month_observation");
+  });
+});
+
+describe("the week read again while something is typed", () => {
+  it("keeps what was typed and adds the blank card of a goal new to the week", () => {
+    const form = new IepWeekFormState(full(), PLAN_ID);
+    form.notes.strengths = "Typed, not saved";
+    const second = { ...evidenceGoalFixture(), id: "9a1e0000-0000-4000-8000-000000000002", number: 2 };
+    form.refresh({ ...full(), goals: [...full().goals, second] });
+    expect(form.notes.strengths).toBe("Typed, not saved");
+    expect(Object.keys(form.forms)).toHaveLength(2);
+  });
+
+  it("takes the week as it came when nothing was typed", () => {
+    const form = new IepWeekFormState(full(), PLAN_ID);
+    form.refresh({ ...full(), strengths: "Read again" });
+    expect(form.notes.strengths).toBe("Read again");
   });
 });
