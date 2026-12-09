@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
-import { neighbours, pickLevel, pickSection, sectionOptions, sectionStatus, sectionsOf, showsSections, showsWords } from "#lib/utils/class-narrative-sections.ts";
+import { isSummaryKey, levelOfSummaryKey, mentionedSubjects, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsSections, showsWords, summaryLevelKey, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 import { draftOfSummary, levelName, summaryDoneProblemsOf, summaryRequestOf } from "#lib/utils/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -55,12 +55,57 @@ describe("the levels and the words of a section", () => {
     expect(pickLevel([], 2)).toBeNull();
   });
 
-  it("offers the words only to who writes a text for groups: the summary, or any subject of a period report", () => {
-    expect(showsWords(SUMMARY_KEY, false, true)).toBe(true);
-    expect(showsWords(SUMMARY_KEY, false, false)).toBe(false);
+  it("offers the words only to who writes a text for groups: a level of the summary, or any subject of a period report", () => {
+    expect(showsWords(summaryLevelKey(3), false, true)).toBe(true);
+    expect(showsWords(SUMMARY_KEY, false, true)).toBe(false);
+    expect(showsWords(summaryLevelKey(3), false, false)).toBe(false);
     expect(showsWords("math", false, true)).toBe(false);
     expect(showsWords("math", true, true)).toBe(true);
     expect(showsWords("math", true, false)).toBe(false);
+  });
+});
+
+describe("the pages of the homeroom summary", () => {
+  const ANA = { id: "a", full_name: "Ana Lestari" };
+  const BUDI = { id: "b", full_name: "Budi Santoso" };
+  const CITRA = { id: "c", full_name: "Citra Ayu" };
+  const texts = (highlights = "") => ({ highlights, growth: "", goals: "", classroom: "", parental: "", positive: "" });
+
+  it("is the learning focus first, then a page for each level from the highest, each with how many students it holds, then the subjects", () => {
+    const draft = { focus: "In Mathematics, we counted.", objectives: [], groups: [{ level: 1, is_rest: true, student_ids: [], texts: texts() }, { level: 3, is_rest: false, student_ids: ["a"], texts: texts("#N led.") }] };
+    const pages = summaryPagesOf(draft as never, [ANA, BUDI, CITRA]);
+    const rows = sectionsOf(narrative([subject("m", "Mathematics")], summary({ can_write: true })), pages);
+    expect(rows.map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(1), "m"]);
+    expect(rows.map((row) => [row.started, row.count])).toEqual([[true, undefined], [true, 1], [false, 2], [false, undefined]]);
+    expect(rows.slice(0, 3).every((row) => row.group === "Homeroom Summary" && row.own)).toBe(true);
+    // A level opened by its key, a key that is not one of its pages is not the summary.
+    expect([levelOfSummaryKey(summaryLevelKey(2)), levelOfSummaryKey(SUMMARY_KEY), levelOfSummaryKey("summary:x")]).toEqual([2, null, null]);
+    expect([isSummaryKey(SUMMARY_KEY), isSummaryKey(summaryLevelKey(1)), isSummaryKey("m")]).toEqual([true, true, false]);
+    // Without a summary there are only the subjects.
+    expect(sectionsOf(narrative([subject("m", "Mathematics")], null), pages).map((row) => row.key)).toEqual(["m"]);
+  });
+
+  it("says which subjects the focus already names, reads a text for one student, and steps through the parts", () => {
+    expect(mentionedSubjects("In mathematics, we counted.", ["Mathematics", "Science"])).toEqual([{ name: "Mathematics", mentioned: true }, { name: "Science", mentioned: false }]);
+    expect(previewText("#N led the plan. #N smiled.", "Ana")).toBe("Ana led the plan. Ana smiled.");
+    expect([nextPart(["a", "b"], "a"), nextPart(["a", "b"], "b")]).toEqual(["b", null]);
+  });
+});
+
+describe("who reads a section", () => {
+  it("is who neither writes it nor may reopen it, and sees the review beside the summary or a monthly subject, never beside a period subject", () => {
+    expect([readsOnly({ can_write: false, can_reopen: false }), readsOnly({ can_write: true, can_reopen: false }), readsOnly({ can_write: false, can_reopen: true })]).toEqual([true, false, false]);
+    const read = narrative([subject("m", "Math"), subject("b", "Bahasa", { can_write: true })]);
+    expect([reviewBeside(read, SUMMARY_KEY, false), reviewBeside(read, summaryLevelKey(2), false), reviewBeside(read, "m", false), reviewBeside(read, "b", false), reviewBeside(read, "m", true)]).toEqual([true, true, true, false, false]);
+    expect(reviewBeside(narrative([], summary({ can_write: true })), SUMMARY_KEY, false)).toBe(false);
+    expect(reviewBeside(narrative([], null), SUMMARY_KEY, false)).toBe(false);
+  });
+
+  it("reads the levels of the summary from the highest, with their students and how many parts are written", () => {
+    const text = (filled: number) => Object.fromEntries(["highlights", "areas_of_growth", "closing"].map((part, index) => [part, index < filled ? "Words." : ""]));
+    const draft = { focus: "", objectives: [], groups: [{ level: 1, is_rest: true, student_ids: [], texts: text(0) }, { level: 3, is_rest: false, student_ids: ["a"], texts: text(3) }] };
+    const rows = summaryLevelRows(draft as never, [{ id: "a", full_name: "Ana" }, { id: "b", full_name: "Budi" }], ["highlights", "areas_of_growth", "closing"] as never);
+    expect(rows).toEqual([{ level: 3, count: 1, written: 3, total: 3 }, { level: 1, count: 1, written: 0, total: 3 }]);
   });
 });
 
@@ -95,13 +140,8 @@ describe("the learning focus as one text", () => {
     expect(readsAsOneText("This month.")).toBe(true);
   });
 
-  it("adds the Preview section last, only for who sees every subject of a monthly narrative, with no status", () => {
+  it("has no Preview section: the learning focus of a month is the one text of the summary", () => {
     const all = sectionsOf({ ...narrative([subject("m", "Math")]), sees_all: true } as ClassNarrative);
-    expect(all.map((row) => row.key)).toEqual([SUMMARY_KEY, "m", "preview"]);
-    expect(sectionStatus(all[2]!)).toBeNull();
-    expect(sectionOptions(all)[2]).toEqual({ value: "preview", label: "Preview" });
-    expect(pickSection(all, null)).not.toBe("preview");
-    expect(sectionsOf({ ...narrative([subject("m", "Math")]), sees_all: false } as ClassNarrative).map((row) => row.key)).toEqual([SUMMARY_KEY, "m"]);
-    expect(sectionsOf({ ...narrative([subject("m", "Math")], null), sees_all: true } as ClassNarrative).map((row) => row.key)).toEqual(["m"]);
+    expect(all.map((row) => row.key)).toEqual([SUMMARY_KEY, "m"]);
   });
 });

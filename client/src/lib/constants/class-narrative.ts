@@ -41,13 +41,13 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
 export const SUMMARY_PARTS: readonly NarrativePart[] = [NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 // The key the drafts keep the homeroom summary under, next to the subjects.
 export const SUMMARY_KEY = "summary";
-// The section that reads the learning focus as one text.
-export const PREVIEW_KEY = "preview";
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
+// A student the objective does not assess.
+export const NOT_ASSESSED = 0;
 // What the level stands for, to read after "Level n".
 export const NARRATIVE_LEVEL_HINT: Record<number, string> = { 1: "Exploring or Beginner", 2: "Emerging or Developing", 3: "Thriving or Achieved" };
 export const NARRATIVE_LEVEL_NAME: Record<number, string> = { 1: "Level 1 (Exploring or Beginner)", 2: "Level 2 (Emerging or Developing)", 3: "Level 3 (Thriving or Achieved)" };
@@ -133,7 +133,7 @@ export enum ClassNarrativeText {
   SUBJECT_PLACEHOLDER = "Subject",
   SUBJECT_INSERT = "Insert",
   FOCUS = "Learning Focus",
-  FOCUS_GENERAL = "General Learning Focus",
+  FOCUS_MONTH_HINT = "One text for the whole class: a general paragraph, then a paragraph for each subject.",
   SECTION = "Section",
   PREVIOUS = "Previous",
   NEXT = "Next",
@@ -160,11 +160,39 @@ export enum ClassNarrativeText {
   NOT_STARTED = "Not Started",
   IN_PROGRESS = "In Progress",
   WORDS = "Words",
-  PREVIEW = "Preview",
-  PREVIEW_TITLE = "Learning Focus Preview",
-  PREVIEW_EMPTY = "No learning focus has been written yet",
   SECTIONS = "Sections",
+  SUBJECTS = "Subjects",
+  REVIEW = "Review",
+  WORDS_EACH = "Words for Each Student",
+  PARTS_WRITTEN = "Parts Written",
+  FOCUS_NONE = "No learning focus written yet.",
+  SUMMARY_FOCUS_KICKER = "Homeroom Summary · Same for the whole class",
+  SUMMARY_LEVEL_KICKER = "Homeroom Summary · Words for the students at this level",
+  SUBJECTS_THIS_MONTH = "Subjects this month",
+  MENTIONED = "Mentioned",
+  NOT_MENTIONED = "Not yet",
+  MENTIONED_NOTE = "Mentioned means the name of the subject is already in the text.",
+  PREVIEW_FOR = "How it reads for",
+  PREVIEW_NOTHING = "Nothing written yet",
+  ADD_TO_LEVEL = "Add to This Level",
+  NOT_IN_LEVEL = "Not in any level yet",
+  PARTS = "Parts",
+  MARK_SUMMARY_DONE = "Mark Summary as Done",
   BEFORE_DONE = "Before it can be marked as done:",
+  NOT_ASSESSED = "Not Assessed",
+  NO_LEVEL = "No level",
+  NOT_ASSESSED_SHORT = "n/a",
+  OBJECTIVE_EMPTY = "New objective: write it in the panel",
+  GRID_HINT = "Pick a cell and type the number",
+  GRID_CAPTION = "Level of each student at each objective",
+  STUDENT = "Student",
+  COUNT = "Count",
+  PLACED = "placed",
+  LEVEL_OF = "Level of",
+  WITHOUT_LEVEL = "without a level",
+  FILL_WITH = "Fill With",
+  SELECTED_OBJECTIVE = "Selected objective",
+  OBJECTIVE_MONTH_NOTE = "The Learning Focus of the month is written in the Homeroom Summary.",
   OBJECTIVE_START = "For each objective, put every student at a level. The levels go into the reports when the editor approves.",
   LEVELS_FOR = "Levels for",
   ALL_PLACED = "Every student has a level",

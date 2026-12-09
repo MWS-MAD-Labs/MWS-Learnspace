@@ -2,10 +2,9 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import NarrativeSummaryCard from "#lib/components/class-narrative/NarrativeSummaryCard.svelte";
+  import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeEdits from "#lib/components/class-narrative/NarrativeEdits.svelte";
-  import NarrativeFocusPreview from "#lib/components/class-narrative/NarrativeFocusPreview.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
@@ -13,7 +12,7 @@
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, PREVIEW_KEY, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -22,8 +21,8 @@
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeFocus, narrativeMonths, narrativeTrack, narrativeTrail, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
-  import { neighbours, pickSection, sectionOptions, sectionsOf, showsSections, showsWords } from "#lib/utils/class-narrative-sections.ts";
+  import { narrativeMonths, narrativeTrack, narrativeTrail, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
+  import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, showsSections, showsWords, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
   const kind = $derived(readKind(page.url.searchParams.get("kind")));
@@ -37,9 +36,11 @@
   const edits = $derived(state ? new ClassNarrativeEditsState(classId, key, state) : null);
   const loaded = $derived(state?.narrative != null);
   const months = $derived(narrativeMonths(month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
-  const sections = $derived(state?.narrative ? sectionsOf(state.narrative) : []);
+  // The pages of the summary follow its draft, so a level added before Save has its page at once.
+  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students)) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const around = $derived(neighbours(sections, active));
+  const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active, period) : false);
   const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === active));
   const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: semesters?.semesterId ?? "" } : { month }), section }), { replaceState: true });
   const kinds = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
@@ -61,8 +62,30 @@
 </script>
 
 {#snippet steps()}
-  <Button label={ClassNarrativeText.PREVIOUS} variant={ButtonVariant.OUTLINE} disabled={around.previous === null} onclick={() => around.previous !== null && open(around.previous)} />
-  <Button label={ClassNarrativeText.NEXT} variant={ButtonVariant.OUTLINE} disabled={around.next === null} onclick={() => around.next !== null && open(around.next)} />
+  {#if showsSections(sections)}
+    <Button label={ClassNarrativeText.PREVIOUS} variant={ButtonVariant.OUTLINE} disabled={around.previous === null} onclick={() => around.previous !== null && open(around.previous)} />
+    <Button label={ClassNarrativeText.NEXT} variant={ButtonVariant.OUTLINE} disabled={around.next === null} onclick={() => around.next !== null && open(around.next)} />
+  {/if}
+  <!-- Who decides does it from the section being read. -->
+  {#if state?.narrative?.can_decide}
+    <Button label={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
+    <Button label={ClassNarrativeText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
+  {/if}
+{/snippet}
+
+{#snippet review()}
+  {#if state?.narrative}
+    <div class="review">
+      <section aria-labelledby="narrative-next-side">
+        <h2 id="narrative-next-side">{ClassNarrativeText.NEXT_TITLE}</h2>
+        <DeliveryTrack steps={narrativeTrack(state.narrative, state.reviews)} caption={ClassNarrativeText.NEXT_CAPTION} resendLabel="" />
+      </section>
+      <section aria-labelledby="narrative-trail-side">
+        <h2 id="narrative-trail-side">{ClassNarrativeText.TRAIL}</h2>
+        <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
+      </section>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet words()}
@@ -84,10 +107,6 @@
       <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
       {#if state.narrative.status === null || state.narrative.status === NarrativeStatus.DRAFT || state.narrative.status === NarrativeStatus.REVISION_REQUESTED}<span class="muted">{state.progress.done}/{state.progress.total} {ClassNarrativeText.PROGRESS}</span>{/if}
       {#if waitingFor(state.narrative.review)}<span class="muted">{waitingFor(state.narrative.review)}</span>{/if}
-      {#if state.narrative.can_decide}
-        <Button label={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
-        <Button label={ClassNarrativeText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
-      {/if}
       </div>
     {/if}
   </div>
@@ -109,16 +128,15 @@
         <div class="picker"><Select id="narrative-section" label={ClassNarrativeText.SECTION} hideLabel options={sectionOptions(sections)} value={active} onchange={open} /></div>
       {/if}
       <div class="editor">
-        {#if active === PREVIEW_KEY && state.narrative.summary}
-          <NarrativeFocusPreview blocks={narrativeFocus(state.narrative, state.narrative.summary.focus_general)} nav={steps} />
-        {:else if active === SUMMARY_KEY && state.narrative.summary}
-          <NarrativeSummaryCard {state} summary={state.narrative.summary} nav={showsSections(sections) ? steps : undefined} aside={showsWords(active, period, state.narrative.summary.can_write) ? words : undefined} />
+        {#if isSummaryKey(active) && state.narrative.summary}
+          <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} aside={showsWords(active, period, state.narrative.summary.can_write) ? words : undefined} {review} onopen={open} />
         {:else if activeSubject}
-          {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={showsSections(sections) ? steps : undefined} aside={showsWords(active, period, activeSubject.can_write) ? words : undefined} />{/key}
+          {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={steps} aside={showsWords(active, period, activeSubject.can_write) ? words : undefined} {review} />{/key}
         {/if}
       </div>
     </div>
     {#if loaded && state && edits}<NarrativeEdits {state} {edits} />{/if}
+    {#if !beside}
     <Card>
       <section aria-labelledby="narrative-next">
         <h2 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h2>
@@ -131,6 +149,7 @@
         <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
       </section>
     </Card>
+    {/if}
   {/if}
 </section>
 
@@ -215,6 +234,22 @@
 
     .picker {
       display: block;
+    }
+  }
+
+  .review {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-6);
+
+    section + section {
+      padding-top: var(--space-5);
+      border-top: 1px solid var(--color-border-subtle);
+    }
+
+    h2 {
+      font-size: var(--text-sm);
     }
   }
 

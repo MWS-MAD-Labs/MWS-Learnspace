@@ -162,6 +162,8 @@ export class ClassNarrativeService {
       for (const studentId of Object.keys(objective.levels)) levelled.add(studentId);
     });
     if (levelled.size > 0 && (await prismaClient.student.count({ where: { id: { in: [...levelled] }, class_id: target.classId, is_active: true } })) !== levelled.size) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_STUDENT_UNKNOWN);
+    // A month has one learning focus, written by the homeroom teacher in the summary: what a subject sends for it is not kept.
+    const focus = isPeriod(context.kind) ? request.focus : "";
     await serializable(async (tx) => {
       const where = ClassNarrativeService.where(context);
       const narrative =
@@ -171,8 +173,8 @@ export class ClassNarrativeService {
       const current = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true, done_at: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (current?.done_at) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
-      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: { focus: request.focus, objectives, objective_levels: objectiveLevels, version: { increment: 1 }, updated_by_id: principal.user.id } });
-      else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus: request.focus, objectives, objective_levels: objectiveLevels, version: 1, updated_by_id: principal.user.id } });
+      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: { focus, objectives, objective_levels: objectiveLevels, version: { increment: 1 }, updated_by_id: principal.user.id } });
+      else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus, objectives, objective_levels: objectiveLevels, version: 1, updated_by_id: principal.user.id } });
       await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: subjectId } });
       for (const group of request.groups) {
         const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: subjectId, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
@@ -490,7 +492,7 @@ export class ClassNarrativeService {
     const data = await ClassNarrativeService.load(narrativeId);
     const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
     const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
-    await ClassNarrativeService.applyFocus(narrativeId, context.reportId, userId);
+    await ClassNarrativeService.applyFocus(narrativeId, context.reportId, userId, isPeriod(context.kind));
     if (!isPeriod(context.kind)) await ClassNarrativeService.applyGeneralFocus(narrativeId, context.reportId);
     for (const student of students) {
       const resolved = ClassNarrativeService.resolve(data, student.id, await ClassNarrativeService.valuesOf(student.id, context.period));
@@ -503,11 +505,12 @@ export class ClassNarrativeService {
   }
 
   // What each subject said it taught becomes the learning focus and the learning objectives of the subject in the report; a subject that wrote none keeps the ones it has.
-  private static async applyFocus(narrativeId: string, reportId: string, userId: string) {
+  // A month takes only the objectives: its learning focus is the one text of the summary.
+  private static async applyFocus(narrativeId: string, reportId: string, userId: string, withFocus: boolean) {
     const rows = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, focus: true, objectives: true } });
     for (const row of rows) {
       const objectives = row.objectives as unknown as ReportObjective[];
-      const data = { ...(row.focus.trim() === "" ? {} : { focus: row.focus }), ...(objectives.length === 0 ? {} : { objectives }) };
+      const data = { ...(!withFocus || row.focus.trim() === "" ? {} : { focus: row.focus }), ...(objectives.length === 0 ? {} : { objectives }) };
       if (Object.keys(data).length === 0) continue;
       await prismaClient.classReportSubject.updateMany({ where: { report_id: reportId, subject_id: row.subject_id }, data: { ...data, version: { increment: 1 }, updated_by_id: userId } });
     }

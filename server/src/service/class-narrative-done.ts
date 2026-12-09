@@ -15,15 +15,15 @@ export type DoneInput = {
   named: number;
 };
 
-// What is still missing before a subject (or the homeroom summary, which has no focus) is marked as done; empty when it is complete.
+// What is still missing before a subject is marked as done; empty when it is complete. A month has no focus for each subject: the summary writes it.
 export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
   const found: NarrativeDoneProblem[] = [];
-  if (input.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
   if (input.monthly) {
     if (input.objectives === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
     else if (input.unleveled > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
     return found;
   }
+  if (input.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
   return found.concat(groupProblems(input));
 }
 
