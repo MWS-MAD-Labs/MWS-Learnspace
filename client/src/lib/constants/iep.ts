@@ -6,14 +6,6 @@ export enum IepPlanStatus {
   CLOSED = "CLOSED",
 }
 
-// The plan of one week: written, sent to the coordinator, sent back, approved.
-export enum IepWeekPlanStatus {
-  DRAFT = "DRAFT",
-  IN_REVIEW = "IN_REVIEW",
-  REVISION_REQUESTED = "REVISION_REQUESTED",
-  APPROVED = "APPROVED",
-}
-
 // The part of a goal a note asks to change.
 export enum IepNoteField {
   GOAL = "GOAL",
@@ -25,11 +17,6 @@ export enum IepNoteField {
 export enum IepBoardMode {
   EVERYONE = "EVERYONE",
   GROUPS = "GROUPS",
-}
-
-export enum IepWeekDecision {
-  APPROVE = "APPROVE",
-  REQUEST_REVISION = "REQUEST_REVISION",
 }
 
 export enum IepOutstanding {
@@ -153,14 +140,6 @@ export enum IepOverviewReason {
   OVERDUE_WEEKS = "OVERDUE_WEEKS",
   PLAN_NOT_READY = "PLAN_NOT_READY",
   REPORT_WAITING = "REPORT_WAITING",
-}
-
-// Why the goals of the plan written for many did not reach a student (same values as the server).
-export enum IepPlanBoardSkip {
-  PLAN_NOT_FILLABLE = "PLAN_NOT_FILLABLE",
-  NOT_YOUR_STUDENT = "NOT_YOUR_STUDENT",
-  NO_PLAN = "NO_PLAN",
-  GOALS_PRESENT = "GOALS_PRESENT",
 }
 
 // Stands for "every plan" in the status select, which works with text values.

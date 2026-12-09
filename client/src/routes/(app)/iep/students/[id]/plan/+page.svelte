@@ -24,7 +24,7 @@
   import { PLAN_SECTION, planSectionItems } from "#lib/utils/iep-sections.ts";
   import { CLOSING_TYPE } from "#lib/utils/iep-running.ts";
   import { GOAL_STATUS_LABEL, hasBothGoalStatuses, iepNextStep, readyBlock, reviewHref } from "#lib/utils/iep.ts";
-  import { GOAL_TABLE_COLUMNS, goalMenuItems, ownersList } from "#lib/utils/iep-plan-board.ts";
+  import { GOAL_TABLE_COLUMNS, goalMenuItems, ownersList } from "#lib/utils/iep-goal-table.ts";
 
   // The student comes from the layout; this tab is the plan, with its goals.
   const state = useIepStudent();

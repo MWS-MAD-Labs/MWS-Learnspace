@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { IepGoalListText } from "#lib/constants/copy.ts";
 import { IepGoalReviewStatus } from "#lib/constants/iep.ts";
 import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
-import { GOAL_TABLE_COLUMNS, goalMenuItems } from "#lib/utils/iep-plan-board.ts";
+import { GOAL_TABLE_COLUMNS, goalMenuItems } from "#lib/utils/iep-goal-table.ts";
 import { iepGoal } from "./iep-fixtures.ts";
 
 const labels = (reviewStatus: IepGoalReviewStatus, canManage: boolean) => goalMenuItems(iepGoal({ review_status: reviewStatus }), canManage, {} as IepDesignState).map((item) => item.label);

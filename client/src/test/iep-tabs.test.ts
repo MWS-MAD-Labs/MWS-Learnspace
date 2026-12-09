@@ -22,17 +22,10 @@ describe("the tabs of the IEP page", () => {
     expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students", "/iep/weekly", "/iep/monthly", "/iep/mid-semester", "/iep/semester"]);
   });
 
-  it("shows the Plan tab, after the students, to the coordinator, who decides on the plans of the week", () => {
-    const manager = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
-    expect(labels(manager)).toContain(IepProgramTabLabel.PLAN);
-    expect(visibleIepTabs(manager)[2]!.href).toBe("/iep/plan");
-  });
-
-  it("shows the Plan tab, after the students, to the SE teacher", () => {
-    const writer = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
-    expect(labels(writer)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.PLAN, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
-    expect(visibleIepTabs(writer)[2]!.href).toBe("/iep/plan");
-    expect(labels([Permission.USE, Permission.IEP_READ])).not.toContain(IepProgramTabLabel.PLAN);
+  it("has no Plan tab for anyone: the plan of a student is read in the page of the student", () => {
+    for (const permissions of [[Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE], [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]]) {
+      expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
+    }
   });
 
   it("opens the Narrative Texts for those who write the IEP only", () => {
