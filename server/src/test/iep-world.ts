@@ -1,5 +1,5 @@
+import { setSystemTime } from "bun:test";
 import { web } from "../application/web";
-import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
@@ -11,7 +11,7 @@ import { parseIsoDate } from "../utils/date";
 import type { PlanPeriod } from "../service/iep-plan-automation-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { SupportSyncService } from "../service/support-sync-service";
-import { addDays, mondayOf, todayIn } from "../utils/date";
+import { addDays, mondayOf } from "../utils/date";
 import { weekEndOf } from "../utils/iep-plan-period";
 import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
@@ -29,7 +29,25 @@ export const DIRECTOR = [Permission.USE, Permission.IEP_READ, Permission.IEP_APP
 
 // The Mondays the tests build plans on, relative to today so that they never overlap by accident.
 export const WEEK_NOTES = { strengths: "Warm and eager", challenges: "A reminder at the door", special_note: null, home_school_points: ["Practise at home"] };
-export const THIS_MONDAY = mondayOf(todayIn(SCHOOL_TIME_ZONE));
+// The IEP tests run on a fixed day inside the first semester of the test year, so they do not depend on the day they run.
+export const TEST_TODAY = "2026-11-03";
+export const THIS_MONDAY = mondayOf(TEST_TODAY);
+
+// The clock starts on that day and goes on from there: a frozen clock would give every row the same time and order nothing.
+let clock: ReturnType<typeof setInterval> | null = null;
+function startTestClock() {
+  stopTestClock();
+  const start = Date.parse(`${TEST_TODAY}T05:00:00Z`);
+  const began = performance.now();
+  const set = () => setSystemTime(new Date(start + (performance.now() - began)));
+  set();
+  clock = setInterval(set, 1);
+}
+function stopTestClock() {
+  if (clock) clearInterval(clock);
+  clock = null;
+  setSystemTime();
+}
 export const monday = (weeksFromNow: number) => addDays(THIS_MONDAY, 7 * weeksFromNow);
 
 export type Result<T> = { status: number; body: { data?: T; errors?: string } };
@@ -132,6 +150,8 @@ export function iepWorld(label: string) {
     ids: () => ids,
     id: (student: string) => ids[student]!,
     async setup() {
+      // Noon at the school, so the day is the same in every time zone the school may use.
+      startTestClock();
       await deleteAllTestData();
       await syncTestYear();
       FakeCentral.classes([
@@ -171,6 +191,7 @@ export function iepWorld(label: string) {
       await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
     },
     async teardown() {
+      stopTestClock();
       FakeCentral.resetStudents();
       FakeCentral.specialEducation([]);
       FakeCentral.resetSupports();
