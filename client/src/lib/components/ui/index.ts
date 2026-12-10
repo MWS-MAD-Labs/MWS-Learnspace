@@ -52,3 +52,7 @@ export { default as StatRow } from "./StatRow.svelte";
 export { default as DetailList } from "./DetailList.svelte";
 export { default as DetailItem } from "./DetailItem.svelte";
 export { default as PeriodStepper } from "./PeriodStepper.svelte";
+export { default as StickyBar } from "./StickyBar.svelte";
+export { default as SplitPane } from "./SplitPane.svelte";
+export { default as ListDetail } from "./ListDetail.svelte";
+export { default as ListDetailItem } from "./ListDetailItem.svelte";

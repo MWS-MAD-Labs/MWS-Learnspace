@@ -9,7 +9,7 @@
   import AttendanceProgressNotice from "#lib/components/attendance/AttendanceProgressNotice.svelte";
   import AttendanceSummary from "#lib/components/attendance/AttendanceSummary.svelte";
   import AttendanceTable from "#lib/components/attendance/AttendanceTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, Pagination, SearchInput } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, Pagination, SearchInput, StickyBar } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
   import { AttendanceText, ClassTableText, ClassText } from "#lib/constants/copy.ts";
@@ -77,17 +77,19 @@
       {/if}
 
       {#if attendance.hasOpenRows}
-        <div class="actions footer">
-          {#if attendance.conflict}
-            <Button label={AttendanceText.RELOAD} variant={ButtonVariant.OUTLINE} onclick={() => attendance.reloadKeepingDraft()} />
-          {/if}
-          <Button
-            label={AttendanceText.SUBMIT}
-            loading={attendance.saving}
-            disabled={!attendance.canSubmit || attendance.hasErrors}
-            onclick={() => attendance.submit()}
-          />
-        </div>
+        <StickyBar label={AttendanceText.ACTIONS}>
+          {#snippet actions()}
+            {#if attendance.conflict}
+              <Button label={AttendanceText.RELOAD} variant={ButtonVariant.OUTLINE} onclick={() => attendance.reloadKeepingDraft()} />
+            {/if}
+            <Button
+              label={AttendanceText.SUBMIT}
+              loading={attendance.saving}
+              disabled={!attendance.canSubmit || attendance.hasErrors}
+              onclick={() => attendance.submit()}
+            />
+          {/snippet}
+        </StickyBar>
       {/if}
     {/if}
     <AttendanceCorrectionDialog {attendance} />
@@ -111,19 +113,5 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .footer {
-    position: sticky;
-    bottom: 0;
-    padding: var(--space-3) 0;
-    background: var(--color-surface);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
   }
 </style>

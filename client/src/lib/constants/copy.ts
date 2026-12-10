@@ -199,6 +199,7 @@ export enum AttendanceText {
   REVISION_LABEL = "Revision",
   NOT_CORRECTED = "Not Corrected",
   SUBMIT = "Submit Attendance",
+  ACTIONS = "Attendance Actions",
   SUBMIT_TITLE = "Submit Attendance?",
   SUBMIT_CONFIRM = "Submit",
   SUBMIT_FOR = "Submit attendance for",

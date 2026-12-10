@@ -15,6 +15,10 @@ import StatRow from "#lib/components/ui/StatRow.svelte";
 import DetailList from "#lib/components/ui/DetailList.svelte";
 import DetailItem from "#lib/components/ui/DetailItem.svelte";
 import PeriodStepper from "#lib/components/ui/PeriodStepper.svelte";
+import StickyBar from "#lib/components/ui/StickyBar.svelte";
+import SplitPane from "#lib/components/ui/SplitPane.svelte";
+import ListDetail from "#lib/components/ui/ListDetail.svelte";
+import ListDetailItem from "#lib/components/ui/ListDetailItem.svelte";
 import { BadgeTone, EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -244,5 +248,52 @@ describe("PeriodStepper", () => {
     render(PeriodStepper, { text: "Today", previousLabel: "Previous Day", nextLabel: "Next Day", canNext: false, onprevious: vi.fn(), onnext: vi.fn() });
     expect(screen.getByRole("button", { name: "Next Day" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Previous Day" })).toBeEnabled();
+  });
+});
+
+describe("StickyBar", () => {
+  const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
+
+  it("is a named region with the message and the actions", () => {
+    render(StickyBar, { label: "Report Actions", children: html("<span>Saved 2 minutes ago</span>"), actions: html("<button>Save</button>") });
+    const region = screen.getByRole("region", { name: "Report Actions" });
+    expect(region).toHaveTextContent("Saved 2 minutes ago");
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+  });
+});
+
+describe("SplitPane", () => {
+  const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
+
+  it("puts the panel in a named aside beside the work", () => {
+    const { container } = render(SplitPane, { panelLabel: "Review", panel: html("<p>Panel</p>"), children: html("<p>Work</p>") });
+    expect(screen.getByRole("complementary", { name: "Review" })).toHaveTextContent("Panel");
+    expect(container.querySelector(".split-pane")).toHaveClass("with-panel");
+  });
+
+  it("is one column without a panel", () => {
+    const { container } = render(SplitPane, { children: html("<p>Work</p>") });
+    expect(container.querySelector("aside")).toBeNull();
+    expect(container.querySelector(".split-pane")).not.toHaveClass("with-panel");
+  });
+});
+
+describe("ListDetail", () => {
+  const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
+
+  it("shows a named list beside the detail", () => {
+    render(ListDetail, { label: "Goals", list: html("<li>Goal 1</li>"), children: html("<p>Goal 1 in full</p>") });
+    expect(screen.getByRole("list", { name: "Goals" })).toHaveTextContent("Goal 1");
+    expect(screen.getByText("Goal 1 in full")).toBeInTheDocument();
+  });
+
+  it("marks the chosen item and picks one on click", async () => {
+    const onselect = vi.fn();
+    render(ListDetailItem, { selected: true, meta: "Goal 1 · Communication", onselect, children: html("<span>Asks for help</span>") });
+    const item = screen.getByRole("button", { name: /Asks for help/ });
+    expect(item).toHaveAttribute("aria-current", "true");
+    expect(item).toHaveTextContent("Goal 1 · Communication");
+    await userEvent.click(item);
+    expect(onselect).toHaveBeenCalledOnce();
   });
 });
