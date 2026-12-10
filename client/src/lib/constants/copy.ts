@@ -1843,6 +1843,11 @@ export enum DirectoryText {
   UNIT_LIST = "Units",
   ASSIGNMENT_MANY = "assignments",
   ASSIGNMENT_LIST = "Assignments",
+  FILTERS = "Filter the directory",
+  UNIT = "Unit",
+  ALL_UNITS = "All Units",
+  STUDENT_COUNT = "students",
+  TEACHER_COUNT = "teachers",
 }
 
 export enum DirectoryColumnLabel {
@@ -1855,10 +1860,7 @@ export enum DirectoryColumnLabel {
   EMAIL = "Email",
   ASSIGNMENTS = "Assignments",
   SUPPORTED_STUDENTS = "Supported Students",
-  WAITING = "Waiting",
-  IN_PROGRESS = "In Progress",
-  OVERDUE = "Overdue",
-  COMPLETED = "Completed",
+  UNITS = "Units",
 }
 
 export enum IepPeriodText {

@@ -29,6 +29,7 @@ export enum ApiPath {
 
 export enum DirectoryQuery {
   SEARCH = "search",
+  UNIT = "unit_id",
   PAGE = "page",
   SIZE = "size",
 }
