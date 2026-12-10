@@ -142,6 +142,16 @@ describe("FilterBar", () => {
     expect(container.querySelector(".end")).toHaveTextContent("412 students");
   });
 
+  it("lays the filters in one wrapping row, with the search capped and the selects 140px", () => {
+    const source = Object.values(import.meta.glob("/src/lib/components/ui/FilterBar.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0]!;
+    const bar = source.match(/\.filter-bar \{([^}]*?):global/s)![1]!;
+    expect(bar).toContain("display: flex;");
+    expect(bar).toContain("flex-wrap: wrap;");
+    expect(bar).toContain("gap: var(--space-3);");
+    expect(source).toMatch(/:global\(\.search\) \{\s*flex: 1 1 17\.5rem;\s*max-width: 22\.5rem;/);
+    expect(source).toMatch(/:global\(\.field \.trigger\) \{\s*min-width: 8\.75rem;/);
+  });
+
   it("is a form that applies on Enter when it has a submit", async () => {
     const onsubmit = vi.fn();
     render(FilterBar, { label: "Filters", children: snippet("<input aria-label='Search' />"), onsubmit });

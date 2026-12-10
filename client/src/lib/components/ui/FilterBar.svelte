@@ -43,6 +43,11 @@
     :global(.field) {
       min-width: 8.75rem;
     }
+
+    // A select in the bar is as wide as the mockup, 140px, and grows only for a longer value.
+    :global(.field .trigger) {
+      min-width: 8.75rem;
+    }
   }
 
   .end {
@@ -55,5 +60,10 @@
     color: var(--color-text-muted);
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;
+
+    // A Reset that is not shown leaves nothing, so the bar keeps one row.
+    &:empty {
+      display: none;
+    }
   }
 </style>
