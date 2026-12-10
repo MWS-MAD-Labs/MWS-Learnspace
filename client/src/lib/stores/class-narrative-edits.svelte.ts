@@ -1,14 +1,15 @@
 import { fetchCustomEdits, resetCustomEdit, saveCustomEdit } from "#lib/api/class-narrative-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeKind, NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeKind, NarrativePart, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { editPartsOf, editProblem, editsByStudent, existingEdit, needsSubject, subjectIdOf, type StudentEdits } from "#lib/utils/class-narrative-edits.ts";
+import { classTextOf, editCounts, editPartsOf, editProblem, existingEdit, needsSubject, partCountLabel, subjectIdOf } from "#lib/utils/class-narrative-edits.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { CustomEdit } from "#lib/validation/class-narrative.ts";
 
-// The parts written for one student on its own with the narrative of the class: the form to write one, and the ones written so far.
+// The parts written for one student on its own with the narrative of the class, on a page of their own: one part at a time in the form, picked by
+// student and part. A student and part that already have words bring them in; the first part written is shown when the page opens.
 export class ClassNarrativeEditsState {
   rows = $state<CustomEdit[]>([]);
   studentId = $state("");
@@ -17,10 +18,8 @@ export class ClassNarrativeEditsState {
   text = $state("");
   reason = $state("");
   working = $state(false);
-  // The form to write a part is open.
+  // The form shows a part: one picked, or a new one after Add.
   open = $state(false);
-  // The part being changed, when the form was opened from one; its student, subject and part stay as they are.
-  editing = $state<CustomEdit | null>(null);
   readonly maxReason = LIMITS.NARRATIVE_CUSTOM_REASON_MAX;
 
   constructor(
@@ -54,6 +53,37 @@ export class ClassNarrativeEditsState {
   async load() {
     const result = await fetchCustomEdits(this.classId, this.key, this.kind);
     this.rows = result.status === LoadStatus.OK ? result.data : [];
+    if (!this.open && this.rows[0]) this.show(this.rows[0]);
+  }
+
+  // The students, each with how many parts of their own they have.
+  get studentOptions() {
+    const counts = editCounts(this.rows);
+    return [{ value: "", label: "" }, ...this.narrative.students.map((row) => {
+      const count = counts.get(row.id) ?? 0;
+      return count > 0 ? { value: row.id, label: row.full_name, tone: "neutral" as const, hint: partCountLabel(count) } : { value: row.id, label: row.full_name };
+    })];
+  }
+
+  // The parts of the chosen subject, marked where the chosen student already has words of their own.
+  get partChoices() {
+    return [{ value: "", label: "" }, ...this.parts.map((part) => (existingEdit(this.rows, this.subjects, { studentId: this.studentId, subjectId: this.subjectId, field: part }) ? { value: part, label: NARRATIVE_PART_LABEL[part], tone: "neutral" as const, hint: ClassNarrativeText.EDIT_HAS } : { value: part, label: NARRATIVE_PART_LABEL[part] }))];
+  }
+
+  // What the class gets for the chosen part, which the words written here replace for the student.
+  get classText() {
+    if (this.studentId === "" || this.field === "") return "";
+    return classTextOf(this.narrative.draft(needsSubject(this.kind, this.field) ? this.subjectId : SUMMARY_KEY), this.studentId, this.field);
+  }
+
+  get studentName() {
+    return this.narrative.students.find((row) => row.id === this.studentId)?.full_name ?? "";
+  }
+
+  // The words differ from what is written for the part (or from nothing, for a new one): Cancel then has something to undo.
+  get changed() {
+    const existing = this.existing;
+    return existing ? this.text !== existing.text || this.reason !== existing.reason : this.text !== "" || this.reason !== "";
   }
 
   // The part already written for the student, subject and part chosen, if any.
@@ -67,12 +97,20 @@ export class ClassNarrativeEditsState {
     return this.problem === null && !this.working && (existing === null || this.text.trim() !== existing.text || this.reason.trim() !== existing.reason);
   }
 
-  // Choosing a student and part that already have words brings them into the form, to change.
+  // The part whose words are in the form, so moving off it empties the form and words typed for a new part stay.
+  private shown: string | null = null;
+
+  // Choosing a student and part brings in the words already written for them.
   private fill() {
-    const existing = this.editing ? null : this.existing;
-    if (!existing) return;
-    this.text = existing.text;
-    this.reason = existing.reason;
+    const existing = this.existing;
+    if (existing) {
+      this.text = existing.text;
+      this.reason = existing.reason;
+    } else if (this.shown !== null) {
+      this.text = "";
+      this.reason = "";
+    }
+    this.shown = existing?.id ?? null;
   }
 
   chooseStudent(studentId: string) {
@@ -85,8 +123,8 @@ export class ClassNarrativeEditsState {
     this.fill();
   }
 
-  editPart(part: CustomEdit) {
-    this.editing = part;
+  show(part: CustomEdit) {
+    this.shown = part.id;
     this.studentId = part.student.id;
     this.subjectId = subjectIdOf(this.subjects, part.subject_name) ?? "";
     this.field = part.field as NarrativePart;
@@ -96,7 +134,7 @@ export class ClassNarrativeEditsState {
   }
 
   openForm() {
-    this.editing = null;
+    this.shown = null;
     this.studentId = "";
     this.subjectId = "";
     this.field = "";
@@ -105,8 +143,11 @@ export class ClassNarrativeEditsState {
     this.open = true;
   }
 
-  closeForm() {
-    this.open = false;
+  // Cancel puts back the words written for the part, or empties a new one.
+  revert() {
+    const existing = this.existing;
+    this.text = existing?.text ?? "";
+    this.reason = existing?.reason ?? "";
   }
 
   pick(subjectId: string) {
@@ -121,31 +162,9 @@ export class ClassNarrativeEditsState {
     const result = await saveCustomEdit(this.classId, this.key, this.studentId, { field: this.field, ...(needsSubject(this.kind, this.field) && this.subjectId !== "" ? { subject_id: this.subjectId } : {}), text: this.text.trim(), reason: this.reason.trim() }, this.kind);
     this.working = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
-    toast.success(this.editing || this.existing ? ClassNarrativeText.EDIT_UPDATED : ClassNarrativeText.EDIT_SAVED);
-    this.text = "";
-    this.reason = "";
-    this.open = false;
+    toast.success(this.existing ? ClassNarrativeText.EDIT_UPDATED : ClassNarrativeText.EDIT_SAVED);
     await this.load();
-  }
-
-  // One group of parts for each student who has any.
-  get groups() {
-    return editsByStudent(this.rows);
-  }
-
-  // Every part written for the student goes back to the narrative, after one question.
-  async resetStudent(group: StudentEdits) {
-    if (!(await confirm.ask({ title: ClassNarrativeText.EDIT_RESET_ALL_TITLE, message: ClassNarrativeText.EDIT_RESET_ALL_MESSAGE, confirmLabel: ClassNarrativeText.EDIT_RESET }))) return;
-    for (const edit of group.parts) {
-      const subjectId = subjectIdOf(this.subjects, edit.subject_name);
-      const result = await resetCustomEdit(this.classId, this.key, edit.student.id, { field: edit.field, ...(subjectId ? { subject_id: subjectId } : {}) }, this.kind);
-      if (result.status !== LoadStatus.OK) {
-        toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
-        return void (await this.load());
-      }
-    }
-    toast.success(ClassNarrativeText.EDIT_RESET_DONE);
-    await this.load();
+    this.fill();
   }
 
   async reset(edit: CustomEdit) {
@@ -154,6 +173,15 @@ export class ClassNarrativeEditsState {
     const result = await resetCustomEdit(this.classId, this.key, edit.student.id, { field: edit.field, ...(subjectId ? { subject_id: subjectId } : {}) }, this.kind);
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
     toast.success(ClassNarrativeText.EDIT_RESET_DONE);
+    this.open = false;
+    this.text = "";
+    this.reason = "";
     await this.load();
+  }
+
+  // Remove gives the part shown back to the narrative.
+  async remove() {
+    const existing = this.existing;
+    if (existing) await this.reset(existing);
   }
 }

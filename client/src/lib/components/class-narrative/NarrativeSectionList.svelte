@@ -16,7 +16,7 @@
       <li>
         <button type="button" class:active={row.key === active} aria-current={row.key === active ? "true" : undefined} title={row.hint} onclick={() => onpick(row.key)}>
           <span class="line">
-            {#if !plain}<span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>{/if}
+            {#if !plain && status.label}<span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>{:else if !plain}<span class="dot {status.tone}" aria-hidden="true"></span>{/if}
             <span class="name">{row.label}</span>
             {#if row.count !== undefined}<span class="count">{row.count}</span>{/if}
           </span>

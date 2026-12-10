@@ -164,3 +164,18 @@ describe("the text of a summary as it is read", async () => {
     expect(unitStatus({ done: false }).label).toBe("Writing");
   });
 });
+
+describe("the page of Student Edits among the sections", async () => {
+  const { sectionsOf, sectionStatus, pickSection } = await import("#lib/utils/class-narrative-sections.ts");
+  const { EDITS_KEY } = await import("#lib/constants/class-narrative.ts");
+
+  it("comes last under For One Student with its count and no status, and is never the page opened first", () => {
+    const narrative = { summary: null, subjects: [{ subject_id: "m", subject_name: "Math", can_write: false, can_reopen: false, done: true, version: 1, writers: [] }] } as never;
+    const sections = sectionsOf(narrative, undefined, 2);
+    const last = sections.at(-1)!;
+    expect([last.key, last.label, last.group, last.count]).toEqual([EDITS_KEY, "Student Edits", "For One Student", 2]);
+    expect(sectionStatus(last).label).toBe("");
+    expect(pickSection(sections, null)).toBe("m");
+    expect(sectionsOf(narrative).some((row) => row.key === EDITS_KEY)).toBe(false);
+  });
+});

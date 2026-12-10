@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NARRATIVE_LEVEL_HINT, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, NARRATIVE_LEVEL_HINT, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -6,8 +6,8 @@ import { restCount, type StudentRow, type SubjectDraft } from "#lib/utils/class-
 import { NARRATIVE_TOKEN_GROUPS, NarrativeToken, fillTokens } from "#lib/utils/iep-narrative-tokens.ts";
 
 // One page of the narrative: a page of the homeroom summary or a subject. The page shows one at a time. `group` heads the pages that belong
-// together in the list (the homeroom summary), `count` is how many students a level holds.
-export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string };
+// together in the list (the homeroom summary), `count` is how many students a level holds. `plain` has no status (Student Edits).
+export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean };
 
 // The homeroom summary is written page by page: its learning focus under SUMMARY_KEY, then a page for each level, under "summary:<level>".
 export const summaryLevelKey = (level: number) => `${SUMMARY_KEY}:${level}`;
@@ -33,14 +33,16 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
   ];
 }
 
-export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }): NarrativeSection[] => [
+// `edits` is how many parts are written for one student; given, the page of Student Edits comes last.
+export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number): NarrativeSection[] => [
   ...summarySections(narrative, pages),
   ...narrative.subjects.map((subject) => ({ key: subject.subject_id, label: subject.subject_name, own: subject.can_write || subject.can_reopen, done: subject.done, started: subject.version > 0, writer: writerOf(subject.writers) })),
+  ...(edits === undefined ? [] : [{ key: EDITS_KEY, label: ClassNarrativeText.EDITS_TITLE, own: false, done: false, started: edits > 0, writer: "", group: ClassNarrativeText.EDITS_GROUP, count: edits, plain: true }]),
 ];
 
 // Where a section stands, the same word and dot in the list and in the picker.
 export const sectionStatus = (row: NarrativeSection): { label: string; tone: BadgeTone } =>
-  row.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : row.started ? { label: ClassNarrativeText.IN_PROGRESS, tone: BadgeTone.WARNING } : { label: ClassNarrativeText.NOT_STARTED, tone: BadgeTone.NEUTRAL };
+  row.plain ? { label: "", tone: BadgeTone.NEUTRAL } : row.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : row.started ? { label: ClassNarrativeText.IN_PROGRESS, tone: BadgeTone.WARNING } : { label: ClassNarrativeText.NOT_STARTED, tone: BadgeTone.NEUTRAL };
 
 // The section asked for, else the first one the person still has to write, else the first they write, else the first.
 export function pickSection(sections: readonly NarrativeSection[], wanted: string | null): string {
@@ -129,6 +131,7 @@ export const summaryLevelRows = (draft: SubjectDraft, students: readonly Student
 // stays under the page.
 export function reviewBeside(narrative: ClassNarrative, key: string, period: boolean): boolean {
   if (isSummaryKey(key)) return narrative.summary !== null && readsOnly(narrative.summary);
+  if (key === EDITS_KEY) return narrative.summary === null || readsOnly(narrative.summary);
   const subject = narrative.subjects.find((row) => row.subject_id === key);
   return !period && subject !== undefined && readsOnly(subject);
 }

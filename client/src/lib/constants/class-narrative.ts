@@ -41,6 +41,8 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
 export const SUMMARY_PARTS: readonly NarrativePart[] = [NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 // The key the drafts keep the homeroom summary under, next to the subjects.
 export const SUMMARY_KEY = "summary";
+// The page of the parts written for one student, after the subjects.
+export const EDITS_KEY = "edits";
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
@@ -98,16 +100,8 @@ export enum ClassNarrativeText {
   SEMESTER = "Semester",
   KIND = "Report",
   NO_SEMESTER = "This class has no semester with this report yet",
-  EDIT_WRITE = "Add Student",
-  EDIT_DIALOG_TITLE = "Add Student",
-  EDIT_DIALOG_EDIT_TITLE = "Edit Part",
-  EDIT_PART_EDIT = "Edit",
   EDIT_UPDATED = "Updated for the student",
-  EDIT_EXISTS_NOTE = "Already written for this student. Saving replaces it.",
-  EDIT_TEXT_LABEL = "Text",
-  EDIT_DIALOG_NOTE = "The editor reads this together with the narrative. It needs a reason.",
   EDIT_CANCEL = "Cancel",
-  EDIT_WRITER = "Written By",
   EDIT_STUDENT = "Student",
   EDIT_SUBJECT = "Subject",
   EDIT_PART = "Part",
@@ -116,17 +110,22 @@ export enum ClassNarrativeText {
   WAITING = "Waiting for the narrative",
   FROM_NARRATIVE = "These words come from the narrative of the class.",
   EDIT_ONE = "Narrative",
-  EDIT_PART_HOMEROOM = "This part is about the whole student, so it has no subject.",
   EDIT_SAVE = "Save",
   EDIT_SAVED = "Saved for the student",
   EDIT_RESET = "Reset to Narrative",
-  EDIT_RESET_ALL_TITLE = "Reset this student to the narrative?",
-  EDIT_RESET_ALL_MESSAGE = "Every part written for this student goes back to the words of the narrative.",
   EDIT_RESET_DONE = "Back to the narrative",
   EDIT_RESET_TITLE = "Reset to the narrative?",
   EDIT_RESET_MESSAGE = "The words of the narrative replace the text written for this student.",
-  EDITS_LIST = "Written for Students",
   EDITS_NONE = "No part has been written for a single student.",
+  EDITS_TITLE = "Student Edits",
+  EDITS_GROUP = "For One Student",
+  EDITS_KICKER = "For One Student · The editor reads these together with the narrative",
+  EDIT_ADD = "Add Student Edit",
+  EDIT_CLASS_TEXT = "Text the class gets for this part",
+  EDIT_CLASS_TEXT_NONE = "The class has no text for this part yet.",
+  EDIT_NEW_TEXT_FOR = "New Text for",
+  EDIT_REMOVE = "Remove",
+  EDIT_HAS = "Edited",
   TOKENS_TITLE = "Words About the Student",
   INSERT_WORD = "Insert Word",
   TOKEN_COLUMN = "Write",

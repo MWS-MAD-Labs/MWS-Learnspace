@@ -5,7 +5,8 @@
   import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NARRATIVE_PART_LABEL, SUMMARY_KEY, SUMMARY_PARTS, type NarrativeDoneProblem, type NarrativePart } from "#lib/constants/class-narrative.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { partMax, type GroupDraft } from "#lib/utils/class-narrative.ts";
-  import { paragraphsOf, previewText, tokenPieces } from "#lib/utils/class-narrative-sections.ts";
+  import NarrativeTokenText from "./NarrativeTokenText.svelte";
+  import { previewText, tokenPieces } from "#lib/utils/class-narrative-sections.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
 
   // One level of the homeroom summary: who is in it, then one part at a time in tabs. The writer writes it with a preview for one student beside;
@@ -57,11 +58,7 @@
           {#if text.trim() === ""}
             <p class="muted">{ClassNarrativeText.PREVIEW_NOTHING}</p>
           {:else}
-            <div class="document">
-              {#each paragraphsOf(text) as paragraph, index (index)}
-                <p>{#each tokenPieces(paragraph) as piece, at (at)}{#if piece.token}<span class="token" title={piece.token}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</p>
-              {/each}
-            </div>
+            <NarrativeTokenText {text} />
             {#if marked}<p class="note">{ClassNarrativeText.TOKEN_NOTE}</p>{/if}
           {/if}
         {:else}
@@ -152,31 +149,6 @@
 
   .panel-body {
     min-width: 0;
-  }
-
-  .document {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    max-width: 42.5rem;
-    font-size: var(--text-sm);
-    line-height: 1.7;
-
-    p {
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
-  }
-
-  .token {
-    display: inline-block;
-    padding: 0 var(--space-1);
-    border: 1px dashed var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-accent);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    line-height: 1.4;
   }
 
   .aside {

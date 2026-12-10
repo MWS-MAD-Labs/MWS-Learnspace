@@ -4,7 +4,7 @@
   import { page } from "$app/state";
   import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
-  import NarrativeEdits from "#lib/components/class-narrative/NarrativeEdits.svelte";
+  import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
@@ -12,7 +12,7 @@
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select, StepList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, EDITS_KEY, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -37,7 +37,7 @@
   const loaded = $derived(state?.narrative != null);
   const months = $derived(narrativeMonths(month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
-  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students)) : []);
+  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const around = $derived(neighbours(sections, active));
   const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active, period) : false);
@@ -131,6 +131,8 @@
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
             <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} aside={showsWords(active, period, state.narrative.summary.can_write) ? words : undefined} onopen={open} />
+          {:else if active === EDITS_KEY && edits}
+            <NarrativeEditsSheet {state} {edits} nav={steps} />
           {:else if activeSubject}
             {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={steps} aside={showsWords(active, period, activeSubject.can_write) ? words : undefined} />{/key}
           {/if}
@@ -138,7 +140,6 @@
       </div>
       {@render review()}
     </div>
-    {#if loaded && state && edits}<NarrativeEdits {state} {edits} />{/if}
   {/if}
 </Page>
 
