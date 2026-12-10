@@ -1,16 +1,18 @@
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
-  import NarrativeObjectiveGrid from "./NarrativeObjectiveGrid.svelte";
+  import NarrativeObjectiveLevels from "./NarrativeObjectiveLevels.svelte";
+  import NarrativeObjectiveList from "./NarrativeObjectiveList.svelte";
   import NarrativeObjectiveReader from "./NarrativeObjectiveReader.svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
-  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
+  import { TabList } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, ObjectiveView } from "#lib/constants/class-narrative.ts";
   import { SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
   import { readsOnly } from "#lib/utils/class-narrative-sections.ts";
-  import { cellLegend, markedStudents } from "#lib/utils/class-narrative-grid.ts";
+  import { completeObjectives } from "#lib/utils/class-narrative-grid.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
   // A monthly subject in the workspace: its name and month with Save and Done, the objectives, then the level of each student. Who only reads it sees
@@ -21,38 +23,41 @@
   const grid = untrack(() => new ObjectiveGridState(state, subject.subject_id));
   const disabled = $derived(!subject.can_write || subject.done);
   const reader = $derived(readsOnly(subject));
-  const marked = $derived(markedStudents(state.draft(subject.subject_id), state.students));
+  const complete = $derived(completeObjectives(state.draft(subject.subject_id), state.students));
+  const tabs = $derived([
+    { value: ObjectiveView.OBJECTIVES, label: ClassNarrativeText.TAB_OBJECTIVES, count: grid.objectives.length },
+    { value: ObjectiveView.LEVELS, label: ClassNarrativeText.TAB_LEVELS, dot: !disabled && complete.complete < complete.total },
+  ]);
   const missing = $derived(subject.can_write && !subject.done && subject.version > 0 ? state.doneProblems(subject.subject_id) : []);
   const writers = $derived(subject.writers.map((writer) => writer.name).join(", "));
   const kicker = $derived([ClassNarrativeText.OBJECTIVES, subject.scale ? SCALE_LABEL[subject.scale] : "", writers ? `${ClassNarrativeText.WRITTEN_BY} ${writers}` : ""].filter(Boolean).join(" · "));
 </script>
 
-<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={subject.subject_name} month={monthLabel(state.month)}>
+{#snippet objectiveTabs()}
+  <TabList id="objective-view-{subject.subject_id}" label={ClassNarrativeText.SUBJECT_PARTS} {tabs} value={grid.view} onchange={(value) => grid.setView(value)} />
+{/snippet}
+
+<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={subject.subject_name} month={monthLabel(state.month)} tabRow={reader ? undefined : objectiveTabs}>
   {#snippet actions()}
     {@render nav?.()}
     <NarrativeUnitActions {state} unitKey={subject.subject_id} unit={subject} doneLabel={ClassNarrativeText.MARK_DONE} />
   {/snippet}
   {#snippet main()}
-    <div class="content">
-      {#if reader}
-        <NarrativeObjectiveReader {subject} students={state.students} bare />
+    {#if reader}
+      <div class="content"><NarrativeObjectiveReader {subject} students={state.students} bare /></div>
+    {:else}
+      {#if grid.view === ObjectiveView.OBJECTIVES}
+        <NarrativeObjectiveList {grid} {disabled} />
       {:else}
-        <NarrativeObjectiveGrid {grid} scale={subject.scale} {disabled}>
-          {#snippet legend()}
-            <div class="legend">
-              <span>{cellLegend(subject.scale)}</span>
-              <span class="count">{marked.marked} {NarrativeReaderText.OF} {marked.total} {ClassNarrativeText.STUDENTS_MARKED}</span>
-            </div>
-          {/snippet}
-        </NarrativeObjectiveGrid>
-        {#if missing.length > 0}
-          <div class="before" role="status">
-            <p>{ClassNarrativeText.BEFORE_DONE}</p>
-            <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
-          </div>
-        {/if}
+        <NarrativeObjectiveLevels {grid} scale={subject.scale} {disabled} />
       {/if}
-    </div>
+      {#if missing.length > 0}
+        <div class="before" role="status">
+          <p>{ClassNarrativeText.BEFORE_DONE}</p>
+          <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+        </div>
+      {/if}
+    {/if}
   {/snippet}
 </NarrativeSheetFrame>
 
@@ -64,21 +69,8 @@
     padding: var(--space-5) var(--space-6) var(--space-6);
   }
 
-  .legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-  }
-
-  .count {
-    font-variant-numeric: tabular-nums;
-  }
-
   .before {
+    margin: 0 var(--space-6) var(--space-6);
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
     background: var(--color-warning-soft);

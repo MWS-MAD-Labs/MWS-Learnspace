@@ -80,3 +80,12 @@ export function markedStudents(draft: SubjectDraft, students: readonly StudentRo
   const marked = written.length === 0 ? 0 : students.filter((student) => written.every((row) => row.levels[student.id] !== undefined)).length;
   return { marked, total: students.length };
 }
+
+// How many students have a level at one objective.
+export const objectiveMarked = (row: ObjectiveRow, students: readonly StudentRow[]) => ({ marked: students.length - withoutLevel(row, students).length, total: students.length });
+
+// The written objectives where every student has a level, and how many are written.
+export function completeObjectives(draft: SubjectDraft, students: readonly StudentRow[]) {
+  const written = draft.objectives.filter((row) => row.text.trim() !== "");
+  return { complete: written.filter((row) => withoutLevel(row, students).length === 0).length, total: written.length };
+}

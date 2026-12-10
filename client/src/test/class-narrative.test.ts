@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NarrativeDoneProblem, NarrativeKind, NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, fillObjective, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, setEveryone, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
@@ -31,7 +31,7 @@ describe("the draft of a narrative", () => {
     expect(next.objectives[1]!.levels).toEqual({});
     expect(withoutLevel(next.objectives[1]!, students)).toEqual(students);
     expect(unleveled(next, students)).toBe(2);
-    expect(fillObjective(next, "o2", 2, students).objectives[1]!.levels).toEqual({ a: 2, b: 2 });
+    expect(setEveryone(next, "o1", 2, students).objectives[0]!.levels).toEqual({ a: 2, b: 2 });
     expect(requestOf(next, 1).groups).toEqual([]);
   });
 

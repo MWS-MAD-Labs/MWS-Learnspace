@@ -281,15 +281,15 @@ export const setObjectiveStudents = (draft: SubjectDraft, objectiveId: string, l
   }),
 });
 
-// Every student without a level at the objective goes to the level.
 // The name of a level at an objective: the words of the subject's scale, or the general name when it has none.
 export const levelName = (scale: ReportScale | null, level: number): string => (scale ? SCALE_LEVEL_NAMES[scale][level - 1] : undefined) ?? NARRATIVE_LEVEL_NAME[level] ?? `${ClassNarrativeText.LEVEL} ${level}`;
 
-export const fillObjective = (draft: SubjectDraft, objectiveId: string, level: number, students: readonly StudentRow[]): SubjectDraft => ({
-  ...draft,
-  objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(withoutLevel(row, students).map((student) => [student.id, level])) } } : row)),
-});
 
+// Every student of the class at the objective goes to the level, whatever they had.
+export const setEveryone = (draft: SubjectDraft, objectiveId: string, level: number, students: readonly StudentRow[]): SubjectDraft => ({
+  ...draft,
+  objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(students.map((student) => [student.id, level])) } } : row)),
+});
 
 const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], students: readonly StudentRow[]): NarrativeDoneProblem[] => {
   const found: NarrativeDoneProblem[] = [];

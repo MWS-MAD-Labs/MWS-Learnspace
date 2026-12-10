@@ -119,7 +119,7 @@ describe("the narrative of a class in a month", () => {
     state.addObjective(SCIENCE);
     state.setObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, "Name the parts");
     expect(state.doneProblems(SCIENCE)).toEqual(["LEVELS_MISSING"]);
-    state.fillObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, 2);
+    state.setEveryone(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, 2);
     expect(state.doneProblems(SCIENCE)).toEqual([]);
   });
 

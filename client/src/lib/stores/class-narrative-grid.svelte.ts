@@ -1,14 +1,50 @@
+import { ObjectiveView } from "#lib/constants/class-narrative.ts";
+import { PageSize } from "#lib/constants/ui.ts";
+import { pageOf } from "#lib/utils/table.ts";
 import { CLEAR_KEYS, afterTyping, levelOfKey, moveCell, type GridCell } from "#lib/utils/class-narrative-grid.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 
 // The selection in the grid of one monthly subject, and what the keys do to it: a number puts a level, Delete clears it, the arrows move.
 export class ObjectiveGridState {
   cell = $state<GridCell>({ row: 0, col: 0 });
+  view = $state<ObjectiveView>(ObjectiveView.LEVELS);
 
   constructor(
     private readonly narrative: ClassNarrativeState,
     readonly subjectId: string,
-  ) {}
+  ) {
+    // A subject without a written objective opens where they are written.
+    if (!this.objectives.some((row) => row.text.trim() !== "")) this.view = ObjectiveView.OBJECTIVES;
+  }
+
+  pageSize = $state<PageSize>(PageSize.SMALL);
+
+  // The page of students shown follows the chosen row, so typing down the list turns the page by itself.
+  get slice() {
+    const size = Number(this.pageSize);
+    return pageOf(this.students, Math.floor(this.cell.row / size) + 1, size);
+  }
+
+  goTo(page: number) {
+    this.cell = { row: Math.max(0, (page - 1) * Number(this.pageSize)), col: this.cell.col };
+  }
+
+  setPageSize(size: PageSize) {
+    this.pageSize = size;
+  }
+
+  setView(view: ObjectiveView) {
+    this.view = view;
+  }
+
+  // The objective one before or after the chosen one; null at either end.
+  get previousCol(): number | null {
+    return this.cell.col > 0 ? this.cell.col - 1 : null;
+  }
+
+  get nextCol(): number | null {
+    return this.cell.col < this.objectives.length - 1 ? this.cell.col + 1 : null;
+  }
 
   get objectives() {
     return this.narrative.draft(this.subjectId).objectives;
@@ -90,9 +126,9 @@ export class ObjectiveGridState {
     this.removeObjective();
   }
 
-  fillAt(col: number, level: number) {
+  setEveryoneAt(col: number, level: number) {
     const objective = this.objectives[col];
-    if (objective) this.narrative.fillObjective(this.subjectId, objective.id, level);
+    if (objective) this.narrative.setEveryone(this.subjectId, objective.id, level);
   }
 
   addObjective() {
@@ -110,11 +146,6 @@ export class ObjectiveGridState {
   setText(text: string) {
     const objective = this.objective;
     if (objective) this.narrative.setObjective(this.subjectId, objective.id, text);
-  }
-
-  fill(level: number) {
-    const objective = this.objective;
-    if (objective) this.narrative.fillObjective(this.subjectId, objective.id, level);
   }
 }
 

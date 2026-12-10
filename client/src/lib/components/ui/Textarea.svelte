@@ -11,21 +11,25 @@
     required?: boolean;
     error?: string;
     oninput?: (value: string) => void;
+    // Hides the label from sight when a code or heading beside the field already names it.
+    hideLabel?: boolean;
+    placeholder?: string;
     // A button at the right of the label (Last Week).
     action?: Snippet;
   };
 
-  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, action }: Props = $props();
+  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, action, hideLabel = false, placeholder }: Props = $props();
 </script>
 
 <div class="field">
-  <div class="top">
-    <label for={id} class:required>{label}</label>
+  <div class="top" class:bare={hideLabel && !action}>
+    <label for={id} class:required class:hidden={hideLabel}>{label}</label>
     {@render action?.()}
   </div>
   <textarea
     {id}
     {rows}
+    {placeholder}
     {maxlength}
     {disabled}
     bind:value
@@ -57,6 +61,10 @@
     gap: var(--space-2);
   }
 
+  .bare {
+    display: contents;
+  }
+
   label {
     font-size: var(--text-sm);
     font-weight: 500;
@@ -65,6 +73,10 @@
     &.required::after {
       color: var(--color-danger);
       content: " *";
+    }
+
+    &.hidden {
+      @include visually-hidden;
     }
   }
 

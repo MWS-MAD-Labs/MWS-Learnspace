@@ -46,6 +46,12 @@ export const SUMMARY_KEY = "summary";
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
+
+// The two sub tabs of a monthly subject: writing the objectives, then the level of each student at one objective at a time.
+export enum ObjectiveView {
+  OBJECTIVES = "objectives",
+  LEVELS = "levels",
+}
 // What the level stands for, to read after "Level n".
 export const NARRATIVE_LEVEL_HINT: Record<number, string> = { 1: "Exploring or Beginner", 2: "Emerging or Developing", 3: "Thriving or Achieved" };
 export const NARRATIVE_LEVEL_NAME: Record<number, string> = { 1: "Level 1 (Exploring or Beginner)", 2: "Level 2 (Emerging or Developing)", 3: "Level 3 (Thriving or Achieved)" };
@@ -196,6 +202,23 @@ export enum ClassNarrativeText {
   LEVELS_FOR = "Levels for",
   ALL_PLACED = "Every student has a level",
   FILL_THE_REST = "Fill the Rest for",
+  SET_EVERYONE = "Set Everyone",
+  SET_EVERYONE_FOR = "Set Everyone for",
+  EVERYONE_TO = "Everyone to",
+  SUBJECT_PARTS = "Parts of the Subject",
+  TAB_OBJECTIVES = "Objectives",
+  TAB_LEVELS = "Levels",
+  AT_MOST = "at most",
+  OBJECTIVES_HINT = "What the class worked on this month, one per line",
+  REMOVE_NOTE = "Removing an objective also removes the levels given at it.",
+  GO_TO_LEVELS = "Go to Levels",
+  OBJECTIVE_LIST = "Objective",
+  MARKED_HEAD = "Marked",
+  MARKED = "marked",
+  PREVIOUS_OBJECTIVE = "Previous Objective",
+  NEXT_OBJECTIVE = "Next Objective",
+  TYPE_HINT = "Type 1, 2 or 3 to mark and go to the next student",
+  WRITE_FIRST = "Write the objectives first, then give each student a level here.",
   FILL_THE_REST_TO = "Everyone else to",
   NO_LEVEL_YET = "Students without a level",
   SUMMARY_TITLE = "Homeroom Summary",
