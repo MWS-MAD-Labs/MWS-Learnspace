@@ -426,6 +426,10 @@ export enum ReportsOverviewText {
   MISSING = "Missing",
   OPEN = "Open",
   MONTHLY = "Monthly Report",
+  MONTHLY_SHORT = "Monthly",
+  MID_SHORT = "Mid Semester",
+  SEMESTER_SHORT = "Semester",
+  CHOICE_LEGEND = "Report shown",
 }
 
 export enum MidReportText {
