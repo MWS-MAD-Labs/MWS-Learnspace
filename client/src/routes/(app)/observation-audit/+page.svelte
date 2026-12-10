@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import ObservationAuditFilters from "#lib/components/observations/ObservationAuditFilters.svelte";
   import ObservationAuditTable from "#lib/components/observations/ObservationAuditTable.svelte";
-  import { EmptyState, ErrorState, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, ObservationAuditText } from "#lib/constants/copy.ts";
   import { ObservationAuditState } from "#lib/stores/observation-audit.svelte.ts";
@@ -14,7 +14,7 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={ObservationAuditText.TITLE} />
   <ObservationAuditFilters {audit} />
 
@@ -29,12 +29,5 @@
   {:else}
     <InlineLoader label={ObservationAuditText.LOADING} />
   {/if}
-</section>
+</Page>
 
-<style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-</style>

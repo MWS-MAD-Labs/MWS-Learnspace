@@ -2,7 +2,7 @@
   import { ArrowDown, ArrowUp, Merge, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
-  import { ActionBar, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { ActionBar, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, Page, PageHeader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { REVIEW_KIND_LABEL, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
   import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
@@ -23,7 +23,7 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={ReportSubjectsText.TITLE} />
 
   {#if !allowed || admin.status === LoadStatus.FORBIDDEN}
@@ -128,14 +128,9 @@
   {:else}
     <InlineLoader label={ReportSubjectsText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   .phases {
     display: flex;

@@ -4,7 +4,7 @@
   import { page } from "$app/state";
   import PcMonthlyForm from "#lib/components/pc-mentor/PcMonthlyForm.svelte";
   import PcPeriodForm from "#lib/components/pc-mentor/PcPeriodForm.svelte";
-  import { EmptyState, ErrorState, IconLink, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, IconLink, InlineLoader, Page, Select } from "#lib/components/ui/index.ts";
   import { ArrowLeft } from "@lucide/svelte";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -42,7 +42,7 @@
 <svelte:head><title>{student?.full_name ?? PcMentorText.TITLE}</title></svelte:head>
 
 {#if allowed}
-  <section class="page">
+  <Page>
     <IconLink href={Route.PC_STUDENTS} label={PcMentorText.BACK} icon={ArrowLeft} />
     {#if students.status === LoadStatus.LOADING}
       <InlineLoader label={PcMentorText.LOADING} />
@@ -75,15 +75,10 @@
         {/if}
       {/if}
     {/if}
-  </section>
+  </Page>
 {/if}
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   h1,
   p {

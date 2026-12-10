@@ -3,7 +3,7 @@
   import CommonHolidayDialog from "#lib/components/holidays/CommonHolidayDialog.svelte";
   import HolidayFormDialog from "#lib/components/holidays/HolidayFormDialog.svelte";
   import HolidayTable from "#lib/components/holidays/HolidayTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, HolidayText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -19,9 +19,9 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={HolidayText.TITLE}>
-    {#snippet action()}
+    {#snippet actions()}
       {#if allowed && admin.status === LoadStatus.OK}
         <div class="actions">
           <Button label={HolidayText.ADD_COMMON} variant={ButtonVariant.OUTLINE} onclick={() => admin.openCommon()} />
@@ -44,14 +44,9 @@
   {:else}
     <InlineLoader label={HolidayText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   .actions {
     display: flex;

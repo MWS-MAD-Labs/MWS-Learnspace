@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import FedcForm from "#lib/components/observations/FedcForm.svelte";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { FedcFormText, ObservationText } from "#lib/constants/copy.ts";
+  import { FedcFormText, NavLabel, ObservationText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { FedcFormState } from "#lib/stores/fedc-form.svelte.ts";
@@ -23,13 +22,10 @@
   });
 </script>
 
-<section class="page">
+<Page>
   {#if form.status === LoadStatus.OK && form.detail}
-    <PageHeader title={form.detail.student.full_name} subtitle="{form.detail.definition.title} v{form.detail.definition.version}">
-      {#snippet eyebrow()}
-        <IconLink href={Route.OBSERVATIONS} label={ObservationText.BACK} icon={ArrowLeft} />
-      {/snippet}
-      {#snippet action()}
+    <PageHeader title={form.detail.student.full_name} meta="{form.detail.definition.title} v{form.detail.definition.version}" back={{ href: Route.OBSERVATIONS, text: NavLabel.OBSERVATIONS, label: ObservationText.BACK }}>
+      {#snippet actions()}
         <Badge label={STATUS_LABEL[form.detail!.status]} tone={STATUS_TONE[form.detail!.status]} />
       {/snippet}
     </PageHeader>
@@ -55,14 +51,9 @@
   {:else}
     <InlineLoader label={FedcFormText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   .facts {
     display: flex;

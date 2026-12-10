@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import PortalPeriodDialog from "#lib/components/family-portal/PortalPeriodDialog.svelte";
   import PortalPeriodTable from "#lib/components/family-portal/PortalPeriodTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, PageHeader, Select, Switch } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader, Select, Switch } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, FamilyPortalText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -20,7 +20,7 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={FamilyPortalText.TITLE} />
 
   {#if !allowed || state.status === LoadStatus.FORBIDDEN}
@@ -51,14 +51,9 @@
   {:else}
     <InlineLoader label={FamilyPortalText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
 
   .block {
     display: flex;

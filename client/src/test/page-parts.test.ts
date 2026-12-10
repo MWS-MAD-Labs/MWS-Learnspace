@@ -64,18 +64,31 @@ describe("ErrorState", () => {
 });
 
 describe("PageHeader", () => {
-  it("shows the title row, subtitle and eyebrow", () => {
-    render(PageHeader, {
-      title: "Classes",
-      subtitle: "Your classes",
-      eyebrow: snippet("<span>Context</span>"),
-      action: snippet("<a href='/'>Back</a>"),
+  it("shows the back link, eyebrow, title, rule, meta and actions", () => {
+    const { container } = render(PageHeader, {
+      title: "Grade 1 Alpha",
+      back: { href: "/classes", text: "Classes", label: "Back to Classes" },
+      eyebrow: "Primary · Grade 1",
+      meta: "22 students",
+      actions: snippet("<button>Send</button>"),
     });
 
-    expect(screen.getByRole("heading", { level: 1, name: "Classes" })).toBeInTheDocument();
-    expect(screen.getByText("Your classes")).toBeInTheDocument();
-    expect(screen.getByText("Context")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back" })).toBeInTheDocument();
+    const back = screen.getByRole("link", { name: "Back to Classes" });
+    expect(back).toHaveAttribute("href", "/classes");
+    expect(back).toHaveAttribute("title", "Back to Classes");
+    expect(back).toHaveTextContent("Classes");
+    expect(screen.getByText("Primary · Grade 1")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Grade 1 Alpha" })).toBeInTheDocument();
+    expect(container.querySelector(".rule")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("22 students")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+  });
+
+  it("is only the title and the rule when nothing else is given", () => {
+    const { container } = render(PageHeader, { title: "Classes" });
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(container.querySelector(".end")).toBeNull();
+    expect(container.querySelector(".eyebrow")).toBeNull();
   });
 });
 

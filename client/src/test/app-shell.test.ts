@@ -40,6 +40,12 @@ describe("AppShell", () => {
     expect(fetch.mock.calls.filter(([input]) => String(input).endsWith(ApiPath.SCHOOL_HOLIDAYS))).toHaveLength(1);
   });
 
+  it("lets the page fill the width beside the sidebar, with no cap", () => {
+    const source = Object.values(import.meta.glob("/src/lib/components/layout/AppShell.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0]!;
+    const content = source.match(/\.content \{([^}]*)\}/)![1]!;
+    expect(content).not.toContain("max-width");
+  });
+
   it("renders the page inside the shell", () => {
     renderShell();
     expect(screen.getByRole("main")).toHaveTextContent("Page content");

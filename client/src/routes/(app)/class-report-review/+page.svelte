@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
-  import { Badge, EmptyState, ErrorState, InlineLoader, PageHeader, Pagination, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, InlineLoader, Page, PageHeader, Pagination, SegmentedControl, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { ClassReportQueueText, ClassReportQueueStage, STATUS_LABEL } from "#lib/constants/class-report.ts";
@@ -25,7 +25,7 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={ClassReportQueueText.TITLE} />
   {#if stages.length === 0}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
@@ -62,14 +62,9 @@
       <InlineLoader label={ClassReportQueueText.LOADING} />
     {/if}
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   .bar {
     display: flex;

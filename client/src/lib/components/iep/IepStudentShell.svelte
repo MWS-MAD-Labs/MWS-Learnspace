@@ -1,16 +1,15 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import { onDestroy, onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
     import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
-  import { IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepProgramTabLabel, IepTabLabel, IepText, NavLabel } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { prettyAddress } from "#lib/utils/iep-address.ts";
@@ -35,6 +34,7 @@
     previous = from ? { pathname: from.url.pathname, search: from.url.search } : null;
   });
   const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
+  const back = $derived({ href: backHref, text: NavLabel.IEP, label: IepText.BACK });
   const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams), canReviewReports(session.user?.permissions ?? []));
   provideIepStudent(student);
   // Pages tell their report to the row of tabs while this layout is there.
@@ -101,16 +101,12 @@
   const lockedName = $derived(onMonthPage(page.url.pathname, studentId) || page.url.pathname.startsWith(iepStudentReportsRoute(studentId)) ? IepTabLabel.MONTHLY : IepTabLabel.WEEKLY);
 </script>
 
-{#snippet back()}
-  <IconLink href={backHref} label={IepText.BACK} icon={ArrowLeft} />
-{/snippet}
-
 {#if allowed}
   <section class="page">
     {#if student.status === LoadStatus.OK && design}
       <PageHeader title={IepText.TITLE} />
       <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={page.url.pathname} actions={barItems} />
-      <PageHeader title={design.student.full_name} action={back} />
+      <PageHeader title={design.student.full_name} {back} />
       <p class="state">
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
         {IepText.PLAN_LABEL}
@@ -139,7 +135,7 @@
         {/if}
       </div>
     {:else if student.status === LoadStatus.FORBIDDEN || student.status === LoadStatus.NOT_FOUND}
-      <PageHeader title={IepText.TITLE} action={back} />
+      <PageHeader title={IepText.TITLE} {back} />
       <EmptyState title={IepText.FAILED_TITLE} />
     {:else if student.status === LoadStatus.UNAVAILABLE}
       <ErrorState title={IepText.FAILED_TITLE} onretry={() => student.load()} />

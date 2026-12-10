@@ -10,7 +10,7 @@
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import DeliveryTrack from "#lib/components/review/DeliveryTrack.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
-  import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -92,7 +92,7 @@
   <NarrativeWordsDialog />
 {/snippet}
 
-<section class="page">
+<Page>
   <div class="bar">
     <div class="group">
       <SegmentedControl id="narrative-kind" legend={ClassNarrativeText.KIND} options={kinds} value={kind} onchange={(value) => void goto(classNarrativeRoute(classId, { kind: value }), { replaceState: true })} />
@@ -151,7 +151,7 @@
     </Card>
     {/if}
   {/if}
-</section>
+</Page>
 
 {#if state}
 <RevisionDialog
@@ -173,11 +173,6 @@
 {/if}
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   .muted {
     color: var(--color-text-muted);

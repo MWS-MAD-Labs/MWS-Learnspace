@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import SchoolWeekDialog from "#lib/components/iep/SchoolWeekDialog.svelte";
   import SchoolWeekTable from "#lib/components/iep/SchoolWeekTable.svelte";
-  import { EmptyState, ErrorState, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, SchoolWeekText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -20,7 +20,7 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={SchoolWeekText.TITLE} />
 
   {#if !allowed || weeks.status === LoadStatus.FORBIDDEN}
@@ -45,14 +45,9 @@
   {:else}
     <InlineLoader label={SchoolWeekText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   .intro {
     margin: 0;

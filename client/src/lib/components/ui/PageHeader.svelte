@@ -1,31 +1,40 @@
 <script lang="ts">
+  import { ChevronLeft } from "@lucide/svelte";
   import type { Snippet } from "svelte";
+
+  // `back.text` is where the link leads, in a word or two ("Classes"); `back.label` says it in full for the tooltip and screen readers.
+  export type PageBack = { href: string; text: string; label: string };
 
   type Props = {
     title: string;
-    subtitle?: string;
-    // Small line above the title, such as a link back.
-    eyebrow?: Snippet;
-    action?: Snippet;
+    back?: PageBack;
+    // A small line above the title, such as the unit and grade of a class.
+    eyebrow?: string;
+    // Facts about what the page shows, at the right of the title.
+    meta?: string;
+    actions?: Snippet;
   };
 
-  let { title, subtitle, eyebrow, action }: Props = $props();
+  let { title, back, eyebrow, meta, actions }: Props = $props();
 </script>
 
 <header class="page-header">
-  <div class="text">
-    {#if eyebrow}
-      <div class="eyebrow">{@render eyebrow()}</div>
-    {/if}
-    <div class="title-row">
+  {#if back}
+    <a href={back.href} class="back" aria-label={back.label} title={back.label}>
+      <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />{back.text}
+    </a>
+  {/if}
+  <div class="row">
+    <div class="heading">
+      {#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
       <h1>{title}</h1>
-      {#if action}
-        <div class="action">{@render action()}</div>
-      {/if}
+      <span class="rule" aria-hidden="true"></span>
     </div>
-    <span class="rule" aria-hidden="true"></span>
-    {#if subtitle}
-      <p class="subtitle">{subtitle}</p>
+    {#if meta || actions}
+      <div class="end">
+        {#if meta}<p class="meta">{meta}</p>{/if}
+        {#if actions}<div class="actions">{@render actions()}</div>{/if}
+      </div>
     {/if}
   </div>
 </header>
@@ -33,44 +42,78 @@
 <style lang="scss">
   .page-header {
     display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 0.375rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    text-decoration: none;
+    @include transition(color);
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+  }
+
+  .row {
+    display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-4);
   }
 
-  .text {
+  .heading {
     display: flex;
-    width: 100%;
     flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .title-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    gap: var(--space-2);
+    min-width: 0;
   }
 
   .eyebrow {
-    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   h1 {
     font-size: var(--text-2xl);
+    line-height: 1.25;
   }
 
   .rule {
-    width: 2.5rem;
+    width: 2rem;
     height: 3px;
-    margin-top: var(--space-1);
-    border-radius: var(--radius-sm);
+    border-radius: 2px;
     background: var(--color-secondary);
   }
 
-  .subtitle {
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .meta {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>

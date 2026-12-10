@@ -3,7 +3,7 @@
   import AuditDetailsDialog from "#lib/components/audit/AuditDetailsDialog.svelte";
   import AuditFilters from "#lib/components/audit/AuditFilters.svelte";
   import AuditTable from "#lib/components/audit/AuditTable.svelte";
-  import { EmptyState, ErrorState, InlineLoader, PageHeader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AuditText, ClassText } from "#lib/constants/copy.ts";
   import { AuditLogState } from "#lib/stores/audit-log.svelte.ts";
@@ -15,7 +15,7 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={AuditText.TITLE} />
   <AuditFilters {audit} />
 
@@ -31,12 +31,5 @@
   {:else}
     <InlineLoader label={AuditText.LOADING} />
   {/if}
-</section>
+</Page>
 
-<style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-</style>

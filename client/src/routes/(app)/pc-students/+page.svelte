@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Card, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { Card, EmptyState, ErrorState, InlineLoader, Page } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { PcMentorText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -25,7 +25,7 @@
 <svelte:head><title>{PcMentorText.TITLE}</title></svelte:head>
 
 {#if allowed}
-  <section class="page">
+  <Page>
     <h1>{PcMentorText.TITLE}</h1>
     <p class="muted">{PcMentorText.INTRO}</p>
     {#if state.status === LoadStatus.LOADING}
@@ -49,15 +49,10 @@
         </Card>
       {/each}
     {/if}
-  </section>
+  </Page>
 {/if}
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
 
   h1,
   h2,

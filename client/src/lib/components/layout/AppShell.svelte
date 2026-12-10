@@ -76,9 +76,9 @@
     margin-left: var(--sidebar-width);
   }
 
+  // The page fills the width beside the sidebar, open or folded. Long text keeps its own reading width.
   .content {
     width: 100%;
-    max-width: 90rem;
     padding: var(--space-8);
   }
 

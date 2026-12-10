@@ -24,6 +24,7 @@ export { default as AttentionList } from "./AttentionList.svelte";
 export { default as LongText } from "./LongText.svelte";
 export { default as PointList } from "./PointList.svelte";
 export { default as PointsInput } from "./PointsInput.svelte";
+export { default as Page } from "./Page.svelte";
 export { default as PageHeader } from "./PageHeader.svelte";
 export { default as Pagination } from "./Pagination.svelte";
 export { default as RadioGroup } from "./RadioGroup.svelte";
