@@ -4,14 +4,15 @@
 
   // A white card on the page for one thing to read: a title, a quiet count or note at the right, and the content.
   // aside: something richer than meta at the right of the title, such as a legend.
-  type Props = { title: string; heading?: PanelHeading; meta?: string; wide?: boolean; aside?: Snippet; children: Snippet };
+  // flush: the content runs to the edges, such as a table; the head keeps its padding.
+  type Props = { title: string; heading?: PanelHeading; meta?: string; wide?: boolean; flush?: boolean; aside?: Snippet; children: Snippet };
 
-  let { title, heading = PanelHeading.PART, meta, wide = false, aside, children }: Props = $props();
+  let { title, heading = PanelHeading.PART, meta, wide = false, flush = false, aside, children }: Props = $props();
 
   const headingId = $props.id();
 </script>
 
-<section class="panel" class:wide aria-labelledby={headingId}>
+<section class="panel" class:wide class:flush aria-labelledby={headingId}>
   <div class="head">
     {#if heading === PanelHeading.SECTION}
       <h2 id={headingId} class="section-title">{title}</h2>
@@ -34,6 +35,15 @@
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
     font-size: var(--text-sm);
+
+    &.flush {
+      gap: 0;
+      padding: 0;
+
+      .head {
+        padding: var(--space-5) var(--space-5) var(--space-4);
+      }
+    }
 
     &.wide {
       grid-column: span 2;

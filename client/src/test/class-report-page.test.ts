@@ -68,70 +68,54 @@ describe("the monthly report tab of a class", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows every student against every subject with how far each is, each student a link to the document of the month", async () => {
+  it("shows every student against the homeroom parts and every subject, a dot and a word in each cell, each student a link to the document of the month", async () => {
     mockApi(routes(true));
     render(ReportPage);
 
-    const row = within(await screen.findByRole("row", { name: /Ana Lestari/ }));
-    expect(row.getByText("In Progress")).toBeInTheDocument();
-    expect(row.queryByText("Not Started")).toBeNull();
+    const table = await screen.findByRole("table", { name: "What is written for each student" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Student", "Homeroom", "Mathematics"]);
+    const row = within(within(table).getByRole("row", { name: /Ana Lestari/ }));
+    expect(row.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Not Started", "In Progress"]);
     expect(row.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
   });
 
-  it("lists the months beside the page with where each stands from the progress of the class, and moves to another by the address", async () => {
-    mockApi({ ...routes(true), [progressPath]: [ok({ ...progress, months: [progress.months[1]!] })] });
+  it("shows the first eight students until All Students opens the rest", async () => {
+    const students = Array.from({ length: 10 }, (_, index) => ({ ...overview.students[0]!, id: `a0000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`, full_name: `Student ${index}` }));
+    mockApi({ ...routes(true), [classReportOverviewPath(CLASS_ID, MONTH)]: [ok({ ...overview, students })] });
     render(ReportPage);
-    expect(await screen.findByRole("button", { name: "November 2026: Draft" })).toHaveAttribute("aria-current", "true");
 
-    await userEvent.click(screen.getByRole("button", { name: "October 2026: Open" }));
+    expect(await screen.findByText("8 of 10 students shown")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Student 9" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "All Students" }));
+    expect(screen.getByRole("link", { name: "Student 9" })).toBeInTheDocument();
+  });
 
+  it("moves between the months with the arrows, and stops at this month", async () => {
+    mockApi(routes(true));
+    render(ReportPage);
+    await screen.findByRole("table", { name: "What is written for each student" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Previous Month" }));
     expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=2026-10`, { replaceState: true });
   });
 
-  it("lists the subjects of the report with who writes each and whether its focus and objectives are written", async () => {
+  it("lists the subjects with who writes each, how many students are done, and where each stands, the name a way to where it is written", async () => {
     mockApi(routes(true));
     render(ReportPage);
 
-    expect(await screen.findByText("Teacher Math")).toBeInTheDocument();
-    expect(screen.getByText("Exploring Scale")).toBeInTheDocument();
-    // The levels of the scale are one to a line, never joined.
-    expect(screen.getByText("Thriving")).toBeInTheDocument();
-    expect(screen.queryByText(/Exploring, Emerging/)).toBeNull();
-    expect(screen.getByText("Focus Saved")).toBeInTheDocument();
-  });
-
-  it("puts the subjects the person writes first under Yours, marks them, and says Homeroom for the ones the homeroom teachers hold", async () => {
-    mockApi(routes(true));
-    render(ReportPage);
-
-    expect(await screen.findByRole("heading", { name: /^Yours/ })).toBeInTheDocument();
-    expect(screen.getAllByText("Yours").length).toBeGreaterThan(1);
-  });
-
-  it("folds the groups of pillars when the class has many subjects, keeps Yours open, and opens a group with its button", async () => {
-    const many = Array.from({ length: 14 }, (_, index) => section(index === 0, { subject: { id: `5b000000-0000-4000-8000-${String(index).padStart(12, "0")}`, name: `Subject ${index}`, pillar: null } }));
-    mockApi({ ...routes(true), [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { subjects: many }))] });
-    render(ReportPage);
-
-    const yours = await screen.findByRole("button", { name: /^Yours/ });
-    expect(yours).toHaveAttribute("aria-expanded", "true");
-    const pillar = screen.getByRole("button", { name: /^Other Subjects/ });
-    expect(pillar).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Subject 5")).toBeNull();
-
-    await userEvent.click(pillar);
-    expect(pillar).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("Subject 5")).toBeInTheDocument();
-  });
-
-  it("shows how far each subject is and the way to where it is written, in the report of the first student still to write", async () => {
-    mockApi(routes(true));
-    render(ReportPage);
-
-    expect(await screen.findByText("0 of 1 student written")).toBeInTheDocument();
-    expect(screen.getByText(/written in the Narrative tab/)).toBeInTheDocument();
+    const table = await screen.findByRole("table", { name: "Subjects of the class" });
+    const row = within(within(table).getByRole("row", { name: /Mathematics/ }));
+    expect(row.getAllByRole("cell").map((cell) => cell.textContent?.trim())).toEqual(["Mathematics", "Teacher Math", "0 of 1", "Writing"]);
     // The narrative has not been approved, so the subject is written there.
-    expect(screen.getByRole("link", { name: "Write in Narrative" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?month=${MONTH}`);
+    expect(row.getByRole("link", { name: "Mathematics" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?month=${MONTH}`);
+  });
+
+  it("says where the report stands and how far it is in the row above the tables, with the way to the report as the family reads it", async () => {
+    mockApi(routes(true));
+    render(ReportPage);
+
+    expect(await screen.findByText("0 of 1 students done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Guardian View" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
   });
 });
 
