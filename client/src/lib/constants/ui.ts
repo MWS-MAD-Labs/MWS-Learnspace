@@ -142,12 +142,11 @@ export enum HttpStatus {
   PAYLOAD_TOO_LARGE = 413,
 }
 
-// The shade of a level in a LevelDistribution bar: the lowest level lightest, the highest burgundy, not assessed a dashed outline.
+// The shade of a level in a LevelDistribution bar: the lowest level lightest, the highest burgundy.
 export enum LevelTone {
   LOW = "low",
   MID = "mid",
   HIGH = "high",
-  NONE = "none",
 }
 
 // How a Panel names itself: as a section of the page (h2, 18px) or as a part of a section (h3, 14px).

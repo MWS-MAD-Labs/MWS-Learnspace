@@ -10,12 +10,12 @@ const TONES = [LevelTone.LOW, LevelTone.MID, LevelTone.HIGH] as const;
 // The code of an objective in the order it is written: O1, O2, ...
 export const objectiveCode = (index: number) => `O${index + 1}`;
 
-// The students of the class at each level of an objective, then those not assessed at it, for one bar.
+// The students of the class at each level of an objective, for one bar.
 export function objectiveLevels(subject: NarrativeSubject, objectiveId: string, students: readonly { id: string; full_name: string }[]): DistributionLevel[] {
   const names = subject.scale ? SCALE_LEVEL_NAMES[subject.scale] : (["1", "2", "3"] as const);
   const levels = subject.objective_levels[objectiveId] ?? {};
-  const at = (level: number) => students.filter((student) => (levels[student.id] ?? 0) === level).map((student) => ({ label: student.full_name }));
-  return [...TONES.map((tone, index) => ({ key: String(index + 1), label: names[index]!, tone, students: at(index + 1) })), { key: "0", label: NarrativeReaderText.NOT_ASSESSED, tone: LevelTone.NONE, students: at(0) }];
+  const at = (level: number) => students.filter((student) => levels[student.id] === level).map((student) => ({ label: student.full_name }));
+  return TONES.map((tone, index) => ({ key: String(index + 1), label: names[index]!, tone, students: at(index + 1) }));
 }
 
 // The line beside the name of a subject: who writes it, how many students, and its scale.

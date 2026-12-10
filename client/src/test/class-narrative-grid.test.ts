@@ -15,11 +15,11 @@ vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefine
 const ANA = { id: "a", full_name: "Ana Lestari" };
 const BUDI = { id: "b", full_name: "Budi Santoso" };
 const CITRA = { id: "c", full_name: "Citra Ayu" };
-const draft = (): SubjectDraft => ({ focus: "", groups: [], objectives: [{ id: "o1", text: "Count to 20", levels: { a: 3, b: 0 } }, { id: "o2", text: "Name shapes", levels: {} }] });
+const draft = (): SubjectDraft => ({ focus: "", groups: [], objectives: [{ id: "o1", text: "Count to 20", levels: { a: 3, b: 1 } }, { id: "o2", text: "Name shapes", levels: {} }] });
 
 describe("the grid of a monthly subject", () => {
   it("reads the keys of the levels and moves like a spreadsheet, within the edges", () => {
-    expect(["1", "2", "3", "0", "4", "a"].map(levelOfKey)).toEqual([1, 2, 3, 0, null, null]);
+    expect(["1", "2", "3", "0", "4", "a"].map(levelOfKey)).toEqual([1, 2, 3, null, null, null]);
     expect(moveCell({ row: 0, col: 0 }, "ArrowUp", 3, 2)).toEqual({ row: 0, col: 0 });
     expect(moveCell({ row: 0, col: 0 }, "Enter", 3, 2)).toEqual({ row: 1, col: 0 });
     expect(moveCell({ row: 2, col: 1 }, "ArrowRight", 3, 2)).toEqual({ row: 2, col: 1 });
@@ -32,12 +32,11 @@ describe("the grid of a monthly subject", () => {
     const set = setStudentLevel(draft(), "o2", "a", 2);
     expect(set.objectives[1]!.levels).toEqual({ a: 2 });
     expect(setStudentLevel(set, "o2", "a", null).objectives[1]!.levels).toEqual({});
-    expect(cellLabel(3, ReportScale.EXPLORING, "Not Assessed", "No level")).toBe("Thriving");
-    expect(cellLabel(1, ReportScale.BEGINNER, "Not Assessed", "No level")).toBe("Beginner");
-    expect(cellLabel(0, ReportScale.BEGINNER, "Not Assessed", "No level")).toBe("Not Assessed");
-    expect(cellLabel(undefined, ReportScale.BEGINNER, "Not Assessed", "No level")).toBe("No level");
-    expect([undefined, 0, 1, 3].map(cellBars)).toEqual([0, 0, 1, 3]);
-    expect(tallyOf(draft().objectives[0]!, [ANA, BUDI, CITRA])).toEqual({ levels: [0, 0, 1], notAssessed: 1, missing: 1 });
+    expect(cellLabel(3, ReportScale.EXPLORING, "No level")).toBe("Thriving");
+    expect(cellLabel(1, ReportScale.BEGINNER, "No level")).toBe("Beginner");
+    expect(cellLabel(undefined, ReportScale.BEGINNER, "No level")).toBe("No level");
+    expect([undefined, 1, 3].map(cellBars)).toEqual([0, 1, 3]);
+    expect(tallyOf(draft().objectives[0]!, [ANA, BUDI, CITRA])).toEqual({ levels: [1, 0, 1], missing: 1 });
     expect(placedCount(draft(), [ANA, BUDI, CITRA])).toEqual({ placed: 2, total: 6 });
     // An objective with no text yet is not counted.
     expect(placedCount({ ...draft(), objectives: [...draft().objectives, { id: "o3", text: " ", levels: {} }] }, [ANA, BUDI, CITRA]).total).toBe(6);
@@ -106,18 +105,18 @@ describe("the selection in the grid", () => {
     expect(within(cell()).getByRole("radio", { name: "Emerging" })).toHaveAttribute("aria-checked", "true");
     await user.click(within(cell()).getByRole("radio", { name: "Emerging" }));
     expect(grid.levelAt(0, 0)).toBeUndefined();
-    await user.click(within(cell()).getByRole("radio", { name: "Not Assessed" }));
-    expect(grid.levelAt(0, 0)).toBe(0);
-    // Filling keeps who has a level (Budi is not assessed) and puts the rest (Citra) at it.
+    // Three levels only: no button for not assessed.
+    expect(within(cell()).getAllByRole("radio").map((radio) => radio.textContent?.trim())).toEqual(["1", "2", "3"]);
+    // Filling keeps who has a level (Budi at 1) and puts the rest (Citra) at it.
     grid.fillAt(0, 3);
-    expect([grid.levelAt(1, 0), grid.levelAt(2, 0)]).toEqual([0, 3]);
+    expect([grid.levelAt(1, 0), grid.levelAt(2, 0)]).toEqual([1, 3]);
   });
 
   it("names the buttons of a cell, the line that says what they mean, and counts the students marked at every objective", () => {
-    expect(cellOptions(ReportScale.EXPLORING, "Not Assessed").map((option) => option.text)).toEqual(["1", "2", "3", "–"]);
-    expect(cellLegend(ReportScale.EXPLORING, "Not Assessed")).toBe("1 Exploring · 2 Emerging · 3 Thriving · – Not Assessed");
+    expect(cellOptions(ReportScale.EXPLORING).map((option) => option.text)).toEqual(["1", "2", "3"]);
+    expect(cellLegend(ReportScale.EXPLORING)).toBe("1 Exploring · 2 Emerging · 3 Thriving");
     const students = [{ id: "a", full_name: "A" }, { id: "b", full_name: "B" }];
-    const draft: SubjectDraft = { focus: "", groups: [], objectives: [{ id: "o1", text: "One", levels: { a: 1, b: 0 } }, { id: "o2", text: "Two", levels: { a: 3 } }, { id: "o3", text: " ", levels: {} }] };
+    const draft: SubjectDraft = { focus: "", groups: [], objectives: [{ id: "o1", text: "One", levels: { a: 1, b: 2 } }, { id: "o2", text: "Two", levels: { a: 3 } }, { id: "o3", text: " ", levels: {} }] };
     expect(markedStudents(draft, students)).toEqual({ marked: 1, total: 2 });
   });
 });

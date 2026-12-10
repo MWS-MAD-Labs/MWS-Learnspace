@@ -10,15 +10,14 @@ const levels = [
   { key: "1", label: "Exploring", tone: LevelTone.LOW, students: [student("Alya"), student("Bima")] },
   { key: "2", label: "Emerging", tone: LevelTone.MID, students: [] },
   { key: "3", label: "Thriving", tone: LevelTone.HIGH, students: [student("Citra"), student("Dewi"), student("Eka")] },
-  { key: "none", label: "Not Assessed", tone: LevelTone.NONE, students: [student("Fajar"), student("Gita"), student("Hana")] },
 ];
 
 describe("levelSegments", () => {
   it("gives each level its count and share of the class", () => {
     const segments = levelSegments(levels);
-    expect(segments.map((segment) => segment.count)).toEqual([2, 0, 3, 3]);
-    expect(segments.map((segment) => segment.share)).toEqual([25, 0, 37.5, 37.5]);
-    expect(distributionLabel(segments)).toBe("2 Exploring, 0 Emerging, 3 Thriving, 3 Not Assessed");
+    expect(segments.map((segment) => segment.count)).toEqual([2, 0, 3]);
+    expect(segments.map((segment) => segment.share)).toEqual([40, 0, 60]);
+    expect(distributionLabel(segments)).toBe("2 Exploring, 0 Emerging, 3 Thriving");
   });
 
   it("draws nothing when nobody is counted", () => {
@@ -29,8 +28,8 @@ describe("levelSegments", () => {
 describe("LevelDistribution", () => {
   it("draws a segment per level with students and names the bar", () => {
     const { container } = render(LevelDistribution, { id: "o1", levels });
-    expect(screen.getByRole("img", { name: "2 Exploring, 0 Emerging, 3 Thriving, 3 Not Assessed" })).toBeInTheDocument();
-    expect(container.querySelectorAll(".segment")).toHaveLength(3);
+    expect(screen.getByRole("img", { name: "2 Exploring, 0 Emerging, 3 Thriving" })).toBeInTheDocument();
+    expect(container.querySelectorAll(".segment")).toHaveLength(2);
   });
 
   it("opens the students of a level from its count, and an empty level is plain text", async () => {

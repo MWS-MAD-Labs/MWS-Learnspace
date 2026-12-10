@@ -46,8 +46,6 @@ export const SUMMARY_KEY = "summary";
 export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
 
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
-// A student the objective does not assess.
-export const NOT_ASSESSED = 0;
 // What the level stands for, to read after "Level n".
 export const NARRATIVE_LEVEL_HINT: Record<number, string> = { 1: "Exploring or Beginner", 2: "Emerging or Developing", 3: "Thriving or Achieved" };
 export const NARRATIVE_LEVEL_NAME: Record<number, string> = { 1: "Level 1 (Exploring or Beginner)", 2: "Level 2 (Emerging or Developing)", 3: "Level 3 (Thriving or Achieved)" };
@@ -179,9 +177,7 @@ export enum ClassNarrativeText {
   PARTS = "Parts",
   MARK_SUMMARY_DONE = "Mark Summary as Done",
   BEFORE_DONE = "Before it can be marked as done:",
-  NOT_ASSESSED = "Not Assessed",
   NO_LEVEL = "No level",
-  NOT_ASSESSED_SHORT = "n/a",
   OBJECTIVE_EMPTY = "New objective: write it in the panel",
   GRID_HINT = "Pick a cell and type the number",
   GRID_CAPTION = "Level of each student at each objective",
@@ -312,7 +308,6 @@ export enum NarrativeReaderText {
   APPROVE = "Approve",
   WRITTEN_BY = "Written by",
   STUDENTS = "students",
-  NOT_ASSESSED = "Not Assessed",
   OBJECTIVES = "Objectives",
   NO_OBJECTIVES = "No objective is written for this subject yet.",
   AT = "at",

@@ -40,7 +40,7 @@
         <NarrativeObjectiveGrid {grid} scale={subject.scale} {disabled}>
           {#snippet legend()}
             <div class="legend">
-              <span>{cellLegend(subject.scale, ClassNarrativeText.NOT_ASSESSED)}</span>
+              <span>{cellLegend(subject.scale)}</span>
               <span class="count">{marked.marked} {NarrativeReaderText.OF} {marked.total} {ClassNarrativeText.STUDENTS_MARKED}</span>
             </div>
           {/snippet}

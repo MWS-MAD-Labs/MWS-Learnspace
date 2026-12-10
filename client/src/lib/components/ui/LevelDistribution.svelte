@@ -67,10 +67,6 @@
     background: var(--color-primary);
   }
 
-  .none {
-    border: 1px dashed var(--color-border);
-  }
-
   .counts {
     display: flex;
     flex-wrap: wrap;

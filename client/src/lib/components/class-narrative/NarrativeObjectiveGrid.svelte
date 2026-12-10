@@ -13,8 +13,8 @@
   // `legend` is the line between the list and the grid: what the buttons mean and how many students are marked.
   let { grid, scale, disabled, legend }: { grid: ObjectiveGridState; scale: ReportScale | null; disabled: boolean; legend?: Snippet } = $props();
 
-  const options = $derived(cellOptions(scale, ClassNarrativeText.NOT_ASSESSED));
-  const label = (level: number | undefined) => cellLabel(level, scale, ClassNarrativeText.NOT_ASSESSED, ClassNarrativeText.NO_LEVEL);
+  const options = $derived(cellOptions(scale));
+  const label = (level: number | undefined) => cellLabel(level, scale, ClassNarrativeText.NO_LEVEL);
 
   async function onkey(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
