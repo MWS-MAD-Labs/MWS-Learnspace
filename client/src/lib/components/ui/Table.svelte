@@ -180,6 +180,11 @@
     }
   }
 
+  // A row that is over, such as a past holiday: its text is quiet.
+  tbody tr.past {
+    color: var(--color-text-placeholder);
+  }
+
   tbody tr.needs-attendance {
     box-shadow: inset 3px 0 0 var(--color-warning);
   }

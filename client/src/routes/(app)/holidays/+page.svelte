@@ -10,6 +10,7 @@
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { HolidayAdminState } from "#lib/stores/holiday-admin.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { holidaySummary } from "#lib/utils/holiday.ts";
 
   const allowed = session.user?.permissions.includes(Permission.ATTENDANCE_MANAGE) ?? false;
   const admin = new HolidayAdminState();
@@ -20,7 +21,7 @@
 </script>
 
 <Page>
-  <PageHeader title={HolidayText.TITLE}>
+  <PageHeader title={HolidayText.TITLE} eyebrow={admin.status === LoadStatus.OK && admin.year ? holidaySummary(admin.year.name, admin.items) : undefined}>
     {#snippet actions()}
       {#if allowed && admin.status === LoadStatus.OK}
         <div class="actions">

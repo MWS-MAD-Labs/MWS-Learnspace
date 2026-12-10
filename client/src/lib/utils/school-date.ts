@@ -99,6 +99,9 @@ export const fullDateLabel = (isoDate: string) =>
 export const shortMonthLabel = (isoDate: string) =>
   new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "UTC" }).format(parse(isoDate));
 
+// "Mon, 17 Aug 2026", a date with its weekday and year, for a row of a table.
+export const weekdayDateLabel = (isoDate: string) => `${WEEKDAY_SHORT[parse(isoDate).getUTCDay()]}, ${fullDateLabel(isoDate)}`;
+
 // "Tue 3 Nov", for the label of a single day.
 export const dayMonthWeekdayLabel = (isoDate: string) => `${WEEKDAY_SHORT[parse(isoDate).getUTCDay()]} ${shortDateLabel(isoDate)}`;
 

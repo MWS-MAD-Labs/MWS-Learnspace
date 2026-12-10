@@ -60,13 +60,15 @@ describe("/holidays", () => {
       await screen.findByRole("table");
 
       expect(screen.queryByText("Days with no school. Attendance is closed on them and they are left out of every recap.")).toBeNull();
-      expect(screen.getByRole("columnheader", { name: "School Days" })).toHaveClass("align-center");
-      expect(bodyRows()[0]!.children[3]).toHaveClass("align-center");
+      expect(screen.getByRole("columnheader", { name: "School Days" })).toHaveClass("align-right");
+      expect(bodyRows()[0]!.children[3]).toHaveClass("align-right");
 
       expect(bodyRows().map((row) => cells(row).slice(0, 4))).toEqual([
-        ["Idul Fitri", "2026-11-02", "2026-11-04", "3"],
-        ["Natal", "2026-12-24", "2026-12-25", "2"],
+        ["Idul Fitri", "Mon, 2 Nov 2026", "Wed, 4 Nov 2026", "3"],
+        ["Natal", "Thu, 24 Dec 2026", "Fri, 25 Dec 2026", "2"],
       ]);
+      expect(screen.getByText(/· 2 holidays · 5 school days off$/)).toBeInTheDocument();
+      expect(screen.getByText("Past holidays are greyed. Attendance is not taken on any school day inside a holiday.")).toBeInTheDocument();
     });
 
     it("hands the list to the calendar every page reads", async () => {

@@ -563,6 +563,14 @@ export enum HolidayText {
   DELETED = "Holiday deleted.",
   FAILED_TITLE = "Could not load holidays",
   FAILED_MESSAGE = "Please try again in a moment.",
+  NOTE = "Past holidays are greyed. Attendance is not taken on any school day inside a holiday.",
+  HOLIDAY_ONE = "holiday",
+  HOLIDAY_MANY = "holidays",
+  DAYS_OFF = "school days off",
+  DAY_OFF = "school day off",
+  SCHOOL_DAY = "school day",
+  SCHOOL_DAYS = "school days",
+  TO = "to",
 }
 
 export enum CommonHolidayName {
