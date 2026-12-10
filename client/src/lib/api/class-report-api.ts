@@ -1,13 +1,15 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
   reviewCandidatesResponseSchema,
   classReportQueueResponseSchema,
+  reportTrackerResponseSchema,
+  type ReportTracker,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
   studentPublicationsResponseSchema,
@@ -57,6 +59,7 @@ export async function saveStudentReport(classId: string, month: string, studentI
   return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
 }
 
+export const fetchReportTracker = (month: string): Promise<ApiResult<ReportTracker>> => read(classReportTrackerPath(month), reportTrackerResponseSchema);
 export const fetchClassReportQueue = (params: Partial<Record<ClassReportQueueQuery, string>>) => read(classReportQueuePath(params), classReportQueueResponseSchema);
 
 export const fetchGradeSetup = (): Promise<ApiResult<GradeSetup>> => read(ApiPath.GRADES, gradeSetupResponseSchema);

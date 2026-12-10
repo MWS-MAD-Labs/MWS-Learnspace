@@ -144,6 +144,42 @@ export const classReportQueueResponseSchema = z.object({
 
 export type ClassReportQueueList = z.infer<typeof classReportQueueResponseSchema>["data"];
 
+// Where each report of every class stands for a month (GET /api/class-reports/tracker).
+const trackerCell = z.object({
+  narrative_status: z.enum(NarrativeStatus).nullable(),
+  delivery_state: z.enum(ClassReportDeliveryState).nullable(),
+  send_on: z.string().nullable(),
+  progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0) }).nullable(),
+  review: z
+    .object({
+      phase: z.number().int().min(0).max(LIMITS.REVIEW_PHASES_MAX),
+      phases: z.number().int().min(1).max(LIMITS.REVIEW_PHASES_MAX),
+      reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX),
+      waiting_for_me: z.boolean(),
+    })
+    .nullable(),
+});
+
+export const reportTrackerResponseSchema = z.object({
+  data: z.object({
+    month: z.string(),
+    items: z
+      .array(
+        z.object({
+          class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX), grade_name: z.string().max(LIMITS.GRADE_NAME_MAX), unit_name: z.string().max(LIMITS.UNIT_NAME_MAX).nullable() }),
+          homeroom: z.array(z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.ROSTER_LIST_MAX),
+          semester: z.object({ id: z.uuid(), name: z.string().max(LIMITS.SEMESTER_NAME_MAX) }).nullable(),
+          reports: z.object({ monthly: trackerCell, mid_semester: trackerCell.nullable(), semester: trackerCell.nullable() }),
+        }),
+      )
+      .max(LIMITS.OVERVIEW_CLASSES_MAX),
+  }),
+});
+
+export type ReportTracker = z.infer<typeof reportTrackerResponseSchema>["data"];
+export type ReportTrackerItem = ReportTracker["items"][number];
+export type ReportTrackerCell = z.infer<typeof trackerCell>;
+
 export const reportProgressResponseSchema = z.object({
   data: z.object({
     month: z.string().nullable(),

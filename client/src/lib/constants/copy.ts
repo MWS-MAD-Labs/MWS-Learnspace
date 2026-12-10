@@ -133,6 +133,13 @@ export enum ClassText {
   NO_CLASS = "No class",
 }
 
+// The two views of the Classes page: the classes, and where the reports of every class stand.
+export enum ClassesViewText {
+  LEGEND = "View",
+  CLASSES = "Classes",
+  REPORTS = "Reports",
+}
+
 export enum ClassTableText {
   SEARCH_LABEL = "Search classes",
   SEARCH_PLACEHOLDER = "Search Classes",

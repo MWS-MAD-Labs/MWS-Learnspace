@@ -614,3 +614,65 @@ export const PERIOD_KIND_CONFIG: Record<PeriodKind, { apiSegment: string; routeS
   [PeriodKind.SEMESTER]: { apiSegment: "semester-reports", routeSegment: "semester", title: "Semester" },
 };
 
+
+// Where one report of a class stands in the tracker of every class, as one badge.
+export enum TrackerState {
+  NOT_STARTED = "NOT_STARTED",
+  WRITING = "WRITING",
+  REVISION = "REVISION",
+  EDITOR_REVIEW = "EDITOR_REVIEW",
+  APPROVED = "APPROVED",
+  SEND_FAILED = "SEND_FAILED",
+  SENT = "SENT",
+}
+
+// The report a column of the tracker holds.
+export enum TrackerReport {
+  MONTHLY = "monthly",
+  MID_SEMESTER = "mid_semester",
+  SEMESTER = "semester",
+}
+
+// The two views of the Classes page.
+export enum ClassesView {
+  CLASSES = "classes",
+  REPORTS = "reports",
+}
+
+export enum ReportTrackerText {
+  CAPTION = "Where each report of each class stands",
+  CLASS = "Class",
+  HOMEROOM = "Homeroom",
+  MONTHLY = "Monthly",
+  MID = "Mid",
+  STATUS = "Status",
+  ALL_STATUSES = "All Statuses",
+  MONTH = "Month",
+  PREVIOUS_MONTH = "Previous Month",
+  NEXT_MONTH = "Next Month",
+  SENT = "Sent",
+  WAITING_FOR_YOU = "Waiting for You",
+  WRITING = "Writing",
+  NOT_STARTED = "Not Started",
+  OF = "of",
+  CLASSES_THIS_MONTH = "classes this month",
+  IN_EDITOR_REVIEW = "in Editor Review",
+  SENT_BACK = "sent back for revision",
+  CLASS_ONE = "class",
+  CLASS_MANY = "classes",
+  SUBJECTS_DONE = "subjects done",
+  PHASE = "Phase",
+  WAITING_FOR = "Waiting for",
+  WAITING_FOR_EDITOR = "Waiting for the editor",
+  WAITING_FOR_YOU_TIP = "Waiting for you",
+  SENT_BACK_TIP = "Sent back to the teachers",
+  SENDS_ON = "Sends on",
+  SENT_TIP = "Sent to guardians",
+  SEND_FAILED_TIP = "Sending to guardians failed",
+  NOT_STARTED_TIP = "Not started yet",
+  OPEN = "Open the narrative",
+  HINT = "Each status opens the narrative of that class for that report, to read and review. The students stay one click further, from the class.",
+  NOTHING = "No classes to track.",
+  FAILED = "Could not load the reports of the classes.",
+  LOADING = "Loading reports",
+}

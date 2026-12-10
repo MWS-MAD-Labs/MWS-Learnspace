@@ -329,6 +329,7 @@ export type ApiUrl =
   | UnitReviewChainPath
   | UnitReviewCandidatesPath
   | ClassReportQueuePath
+  | ClassReportTrackerPath
   | MidReportPath
   | SubjectMergePath
   | MtssPath
@@ -425,6 +426,8 @@ export enum ClassReportQueueQuery {
   SIZE = "size",
 }
 export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
+export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;
+export const classReportTrackerPath = (month: string): ClassReportTrackerPath => `${ApiPath.CLASS_REPORTS}/tracker?${new URLSearchParams({ month })}`;
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
