@@ -1,5 +1,5 @@
 <script lang="ts">
-  import KpiTiles from "#lib/components/ui/KpiTiles.svelte";
+  import StatRow from "#lib/components/ui/StatRow.svelte";
   import { SchoolSummaryText } from "#lib/constants/copy.ts";
   import type { SummaryKpis } from "#lib/utils/dashboard-summary.ts";
 
@@ -17,4 +17,4 @@
   ]);
 </script>
 
-<KpiTiles {tiles} />
+<StatRow stats={tiles} />

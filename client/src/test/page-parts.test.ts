@@ -11,6 +11,10 @@ import AddButton from "#lib/components/ui/AddButton.svelte";
 import FilterBar from "#lib/components/ui/FilterBar.svelte";
 import PageHeader from "#lib/components/ui/PageHeader.svelte";
 import Section from "#lib/components/ui/Section.svelte";
+import StatRow from "#lib/components/ui/StatRow.svelte";
+import DetailList from "#lib/components/ui/DetailList.svelte";
+import DetailItem from "#lib/components/ui/DetailItem.svelte";
+import PeriodStepper from "#lib/components/ui/PeriodStepper.svelte";
 import { BadgeTone, EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -194,5 +198,51 @@ describe("ClassCard", () => {
     expect(link).toHaveTextContent("Elementary · Grade 1");
     expect(screen.getByText("Homeroom")).toBeInTheDocument();
     expect(screen.getByText("Math")).toBeInTheDocument();
+  });
+});
+
+describe("StatRow", () => {
+  it("shows each label, figure and change as a term with its values", () => {
+    render(StatRow, { label: "Summary", stats: [{ label: "Present Today", value: "96.4%", change: "+1.2 pts vs last week" }, { label: "Classes", value: "24" }] });
+    const list = screen.getByText("96.4%").closest("dl")!;
+    expect(list).toHaveAttribute("aria-label", "Summary");
+    expect(screen.getByText("Present Today").tagName).toBe("DT");
+    expect(screen.getByText("96.4%").tagName).toBe("DD");
+    expect(screen.getByText("+1.2 pts vs last week")).toHaveClass("change");
+    expect(list.querySelectorAll(".change")).toHaveLength(1);
+  });
+});
+
+describe("DetailList", () => {
+  const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
+
+  it("is a labelled list of rows", () => {
+    const { container } = render(DetailList, { label: "Facts", children: text("<div><dt>Tier</dt><dd>Tier 2</dd></div>") });
+    expect(container.querySelector("dl.detail-list")).toHaveAttribute("aria-label", "Facts");
+  });
+
+  it("puts the label in a term and the value in its definition", () => {
+    const { container } = render(DetailItem, { label: "Owner", children: text("<span>Rina Hapsari</span>") });
+    expect(container.querySelector("dt")).toHaveTextContent("Owner");
+    expect(container.querySelector("dd")).toHaveTextContent("Rina Hapsari");
+  });
+});
+
+describe("PeriodStepper", () => {
+  it("shows the period between named arrows that move it", async () => {
+    const onprevious = vi.fn();
+    const onnext = vi.fn();
+    render(PeriodStepper, { text: "This Week", previousLabel: "Previous Period", nextLabel: "Next Period", onprevious, onnext });
+    expect(screen.getByText("This Week")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Previous Period" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next Period" }));
+    expect(onprevious).toHaveBeenCalledOnce();
+    expect(onnext).toHaveBeenCalledOnce();
+  });
+
+  it("disables an arrow that cannot move", () => {
+    render(PeriodStepper, { text: "Today", previousLabel: "Previous Day", nextLabel: "Next Day", canNext: false, onprevious: vi.fn(), onnext: vi.fn() });
+    expect(screen.getByRole("button", { name: "Next Day" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous Day" })).toBeEnabled();
   });
 });

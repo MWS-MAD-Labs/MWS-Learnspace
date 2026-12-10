@@ -1,7 +1,7 @@
 <script lang="ts">
   import CountBars from "#lib/components/charts/CountBars.svelte";
   import StackedBars from "#lib/components/charts/StackedBars.svelte";
-  import { EmptyState, ErrorState, InlineLoader, KpiTiles } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, StatRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ObservationChartText, ObservationSummaryText } from "#lib/constants/copy.ts";
   import type { ObservationSummaryState } from "#lib/stores/observation-summary.svelte.ts";
@@ -19,7 +19,7 @@
     {#if summary.empty}
       <EmptyState title={ObservationSummaryText.EMPTY} />
     {:else}
-      <KpiTiles tiles={summary.tiles} />
+      <StatRow stats={summary.tiles} />
       <div class="charts">
         <section class="card" aria-labelledby="observation-status-chart">
           <h3 id="observation-status-chart">{ObservationSummaryText.STATUS_CHART}</h3>
