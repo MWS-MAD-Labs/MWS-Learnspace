@@ -6,13 +6,16 @@ import { prismaClient } from "../lib/prisma";
 import type { ClassReportTrackerItem, ClassReportTrackerResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { findTestYears } from "./academic-fixtures";
-import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear } from "./class-fixtures";
+import { centralId, findTestYears } from "./academic-fixtures";
+import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const homeroom = people.create("tracker-homeroom");
+const homeroomB = people.create("tracker-homeroom-b");
+const artTeacher = people.create("tracker-art");
+const mentor = people.create("tracker-mentor");
 const coordinator = people.create("tracker-coordinator");
 const principal = people.create("tracker-principal");
 const outsider = people.create("tracker-outsider");
@@ -35,33 +38,55 @@ const ownItems = async (data?: ClassReportTrackerResponse) => {
   return data!.items.filter((item) => ids.has(item.class.id));
 };
 const byName = (items: ClassReportTrackerItem[], name: string) => items.find((item) => item.class.name === name)!;
-const EMPTY = { narrative_status: null, delivery_state: null, send_on: null };
+const EMPTY = { narrative_status: null, delivery_state: null, send_on: null, progress: null, review: null };
+const userId = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { email: person.email }, select: { id: true } })).id;
 
 describe("the tracker of the reports of every class", () => {
   let semesterId = "";
+  let unitId = "";
+  let monthlyA = "";
 
   beforeAll(async () => {
     await deleteAllTestData();
     await syncTestYear();
     FakeCentral.classes([centralClass("1a"), centralClass("1b"), centralClass("1c")]);
-    FakeCentral.assignments([centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "tracker-homeroom", homeroom.sub) })]);
+    const placed = (name: string, pillar: string) => ({ subject: testSubject(name), subject_id: centralId(`tracker-${name}`), subject_name: testSubject(name), subject_pillar: pillar });
+    FakeCentral.assignments([
+      centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "tracker-homeroom", homeroom.sub) }),
+      centralAssignment("1b", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroomB.email, "tracker-homeroom-b", homeroomB.sub) }),
+      centralAssignment("1b", { ...placed("Math", "INTELLECT"), workforce_member: memberFor(homeroomB.email, "tracker-homeroom-b", homeroomB.sub) }),
+      centralAssignment("1b", { ...placed("Art", "ARTISTIC_ABILITY"), workforce_member: memberFor(artTeacher.email, "tracker-art", artTeacher.sub) }),
+      centralAssignment("1b", { ...placed("Passion", "PASSION"), workforce_member: memberFor(mentor.email, "tracker-mentor", mentor.sub) }),
+    ]);
     await ClassSyncService.syncClasses();
     const classes = await findTestClasses();
     const idOf = (name: string) => classes.find((row) => row.name === name)!.id;
+    unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: idOf("Class 1a") }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
+    // The monthly report of 1b is opened by its homeroom teacher, which gives it its subjects.
+    FakeCentral.grant(homeroomB.sub, { permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] });
+    expect((await web.request(`/api/classes/${idOf("Class 1b")}/monthly-reports/2026-12`, { headers: { cookie: await hubCookie(homeroomB) } })).status).toBe(200);
+    const subjectId = async (name: string) => (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject(name) }, select: { id: true } })).id;
     semesterId = (await findTestYears())[0]!.semesters[0]!.id;
     await tracker(coordinator, COORDINATOR);
     const by = (await prismaClient.user.findFirstOrThrow({ where: { email: coordinator.email }, select: { id: true } })).id;
     const december = new Date("2026-12-01T00:00:00.000Z");
     const semesterStart = new Date("2026-07-13T00:00:00.000Z");
-    await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MONTHLY, month: december, status: ClassNarrativeStatus.EDITOR_REVIEW, created_by_id: by } });
+    monthlyA = (await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MONTHLY, month: december, status: ClassNarrativeStatus.EDITOR_REVIEW, review_phase: 1, created_by_id: by } })).id;
     await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MID_SEMESTER, month: semesterStart, semester_id: semesterId, status: ClassNarrativeStatus.APPROVED, created_by_id: by } });
     await prismaClient.classReport.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MID_SEMESTER, month: semesterStart, semester_id: semesterId, status: ClassReportStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: new Date("2026-10-05T00:00:00.000Z"), created_by_id: by } });
-    await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: december, status: ClassNarrativeStatus.DRAFT, created_by_id: by } });
+    const monthlyB = await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: december, status: ClassNarrativeStatus.DRAFT, created_by_id: by } });
+    await prismaClient.classNarrativeSubject.create({ data: { narrative_id: monthlyB.id, subject_id: await subjectId("Math"), done_at: new Date() } });
+    await prismaClient.classNarrativeSubject.create({ data: { narrative_id: monthlyB.id, subject_id: await subjectId("Art") } });
+    await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MID_SEMESTER, month: semesterStart, semester_id: semesterId, status: ClassNarrativeStatus.REVISION_REQUESTED, created_by_id: by } });
+    await tracker(principal, PRINCIPAL);
+    const phases = [[by], [await userId(principal)]];
+    for (const [position, ids] of phases.entries()) await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_REPORT", position, updated_by_id: by, reviewers: { create: ids.map((user_id) => ({ user_id })) } } });
     // Another month of 1b is not in December.
     await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: new Date("2026-11-01T00:00:00.000Z"), status: ClassNarrativeStatus.APPROVED, created_by_id: by } });
   });
 
   afterAll(async () => {
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
     FakeCentral.resetClasses();
     await deleteAllTestData();
     await people.cleanup();
@@ -76,15 +101,39 @@ describe("the tracker of the reports of every class", () => {
     const a = byName(items, "Class 1a");
     expect(a.class).toMatchObject({ grade_name: "Grade 1", unit_name: "Primary" });
     expect(a.homeroom).toHaveLength(1);
-    expect(byName(items, "Class 1b").homeroom).toEqual([]);
+    expect(byName(items, "Class 1c").homeroom).toEqual([]);
     expect(a.semester).toEqual({ id: semesterId, name: "Semester 1" });
-    expect(a.reports).toEqual({
-      monthly: { narrative_status: ClassNarrativeStatus.EDITOR_REVIEW, delivery_state: null, send_on: null },
-      mid_semester: { narrative_status: ClassNarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: "2026-10-05" },
-      semester: EMPTY,
-    });
-    expect(byName(items, "Class 1b").reports.monthly).toEqual({ narrative_status: ClassNarrativeStatus.DRAFT, delivery_state: null, send_on: null });
+    expect(a.reports.monthly).toMatchObject({ narrative_status: ClassNarrativeStatus.EDITOR_REVIEW, delivery_state: null, send_on: null, progress: null });
+    expect(a.reports.mid_semester).toEqual({ narrative_status: ClassNarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: "2026-10-05", progress: null, review: null });
+    expect(a.reports.semester).toEqual(EMPTY);
+    expect(byName(items, "Class 1b").reports.monthly).toMatchObject({ narrative_status: ClassNarrativeStatus.DRAFT, review: null });
     expect(byName(items, "Class 1c").reports).toEqual({ monthly: EMPTY, mid_semester: EMPTY, semester: EMPTY });
+  });
+
+  it("counts the parts written so far: subjects with a writer, the homeroom summary of a monthly one, and never Passion", async () => {
+    const b = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1b");
+    // Math and Art, and the summary of the homeroom teacher; Math is done.
+    expect(b.reports.monthly.progress).toEqual({ done: 1, total: 3 });
+    // A Mid Semester narrative has no summary.
+    expect(b.reports.mid_semester!.progress).toEqual({ done: 0, total: 2 });
+  });
+
+  it("tells the phase with the editor, who in it has still to approve, and whether it waits for the person asking", async () => {
+    const forPrincipal = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!;
+    expect(forPrincipal).toMatchObject({ phase: 1, phases: 2, waiting_for_me: true });
+    expect(forPrincipal.reviewers.map((reviewer) => reviewer.id)).toEqual([await userId(principal)]);
+    expect(byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").reports.monthly.review!.waiting_for_me).toBe(false);
+  });
+
+  it("no longer waits for a reviewer who approved, and with no phases set waits for whoever manages reports", async () => {
+    await prismaClient.classNarrativeApproval.create({ data: { narrative_id: monthlyA, phase: 1, user_id: await userId(principal) } });
+    const approved = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!;
+    expect(approved).toMatchObject({ reviewers: [], waiting_for_me: false });
+    await prismaClient.classNarrativeApproval.deleteMany({ where: { narrative_id: monthlyA } });
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
+    const fallback = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").reports.monthly.review!;
+    expect(fallback).toEqual({ phase: 0, phases: 1, reviewers: [], waiting_for_me: true });
+    expect(byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!.waiting_for_me).toBe(false);
   });
 
   it("reads another month by its own narratives", async () => {
