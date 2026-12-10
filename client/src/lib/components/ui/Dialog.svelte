@@ -48,7 +48,7 @@
 </dialog>
 
 <style lang="scss">
-  // The global reset takes away the margin that centers a dialog, so it is given back here.
+  // Centered in the window, as a modal dialog is.
   .dialog {
     width: min(30rem, calc(100vw - 2 * var(--space-4)));
     max-height: calc(100vh - 2 * var(--space-4));

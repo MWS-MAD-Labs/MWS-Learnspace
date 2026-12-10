@@ -3,7 +3,9 @@ import { fetchAttendanceOverview } from "#lib/api/attendance-api.ts";
 import { ClassFilterValue, LoadStatus } from "#lib/constants/academic.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { RecapChoice } from "#lib/utils/recap-period.ts";
-import { dailyCompositionPoints, dailyRatePoints, summaryKpis } from "#lib/utils/dashboard-summary.ts";
+import { dailyCompositionPoints, dailyRatePoints, summaryKpis, summaryStats } from "#lib/utils/dashboard-summary.ts";
+import { summarizeOverview } from "#lib/utils/dashboard.ts";
+import { breakdownRows } from "#lib/utils/recap-chart.ts";
 import type { AcademicYear, SchoolClass } from "#lib/validation/academic.ts";
 import type { AttendanceOverview } from "#lib/validation/attendance.ts";
 import { RecapPeriodState } from "./recap-period.svelte.ts";
@@ -40,8 +42,11 @@ export class SchoolSummaryState {
   });
   readonly filtered = $derived(this.unit !== ClassFilterValue.ALL || this.grade !== ClassFilterValue.ALL);
   readonly kpis = $derived(this.data ? summaryKpis(this.data.summary, this.data.scope) : null);
+  readonly progress = $derived(this.data ? summarizeOverview(this.data) : null);
+  readonly stats = $derived(this.kpis && this.progress ? summaryStats(this.kpis, this.progress.classesTotal - this.progress.classesComplete) : []);
   readonly ratePoints = $derived(this.data ? dailyRatePoints(this.data.daily) : []);
   readonly compositionPoints = $derived(this.data ? dailyCompositionPoints(this.data.daily) : []);
+  readonly breakdown = $derived(breakdownRows(this.compositionPoints, this.ratePoints));
   readonly hasRecords = $derived(this.ratePoints.some((point) => point.rate !== null));
   readonly empty = $derived(this.data !== null && this.data.summary.student_count === 0);
 

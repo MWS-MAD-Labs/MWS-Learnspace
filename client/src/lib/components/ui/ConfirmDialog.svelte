@@ -29,7 +29,6 @@
 <style lang="scss">
   .dialog {
     width: min(26rem, calc(100vw - 2 * var(--space-4)));
-    // The global reset takes away the margin that centers a dialog.
     margin: auto;
     padding: var(--space-6);
     border: 0;

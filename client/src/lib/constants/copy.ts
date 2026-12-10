@@ -496,6 +496,7 @@ export enum ChartText {
   RATE = "Attendance rate",
   RECORDED = "Students recorded",
   LEGEND = "Status",
+  WEEK_OF = "Week of",
 }
 
 export enum HolidayText {
@@ -575,7 +576,6 @@ export enum DashboardText {
   EVERY_CLASS_DONE = "Every class has submitted.",
   MORE = "more classes are not shown.",
   VIEW_ALL = "View All Classes",
-  GREETING = "Good to see you",
   SCHOOL_TIME = "School Time",
   CLASS = "Class",
   CLASSES = "Classes",
@@ -812,6 +812,21 @@ export enum SchoolSummaryText {
   CLASSES = "Classes",
   HOMEROOM_TEACHERS = "Homeroom Teachers",
   SE_TEACHERS = "SE Teachers",
+  STILL_TO_RECORD = "Still to Record",
+  COMPLETE = "complete",
+  OF = "of",
+  NOT_RECORDED_COUNT = "not recorded",
+  ALL_RECORDED = "Every class is recorded for this period.",
+  ALL_CLASSES = "All Classes",
+  ALL_CLASSES_LABEL = "View All Classes",
+  MORE_CLASSES = "more classes not complete",
+  CLASS_INCOMPLETE = "class not complete",
+  CLASSES_INCOMPLETE = "classes not complete",
+  CLASSES_WORD = "classes",
+  CLASS_WORD = "class",
+  HOMEROOM_WORD = "homeroom",
+  SE_WORD = "SE teachers",
+  STILL_TO_RECORD_LABEL = "Classes still to record",
 }
 
 export enum SchoolHourText {
@@ -908,6 +923,9 @@ export enum ObservationSummaryText {
   WEEK_CHART = "Completed per Week",
   DUE_THIS_WEEK = "Due This Week",
   WITHOUT_ASSIGNMENT = "Students Without Assignment",
+  DUE_NOTE = "due this week",
+  WITHOUT_NOTE = "students without assignment",
+  STATUS_LIST = "Observations by status",
   TEACHERS_CAPTION = "Observations per teacher",
   TRUNCATED = "Only the teachers with the most open observations are shown.",
 }
@@ -925,6 +943,12 @@ export enum AuditSummaryText {
   COMPLETED = "Completed",
   CANCELLED = "Cancelled",
   VIEWED = "Viewed",
+  ATTENDANCE_SUBMITTED = "Attendance Submitted",
+  ATTENDANCE_CORRECTED = "Attendance Corrected",
+  OBSERVATIONS_ASSIGNED = "Observations Assigned",
+  OBSERVATIONS_VIEWED = "Observations Viewed",
+  WEEK_OF = "Week of",
+  ACTIVITY_LIST = "Audit activity this week",
 }
 
 export enum ObservationSummaryColumnLabel {
@@ -2230,6 +2254,10 @@ export enum IepWorkText {
   EMPTY = "Nothing to write this week. The evidence of every student you support is in.",
   LIST_LABEL = "Students to write evidence for",
   WRITE = "Write Evidence",
+  WRITE_SHORT = "Write",
+  WRITE_FOR = "Write Evidence for",
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
   GOALS_ONE = "active goal",
   GOALS_MANY = "active goals",
   MORE = "more students are not shown. Open the IEP to see all of them.",

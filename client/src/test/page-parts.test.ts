@@ -309,7 +309,7 @@ describe("Dialog", () => {
     expect(onclose).toHaveBeenCalledOnce();
   });
 
-  it("gives back the margin that centers it, which the global reset takes away", () => {
+  it("stays centered in the window", () => {
     const sources = Object.values(import.meta.glob(["/src/lib/components/ui/Dialog.svelte", "/src/lib/components/ui/ConfirmDialog.svelte"], { query: "?raw", import: "default", eager: true }) as Record<string, string>);
     expect(sources).toHaveLength(2);
     for (const source of sources) expect(source).toMatch(/\.dialog \{[^}]*margin: auto;/s);

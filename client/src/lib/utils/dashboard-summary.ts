@@ -1,4 +1,5 @@
 import { AttendanceStatus } from "#lib/constants/attendance.ts";
+import { SchoolSummaryText } from "#lib/constants/copy.ts";
 import type { AttendanceOverview } from "#lib/validation/attendance.ts";
 import type { DailyComposition, DailyRate } from "./recap-chart.ts";
 
@@ -42,4 +43,27 @@ export function summaryKpis(summary: AttendanceOverview["summary"], scope: Atten
     homeroomTeachers: scope.homeroom_teachers,
     seTeachers: scope.se_teachers,
   };
+}
+
+export type SummaryStat = { label: string; value: string; change?: string };
+
+const percent = (value: number | null) => (value === null ? "-" : `${value}%`);
+
+// The four figures of the summary, each with the line that says what is behind it. There is no earlier period to compare with yet.
+export function summaryStats(kpis: SummaryKpis, incompleteClasses: number): SummaryStat[] {
+  const scope = [
+    `${kpis.classes} ${kpis.classes === 1 ? SchoolSummaryText.CLASS_WORD : SchoolSummaryText.CLASSES_WORD}`,
+    kpis.homeroomTeachers === null ? null : `${kpis.homeroomTeachers} ${SchoolSummaryText.HOMEROOM_WORD}`,
+    kpis.seTeachers === null ? null : `${kpis.seTeachers} ${SchoolSummaryText.SE_WORD}`,
+  ].filter((part): part is string => part !== null);
+  return [
+    { label: SchoolSummaryText.ATTENDANCE_RATE, value: percent(kpis.rate) },
+    {
+      label: SchoolSummaryText.RECORDING_COVERAGE,
+      value: percent(kpis.coverage),
+      change: incompleteClasses === 0 ? undefined : `${incompleteClasses} ${incompleteClasses === 1 ? SchoolSummaryText.CLASS_INCOMPLETE : SchoolSummaryText.CLASSES_INCOMPLETE}`,
+    },
+    { label: SchoolSummaryText.NOT_RECORDED, value: String(kpis.notRecorded) },
+    { label: SchoolSummaryText.STUDENTS, value: String(kpis.students), change: scope.join(" · ") },
+  ];
 }

@@ -26,3 +26,20 @@ const rows = (weeks: readonly Record<string, string | number>[], legend: readonl
 
 export const attendanceAuditRows = (data: AuditSummary) => rows(data.attendance, ATTENDANCE_AUDIT_LEGEND);
 export const observationAuditRows = (data: AuditSummary) => rows(data.observations, OBSERVATION_AUDIT_LEGEND);
+
+export type ActivityRow = { label: string; value: number; share: number; lead: boolean };
+
+// The latest week in a few counts, largest first, each bar against the largest. The largest carries the accent.
+export function weekActivity(data: AuditSummary): { weekStart: string | null; rows: ActivityRow[] } {
+  const attendance = data.attendance.at(-1);
+  const observations = data.observations.at(-1);
+  const weekStart = attendance?.week_start ?? observations?.week_start ?? null;
+  const counts = [
+    { label: AuditSummaryText.ATTENDANCE_SUBMITTED, value: attendance?.submitted ?? 0 },
+    { label: AuditSummaryText.OBSERVATIONS_VIEWED, value: observations?.viewed ?? 0 },
+    { label: AuditSummaryText.OBSERVATIONS_ASSIGNED, value: observations?.assigned ?? 0 },
+    { label: AuditSummaryText.ATTENDANCE_CORRECTED, value: attendance?.corrected ?? 0 },
+  ].sort((left, right) => right.value - left.value);
+  const top = counts[0]?.value ?? 0;
+  return { weekStart, rows: counts.map((count, index) => ({ ...count, share: top === 0 ? 0 : (count.value / top) * 100, lead: index === 0 && top > 0 })) };
+}

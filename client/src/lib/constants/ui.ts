@@ -149,3 +149,9 @@ export enum LevelTone {
   HIGH = "high",
   NONE = "none",
 }
+
+// How a Panel names itself: as a section of the page (h2, 18px) or as a part of a section (h3, 14px).
+export enum PanelHeading {
+  SECTION = "section",
+  PART = "part",
+}
