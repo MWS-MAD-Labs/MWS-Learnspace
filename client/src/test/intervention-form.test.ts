@@ -251,7 +251,7 @@ describe("each part waits for the one before it", () => {
     const bima = rosterStudent({ id: "5d000000-0000-4000-8000-000000000009", full_name: "Bima Aditya" });
     const fetch = open({ [rosterPath]: [ok({ items: [rosterStudent()], paging: paging(12, 1, 10) })], [second]: [ok({ items: [bima], paging: paging(12, 2, 10) })] });
     await studentRadio();
-    expect(screen.getByText("1-1 of 12")).toBeInTheDocument();
+    expect(screen.getByText("1 to 1 of 12")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
 

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { Button, EmptyState, FilterBar, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
-  import { ClassColumn, ClassFilterValue } from "#lib/constants/academic.ts";
+  import { Badge, Button, EmptyState, FilterBar, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
+  import { ClassAttendanceState, ClassColumn, ClassFilterValue } from "#lib/constants/academic.ts";
   import { ClassTableText, ClassText, LayoutText, ListText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { classRoute } from "#lib/constants/routes.ts";
   import type { TableViewState } from "#lib/stores/table-view.svelte.ts";
-  import type { ClassTableRow } from "#lib/utils/academic.ts";
+  import { CLASS_ATTENDANCE_LABEL, CLASS_ATTENDANCE_TONE, type ClassTableRow } from "#lib/utils/academic.ts";
   import type { AcademicYear } from "#lib/validation/academic.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
 
@@ -24,6 +24,7 @@
     onGrade,
     onUnit,
     onReset,
+    meta,
   }: {
     id: string;
     caption: string;
@@ -39,6 +40,8 @@
     onGrade?: (value: string) => void;
     onUnit?: (value: string) => void;
     onReset?: () => void;
+    // The year and the counts, at the end of the filters.
+    meta?: string;
   } = $props();
 
   const hasFilters = $derived(onAcademicYear !== undefined);
@@ -50,8 +53,10 @@
   const filtersChanged = $derived(Boolean(view.search || grade !== ClassFilterValue.ALL || unit !== ClassFilterValue.ALL));
 </script>
 
+{#snippet metaText()}<span>{meta}</span>{/snippet}
+
 <div class="class-table">
-  <FilterBar label={LayoutText.FILTERS}>
+  <FilterBar label={LayoutText.FILTERS} end={meta ? metaText : undefined}>
     <SearchInput
       id="{id}-search"
       label={ClassTableText.SEARCH_LABEL}
@@ -105,15 +110,26 @@
         {:else if column.key === ClassColumn.STUDENTS}
           {row.studentCount ?? ClassText.EMPTY_VALUE}
         {:else if column.key === ClassColumn.HOMEROOM}
-          {#if row.homeroom.length === 1}
+          {#if row.homeroom.length > 0}
             {row.homeroom[0]}
-          {:else if row.homeroom.length > 1}
-            <ListPopover
-              id="{id}-homeroom-{row.id}"
-              label="{row.homeroom.length} {ListText.HOMEROOM_MANY}"
-              dialogLabel="{ListText.HOMEROOM_LIST} {row.name}"
-              groups={[{ items: row.homeroom.map((name) => ({ label: name })) }]}
-            />
+            {#if row.homeroom.length > 1}
+              <span class="more">
+                <ListPopover
+                  id="{id}-homeroom-{row.id}"
+                  label="+{row.homeroom.length - 1}"
+                  dialogLabel="{ListText.HOMEROOM_LIST} {row.name}"
+                  groups={[{ items: row.homeroom.map((name) => ({ label: name })) }]}
+                />
+              </span>
+            {/if}
+          {:else}
+            {ClassText.EMPTY_VALUE}
+          {/if}
+        {:else if column.key === ClassColumn.PRESENT_TODAY}
+          {row.today && row.today.state !== ClassAttendanceState.NOT_STARTED ? row.today.present : ClassText.EMPTY_VALUE}
+        {:else if column.key === ClassColumn.ATTENDANCE}
+          {#if row.today}
+            <Badge label={CLASS_ATTENDANCE_LABEL[row.today.state]} tone={CLASS_ATTENDANCE_TONE[row.today.state]} />
           {:else}
             {ClassText.EMPTY_VALUE}
           {/if}
@@ -130,14 +146,17 @@
           {/if}
         {/if}
       {/snippet}
+      {#snippet footer()}
+        <Pagination
+          id="{id}-pagination"
+          slice={view.slice}
+          pageSize={view.pageSize}
+          onpage={(page) => view.goTo(page)}
+          onpagesize={(size) => view.setPageSize(size)}
+        />
+      {/snippet}
     </Table>
-    <Pagination
-      id="{id}-pagination"
-      slice={view.slice}
-      pageSize={view.pageSize}
-      onpage={(page) => view.goTo(page)}
-      onpagesize={(size) => view.setPageSize(size)}
-    />
+
   {/if}
 </div>
 
@@ -146,6 +165,16 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+  }
+
+  // "+1" beside the first homeroom teacher is quiet, as in the mockup.
+  .more {
+    margin-left: var(--space-1);
+
+    :global(.trigger) {
+      color: var(--color-text-muted);
+      font-weight: 400;
+    }
   }
 
   .class-link {

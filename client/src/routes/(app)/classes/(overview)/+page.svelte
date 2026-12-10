@@ -9,8 +9,9 @@
   import { ClassesPageState } from "#lib/stores/classes-page.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canSeeAllClasses } from "#lib/utils/academic.ts";
+  import { showsAttendanceDashboard } from "#lib/utils/dashboard.ts";
 
-  const classes = new ClassesPageState(canSeeAllClasses(session.user?.permissions ?? []));
+  const classes = new ClassesPageState(canSeeAllClasses(session.user?.permissions ?? []), session.user ? showsAttendanceDashboard(session.user) : false);
 
   onMount(() => {
     classes.load();

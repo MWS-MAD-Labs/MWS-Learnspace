@@ -103,8 +103,9 @@ describe("/classes", () => {
     const table = await screen.findByRole("table", { name: ClassText.ALL_CLASSES });
     const cells = (name: string) => within(within(table).getByRole("link", { name }).closest("tr") as HTMLElement).getAllByRole("cell").map((cell) => cell.textContent?.trim());
     expect(cells("Grade 1 Alpha")).toEqual(expect.arrayContaining(["24", "Budi Hartono"]));
-    expect(cells("Grade 1 Beta")).toEqual(expect.arrayContaining(["18", `2 ${ListText.HOMEROOM_MANY}`]));
-    expect(cells("Grade 1 Gamma").slice(-2)).toEqual(["0", ClassText.EMPTY_VALUE]);
+    expect(cells("Grade 1 Beta")).toEqual(expect.arrayContaining(["18"]));
+    expect(cells("Grade 1 Beta").find((text) => text?.startsWith("Ayu"))?.replace(/\s+/g, " ")).toBe("Ayu +1");
+    expect(cells("Grade 1 Gamma").slice(-2)).toEqual([ClassText.EMPTY_VALUE, "0"]);
   });
 
   it("shows My Classes before All Classes to a teacher who may also see every class", async () => {

@@ -168,12 +168,12 @@ describe("/audit", () => {
     });
     render(AuditPage);
     await screen.findByRole("table");
-    expect(screen.getByText("1-1 of 12")).toBeInTheDocument();
+    expect(screen.getByText("1 to 1 of 12")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
 
     await vi.waitFor(() => expect(auditCalls(fetch).at(-1)).toBe(second));
-    expect(await screen.findByText("11-11 of 12")).toBeInTheDocument();
+    expect(await screen.findByText("11 to 11 of 12")).toBeInTheDocument();
   });
 
   it("goes back to page one when a filter changes on a later page", async () => {
@@ -189,7 +189,7 @@ describe("/audit", () => {
     await screen.findByRole("table");
     await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
     await vi.waitFor(() => expect(auditCalls(fetch).at(-1)).toBe(second));
-    await screen.findByText("11-11 of 12");
+    await screen.findByText("11 to 11 of 12");
 
     await chooseOption(/^Type/, "Corrected");
 

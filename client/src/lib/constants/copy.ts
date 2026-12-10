@@ -145,6 +145,11 @@ export enum ClassTableText {
   ALL_UNITS = "All Units",
   RESET_FILTERS = "Reset Filters",
   ATTENDANCE_FAILED = "Could not load attendance for this day.",
+  CLASS_ONE = "class",
+  CLASS_MANY = "classes",
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
+  MORE_HOMEROOM = "more homeroom teachers",
 }
 
 // The parts of the Overview of a class.
@@ -384,6 +389,8 @@ export enum PaginationText {
   NEXT = "Next",
   PAGE_SIZE = "Rows Per Page",
   OF = "of",
+  TO = "to",
+  PER_PAGE = "per page",
 }
 
 export enum GenderText {

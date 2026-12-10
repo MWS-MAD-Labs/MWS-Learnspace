@@ -40,7 +40,7 @@ describe("Pagination", () => {
     const onpage = vi.fn();
     render(Pagination, { id: "p", slice, pageSize: PageSize.SMALL, onpage, onpagesize: vi.fn() });
 
-    expect(screen.getByText(`1-25 ${PaginationText.OF} 30`)).toBeInTheDocument();
+    expect(screen.getByText(`1 ${PaginationText.TO} 25 ${PaginationText.OF} 30`)).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: PaginationText.NAVIGATION })).toBeInTheDocument();
     expect(screen.getByText(PaginationText.PAGE_SIZE)).toHaveClass("hidden");
     expect(screen.getByRole("button", { name: new RegExp(PaginationText.PAGE_SIZE) })).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe("Pagination", () => {
     render(Pagination, { id: "p", slice, pageSize: PageSize.SMALL, onpage: vi.fn(), onpagesize });
 
     await userEvent.click(screen.getByRole("button", { name: new RegExp(PaginationText.PAGE_SIZE) }));
-    await userEvent.click(screen.getByRole("option", { name: PageSize.MEDIUM }));
+    await userEvent.click(screen.getByRole("option", { name: `${PageSize.MEDIUM} ${PaginationText.PER_PAGE}` }));
 
     expect(onpagesize).toHaveBeenCalledWith(PageSize.MEDIUM);
   });

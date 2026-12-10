@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { PaginationText } from "#lib/constants/copy.ts";
-  import { PageSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, PageSize } from "#lib/constants/ui.ts";
   import type { PageSlice } from "#lib/utils/table.ts";
-  import IconButton from "./IconButton.svelte";
+  import Button from "./Button.svelte";
   import Select from "./Select.svelte";
 
   type Props = {
@@ -16,18 +15,18 @@
 
   let { id, slice, pageSize, onpage, onpagesize }: Props = $props();
 
-  const sizeOptions = Object.values(PageSize).map((size) => ({ value: size, label: size }));
+  const sizeOptions = Object.values(PageSize).map((size) => ({ value: size, label: `${size} ${PaginationText.PER_PAGE}` }));
 </script>
 
 <nav class="pagination" aria-label={PaginationText.NAVIGATION}>
-  <p class="range" aria-live="polite">{slice.start}-{slice.end} {PaginationText.OF} {slice.total}</p>
+  <p class="range" aria-live="polite">{slice.start} {PaginationText.TO} {slice.end} {PaginationText.OF} {slice.total}</p>
   <div class="controls">
     <div class="size">
       <Select id="{id}-size" label={PaginationText.PAGE_SIZE} options={sizeOptions} value={pageSize} hideLabel onchange={onpagesize} />
     </div>
     <div class="steps">
-      <IconButton label={PaginationText.PREVIOUS} icon={ChevronLeft} disabled={slice.page <= 1} onclick={() => onpage(slice.page - 1)} />
-      <IconButton label={PaginationText.NEXT} icon={ChevronRight} disabled={slice.page >= slice.totalPages} onclick={() => onpage(slice.page + 1)} />
+      <Button label={PaginationText.PREVIOUS} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={slice.page <= 1} onclick={() => onpage(slice.page - 1)} />
+      <Button label={PaginationText.NEXT} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} disabled={slice.page >= slice.totalPages} onclick={() => onpage(slice.page + 1)} />
     </div>
   </div>
 </nav>
@@ -61,8 +60,12 @@
     flex-shrink: 0;
   }
 
+  .range {
+    font-variant-numeric: tabular-nums;
+  }
+
   .size {
-    width: 5rem;
+    width: 8.5rem;
     min-width: 0;
     flex-shrink: 0;
   }

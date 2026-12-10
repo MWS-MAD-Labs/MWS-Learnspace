@@ -19,14 +19,17 @@
     stackOnMobile?: boolean;
     // The first column stays at the left while the rest scrolls sideways: for a table with many columns, such as every student against every subject.
     stickyFirst?: boolean;
+    // Below the rows inside the same frame, such as Pagination.
+    footer?: Snippet;
   };
 
-  let { columns, rows, rowKey, caption, cell, header, rowClass, sort = null, onsort, stackOnMobile = true, stickyFirst = false }: Props = $props();
+  let { columns, rows, rowKey, caption, cell, header, rowClass, sort = null, onsort, stackOnMobile = true, stickyFirst = false, footer }: Props = $props();
 
   const ariaSort = (column: TableColumn) =>
     column.sortable ? (sort?.key === column.key ? sort.direction : "none") : undefined;
 </script>
 
+<div class="table-frame">
 <div class="table-wrap">
   <table class:stack={stackOnMobile} class:sticky-first={stickyFirst}>
     <caption>{caption}</caption>
@@ -72,13 +75,23 @@
     </tbody>
   </table>
 </div>
+{#if footer}<div class="table-foot">{@render footer()}</div>{/if}
+</div>
 
 <style lang="scss">
-  .table-wrap {
+  .table-frame {
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+  }
+
+  .table-wrap {
     overflow-x: auto;
+  }
+
+  .table-foot {
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   table {
