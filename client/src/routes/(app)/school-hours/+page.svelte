@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import SchoolHourFormDialog from "#lib/components/school-hours/SchoolHourFormDialog.svelte";
   import SchoolHourTable from "#lib/components/school-hours/SchoolHourTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
+  import { AddButton, EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, SchoolHourText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -21,7 +21,7 @@
   <PageHeader title={SchoolHourText.TITLE}>
     {#snippet actions()}
       {#if allowed && admin.status === LoadStatus.OK && admin.items.length > 0}
-        <Button label={SchoolHourText.ADD} onclick={() => admin.openAdd()} />
+        <AddButton label={SchoolHourText.ADD} onclick={() => admin.openAdd()} />
       {/if}
     {/snippet}
   </PageHeader>

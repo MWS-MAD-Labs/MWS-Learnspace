@@ -1,12 +1,16 @@
 import { render, screen } from "@testing-library/svelte";
 import { createRawSnippet } from "svelte";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import ClassCard from "#lib/components/classes/ClassCard.svelte";
 import Badge from "#lib/components/ui/Badge.svelte";
 import EmptyState from "#lib/components/ui/EmptyState.svelte";
 import ErrorState from "#lib/components/ui/ErrorState.svelte";
 import InlineLoader from "#lib/components/ui/InlineLoader.svelte";
+import AddButton from "#lib/components/ui/AddButton.svelte";
+import FilterBar from "#lib/components/ui/FilterBar.svelte";
 import PageHeader from "#lib/components/ui/PageHeader.svelte";
+import Section from "#lib/components/ui/Section.svelte";
 import { BadgeTone, EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -89,6 +93,62 @@ describe("PageHeader", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(container.querySelector(".end")).toBeNull();
     expect(container.querySelector(".eyebrow")).toBeNull();
+  });
+});
+
+describe("AddButton", () => {
+  it("says Add with a plus, and what it adds in its name and tooltip", async () => {
+    const onclick = vi.fn();
+    render(AddButton, { label: "Add Holiday", onclick });
+
+    const button = screen.getByRole("button", { name: "Add Holiday" });
+    expect(button).toHaveTextContent(/^Add$/);
+    expect(button).toHaveAttribute("title", "Add Holiday");
+    expect(button.querySelector(".leading svg")).not.toBeNull();
+    await userEvent.click(button);
+    expect(onclick).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Section", () => {
+  it("names the section by its heading and puts Add after the other controls", () => {
+    const { container } = render(Section, {
+      title: "Interventions",
+      filters: snippet("<span>All Tiers</span>"),
+      actions: snippet("<button>Export</button>"),
+      add: { label: "Add Intervention", onclick: () => {} },
+      children: snippet("<p>Rows</p>"),
+    });
+
+    expect(screen.getByRole("region", { name: "Interventions" })).toContainElement(screen.getByText("Rows"));
+    expect(screen.getByRole("heading", { level: 2, name: "Interventions" })).toBeInTheDocument();
+    const end = container.querySelector(".end")!;
+    expect(end.lastElementChild).toHaveAccessibleName("Add Intervention");
+    expect(end).toContainElement(screen.getByRole("button", { name: "Export" }));
+    expect(container.querySelector(".filters")).toHaveTextContent("All Tiers");
+  });
+
+  it("has no end controls when there is nothing to add or do", () => {
+    const { container } = render(Section, { title: "Sign In", children: snippet("<p>Fields</p>") });
+    expect(container.querySelector(".end")).toBeNull();
+  });
+});
+
+describe("FilterBar", () => {
+  it("groups the filters under a name and keeps the end at the right", () => {
+    const { container } = render(FilterBar, { label: "Filters", children: snippet("<input aria-label='Search' />"), end: snippet("<span>412 students</span>") });
+
+    expect(screen.getByRole("group", { name: "Filters" })).toContainElement(screen.getByRole("textbox", { name: "Search" }));
+    expect(container.querySelector(".end")).toHaveTextContent("412 students");
+  });
+
+  it("is a form that applies on Enter when it has a submit", async () => {
+    const onsubmit = vi.fn();
+    render(FilterBar, { label: "Filters", children: snippet("<input aria-label='Search' />"), onsubmit });
+
+    await userEvent.type(screen.getByRole("textbox", { name: "Search" }), "ana{Enter}");
+    expect(screen.getByRole("form", { name: "Filters" })).toBeInTheDocument();
+    expect(onsubmit).toHaveBeenCalledOnce();
   });
 });
 

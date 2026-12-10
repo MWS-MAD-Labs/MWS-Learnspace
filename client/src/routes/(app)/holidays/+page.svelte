@@ -3,7 +3,7 @@
   import CommonHolidayDialog from "#lib/components/holidays/CommonHolidayDialog.svelte";
   import HolidayFormDialog from "#lib/components/holidays/HolidayFormDialog.svelte";
   import HolidayTable from "#lib/components/holidays/HolidayTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
+  import { AddButton, Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, HolidayText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
@@ -24,8 +24,8 @@
     {#snippet actions()}
       {#if allowed && admin.status === LoadStatus.OK}
         <div class="actions">
-          <Button label={HolidayText.ADD_COMMON} variant={ButtonVariant.OUTLINE} onclick={() => admin.openCommon()} />
-          <Button label={HolidayText.ADD} onclick={() => admin.openAdd()} />
+          <Button label={HolidayText.COMMON} title={HolidayText.ADD_COMMON} ariaLabel={HolidayText.ADD_COMMON} variant={ButtonVariant.OUTLINE} onclick={() => admin.openCommon()} />
+          <AddButton label={HolidayText.ADD} onclick={() => admin.openAdd()} />
         </div>
       {/if}
     {/snippet}

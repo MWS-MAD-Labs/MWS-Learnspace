@@ -2,9 +2,9 @@
   import { onMount } from "svelte";
   import GoalTemplateDialog from "#lib/components/mtss/GoalTemplateDialog.svelte";
   import GoalTemplateTable from "#lib/components/mtss/GoalTemplateTable.svelte";
-  import { Button, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
+  import { AddButton, ErrorState, FilterBar, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { CatalogText, GoalCatalogText } from "#lib/constants/copy.ts";
+  import { CatalogText, GoalCatalogText, LayoutText } from "#lib/constants/copy.ts";
   import { ALL, CatalogShow, MtssTier } from "#lib/constants/mtss.ts";
   import { MtssGoalCatalogState } from "#lib/stores/mtss-goal-catalog.svelte.ts";
   import { SHOW_LABEL } from "#lib/utils/mtss-catalog.ts";
@@ -19,14 +19,12 @@
 </script>
 
 {#if goals.status === LoadStatus.OK}
-  <div class="bar">
-    <div class="filters">
+  <FilterBar label={LayoutText.FILTERS}>
       <Select id="goal-filter-area" label={GoalCatalogText.FILTER_AREA} options={areaOptions} value={goals.areaFilter} onchange={(value) => goals.setArea(value)} />
       <Select id="goal-filter-tier" label={GoalCatalogText.FILTER_TIER} options={tierOptions} value={goals.tierFilter} onchange={(value) => goals.setTier(value as MtssTier | typeof ALL)} />
       <Select id="goal-filter-show" label={CatalogText.SHOW} options={showOptions} value={goals.show} onchange={(value) => goals.setShow(value)} />
-    </div>
-    <Button label={GoalCatalogText.ADD} onclick={() => goals.openAdd()} />
-  </div>
+    {#snippet end()}<AddButton label={GoalCatalogText.ADD} onclick={() => goals.openAdd()} />{/snippet}
+  </FilterBar>
   <GoalTemplateTable {goals} />
   <GoalTemplateDialog {goals} />
 {:else if goals.status === LoadStatus.FORBIDDEN || goals.status === LoadStatus.UNAVAILABLE || goals.status === LoadStatus.NOT_FOUND}
@@ -35,18 +33,3 @@
   <InlineLoader label={CatalogText.LOADING} />
 {/if}
 
-<style lang="scss">
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-  }
-</style>

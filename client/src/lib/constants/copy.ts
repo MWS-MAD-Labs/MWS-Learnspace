@@ -22,6 +22,7 @@ export enum ButtonLabel {
   CLOSE = "Close",
   TRY_AGAIN = "Try Again",
   BACK_TO_HUB = "Back to MWS Hub",
+  ADD = "Add",
 }
 
 export enum AuthText {
@@ -72,6 +73,11 @@ export enum ShellText {
   BREADCRUMB = "Breadcrumb",
   MORE_TABS = "More",
   MORE_TABS_LABEL = "More Tabs",
+}
+
+// Names of the parts every page is built from.
+export enum LayoutText {
+  FILTERS = "Filters",
 }
 
 export enum PageText {
@@ -497,6 +503,7 @@ export enum HolidayText {
   CAPTION = "School holidays",
   ADD = "Add Holiday",
   ADD_COMMON = "Add Common Holidays",
+  COMMON = "Common Holidays",
   COMMON_TITLE = "Add Common Holidays",
   COMMON_CONFIRM = "Add Selected",
   COMMON_EMPTY = "All common holidays in this academic year are already covered.",

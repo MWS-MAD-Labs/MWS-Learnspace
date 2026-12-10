@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Button, EmptyState, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, FilterBar, ListPopover, Pagination, SearchInput, Select, Table } from "#lib/components/ui/index.ts";
   import { ClassColumn, ClassFilterValue } from "#lib/constants/academic.ts";
-  import { ClassTableText, ClassText, ListText } from "#lib/constants/copy.ts";
+  import { ClassTableText, ClassText, LayoutText, ListText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { classRoute } from "#lib/constants/routes.ts";
   import type { TableViewState } from "#lib/stores/table-view.svelte.ts";
@@ -51,7 +51,7 @@
 </script>
 
 <div class="class-table">
-  <div class="toolbar">
+  <FilterBar label={LayoutText.FILTERS}>
     <SearchInput
       id="{id}-search"
       label={ClassTableText.SEARCH_LABEL}
@@ -62,16 +62,14 @@
       oninput={(value) => view.setSearch(value)}
     />
     {#if hasFilters && academicYearId}
-      <div class="filters">
-        <Select id="{id}-year" label={ClassTableText.ACADEMIC_YEAR} hideLabel options={yearOptions} value={academicYearId} onchange={(value) => onAcademicYear?.(value)} />
-        <Select id="{id}-grade" label={ClassTableText.GRADE} hideLabel options={gradeOptions} value={grade} onchange={(value) => onGrade?.(value)} />
-        <Select id="{id}-unit" label={ClassTableText.UNIT} hideLabel options={unitOptions} value={unit} onchange={(value) => onUnit?.(value)} />
-        {#if filtersChanged}
-          <Button label={ClassTableText.RESET_FILTERS} variant={ButtonVariant.GHOST} onclick={() => onReset?.()} />
-        {/if}
-      </div>
+      <Select id="{id}-year" label={ClassTableText.ACADEMIC_YEAR} hideLabel options={yearOptions} value={academicYearId} onchange={(value) => onAcademicYear?.(value)} />
+      <Select id="{id}-grade" label={ClassTableText.GRADE} hideLabel options={gradeOptions} value={grade} onchange={(value) => onGrade?.(value)} />
+      <Select id="{id}-unit" label={ClassTableText.UNIT} hideLabel options={unitOptions} value={unit} onchange={(value) => onUnit?.(value)} />
+      {#if filtersChanged}
+        <Button label={ClassTableText.RESET_FILTERS} variant={ButtonVariant.GHOST} onclick={() => onReset?.()} />
+      {/if}
     {/if}
-  </div>
+  </FilterBar>
 
   {#if view.slice.total === 0}
     <EmptyState title={view.search ? ClassTableText.NO_MATCH : ClassText.NO_CLASSES} />
@@ -148,22 +146,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .toolbar,
-  .filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .toolbar {
-    justify-content: space-between;
-  }
-
-  .filters :global(.field) {
-    min-width: 10rem;
   }
 
   .class-link {
