@@ -14,6 +14,7 @@ import {
   scheduleFor,
   schoolMoment,
   unitClocks,
+  headerClockLabel
 } from "#lib/utils/school-clock.ts";
 import { KINDERGARTEN_UNIT, OTHER_HOUR_ID, PRIMARY_UNIT, schoolHourItem } from "./school-hour-fixtures.ts";
 
@@ -247,5 +248,12 @@ describe("clockLines", () => {
 
   it("is empty when there are no school hours", () => {
     expect(clockLines([])).toEqual([]);
+  });
+});
+
+describe("headerClockLabel", () => {
+  it("gives the day, the date and the time in the school's time zone", () => {
+    expect(headerClockLabel(new Date("2026-12-09T01:42:00Z"))).toBe("Wednesday, 9 December 2026 · 08:42");
+    expect(headerClockLabel(new Date("2026-12-09T17:05:00Z"))).toBe("Thursday, 10 December 2026 · 00:05");
   });
 });

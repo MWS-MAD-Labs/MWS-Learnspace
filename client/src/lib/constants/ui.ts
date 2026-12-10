@@ -51,6 +51,11 @@ export enum Breakpoint {
   DESKTOP = 1024,
 }
 
+// Keys of what the browser remembers for the person between visits.
+export enum StorageKey {
+  SIDEBAR_COLLAPSED = "learnspace.sidebar-collapsed",
+}
+
 export enum KeyboardKey {
   ARROW_DOWN = "ArrowDown",
   ARROW_UP = "ArrowUp",

@@ -1,72 +1,51 @@
 <script lang="ts">
-  import { ChevronUp } from "@lucide/svelte";
   import { page } from "$app/state";
   import type { NavSection } from "#lib/constants/navigation.ts";
-  import { layout } from "#lib/stores/layout.svelte.ts";
   import { isActivePath } from "#lib/utils/navigation.ts";
   import NavItemLink from "./NavItemLink.svelte";
 
-  let { section }: { section: NavSection } = $props();
+  // A group of the menu. Its label shows on the full sidebar; folded to icons, a hairline parts it from the group above.
+  let { section, collapsed = false, first = false }: { section: NavSection; collapsed?: boolean; first?: boolean } = $props();
 
-  const listId = $derived(`nav-section-${section.id}`);
-  const open = $derived(!section.label || !layout.isCollapsed(section.id));
+  const labelId = $derived(`nav-section-${section.id}`);
 </script>
 
-<div class="section">
-  {#if section.label}
-    <button
-      type="button"
-      class="heading"
-      aria-expanded={open}
-      aria-controls={listId}
-      onclick={() => layout.toggleSection(section.id)}
-    >
-      <span>{section.label}</span>
-      <span class="chevron" class:closed={!open}><ChevronUp size={14} aria-hidden="true" /></span>
-    </button>
-  {/if}
-
-  {#if open}
-    <ul id={listId}>
-      {#each section.items as item (item.href)}
-        <li><NavItemLink {item} active={isActivePath(page.url.pathname, item.href)} /></li>
-      {/each}
-    </ul>
-  {/if}
+<div class="section" class:first class:collapsed>
+  {#if section.label && !collapsed}<span id={labelId} class="label">{section.label}</span>{/if}
+  {#if collapsed && !first}<span class="divider" aria-hidden="true"></span>{/if}
+  <ul aria-labelledby={section.label && !collapsed ? labelId : undefined} aria-label={collapsed ? section.label : undefined}>
+    {#each section.items as item (item.href)}
+      <li><NavItemLink {item} {collapsed} active={isActivePath(page.url.pathname, item.href)} /></li>
+    {/each}
+  </ul>
 </div>
 
 <style lang="scss">
   .section {
-    padding: var(--space-2) var(--space-3);
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--space-6);
+
+    &.collapsed {
+      padding-top: 0.625rem;
+    }
+
+    &.first {
+      padding-top: 0;
+    }
   }
 
-  .heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    margin-bottom: var(--space-1);
-    padding: var(--space-1) var(--space-3);
-    border: none;
-    border-radius: var(--radius-md);
-    background: none;
+  .label {
+    padding: 0 var(--space-2) var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--text-xs);
-    font-weight: 500;
-    cursor: pointer;
-
-    &:focus-visible {
-      @include focus-ring;
-    }
+    font-weight: 600;
   }
 
-  .chevron {
-    display: inline-flex;
-    @include transition(transform);
-
-    &.closed {
-      transform: rotate(180deg);
-    }
+  .divider {
+    height: 1px;
+    margin: 0 var(--space-2) 0.625rem;
+    background: var(--color-border-subtle);
   }
 
   ul {

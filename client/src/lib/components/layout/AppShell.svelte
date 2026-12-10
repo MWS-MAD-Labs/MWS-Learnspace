@@ -1,15 +1,13 @@
 <script lang="ts">
-  import { Menu } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { Button } from "#lib/components/ui/index.ts";
   import { ShellText } from "#lib/constants/copy.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { attention } from "#lib/stores/attention.svelte.ts";
   import { holidays } from "#lib/stores/holidays.svelte.ts";
   import { layout } from "#lib/stores/layout.svelte.ts";
   import { ATTENTION_SOURCES } from "#lib/utils/attention-sources.ts";
   import type { Me } from "#lib/validation/auth.ts";
+  import ShellHeader from "./ShellHeader.svelte";
   import Sidebar from "./Sidebar.svelte";
 
   let { user, children }: { user: Me; children: Snippet } = $props();
@@ -17,6 +15,9 @@
   const SIDEBAR_ID = "app-sidebar";
 
   $effect(() => layout.onNavigate(page.url.pathname));
+
+  $effect(() => layout.restoreSidebar());
+  $effect(() => layout.watchViewport());
 
   // The menu items with something waiting for the person carry a red dot.
   $effect(() => attention.start(user.permissions, ATTENTION_SOURCES));
@@ -29,54 +30,55 @@
 
 <svelte:window onkeydown={(event) => layout.onKeydown(event)} />
 
-<div class="shell">
-  <header class="topbar">
-    <p class="brand">{ShellText.BRAND}</p>
-    <Button
-      variant={ButtonVariant.GHOST}
-      label={ShellText.OPEN_MENU}
-      icon={Menu}
-      expanded={layout.menuOpen}
-      controls={SIDEBAR_ID}
-      onclick={() => layout.toggleMenu()}
-    />
-  </header>
-
+<div class="shell" class:collapsed={layout.railShown}>
   <aside id={SIDEBAR_ID} class="sidebar" class:open={layout.menuOpen}>
-    <Sidebar {user} />
+    <Sidebar {user} collapsed={layout.railShown} ontoggle={layout.desktop ? () => layout.toggleSidebar() : undefined} />
   </aside>
 
   {#if layout.menuOpen}
     <button type="button" class="backdrop" aria-label={ShellText.CLOSE_MENU} onclick={() => layout.closeMenu()}></button>
   {/if}
 
-  <main class="content">
-    {@render children()}
-  </main>
+  <div class="body">
+    <ShellHeader menuId={SIDEBAR_ID} />
+    <main class="content">
+      {@render children()}
+    </main>
+  </div>
 </div>
 
 <style lang="scss">
   $sidebar-width: 16rem;
+  $rail-width: 4rem;
 
   .shell {
     min-height: 100vh;
-  }
+    --sidebar-width: #{$sidebar-width};
 
-  .topbar {
-    display: none;
+    &.collapsed {
+      --sidebar-width: #{$rail-width};
+    }
   }
 
   .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 40;
-    width: $sidebar-width;
+    width: var(--sidebar-width);
     border-right: 1px solid var(--color-border-subtle);
-    background: var(--color-sidebar);
+    background: var(--color-surface);
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    margin-left: var(--sidebar-width);
   }
 
   .content {
-    margin-left: $sidebar-width;
+    width: 100%;
+    max-width: 90rem;
     padding: var(--space-8);
   }
 
@@ -85,26 +87,8 @@
   }
 
   @include below-desktop {
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: var(--space-3) var(--space-4);
-      border-bottom: 1px solid var(--color-border-subtle);
-      background: var(--color-surface-card);
-    }
-
-    .brand {
-      color: var(--color-primary);
-      font-family: var(--font-heading);
-      font-size: var(--text-lg);
-      font-weight: 600;
-    }
-
     .sidebar {
+      width: $sidebar-width;
       transform: translateX(-100%);
       @include transition(transform);
 
@@ -123,8 +107,11 @@
       background: var(--color-backdrop);
     }
 
-    .content {
+    .body {
       margin-left: 0;
+    }
+
+    .content {
       padding: var(--space-5) var(--space-4);
     }
   }

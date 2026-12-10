@@ -6,6 +6,7 @@ import { ButtonLabel, NavLabel, ShellText } from "#lib/constants/copy.ts";
 import { ApiPath } from "#lib/constants/api.ts";
 import { holidays } from "#lib/stores/holidays.svelte.ts";
 import { layout } from "#lib/stores/layout.svelte.ts";
+import { StorageKey } from "#lib/constants/ui.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { holidayItem } from "./holiday-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -24,6 +25,8 @@ describe("AppShell", () => {
   afterEach(() => {
     holidays.reset();
     layout.closeMenu();
+    layout.sidebarCollapsed = false;
+    localStorage.clear();
     vi.unstubAllGlobals();
   });
 
@@ -58,12 +61,31 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: NavLabel.DASHBOARD })).toBeNull();
   });
 
-  it("shows the user initials and email in the profile, without a role badge", () => {
+  it("shows the user initials, name and role in the profile, without a role badge", () => {
     renderShell(validMe({ full_name: null, email: "ana.putri@millennia21.id" }));
     expect(screen.getByText("AP")).toBeInTheDocument();
     expect(screen.getByText("ana.putri@millennia21.id")).toBeInTheDocument();
-    expect(screen.queryByText("Teacher")).toBeNull();
+    expect(screen.getByText("Teacher")).toBeInTheDocument();
     expect(document.querySelector(".role-badge")).toBeNull();
+  });
+
+  it("shows where the person is and the school time in the header", () => {
+    page.url = new URL("http://app.test/classes/abc");
+    renderShell();
+    const crumbs = screen.getByRole("navigation", { name: ShellText.BREADCRUMB });
+    expect(crumbs).toHaveTextContent(/^Learning\s*\/\s*Classes$/);
+    expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent(NavLabel.CLASSES);
+    page.url = new URL("http://app.test/");
+  });
+
+  it("folds the sidebar to a rail and back, remembering it", async () => {
+    renderShell();
+    await userEvent.click(screen.getByRole("button", { name: ShellText.COLLAPSE_MENU }));
+    expect(document.querySelector(".shell")).toHaveClass("collapsed");
+    expect(localStorage.getItem(StorageKey.SIDEBAR_COLLAPSED)).toBe("true");
+
+    await userEvent.click(screen.getByRole("button", { name: ShellText.EXPAND_MENU }));
+    expect(document.querySelector(".shell")).not.toHaveClass("collapsed");
   });
 
   it("links back to the Hub home from the user's session", () => {
