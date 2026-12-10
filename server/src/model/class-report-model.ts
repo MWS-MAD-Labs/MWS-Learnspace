@@ -163,6 +163,19 @@ export type ReportProgressSubject = {
 export type ClassReportQueueItem = { kind: ClassReportKind; semester_id: string | null; class: { id: string; name: string; grade_name: string }; month: string; status: ClassReportStatus; updated_at: string };
 export type ClassReportQueueResponse = { items: ClassReportQueueItem[]; paging: { page: number; size: number; total: number; total_pages: number } };
 
+// Where one report of a class stands: its narrative (null before anyone writes it) and its sending to the guardians (null before it is approved).
+export type ClassReportTrackerCell = { narrative_status: ClassNarrativeStatus | null; delivery_state: ClassReportDeliveryState | null; send_on: string | null };
+
+// One class in the tracker: the monthly report of the month, and the two reports of its semester (null when the month is in no semester of its year).
+export type ClassReportTrackerItem = {
+  class: { id: string; name: string; grade_name: string; unit_name: string | null };
+  homeroom: ReportWriterResponse[];
+  semester: { id: string; name: string } | null;
+  reports: { monthly: ClassReportTrackerCell; mid_semester: ClassReportTrackerCell | null; semester: ClassReportTrackerCell | null };
+};
+
+export type ClassReportTrackerResponse = { month: string; items: ClassReportTrackerItem[] };
+
 // How a class stands over the months of its reports, and for one month how far it is written and who needs attention.
 export type ClassReportProgressResponse = {
   month: string | null;

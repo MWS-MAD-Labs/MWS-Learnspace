@@ -9,6 +9,7 @@ import { ClassReportPublicationService } from "../service/class-report-publicati
 import { ClassReportReviewService } from "../service/class-report-review-service";
 import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { ClassReportProgressService } from "../service/class-report-progress-service";
+import { ClassReportTrackerService } from "../service/class-report-tracker-service";
 import { StudentReportService } from "../service/student-report-service";
 import { ClassSubjectService } from "../service/class-subject-service";
 import type { AuthVariables } from "../type/hono-context";
@@ -20,6 +21,11 @@ export class ClassReportController {
   static async queue(c: Context<{ Variables: AuthVariables }>) {
     const query = Validation.validate(ClassReportValidation.QUEUE_QUERY, c.req.query());
     return c.json({ data: await ClassReportReviewService.queue(query, c.get("principal")) });
+  }
+
+  static async tracker(c: Context<{ Variables: AuthVariables }>) {
+    const query = Validation.validate(ClassReportValidation.TRACKER_QUERY, c.req.query());
+    return c.json({ data: await ClassReportTrackerService.tracker(query, c.get("principal")) });
   }
 
   static async classSubjects(c: Context<{ Variables: AuthVariables }>) {
