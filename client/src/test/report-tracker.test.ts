@@ -64,9 +64,9 @@ describe("the columns, links, counts and filters of the tracker", () => {
 
   it("opens the narrative of the class for that report", () => {
     const row = item(1, {});
-    expect(trackerHref(row, TrackerReport.MONTHLY, "2026-12")).toBe(`/classes/${row.class.id}/narrative?kind=MONTHLY&month=2026-12`);
-    expect(trackerHref(row, TrackerReport.MID_SEMESTER, "2026-12")).toBe(`/classes/${row.class.id}/narrative?kind=MID_SEMESTER&semester=${SEMESTER.id}`);
-    expect(trackerHref(row, TrackerReport.SEMESTER, "2026-12")).toBe(`/classes/${row.class.id}/narrative?kind=SEMESTER&semester=${SEMESTER.id}`);
+    expect(trackerHref(row, TrackerReport.MONTHLY, "2026-12")).toBe(`/classes/reports/${row.class.id}?kind=MONTHLY&month=2026-12`);
+    expect(trackerHref(row, TrackerReport.MID_SEMESTER, "2026-12")).toBe(`/classes/reports/${row.class.id}?kind=MID_SEMESTER&semester=${SEMESTER.id}&month=2026-12`);
+    expect(trackerHref(row, TrackerReport.SEMESTER, "2026-12")).toBe(`/classes/reports/${row.class.id}?kind=SEMESTER&semester=${SEMESTER.id}&month=2026-12`);
   });
 
   it("counts the monthly reports, and every report waiting for the person", () => {
@@ -140,7 +140,7 @@ describe("/classes/reports", () => {
     expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual(["Class", "Homeroom", "Monthly · December", "Mid Semester 1", "Semester 1"]);
     const writing = within(table).getByRole("link", { name: /Grade 1 Alpha, Monthly · December, Writing/ });
     expect(writing).toHaveAttribute("title", "5 of 8 subjects done");
-    expect(writing).toHaveAttribute("href", `/classes/${rows[0]!.class.id}/narrative?kind=MONTHLY&month=2026-12`);
+    expect(writing).toHaveAttribute("href", `/classes/reports/${rows[0]!.class.id}?kind=MONTHLY&month=2026-12`);
     expect(within(table).getByRole("link", { name: /Grade 2 Alpha, Monthly · December, Sent/ })).toBeInTheDocument();
     expect(screen.getByText("of 2 classes this month")).toBeInTheDocument();
     expect(screen.getByText("2 classes")).toBeInTheDocument();

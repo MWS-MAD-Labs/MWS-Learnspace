@@ -3,10 +3,11 @@
   import { sectionStatus, type NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
 
   // Every section of the narrative with where it stands (the dot) and who writes it: the way to open one.
-  let { sections, active, onpick }: { sections: readonly NarrativeSection[]; active: string; onpick: (key: string) => void } = $props();
+  // `plain` is the list of a reader: the names alone, without the dot and the writer, which a reviewer does not act on.
+  let { sections, active, onpick, plain = false }: { sections: readonly NarrativeSection[]; active: string; onpick: (key: string) => void; plain?: boolean } = $props();
 </script>
 
-<nav aria-label={ClassNarrativeText.SECTIONS}>
+<nav aria-label={ClassNarrativeText.SECTIONS} class:plain>
   <ul>
     {#each sections as row, index (row.key)}
       {@const status = sectionStatus(row)}
@@ -15,11 +16,11 @@
       <li>
         <button type="button" class:active={row.key === active} aria-current={row.key === active ? "true" : undefined} title={row.hint} onclick={() => onpick(row.key)}>
           <span class="line">
-            <span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>
+            {#if !plain}<span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>{/if}
             <span class="name">{row.label}</span>
             {#if row.count !== undefined}<span class="count">{row.count}</span>{/if}
           </span>
-          {#if row.writer}<span class="writer">{row.writer}</span>{/if}
+          {#if row.writer && !plain}<span class="writer">{row.writer}</span>{/if}
         </button>
       </li>
     {/each}
@@ -104,6 +105,30 @@
 
     &.warning {
       background: var(--color-warning);
+    }
+  }
+
+  .plain {
+    ul {
+      gap: 2px;
+    }
+
+    button {
+      justify-content: center;
+      min-height: 2rem;
+      padding: 0 var(--space-2);
+    }
+
+    .name {
+      font-weight: 400;
+    }
+
+    .active .name {
+      font-weight: 600;
+    }
+
+    .group {
+      padding: var(--space-4) var(--space-2) var(--space-2);
     }
   }
 

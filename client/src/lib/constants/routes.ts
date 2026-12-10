@@ -104,6 +104,12 @@ export const classNarrativeRoute = (classId: string, view: NarrativeView = {}) =
   return `${classRoute(classId)}/${ClassTab.NARRATIVE}${query.size > 0 ? `?${query}` : ""}`;
 };
 
+// The narrative of a class as a reviewer reads it, opened from the tracker of every class: the month or the semester, and the section open.
+export const classNarrativeReaderRoute = (classId: string, view: NarrativeView = {}) => {
+  const query = new URLSearchParams(Object.entries(view).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
+  return `${Route.CLASSES_REPORTS}/${encodeURIComponent(classId)}${query.size > 0 ? `?${query}` : ""}`;
+};
+
 // The Mid Semester report of a class, for a semester, and one student of it.
 export const classMidReportRoute = (classId: string, semesterId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;
 export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>

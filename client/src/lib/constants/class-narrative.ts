@@ -294,3 +294,25 @@ export enum ReviewChainText {
   FAILED = "The review phases could not be saved",
   WAITING_FOR = "Waiting for",
 }
+
+// The words of the reader of a narrative, where the reviewer reads every section of a class without writing.
+export enum NarrativeReaderText {
+  BACK = "Reports",
+  BACK_LABEL = "Back to Reports",
+  REPORT = "Report",
+  CLASS = "Class",
+  PREVIOUS_CLASS = "Previous Class",
+  NEXT_CLASS = "Next Class",
+  TO_REVIEW = "to review",
+  OF = "of",
+  REVISE = "Revise",
+  APPROVE = "Approve",
+  WRITTEN_BY = "Written by",
+  STUDENTS = "students",
+  NOT_ASSESSED = "Not Assessed",
+  OBJECTIVES = "Objectives",
+  NO_OBJECTIVES = "No objective is written for this subject yet.",
+  AT = "at",
+  REVIEW = "Review",
+  NONE_WRITTEN = "Nobody",
+}

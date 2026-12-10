@@ -3,7 +3,7 @@ import { NarrativeKind, NarrativeStatus } from "#lib/constants/class-narrative.t
 import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerReport, TrackerState } from "#lib/constants/class-report.ts";
 import { ClassesViewText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { classNarrativeRoute, classRoute, Route } from "#lib/constants/routes.ts";
+import { classNarrativeReaderRoute, classRoute, Route } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import { monthLabel, MONTH_NAMES } from "#lib/utils/class-report.ts";
 import { fullDateLabel } from "#lib/utils/school-date.ts";
@@ -91,9 +91,9 @@ export function trackerColumns(month: string, semester: { name: string } | null)
 
 // The narrative of the class for that report, where it is read and reviewed.
 export function trackerHref(item: ReportTrackerItem, report: TrackerReport, month: string): string {
-  if (report === TrackerReport.MONTHLY) return classNarrativeRoute(item.class.id, { kind: NarrativeKind.MONTHLY, month });
+  if (report === TrackerReport.MONTHLY) return classNarrativeReaderRoute(item.class.id, { kind: NarrativeKind.MONTHLY, month });
   if (!item.semester) return classRoute(item.class.id);
-  return classNarrativeRoute(item.class.id, { kind: report === TrackerReport.MID_SEMESTER ? NarrativeKind.MID_SEMESTER : NarrativeKind.SEMESTER, semester: item.semester.id });
+  return classNarrativeReaderRoute(item.class.id, { kind: report === TrackerReport.MID_SEMESTER ? NarrativeKind.MID_SEMESTER : NarrativeKind.SEMESTER, semester: item.semester.id, month });
 }
 
 export const trackerCell = (item: ReportTrackerItem, report: TrackerReport): ReportTrackerCell | null => item.reports[report];
