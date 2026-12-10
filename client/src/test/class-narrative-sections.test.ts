@@ -145,3 +145,22 @@ describe("the learning focus as one text", () => {
     expect(all.map((row) => row.key)).toEqual([SUMMARY_KEY, "m"]);
   });
 });
+
+describe("the text of a summary as it is read", async () => {
+  const { tokenPieces, paragraphsOf, unitStatus } = await import("#lib/utils/class-narrative-sections.ts");
+  const { BadgeTone } = await import("#lib/constants/ui.ts");
+
+  it("marks the words that change for each student, splits paragraphs at blank lines, and says Done or Writing", () => {
+    expect(tokenPieces("#N and {nick_name} went with {subject_teacher:Math}. {unknown} stays.")).toEqual([
+      { text: "Nickname", token: "#N" },
+      { text: " and " },
+      { text: "Nickname", token: "{nick_name}" },
+      { text: " went with " },
+      { text: "Math", token: "{subject_teacher:Math}" },
+      { text: ". {unknown} stays." },
+    ]);
+    expect(paragraphsOf("One.\n\n  Two.\n \nThree.")).toEqual(["One.", "Two.", "Three."]);
+    expect(unitStatus({ done: true })).toEqual({ label: "Done", tone: BadgeTone.SUCCESS });
+    expect(unitStatus({ done: false }).label).toBe("Writing");
+  });
+});

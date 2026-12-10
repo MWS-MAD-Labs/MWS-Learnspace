@@ -1,17 +1,19 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { Badge } from "#lib/components/ui/index.ts";
+  import type { BadgeTone } from "#lib/constants/ui.ts";
 
   // One section of the narrative inside the workspace card: the kicker and the title with the month, what may be done with it at the right, a row of
   // tools when there are any, then the body and an optional panel beside it.
   // `tabRow` sits under the title inside the head, for sub tabs of the section.
-  let { id, kicker, title, month, tools, tabRow, actions, main, panel }: { id: string; kicker: string; title: string; month: string; tools?: Snippet; tabRow?: Snippet; actions?: Snippet; main: Snippet; panel?: Snippet } = $props();
+  let { id, kicker, title, month, status, tools, tabRow, actions, main, panel }: { id: string; kicker: string; title: string; month: string; status?: { label: string; tone: BadgeTone }; tools?: Snippet; tabRow?: Snippet; actions?: Snippet; main: Snippet; panel?: Snippet } = $props();
 </script>
 
 <section class="sheet" aria-labelledby={id}>
   <header class="head">
     <div class="titles">
       <p class="kicker">{kicker}</p>
-      <h2 {id}>{title} <span class="month">{month}</span></h2>
+      <h2 {id}>{title} <span class="month">{month}</span>{#if status}<span class="status"><Badge label={status.label} tone={status.tone} /></span>{/if}</h2>
     </div>
     {#if actions}<div class="actions">{@render actions()}</div>{/if}
     {#if tabRow}<div class="tab-row">{@render tabRow()}</div>{/if}
@@ -72,6 +74,13 @@
   .month {
     color: var(--color-text-placeholder);
     font-weight: 400;
+  }
+
+  .status {
+    display: inline-flex;
+    margin-left: var(--space-2);
+    font-family: var(--font-body);
+    vertical-align: 0.1875rem;
   }
 
   .actions {

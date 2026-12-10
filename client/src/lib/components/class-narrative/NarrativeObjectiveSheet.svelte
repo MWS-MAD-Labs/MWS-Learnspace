@@ -11,7 +11,7 @@
   import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
-  import { readsOnly } from "#lib/utils/class-narrative-sections.ts";
+  import { readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
   import { completeObjectives } from "#lib/utils/class-narrative-grid.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
@@ -37,7 +37,7 @@
   <TabList id="objective-view-{subject.subject_id}" label={ClassNarrativeText.SUBJECT_PARTS} {tabs} value={grid.view} onchange={(value) => grid.setView(value)} />
 {/snippet}
 
-<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={subject.subject_name} month={monthLabel(state.month)} tabRow={reader ? undefined : objectiveTabs}>
+<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={subject.subject_name} month={monthLabel(state.month)} status={unitStatus(subject)} tabRow={reader ? undefined : objectiveTabs}>
   {#snippet actions()}
     {@render nav?.()}
     <NarrativeUnitActions {state} unitKey={subject.subject_id} unit={subject} doneLabel={ClassNarrativeText.MARK_DONE} />

@@ -3,6 +3,7 @@ import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 import { restCount, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { NARRATIVE_TOKEN_GROUPS, NarrativeToken, fillTokens } from "#lib/utils/iep-narrative-tokens.ts";
 
 // One page of the narrative: a page of the homeroom summary or a subject. The page shows one at a time. `group` heads the pages that belong
 // together in the list (the homeroom summary), `count` is how many students a level holds.
@@ -81,8 +82,30 @@ export const summaryPagesOf = (draft: SubjectDraft, students: readonly StudentRo
 // The month's learning focus names a subject when a paragraph starts with it ("In Mathematics, ..."), or the name is anywhere in the text.
 export const mentionedSubjects = (text: string, names: readonly string[]) => names.map((name) => ({ name, mentioned: text.toLowerCase().includes(name.toLowerCase()) }));
 
-// A text of a level as it reads for one student: #N, the name of the student, is put in.
-export const previewText = (text: string, name: string) => text.replace(/#N/g, name);
+// A text of a level as it reads for one student: #N (the short name) and the name tokens are put in.
+export const previewText = (text: string, name: string, nick = name) => fillTokens(text.replace(/#N/g, nick), { [NarrativeToken.STUDENT_NAME]: name, [NarrativeToken.NICK_NAME]: nick });
+
+// A text cut where its tokens are, for the reader that marks them: each piece is plain text, or a token with the name of what it becomes.
+const TOKEN_LABEL = new Map<string, string>(NARRATIVE_TOKEN_GROUPS.flatMap((group) => group.tokens.map((item) => [item.token, item.label] as const)));
+export function tokenPieces(text: string): { text: string; token?: string }[] {
+  const pieces: { text: string; token?: string }[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/#N|\{[a-z_]+(?::[^}]+)?\}/g)) {
+    const label = match[0] === "#N" ? TOKEN_LABEL.get(NarrativeToken.NICK_NAME) : (TOKEN_LABEL.get(match[0]) ?? (match[0].startsWith("{subject_teacher:") ? match[0].slice(17, -1) : undefined));
+    if (!label) continue;
+    if (match.index > last) pieces.push({ text: text.slice(last, match.index) });
+    pieces.push({ text: label, token: match[0] });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) pieces.push({ text: text.slice(last) });
+  return pieces;
+}
+
+// The status beside the title of a section: Done once marked, Writing before.
+export const unitStatus = (unit: { done: boolean }) => (unit.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : { label: ClassNarrativeText.WRITING, tone: BadgeTone.WARNING });
+
+// The paragraphs of a text, split at blank lines.
+export const paragraphsOf = (text: string) => text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
 
 // The part after this one in the tabs of a level, null after the last (Next then goes to the next page).
 export function nextPart<T>(parts: readonly T[], part: T): T | null {
