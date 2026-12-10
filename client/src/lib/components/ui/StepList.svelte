@@ -1,9 +1,12 @@
 <script lang="ts">
-  import type { StepState } from "#lib/constants/ui.ts";
+  import Button from "./Button.svelte";
+  import { ButtonSize, ButtonVariant, type StepState } from "#lib/constants/ui.ts";
 
-  export type Step = { key: string; label: string; meta?: string; state: StepState };
+  // `action` is the one way to put a step right, such as Resend on the email, beside its line.
+  export type Step = { key: string; label: string; meta?: string; state: StepState; action?: { label: string; run: () => void; loading?: boolean } };
 
-  // A short list of the steps of a process, each with a dot: filled when done, burgundy for the one now, a ring for those ahead.
+  // A short list of the steps of a process, each with a dot: filled when done, burgundy for the one now, a ring for those ahead,
+  // red or amber for one that went wrong.
   let { steps, label }: { steps: readonly Step[]; label: string } = $props();
 </script>
 
@@ -15,6 +18,7 @@
         <span class="label">{step.label}</span>
         {#if step.meta}<span class="meta">{step.meta}</span>{/if}
       </span>
+      {#if step.action}<span class="action"><Button label={step.action.label} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} loading={step.action.loading} onclick={step.action.run} /></span>{/if}
     </li>
   {/each}
 </ol>
@@ -54,7 +58,27 @@
     background: var(--color-primary);
   }
 
+  .danger .dot {
+    border: 0;
+    background: var(--color-danger);
+  }
+
+  .warning .dot {
+    border: 0;
+    background: var(--color-warning);
+  }
+
+  .danger .meta {
+    color: var(--color-danger);
+  }
+
+  .action {
+    margin-left: auto;
+  }
+
   .text {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     line-height: 1.4;

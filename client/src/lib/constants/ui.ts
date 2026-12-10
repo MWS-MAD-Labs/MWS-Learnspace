@@ -160,4 +160,7 @@ export enum StepState {
   DONE = "done",
   CURRENT = "current",
   OPEN = "open",
+  // A step that went wrong, or only partly right: the dot and its line take the colour.
+  DANGER = "danger",
+  WARNING = "warning",
 }

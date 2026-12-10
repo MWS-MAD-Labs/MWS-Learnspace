@@ -318,8 +318,7 @@ describe("the document of a student for the month", () => {
     render(ReportPage);
 
     expect(await screen.findByRole("heading", { name: /Delivery to Guardians/ })).toBeInTheDocument();
-    expect(screen.getAllByText("Scheduled").length).toBeGreaterThan(0);
-    expect(screen.getByText("Goes out 30 Nov")).toBeInTheDocument();
+    expect(screen.getByText("Scheduled · Goes out 30 Nov")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Send Now" })).toBeNull();
   });
 
@@ -336,7 +335,7 @@ describe("the document of a student for the month", () => {
     confirm.answer(true);
     await clicked;
 
-    expect(await screen.findByText("1 of 2 read it")).toBeInTheDocument();
+    expect(await screen.findByText(/1 of 2 read it/)).toBeInTheDocument();
     expect(putBody(fetchMock)).toEqual({ action: "SEND_NOW", expected_version: 2 });
   });
 
@@ -348,7 +347,7 @@ describe("the document of a student for the month", () => {
     render(ReportPage);
 
     expect(await screen.findByRole("button", { name: "Resend" })).toBeInTheDocument();
-    expect(screen.getAllByText("Waiting").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/^Waiting/).length).toBeGreaterThan(0);
   });
 
   it("says the report has not been sent when the trail is empty", async () => {

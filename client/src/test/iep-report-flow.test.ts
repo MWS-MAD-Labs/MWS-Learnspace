@@ -155,7 +155,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     await open(approved({ delivery: delivery() }));
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
-    expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled Goes out 20 Sept");
+    expect(stop("Sent to Portal")).toBe("Sent to Portal Scheduled · Goes out 20 Sept");
     expect(section.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual([IepDeliveryText.SEND_NOW]);
     expect(screen.getAllByRole("button", { name: IepDeliveryText.SEND_NOW })).toHaveLength(1);
   });
@@ -168,7 +168,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(sent(fetch, "PUT")).toEqual({ expected_version: 4, action: "SEND_NOW" });
-    await vi.waitFor(() => expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent 21 Sept/));
+    await vi.waitFor(() => expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent · 21 Sept/));
     expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
   });
 
@@ -185,7 +185,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     await open(approved({ can_publish: false, delivery: delivery({ state: "FAILED", can_send: false, note: "The student has no active guardian to send it to" }) }), WRITER);
 
     const section = within(screen.getByRole("region", { name: IepDeliveryText.TITLE }));
-    expect(stop("Sent to Portal")).toBe("Sent to Portal Failed The student has no active guardian to send it to");
+    expect(stop("Sent to Portal")).toBe("Sent to Portal Failed · The student has no active guardian to send it to");
     expect(section.queryAllByRole("button")).toEqual([]);
   });
 
@@ -211,10 +211,10 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
       { [iepReportPublicationsPath(REPORT_ID)]: [ok({ items: [{ id: "f2000000-0000-4000-8000-000000000001", number: 1, status: "PUBLISHED", report_version: 1, published_at: "2026-09-22T03:00:00.000Z", published_by: by, guardians }] })] },
     );
 
-    await vi.waitFor(() => expect(stop("Email Notice")).toBe("Email Notice Success 1 of 1 sent"));
+    await vi.waitFor(() => expect(stop("Email Notice")).toBe("Email Notice Success · 1 of 1 sent"));
     expect(stop("Approved")).toMatch(/^Approved Done/);
-    expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent 22 Sept.*coord/);
-    expect(stop("Read by Guardians")).toBe("Read by Guardians Done 1 of 1 read it");
+    expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent · 22 Sept.*coord/);
+    expect(stop("Read by Guardians")).toBe("Read by Guardians Done · 1 of 1 read it");
   });
 
   it("tells what each guardian's email came to: sent, failed with the reason, or waiting for the portal to open", async () => {
