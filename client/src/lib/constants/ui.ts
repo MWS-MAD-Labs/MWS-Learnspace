@@ -141,3 +141,11 @@ export enum HttpStatus {
   CREATED = 201,
   PAYLOAD_TOO_LARGE = 413,
 }
+
+// The shade of a level in a LevelDistribution bar: the lowest level lightest, the highest burgundy, not assessed a dashed outline.
+export enum LevelTone {
+  LOW = "low",
+  MID = "mid",
+  HIGH = "high",
+  NONE = "none",
+}

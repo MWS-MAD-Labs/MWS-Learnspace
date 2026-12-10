@@ -89,9 +89,6 @@
       </section>
     {/if}
   {/if}
-  {#snippet footer()}
-    <Button label={AttendanceText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => attendance.closeDetails()} />
-  {/snippet}
 </Dialog>
 
 <style lang="scss">

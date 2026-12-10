@@ -20,7 +20,7 @@
     <h2 id="confirm-title" class="title">{confirm.request.title}</h2>
     <p class="message">{confirm.request.message}</p>
     <div class="actions">
-      <Button variant={ButtonVariant.GHOST} label={confirm.request.cancelLabel} onclick={() => confirm.answer(false)} />
+      <Button variant={ButtonVariant.OUTLINE} label={confirm.request.cancelLabel} onclick={() => confirm.answer(false)} />
       <Button label={confirm.request.confirmLabel} onclick={() => confirm.answer(true)} />
     </div>
   {/if}
@@ -29,11 +29,13 @@
 <style lang="scss">
   .dialog {
     width: min(26rem, calc(100vw - 2 * var(--space-4)));
+    // The global reset takes away the margin that centers a dialog.
+    margin: auto;
     padding: var(--space-6);
-    border: 1px solid var(--color-border-subtle);
+    border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-surface-card);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-dialog);
     color: var(--color-text);
 
     &::backdrop {

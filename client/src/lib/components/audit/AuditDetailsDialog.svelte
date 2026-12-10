@@ -1,10 +1,9 @@
 <script lang="ts">
   import { ArrowRight } from "@lucide/svelte";
   import AttendanceStatusText from "#lib/components/attendance/AttendanceStatusText.svelte";
-  import { Badge, Button, DetailItem, DetailList, Dialog, LongText } from "#lib/components/ui/index.ts";
+  import { Badge, DetailItem, DetailList, Dialog, LongText } from "#lib/components/ui/index.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AttendanceText, AuditText, ClassText } from "#lib/constants/copy.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { AuditLogState } from "#lib/stores/audit-log.svelte.ts";
   import { AUDIT_KIND_LABEL } from "#lib/utils/audit.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
@@ -39,9 +38,6 @@
       <DetailItem label={AuditText.REASON_FIELD}>{#if item.reason}<LongText text={item.reason} />{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}</DetailItem>
     </DetailList>
   {/if}
-  {#snippet footer()}
-    <Button label={AttendanceText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => audit.closeDetails()} />
-  {/snippet}
 </Dialog>
 
 <style lang="scss">

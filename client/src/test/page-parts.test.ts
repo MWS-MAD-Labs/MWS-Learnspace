@@ -19,6 +19,7 @@ import StickyBar from "#lib/components/ui/StickyBar.svelte";
 import SplitPane from "#lib/components/ui/SplitPane.svelte";
 import ListDetail from "#lib/components/ui/ListDetail.svelte";
 import ListDetailItem from "#lib/components/ui/ListDetailItem.svelte";
+import Dialog from "#lib/components/ui/Dialog.svelte";
 import { BadgeTone, EmptyStateVariant } from "#lib/constants/ui.ts";
 
 const snippet = (html: string) => createRawSnippet(() => ({ render: () => html }));
@@ -295,5 +296,22 @@ describe("ListDetail", () => {
     expect(item).toHaveTextContent("Goal 1 · Communication");
     await userEvent.click(item);
     expect(onselect).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Dialog", () => {
+  const html = (markup: string) => createRawSnippet(() => ({ render: () => markup }));
+
+  it("has a Close button beside the title", async () => {
+    const onclose = vi.fn();
+    render(Dialog, { id: "d", title: "Add Holiday", open: true, onclose, children: html("<p>Body</p>") });
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onclose).toHaveBeenCalledOnce();
+  });
+
+  it("gives back the margin that centers it, which the global reset takes away", () => {
+    const sources = Object.values(import.meta.glob(["/src/lib/components/ui/Dialog.svelte", "/src/lib/components/ui/ConfirmDialog.svelte"], { query: "?raw", import: "default", eager: true }) as Record<string, string>);
+    expect(sources).toHaveLength(2);
+    for (const source of sources) expect(source).toMatch(/\.dialog \{[^}]*margin: auto;/s);
   });
 });

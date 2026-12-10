@@ -1,8 +1,7 @@
 <script lang="ts">
   import AttendanceStatusText from "#lib/components/attendance/AttendanceStatusText.svelte";
-  import { Button, DetailItem, DetailList, Dialog, LongText } from "#lib/components/ui/index.ts";
-  import { AttendanceRequestText, ButtonLabel, ClassText } from "#lib/constants/copy.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { DetailItem, DetailList, Dialog, LongText } from "#lib/components/ui/index.ts";
+  import { AttendanceRequestText, ClassText } from "#lib/constants/copy.ts";
   import type { AttendanceRequestsState } from "#lib/stores/attendance-requests.svelte.ts";
 
   let { requests }: { requests: AttendanceRequestsState } = $props();
@@ -23,7 +22,6 @@
     <section><h3>{AttendanceRequestText.REASON}</h3><LongText text={item.reason} /></section>
     {#if item.decision_note}<section><h3>{AttendanceRequestText.DECISION_NOTE}</h3><LongText text={item.decision_note} /></section>{/if}
   {/if}
-  {#snippet footer()}<Button label={ButtonLabel.CLOSE} variant={ButtonVariant.GHOST} onclick={() => requests.closeDetails()} />{/snippet}
 </Dialog>
 
 <style lang="scss">
