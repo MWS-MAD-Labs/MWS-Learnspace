@@ -6,10 +6,9 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
-  import DeliveryTrack from "#lib/components/review/DeliveryTrack.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader, PeriodStepper } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, InlineLoader, Page, PageHeader, PeriodStepper, StepList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NarrativeReaderText, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -21,7 +20,7 @@
   import { NarrativeReaderState } from "#lib/stores/narrative-reader.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeTrack, narrativeTrail, readKind } from "#lib/utils/class-narrative.ts";
+  import { narrativeSteps, narrativeTrail, readKind } from "#lib/utils/class-narrative.ts";
   import { isSummaryKey, levelOfSummaryKey, pickSection, sectionsOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
   import { canTrackReports } from "#lib/utils/report-tracker.ts";
 
@@ -112,7 +111,7 @@
         <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
           <section aria-labelledby="reader-next">
             <h3 id="reader-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-            <DeliveryTrack steps={narrativeTrack(state.narrative, state.reviews)} caption={ClassNarrativeText.NEXT_CAPTION} resendLabel="" />
+            <StepList steps={narrativeSteps(state.narrative, state.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
           </section>
           <section aria-labelledby="reader-trail">
             <h3 id="reader-trail">{ClassNarrativeText.TRAIL}</h3>

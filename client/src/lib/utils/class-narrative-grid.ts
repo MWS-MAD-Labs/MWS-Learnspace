@@ -68,3 +68,19 @@ export function placedCount(draft: SubjectDraft, students: readonly StudentRow[]
   const total = written.length * students.length;
   return { placed: total - written.reduce((sum, row) => sum + withoutLevel(row, students).length, 0), total };
 }
+
+// The buttons of a cell, in the order the keys name them: the levels of the scale, then the dash for not assessed.
+export const NOT_ASSESSED_MARK = "–";
+export function cellOptions(scale: ReportScale | null, notAssessed: string) {
+  return CELL_LEVELS.map((level) => ({ level, text: level === NOT_ASSESSED ? NOT_ASSESSED_MARK : String(level), word: level === NOT_ASSESSED ? notAssessed : levelName(scale, level) }));
+}
+
+// The line above the grid that says what each button means.
+export const cellLegend = (scale: ReportScale | null, notAssessed: string) => cellOptions(scale, notAssessed).map((option) => `${option.text} ${option.word}`).join(" · ");
+
+// How many students have a level at every written objective.
+export function markedStudents(draft: SubjectDraft, students: readonly StudentRow[]) {
+  const written = draft.objectives.filter((row) => row.text.trim() !== "");
+  const marked = written.length === 0 ? 0 : students.filter((student) => written.every((row) => row.levels[student.id] !== undefined)).length;
+  return { marked, total: students.length };
+}

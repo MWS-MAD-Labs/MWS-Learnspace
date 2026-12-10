@@ -1,11 +1,11 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import NarrativeObjectiveGrid from "#lib/components/class-narrative/NarrativeObjectiveGrid.svelte";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
-import { cellBars, cellLabel, levelOfKey, moveCell, objectiveCode, placedCount, setStudentLevel, tallyOf } from "#lib/utils/class-narrative-grid.ts";
+import { cellBars, cellLabel, cellLegend, cellOptions, levelOfKey, markedStudents, moveCell, objectiveCode, placedCount, setStudentLevel, tallyOf } from "#lib/utils/class-narrative-grid.ts";
 import type { SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
@@ -87,11 +87,37 @@ describe("the selection in the grid", () => {
     const grid = new ObjectiveGridState(state, "s");
     render(NarrativeObjectiveGrid, { grid, scale: ReportScale.EXPLORING, disabled: false });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Ana Lestari, O2: No level" }));
+    screen.getByRole("radiogroup", { name: "Ana Lestari, O2: No level" }).focus();
     await user.keyboard("3");
-    expect(screen.getByRole("button", { name: "Ana Lestari, O2: Thriving" })).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Budi Santoso, O2: No level" }));
-    // The full text of each objective is above the grid.
-    expect(screen.getAllByText("Count to 20").length).toBeGreaterThan(0);
+    expect(screen.getByRole("radiogroup", { name: "Ana Lestari, O2: Thriving" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("radiogroup", { name: "Budi Santoso, O2: No level" }));
+    // The full text of each objective is in the list above the grid, where the writer edits it.
+    expect(screen.getByRole("textbox", { name: "Objective O1" })).toHaveValue("Count to 20");
+  });
+
+  it("puts a level with the buttons of a cell, clears it with the same button, and fills the rest of a column", async () => {
+    const state = narrativeState();
+    const grid = new ObjectiveGridState(state, "s");
+    render(NarrativeObjectiveGrid, { grid, scale: ReportScale.EXPLORING, disabled: false });
+    const user = userEvent.setup();
+    const cell = () => screen.getAllByRole("radiogroup")[0]!;
+    await user.click(within(cell()).getByRole("radio", { name: "Emerging" }));
+    expect(grid.levelAt(0, 0)).toBe(2);
+    expect(within(cell()).getByRole("radio", { name: "Emerging" })).toHaveAttribute("aria-checked", "true");
+    await user.click(within(cell()).getByRole("radio", { name: "Emerging" }));
+    expect(grid.levelAt(0, 0)).toBeUndefined();
+    await user.click(within(cell()).getByRole("radio", { name: "Not Assessed" }));
+    expect(grid.levelAt(0, 0)).toBe(0);
+    // Filling keeps who has a level (Budi is not assessed) and puts the rest (Citra) at it.
+    grid.fillAt(0, 3);
+    expect([grid.levelAt(1, 0), grid.levelAt(2, 0)]).toEqual([0, 3]);
+  });
+
+  it("names the buttons of a cell, the line that says what they mean, and counts the students marked at every objective", () => {
+    expect(cellOptions(ReportScale.EXPLORING, "Not Assessed").map((option) => option.text)).toEqual(["1", "2", "3", "–"]);
+    expect(cellLegend(ReportScale.EXPLORING, "Not Assessed")).toBe("1 Exploring · 2 Emerging · 3 Thriving · – Not Assessed");
+    const students = [{ id: "a", full_name: "A" }, { id: "b", full_name: "B" }];
+    const draft: SubjectDraft = { focus: "", groups: [], objectives: [{ id: "o1", text: "One", levels: { a: 1, b: 0 } }, { id: "o2", text: "Two", levels: { a: 3 } }, { id: "o3", text: " ", levels: {} }] };
+    expect(markedStudents(draft, students)).toEqual({ marked: 1, total: 2 });
   });
 });

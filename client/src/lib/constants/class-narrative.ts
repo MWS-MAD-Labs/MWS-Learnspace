@@ -185,6 +185,9 @@ export enum ClassNarrativeText {
   OBJECTIVE_EMPTY = "New objective: write it in the panel",
   GRID_HINT = "Pick a cell and type the number",
   GRID_CAPTION = "Level of each student at each objective",
+  STUDENTS_MARKED = "students marked",
+  OBJECTIVE_PLACEHOLDER = "Write the objective",
+  LEVEL_WORD = "Level",
   STUDENT = "Student",
   COUNT = "Count",
   PLACED = "placed",
@@ -315,4 +318,20 @@ export enum NarrativeReaderText {
   AT = "at",
   REVIEW = "Review",
   NONE_WRITTEN = "Nobody",
+}
+
+// The steps of a narrative on its way to the families, as the short list beside it says them.
+export enum NarrativeStepText {
+  WRITTEN = "Written by the Teachers",
+  EDITOR = "Editor Review",
+  PHASE = "Review, Phase",
+  SENT = "Sent to Families",
+  DONE_OF = "of",
+  SUBJECTS_DONE = "sections done",
+  REVISION = "Revision requested",
+  AFTER_APPROVAL = "After approval",
+  SENT_ON = "Sent",
+  GOES_OUT = "Goes out",
+  FAILED = "Failed to send",
+  NOBODY = "No reviewer set",
 }

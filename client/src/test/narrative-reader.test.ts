@@ -56,3 +56,29 @@ describe("the reader of a narrative", () => {
     expect(screen.getAllByRole("button", { name: "1 Thriving" })).toHaveLength(1);
   });
 });
+
+describe("the way of a narrative to the families as a short list", async () => {
+  const { narrativeSteps } = await import("#lib/utils/class-narrative.ts");
+  const { StepState } = await import("#lib/constants/ui.ts");
+  const { NarrativeStatus } = await import("#lib/constants/class-narrative.ts");
+  const base = {
+    summary: null, sees_all: true, progress: null, version: 1, can_decide: true, delivery: null,
+    subjects: [subject({ done: true }), subject({ subject_id: "t", done: false })],
+    review: { phases: [{ position: 0, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Hendra Gunawan", approved: false }] }, { position: 1, reviewers: [{ id: "5b000000-0000-4000-8000-000000000002", name: "Yosef Hartono", approved: false }] }], phase: null },
+  };
+
+  it("is at the teachers while it is written, then at each phase of the review, then sent", () => {
+    const writing = narrativeSteps({ ...base, status: NarrativeStatus.DRAFT }, []);
+    expect(writing.map((step) => [step.label, step.state, step.meta])).toEqual([
+      ["Written by the Teachers", StepState.CURRENT, "1 of 2 sections done"],
+      ["Review, Phase 1", StepState.OPEN, "Hendra Gunawan"],
+      ["Review, Phase 2", StepState.OPEN, "Yosef Hartono"],
+      ["Sent to Families", StepState.OPEN, "After approval"],
+    ]);
+    const second = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: { ...base.review, phase: 1 } }, [{ decision: "SUBMITTED", comment: "", phase: null, actor_name: "Rina", created_at: "2026-12-05T02:12:00Z" }]);
+    expect(second.map((step) => step.state)).toEqual([StepState.DONE, StepState.DONE, StepState.CURRENT, StepState.OPEN]);
+    expect(second[0]!.meta).toBe("5 Dec");
+    const sent = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SENT", send_on: "2026-12-31", note: null } }, []);
+    expect(sent.map((step) => step.state)).toEqual([StepState.DONE, StepState.DONE, StepState.DONE, StepState.DONE]);
+  });
+});

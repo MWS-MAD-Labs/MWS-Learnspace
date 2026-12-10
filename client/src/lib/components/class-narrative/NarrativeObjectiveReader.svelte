@@ -5,16 +5,19 @@
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
   // A subject of a month as the reviewer reads it: each objective on a wide row with its text in full and how the class stands at it, the students of a level behind its count.
-  let { subject, students }: { subject: NarrativeSubject; students: readonly { id: string; full_name: string }[] } = $props();
+  // `bare` drops the card and the heading, for a subject already inside a sheet with its own title.
+  let { subject, students, bare = false }: { subject: NarrativeSubject; students: readonly { id: string; full_name: string }[]; bare?: boolean } = $props();
 
   const legend = $derived(subject.objectives.length > 0 ? objectiveLevels(subject, subject.objectives[0]!.id, []) : []);
 </script>
 
-<article class="subject" aria-labelledby="reader-{subject.subject_id}">
-  <div class="head">
-    <h2 id="reader-{subject.subject_id}">{subject.subject_name}</h2>
-    <span class="meta">{subjectMeta(subject, students.length)}</span>
-  </div>
+<article class="subject" class:bare aria-labelledby={bare ? undefined : `reader-${subject.subject_id}`} aria-label={bare ? subject.subject_name : undefined}>
+  {#if !bare}
+    <div class="head">
+      <h2 id="reader-{subject.subject_id}">{subject.subject_name}</h2>
+      <span class="meta">{subjectMeta(subject, students.length)}</span>
+    </div>
+  {/if}
   {#if subject.objectives.length === 0}
     <p class="muted">{NarrativeReaderText.NO_OBJECTIVES}</p>
   {:else}
@@ -42,6 +45,11 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+
+    &.bare {
+      padding: 0;
+      border: 0;
+    }
   }
 
   .head {

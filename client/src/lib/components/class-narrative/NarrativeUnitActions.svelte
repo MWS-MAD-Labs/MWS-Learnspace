@@ -14,6 +14,6 @@
     <Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} disabled={!state.canReopen(unitKey)} onclick={() => void state.reopen(unitKey)} />
   {:else}
     <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === unitKey} disabled={!state.canSave(unitKey)} onclick={() => void state.save(unitKey)} />
-    <Button label={doneLabel} disabled={!state.canMarkDone(unitKey)} onclick={() => void state.markDone(unitKey)} />
+    <Button label={ClassNarrativeText.DONE} title={doneLabel} disabled={!state.canMarkDone(unitKey)} onclick={() => void state.markDone(unitKey)} />
   {/if}
 {/if}

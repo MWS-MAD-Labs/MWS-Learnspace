@@ -8,11 +8,11 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
-  import DeliveryTrack from "#lib/components/review/DeliveryTrack.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
-  import { Badge, Button, Card, EmptyState, ErrorState, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select, StepList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -21,7 +21,7 @@
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeMonths, narrativeTrack, narrativeTrail, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
+  import { narrativeMonths, narrativeSteps, narrativeTrail, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
   import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, showsSections, showsWords, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
@@ -63,28 +63,28 @@
 
 {#snippet steps()}
   {#if showsSections(sections)}
-    <Button label={ClassNarrativeText.PREVIOUS} variant={ButtonVariant.OUTLINE} disabled={around.previous === null} onclick={() => around.previous !== null && open(around.previous)} />
-    <Button label={ClassNarrativeText.NEXT} variant={ButtonVariant.OUTLINE} disabled={around.next === null} onclick={() => around.next !== null && open(around.next)} />
+    <IconButton label={ClassNarrativeText.PREVIOUS} icon={ChevronLeft} variant={ButtonVariant.OUTLINE} disabled={around.previous === null} onclick={() => around.previous !== null && open(around.previous)} />
+    <IconButton label={ClassNarrativeText.NEXT} icon={ChevronRight} variant={ButtonVariant.OUTLINE} disabled={around.next === null} onclick={() => around.next !== null && open(around.next)} />
   {/if}
   <!-- Who decides does it from the section being read. -->
   {#if state?.narrative?.can_decide}
-    <Button label={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
-    <Button label={ClassNarrativeText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
+    <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
+    <Button label={NarrativeReaderText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
   {/if}
 {/snippet}
 
 {#snippet review()}
   {#if state?.narrative}
-    <div class="review">
-      <section aria-labelledby="narrative-next-side">
-        <h2 id="narrative-next-side">{ClassNarrativeText.NEXT_TITLE}</h2>
-        <DeliveryTrack steps={narrativeTrack(state.narrative, state.reviews)} caption={ClassNarrativeText.NEXT_CAPTION} resendLabel="" />
+    <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
+      <section aria-labelledby="narrative-next">
+        <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
+        <StepList steps={narrativeSteps(state.narrative, state.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
       </section>
-      <section aria-labelledby="narrative-trail-side">
-        <h2 id="narrative-trail-side">{ClassNarrativeText.TRAIL}</h2>
+      <section aria-labelledby="narrative-trail">
+        <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
         <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
       </section>
-    </div>
+    </aside>
   {/if}
 {/snippet}
 
@@ -122,34 +122,23 @@
   {:else if state.narrative.subjects.length === 0}
     <EmptyState title={ClassNarrativeText.NO_SUBJECTS} />
   {:else}
-    <div class="layout" class:single={!showsSections(sections)}>
-      {#if showsSections(sections)}
-        <aside class="rail"><NarrativeSectionList {sections} {active} onpick={open} /></aside>
-        <div class="picker"><Select id="narrative-section" label={ClassNarrativeText.SECTION} hideLabel options={sectionOptions(sections)} value={active} onchange={open} /></div>
-      {/if}
-      <div class="editor">
-        {#if isSummaryKey(active) && state.narrative.summary}
-          <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} aside={showsWords(active, period, state.narrative.summary.can_write) ? words : undefined} {review} onopen={open} />
-        {:else if activeSubject}
-          {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={steps} aside={showsWords(active, period, activeSubject.can_write) ? words : undefined} {review} />{/key}
+    <div class="layout" class:beside>
+      <div class="workspace" class:single={!showsSections(sections)}>
+        {#if showsSections(sections)}
+          <div class="rail"><NarrativeSectionList {sections} {active} onpick={open} /></div>
+          <div class="picker"><Select id="narrative-section" label={ClassNarrativeText.SECTION} hideLabel options={sectionOptions(sections)} value={active} onchange={open} /></div>
         {/if}
+        <div class="editor">
+          {#if isSummaryKey(active) && state.narrative.summary}
+            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} aside={showsWords(active, period, state.narrative.summary.can_write) ? words : undefined} onopen={open} />
+          {:else if activeSubject}
+            {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={steps} aside={showsWords(active, period, activeSubject.can_write) ? words : undefined} />{/key}
+          {/if}
+        </div>
       </div>
+      {@render review()}
     </div>
     {#if loaded && state && edits}<NarrativeEdits {state} {edits} />{/if}
-    {#if !beside}
-    <Card>
-      <section aria-labelledby="narrative-next">
-        <h2 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h2>
-        <DeliveryTrack steps={narrativeTrack(state.narrative, state.reviews)} caption={ClassNarrativeText.NEXT_CAPTION} resendLabel="" />
-      </section>
-    </Card>
-    <Card>
-      <section aria-labelledby="narrative-trail">
-        <h2 id="narrative-trail">{ClassNarrativeText.TRAIL}</h2>
-        <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
-      </section>
-    </Card>
-    {/if}
   {/if}
 </Page>
 
@@ -196,9 +185,28 @@
 
   .layout {
     display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: var(--space-6);
+
+    &.beside {
+      grid-template-columns: minmax(0, 1fr) 17.5rem;
+    }
+
+    @include below-desktop {
+      &.beside {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: stretch;
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
 
     &.single {
       grid-template-columns: minmax(0, 1fr);
@@ -206,8 +214,8 @@
   }
 
   .rail {
-    position: sticky;
-    top: var(--space-4);
+    padding: var(--space-3);
+    border-right: 1px solid var(--color-border-subtle);
   }
 
   .picker {
@@ -219,7 +227,7 @@
   }
 
   @include below-desktop {
-    .layout {
+    .workspace {
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -229,6 +237,7 @@
 
     .picker {
       display: block;
+      padding: var(--space-4) var(--space-6) 0;
     }
   }
 
@@ -236,21 +245,21 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-    padding: var(--space-5) var(--space-6);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
 
     section + section {
-      padding-top: var(--space-5);
+      padding-top: var(--space-4);
       border-top: 1px solid var(--color-border-subtle);
-    }
-
-    h2 {
-      font-size: var(--text-sm);
     }
   }
 
-  h2 {
+  h3 {
     margin: 0 0 var(--space-3);
-    font-size: var(--text-md);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
     font-weight: 600;
   }
 </style>

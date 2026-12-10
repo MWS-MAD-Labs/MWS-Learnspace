@@ -1,11 +1,11 @@
-import { ClassNarrativeText, NarrativeDoneProblem, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
-import { BadgeTone } from "#lib/constants/ui.ts";
+import { BadgeTone, StepState } from "#lib/constants/ui.ts";
 import type { TrackStep } from "#lib/utils/delivery-track.ts";
-import { formatSchoolDateTime, shortDateLabel } from "#lib/utils/school-date.ts";
+import { formatSchoolDateTime, shortDateLabel, todayIn } from "#lib/utils/school-date.ts";
 import type { ClassNarrative, NarrativeReview, NarrativeSubject, NarrativeSummary } from "#lib/validation/class-narrative.ts";
 import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
@@ -221,6 +221,34 @@ export function narrativeTrack(narrative: ClassNarrative, reviews: readonly Narr
           ? { key: "guardians", title: ClassNarrativeText.NEXT_GUARDIANS, status: ClassNarrativeText.NEXT_FAILED, tone: BadgeTone.DANGER, details: delivery.note ? [delivery.note] : [] }
           : { key: "guardians", title: ClassNarrativeText.NEXT_GUARDIANS, status: ClassNarrativeText.NEXT_NOT_YET, tone: BadgeTone.NEUTRAL, details: [ClassNarrativeText.NEXT_AFTER_APPROVAL] };
   return [subjects, editor, reports, guardians];
+}
+
+// The same way to the families as a short list of dots: the teachers writing, each phase of the review, then the families.
+export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[]): { key: string; label: string; meta?: string; state: StepState }[] {
+  const needed = [...narrative.subjects.filter((subject) => subject.has_writer), ...(narrative.summary?.has_writer ? [narrative.summary] : [])];
+  const doneCount = needed.filter((unit) => unit.done).length;
+  const status = narrative.status;
+  const inReview = status === NarrativeStatus.EDITOR_REVIEW;
+  const approved = status === NarrativeStatus.APPROVED;
+  const dayOf = (iso: string) => shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(iso)));
+  const submitted = reviews.find((entry) => entry.decision === "SUBMITTED");
+  const written = inReview || approved
+    ? { state: StepState.DONE, meta: submitted ? dayOf(submitted.created_at) : undefined }
+    : { state: StepState.CURRENT, meta: status === NarrativeStatus.REVISION_REQUESTED ? NarrativeStepText.REVISION : `${doneCount} ${NarrativeStepText.DONE_OF} ${needed.length} ${NarrativeStepText.SUBJECTS_DONE}` };
+  const phases = narrative.review.phases.length > 0 ? narrative.review.phases : [{ position: 0, reviewers: [] }];
+  const reviewSteps = phases.map((phase) => {
+    const state = approved || (inReview && narrative.review.phase !== null && phase.position < narrative.review.phase) ? StepState.DONE : inReview && (narrative.review.phase ?? 0) === phase.position ? StepState.CURRENT : StepState.OPEN;
+    const label = phases.length === 1 ? NarrativeStepText.EDITOR : `${NarrativeStepText.PHASE} ${phase.position + 1}`;
+    const names = phase.reviewers.map((row) => row.name);
+    return { key: `phase-${phase.position}`, label, meta: names.length > 0 ? namesOf(names) : NarrativeStepText.NOBODY, state };
+  });
+  const delivery = narrative.delivery;
+  const sent = delivery?.state === "SENT"
+    ? { state: StepState.DONE, meta: delivery.send_on ? `${NarrativeStepText.SENT_ON} ${shortDateLabel(delivery.send_on)}` : undefined }
+    : delivery?.state === "FAILED"
+      ? { state: StepState.CURRENT, meta: delivery.note ?? NarrativeStepText.FAILED }
+      : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
+  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
 }
 
 const STATUS_WORD: Record<string, string> = { DRAFT: "Draft", EDITOR_REVIEW: "Editor Review", REVISION_REQUESTED: "Revision Requested", APPROVED: "Approved" };

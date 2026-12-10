@@ -74,6 +74,27 @@ export class ObjectiveGridState {
     return false;
   }
 
+  // A button of a cell: puts its level, or clears the cell when the level is already there.
+  pick(row: number, col: number, level: number) {
+    this.cell = { row, col };
+    this.setLevel(this.levelAt(row, col) === level ? null : level);
+  }
+
+  setTextAt(col: number, text: string) {
+    const objective = this.objectives[col];
+    if (objective) this.narrative.setObjective(this.subjectId, objective.id, text);
+  }
+
+  removeAt(col: number) {
+    this.cell = { row: this.cell.row, col };
+    this.removeObjective();
+  }
+
+  fillAt(col: number, level: number) {
+    const objective = this.objectives[col];
+    if (objective) this.narrative.fillObjective(this.subjectId, objective.id, level);
+  }
+
   addObjective() {
     this.narrative.addObjective(this.subjectId);
     this.cell = { row: this.cell.row, col: Math.max(this.objectives.length - 1, 0) };

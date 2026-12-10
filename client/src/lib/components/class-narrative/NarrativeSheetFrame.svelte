@@ -1,20 +1,20 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  // What the sheets of the narrative share: the kicker and the title with the month, a bar with the tools on the left and the actions on the right,
-  // then the work and a panel beside it (under it on a narrow screen).
+  // One section of the narrative inside the workspace card: the kicker and the title with the month, what may be done with it at the right, a row of
+  // tools when there are any, then the body and an optional panel beside it.
   let { id, kicker, title, month, tools, actions, main, panel }: { id: string; kicker: string; title: string; month: string; tools?: Snippet; actions?: Snippet; main: Snippet; panel?: Snippet } = $props();
 </script>
 
 <section class="sheet" aria-labelledby={id}>
   <header class="head">
-    <p class="kicker">{kicker}</p>
-    <h2 {id}>{title} <span class="month">{month}</span></h2>
+    <div class="titles">
+      <p class="kicker">{kicker}</p>
+      <h2 {id}>{title} <span class="month">{month}</span></h2>
+    </div>
+    {#if actions}<div class="actions">{@render actions()}</div>{/if}
   </header>
-  <div class="bar">
-    <div class="tools">{@render tools?.()}</div>
-    <div class="actions">{@render actions?.()}</div>
-  </div>
+  {#if tools}<div class="tools">{@render tools()}</div>{/if}
   <div class="body" class:single={!panel}>
     <div class="main">{@render main()}</div>
     {#if panel}<div class="panel">{@render panel()}</div>{/if}
@@ -25,27 +25,36 @@
   .sheet {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface);
+    min-width: 0;
   }
 
   .head {
     display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-5) var(--space-6) var(--space-4);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+
+  .titles {
+    flex: 1 1 18rem;
+    min-width: 0;
+    display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    padding: var(--space-6) var(--space-6) var(--space-4);
   }
 
   .kicker {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
   }
 
   h2 {
     margin: 0;
-    font-size: var(--text-2xl);
+    font-size: var(--text-xl);
     font-weight: 600;
   }
 
@@ -54,14 +63,8 @@
     font-weight: 400;
   }
 
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-6);
-    border-top: 1px solid var(--color-border-subtle);
+  .actions {
+    flex: none;
   }
 
   .tools,
@@ -74,12 +77,13 @@
 
   .tools {
     gap: var(--space-4);
+    padding: var(--space-3) var(--space-6);
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .body {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 20rem;
-    border-top: 1px solid var(--color-border-subtle);
 
     &.single {
       grid-template-columns: minmax(0, 1fr);

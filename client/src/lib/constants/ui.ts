@@ -155,3 +155,10 @@ export enum PanelHeading {
   SECTION = "section",
   PART = "part",
 }
+
+// Where a step of a StepList stands: done, the one now, or still ahead.
+export enum StepState {
+  DONE = "done",
+  CURRENT = "current",
+  OPEN = "open",
+}
