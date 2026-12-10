@@ -70,6 +70,8 @@ export enum ShellText {
   COLLAPSE_MENU = "Collapse Menu",
   EXPAND_MENU = "Expand Menu",
   BREADCRUMB = "Breadcrumb",
+  MORE_TABS = "More",
+  MORE_TABS_LABEL = "More Tabs",
 }
 
 export enum PageText {
