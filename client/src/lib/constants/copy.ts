@@ -166,6 +166,15 @@ export enum ClassOverviewText {
   MONTHLY_REPORT = "Monthly Trend",
   ATTENDANCE = "Attendance",
   INTERVENTIONS = "Interventions",
+  UNEXCUSED = "Unexcused",
+  DAYS_THIS_MONTH = "days this month",
+  OPEN_ATTENDANCE = "Attendance",
+  OPEN = "open",
+  WEEK = "Week",
+  OF = "of",
+  NO_INTERVENTIONS = "No intervention is open.",
+  FAILED = "This part could not be loaded.",
+  LOADING = "Loading",
 }
 
 export enum ClassTabLabel {
@@ -183,6 +192,9 @@ export enum ClassTabLabel {
 }
 
 export enum AttendanceText {
+  VIEW_LEGEND = "Attendance view",
+  VIEW_DAY = "Day",
+  VIEW_RECAP = "Recap",
   LOADING = "Loading attendance...",
   DATE_LABEL = "Date",
   HOLIDAY = "That day is a school holiday",
@@ -511,6 +523,9 @@ export enum ChartText {
   RECORDED = "Students recorded",
   LEGEND = "Status",
   WEEK_OF = "Week of",
+  VERSUS = "vs",
+  POINTS = "pts",
+  NO_CHANGE = "No change",
 }
 
 export enum HolidayText {

@@ -131,3 +131,29 @@ export function breakdownRows(days: readonly DailyComposition[], rates: readonly
   }
   return [...weeks].map(([monday, counts]) => row(monday, `${ChartText.WEEK_OF} ${shortDateLabel(monday)}`, counts));
 }
+
+// The mean of the rates of the students of a recap, to one decimal; null when no student has a school day in it.
+export function meanRate(recap: AttendanceRecap): number | null {
+  const rates = recap.students.map((row) => row.attendance_rate).filter((rate): rate is number => rate !== null);
+  return rates.length === 0 ? null : Math.round((rates.reduce((total, rate) => total + rate, 0) / rates.length) * ONE_DECIMAL) / ONE_DECIMAL;
+}
+
+// The attendance card of a class Overview: the month so far, its mean rate against the month before, and the unexcused days.
+export type AttendanceCard = { rate: number | null; change: number | null; unexcused: number; students: number };
+
+export function attendanceCard(current: AttendanceRecap, previous: AttendanceRecap | null): AttendanceCard {
+  const rate = meanRate(current);
+  const before = previous ? meanRate(previous) : null;
+  return {
+    rate,
+    change: rate === null || before === null ? null : Math.round((rate - before) * ONE_DECIMAL) / ONE_DECIMAL,
+    unexcused: current.students.reduce((total, row) => total + row.totals[AttendanceStatus.UNEXCUSED_ABSENCE], 0),
+    students: current.students.length,
+  };
+}
+
+// "+0.8 pts vs November", "-1.2 pts vs November", "No change vs November".
+export function rateChangeText(change: number, month: string): string {
+  const sign = change > 0 ? "+" : change < 0 ? "-" : "";
+  return change === 0 ? `${ChartText.NO_CHANGE} ${ChartText.VERSUS} ${month}` : `${sign}${Math.abs(change).toFixed(1)} ${ChartText.POINTS} ${ChartText.VERSUS} ${month}`;
+}

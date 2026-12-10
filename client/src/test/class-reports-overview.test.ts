@@ -70,14 +70,14 @@ describe("the reports running for a class", () => {
     });
     render(Card);
 
-    const monthly = (await screen.findByRole("link", { name: "Monthly Report" })).closest("li")!;
+    const monthly = (await screen.findByRole("link", { name: /^Monthly Report · / })).closest("li")!;
     expect(monthly.textContent).toContain("1 of 2 students done");
     // What is left is told by part with how many lack it, each opening the first student without it, and no list of names repeats it.
     expect(within(monthly).getByText("Still to write")).toBeInTheDocument();
     expect(within(monthly).getByRole("link", { name: /^Mathematics/ })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
     expect(within(monthly).getByRole("link", { name: /^Homeroom Parts/ })).toBeInTheDocument();
     expect(within(monthly).queryByRole("button")).toBeNull();
-    const mid = (await screen.findByRole("link", { name: "Mid Semester Report" })).closest("li")!;
+    const mid = (await screen.findByRole("link", { name: /^Mid Semester Report · / })).closest("li")!;
     expect(within(mid).getByText("All students are done.")).toBeInTheDocument();
     expect(within(mid).getByText("Sends on 5 Dec")).toBeInTheDocument();
   });

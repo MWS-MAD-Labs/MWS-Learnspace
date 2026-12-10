@@ -22,7 +22,7 @@ import {
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { MtssGoalTemplate, MtssIntervention, StartInterventionBody } from "#lib/validation/mtss.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import { addDays, isIsoDate, shortDateLabel, todayIn } from "./school-date.ts";
+import { addDays, daysBetween, isIsoDate, shortDateLabel, todayIn } from "./school-date.ts";
 
 // What each tier asks of an intervention. The same as the server (server/src/constants/mtss-tier.ts), so the form offers only
 // what the server accepts.
@@ -328,3 +328,9 @@ export const startsOn = (form: InterventionForm, today: string) => (form.custom_
 // The line under the schedule: the day it starts and the day it is reviewed.
 export const scheduleNote = (start: string, weeks: number, today: string) =>
   `${start === today ? InterventionStepText.STARTS_TODAY : InterventionStepText.STARTS_ON} ${shortDateLabel(start)}. ${InterventionStepText.REVIEW_ON_DAY} ${shortDateLabel(reviewOn(start, weeks))}.`;
+
+const DAYS_PER_WEEK = 7;
+
+// The week an intervention is in today, from its start, kept between the first and its last.
+export const interventionWeek = (intervention: Pick<MtssIntervention, "started_on" | "duration_weeks">, today: string) =>
+  Math.min(intervention.duration_weeks, Math.max(1, Math.floor(daysBetween(intervention.started_on.slice(0, 10), today) / DAYS_PER_WEEK) + 1));

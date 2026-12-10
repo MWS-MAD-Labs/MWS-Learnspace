@@ -3,9 +3,10 @@
   import { PanelHeading } from "#lib/constants/ui.ts";
 
   // A white card on the page for one thing to read: a title, a quiet count or note at the right, and the content.
-  type Props = { title: string; heading?: PanelHeading; meta?: string; wide?: boolean; children: Snippet };
+  // aside: something richer than meta at the right of the title, such as a legend.
+  type Props = { title: string; heading?: PanelHeading; meta?: string; wide?: boolean; aside?: Snippet; children: Snippet };
 
-  let { title, heading = PanelHeading.PART, meta, wide = false, children }: Props = $props();
+  let { title, heading = PanelHeading.PART, meta, wide = false, aside, children }: Props = $props();
 
   const headingId = $props.id();
 </script>
@@ -17,7 +18,7 @@
     {:else}
       <h3 id={headingId} class="part-title">{title}</h3>
     {/if}
-    {#if meta}<span class="meta">{meta}</span>{/if}
+    {#if aside}{@render aside()}{:else if meta}<span class="meta">{meta}</span>{/if}
   </div>
   {@render children()}
 </section>

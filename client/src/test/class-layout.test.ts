@@ -25,8 +25,8 @@ describe("/classes/[id] layout", () => {
     vi.unstubAllGlobals();
   });
 
-  it("hides the Attendance tab from someone who only reads", async () => {
-    session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.read"] });
+  it("hides the Attendance tab from someone with no part in the attendance", async () => {
+    session.user = validMe({ permissions: ["learnspace.use"] });
     mockApi({ [ApiPath.CLASSES]: [ok([validClass()])] });
     render(ClassLayout, { children });
 

@@ -28,25 +28,28 @@
   .items {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  // One row to a person, as the rows of a card: the name, then why, on one line where it fits.
   .item {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3);
+    gap: var(--space-2) var(--space-3);
     align-items: center;
-    justify-content: space-between;
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-surface);
+    min-height: 3rem;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--color-border-subtle);
+
+    &:last-child {
+      border-bottom: 0;
+    }
   }
 
   a {
+    min-width: 10rem;
     color: var(--color-primary);
     font-weight: 600;
     text-decoration: none;
@@ -69,6 +72,8 @@
   }
 
   .detail {
-    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
 </style>

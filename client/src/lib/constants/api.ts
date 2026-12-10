@@ -62,6 +62,7 @@ export const classAttendancePath = (classId: string, date?: string): ClassAttend
 
 export enum AttendanceQuery {
   DATE = "date",
+  VIEW = "view",
   STUDENT_ID = "student_id",
   FROM = "from",
   TO = "to",

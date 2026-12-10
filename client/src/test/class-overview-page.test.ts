@@ -20,37 +20,34 @@ afterEach(() => {
 });
 
 describe("the Overview of a class", () => {
-  it("has a heading for each part when there are several, in the order attention, reports, monthly trend, attendance, interventions", () => {
+  it("puts who needs attention and the levels in the wide column, and the reports, the attendance and the interventions beside them", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.REPORT_READ, Permission.MTSS_READ] });
     mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([])] });
-    render(Overview);
+    const { container } = render(Overview);
 
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Needs Attention", "Reports", "Monthly Trend", "Attendance", "Interventions"]);
+    const columns = [...container.querySelectorAll(".column")].map((column) => [...column.querySelectorAll("h2")].map((heading) => heading.textContent));
+    expect(columns).toEqual([["Needs Attention", "Level Distribution"], ["Reports", "Attendance", "Interventions"]]);
   });
 
-  it("has no heading, and only the attendance, for someone who has no say in the rest", () => {
+  it("shows only the attendance to someone who has no say in the rest, with the way to the Attendance tab for whoever has it", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.ATTENDANCE_RECORD] });
     mockApi({ [ApiPath.ACADEMIC_YEARS]: [ok([])] });
     render(Overview);
 
-    expect(screen.queryByRole("heading", { name: "Monthly Trend" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Attendance" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Interventions" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Reports" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Needs Attention" })).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["Attendance"]);
     expect(CLASS_ID).toBeTruthy();
   });
 });
 
 describe("the address of the old Recap tab", () => {
-  it("goes to the Overview of the class, where the recap of the attendance is now", async () => {
+  it("goes to the recap on the Attendance tab of the class", async () => {
     const { load } = await import("../routes/(app)/classes/[id]/recap/+page.ts");
 
     try {
       load({ params: { id: "abc" } });
       expect.unreachable();
     } catch (error) {
-      expect(error).toMatchObject({ status: 307, location: "/classes/abc/overview" });
+      expect(error).toMatchObject({ status: 307, location: "/classes/abc/attendance?view=recap" });
     }
   });
 });

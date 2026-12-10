@@ -24,6 +24,7 @@ vi.mock("$app/state", () => ({
 
 const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
 const { default: OverviewPage } = await import("#lib/components/class-report/ClassMonthlyOverview.svelte");
+const { default: TrendPart } = await import("#lib/components/class-report/ReportLevelTrend.svelte");
 const { default: StudentPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/+page.svelte");
 
 const MONTH = "2026-11";
@@ -152,21 +153,19 @@ describe("the overview of the monthly report of a class", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows how far the month is written, the students at each level of a subject one level to a line, and the students who need attention", async () => {
+  it("draws a bar for each subject of the latest month, with the legend of its scale and how many stand at the top", async () => {
     mockApi({ [progressPath]: [ok(progress)] });
     render(OverviewPage);
 
-    expect(await screen.findByText("1 of 2")).toBeInTheDocument();
-    expect(screen.getByText("Exploring: 0 students")).toBeInTheDocument();
-    expect(screen.getByText("Emerging: 1 students")).toBeInTheDocument();
-    expect(screen.getByText("Thriving: 1 students")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
-    expect(screen.getByRole("button", { name: "2" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Level Distribution · November" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Mathematics: 0 exploring, 1 emerging, 1 thriving, 0 not marked" })).toBeInTheDocument();
+    expect(screen.getByText("1 thriving")).toBeInTheDocument();
+    expect([...document.querySelectorAll(".legend li")].map((item) => item.textContent)).toEqual(["Exploring", "Emerging", "Thriving", "Not marked"]);
   });
 
-  it("draws the trend of each subject and lets a subject be turned off", async () => {
+  it("draws the trend of each subject on the Monthly Report tab and lets a subject be turned off", async () => {
     mockApi({ [progressPath]: [ok(progress)] });
-    render(OverviewPage);
+    render(TrendPart, { classId: CLASS_ID });
     const pick = await screen.findByRole("button", { name: "Mathematics", pressed: true });
 
     await userEvent.click(pick);

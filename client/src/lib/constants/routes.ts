@@ -74,6 +74,8 @@ export enum ClassTab {
 export const classAttendanceRoute = (classId: string, date?: string) =>
   `${classRoute(classId)}/${ClassTab.ATTENDANCE}${date ? `?${new URLSearchParams({ date })}` : ""}`;
 
+export const classAttendanceViewRoute = (classId: string, view: string) => `${classRoute(classId)}/${ClassTab.ATTENDANCE}?${new URLSearchParams({ view })}`;
+
 export const classTeachersRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.TEACHERS}`;
 export const classSubjectsRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.SUBJECTS}`;
 

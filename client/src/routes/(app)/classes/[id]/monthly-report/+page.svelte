@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReportLevelTrend from "#lib/components/class-report/ReportLevelTrend.svelte";
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
@@ -12,7 +13,7 @@
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, PhotosTodoText, ReportReviewText } from "#lib/constants/class-report.ts";
+  import { ClassReportText, PhotosTodoText, ReportProgressText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportRoute } from "#lib/constants/routes.ts";
   import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
@@ -78,6 +79,9 @@
         <ClassDeliverySection {review} id="report-delivery" />
       </IepDocSection>
     {/if}
+    <IepDocSection plain id="report-trend" number={(photos.length > 0 ? 4 : 3) + (review.report ? 1 : 0)} title={ReportProgressText.TREND}>
+      <ReportLevelTrend {classId} />
+    </IepDocSection>
   </ReportShell>
 {:else if report.status === LoadStatus.FORBIDDEN}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />

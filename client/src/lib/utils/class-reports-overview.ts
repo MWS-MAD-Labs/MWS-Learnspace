@@ -1,6 +1,6 @@
 import { ClassReportDeliveryState, ClassReportStatus, MidReportText, PERIOD_KIND_CONFIG, PeriodKind, ReportsOverviewText } from "#lib/constants/class-report.ts";
 import { classMidReportRoute, classMidReportStudentRoute, classMonthlyReportRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-import { monthLabel, notReadyRows } from "#lib/utils/class-report.ts";
+import { MONTH_NAMES, notReadyRows } from "#lib/utils/class-report.ts";
 import { midNotReadyRows } from "#lib/utils/mid-report.ts";
 import type { ClassReport, ReportOverview } from "#lib/validation/class-report.ts";
 import type { MidOverview, MidReport } from "#lib/validation/mid-report.ts";
@@ -48,7 +48,7 @@ export function monthlyRow(classId: string, report: ClassReport, overview: Repor
   return {
     key: `monthly-${overview.month}`,
     title: ReportsOverviewText.MONTHLY,
-    period: monthLabel(overview.month),
+    period: MONTH_NAMES[Number(overview.month.slice(5, 7)) - 1] ?? overview.month,
     status: report.status,
     done: overview.students.length - rows.length,
     total: overview.students.length,

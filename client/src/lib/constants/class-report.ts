@@ -271,13 +271,11 @@ export enum ReportProgressText {
   TREND_LABEL = "Mean level of the class by subject and month",
   LEVEL = "Level",
   NOT_MARKED = "Not marked",
+  LEVEL_FIRST = "First level",
+  LEVEL_SECOND = "Second level",
+  LEVEL_THIRD = "Third level",
   STUDENT_UNIT = "students",
   ATTENTION = "Needs Attention",
-  ATTENTION_NOTE = "Students at the first level in several subjects this month.",
-  ATTENTION_NONE = "No student stands at the first level in several subjects.",
-  SUBJECTS_AT_FIRST = "Subjects at the First Level",
-  SUBJECTS_LIST_TITLE = "Subjects",
-  SUBJECTS_LIST_LABEL = "Subjects at the first level of",
   LEGEND = "Subjects shown",
   NO_POINTS = "No subject has a level marked yet.",
   AVERAGE = "Mean",
@@ -411,6 +409,8 @@ export enum AttentionText {
   MTSS = "Active Interventions",
   HINT = "Students at the first level in several subjects, with several unexcused absences in the last 30 days, or with an intervention going.",
   OPEN = "Open",
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
 }
 
 export enum ReportsOverviewText {
