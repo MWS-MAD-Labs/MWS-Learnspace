@@ -204,6 +204,7 @@
     overflow: hidden;
     font-size: var(--text-sm);
     line-height: 1.45;
+    overflow-wrap: anywhere;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -236,6 +237,7 @@
   }
 
   .objective-titles {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -253,6 +255,7 @@
     font-size: var(--text-base);
     font-weight: 600;
     line-height: 1.5;
+    overflow-wrap: anywhere;
   }
 
   .arrows {

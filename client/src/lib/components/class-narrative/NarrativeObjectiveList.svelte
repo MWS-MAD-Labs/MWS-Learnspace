@@ -108,6 +108,7 @@
     margin: 0;
     padding-top: var(--space-2);
     line-height: 1.55;
+    overflow-wrap: anywhere;
     grid-column: span 2;
   }
 

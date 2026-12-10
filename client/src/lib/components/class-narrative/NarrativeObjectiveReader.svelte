@@ -147,7 +147,9 @@
   }
 
   .text {
+    min-width: 0;
     max-width: 40rem;
     line-height: 1.55;
+    overflow-wrap: anywhere;
   }
 </style>
