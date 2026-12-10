@@ -85,7 +85,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    max-width: 55rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -118,7 +117,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
-    max-width: 55rem;
     box-sizing: border-box;
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);

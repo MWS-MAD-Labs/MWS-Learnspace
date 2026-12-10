@@ -217,7 +217,6 @@ export enum ClassNarrativeText {
   MARKED = "marked",
   PREVIOUS_OBJECTIVE = "Previous Objective",
   NEXT_OBJECTIVE = "Next Objective",
-  TYPE_HINT = "Type 1, 2 or 3 to mark and go to the next student",
   WRITE_FIRST = "Write the objectives first, then give each student a level here.",
   FILL_THE_REST_TO = "Everyone else to",
   NO_LEVEL_YET = "Students without a level",

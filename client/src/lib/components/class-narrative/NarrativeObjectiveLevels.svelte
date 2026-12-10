@@ -97,13 +97,6 @@
           <Pagination id="levels-{grid.subjectId}" slice={grid.slice} pageSize={grid.pageSize} onpage={(page) => grid.goTo(page)} onpagesize={(size) => grid.setPageSize(size)} />
         {/if}
 
-        <div class="foot">
-          <span class="hint">{disabled ? "" : ClassNarrativeText.TYPE_HINT}</span>
-          {#if grid.nextCol !== null}
-            {@const next = grid.nextCol}
-            <Button label="{ClassNarrativeText.NEXT}: {objectiveCode(next)}" variant={ButtonVariant.OUTLINE} onclick={() => grid.selectObjective(next)} />
-          {/if}
-        </div>
       </section>
     {/if}
   </div>
@@ -246,7 +239,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    max-width: 42.5rem;
   }
 
   .kicker {
@@ -360,16 +352,4 @@
     }
   }
 
-  .foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-  }
-
-  .hint {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-  }
 </style>
