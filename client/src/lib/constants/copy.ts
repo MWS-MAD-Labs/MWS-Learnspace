@@ -409,7 +409,6 @@ export enum PaginationText {
   PAGE_SIZE = "Rows Per Page",
   OF = "of",
   TO = "to",
-  PER_PAGE = "per page",
 }
 
 export enum GenderText {

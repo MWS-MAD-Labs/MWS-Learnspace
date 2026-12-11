@@ -57,14 +57,17 @@
       {#if attendance.view.slice.total === 0}
         <EmptyState title={ClassText.NO_MATCH} />
       {:else}
-        <AttendanceTable {attendance} caption={AttendanceText.STATUS_LABEL} />
-        <Pagination
-          id="attendance"
-          slice={attendance.view.slice}
-          pageSize={attendance.view.pageSize}
-          onpage={(nextPage) => attendance.view.goTo(nextPage)}
-          onpagesize={(size) => attendance.view.setPageSize(size)}
-        />
+        <AttendanceTable {attendance} caption={AttendanceText.STATUS_LABEL}>
+          {#snippet footer()}
+            <Pagination
+              id="attendance"
+              slice={attendance.view.slice}
+              pageSize={attendance.view.pageSize}
+              onpage={(nextPage) => attendance.view.goTo(nextPage)}
+              onpagesize={(size) => attendance.view.setPageSize(size)}
+            />
+          {/snippet}
+        </AttendanceTable>
       {/if}
 
       {#if attendance.hasOpenRows}

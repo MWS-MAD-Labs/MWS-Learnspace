@@ -43,14 +43,16 @@
         {auditCell(item, column.key, formatTime)}
       {/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination
+        id="audit-pagination"
+        slice={audit.slice}
+        pageSize={audit.pageSize}
+        onpage={(page) => audit.goTo(page)}
+        onpagesize={(size) => audit.setPageSize(size)}
+      />
+    {/snippet}
   </Table>
-  <Pagination
-    id="audit-pagination"
-    slice={audit.slice}
-    pageSize={audit.pageSize}
-    onpage={(page) => audit.goTo(page)}
-    onpagesize={(size) => audit.setPageSize(size)}
-  />
 {/if}
 
 <style lang="scss">

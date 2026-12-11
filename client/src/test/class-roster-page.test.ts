@@ -167,7 +167,7 @@ describe("the students of a class", () => {
     expect(urls(fetch)).toContain(rosterPath());
 
     await userEvent.click(screen.getByRole("button", { name: /Rows per page|per page/i }));
-    await userEvent.click(screen.getByRole("option", { name: "100 per page" }));
+    await userEvent.click(screen.getByRole("option", { name: "100" }));
 
     await vi.waitFor(() => expect(urls(fetch)).toContain(rosterPath({ size: "100" })));
   });

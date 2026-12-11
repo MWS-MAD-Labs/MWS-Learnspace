@@ -70,8 +70,10 @@
           />
         {/if}
       {/snippet}
+      {#snippet footer()}
+        <Pagination id="goal-catalog-pages" slice={goals.slice} pageSize={goals.pageSize} onpage={(page) => goals.goTo(page)} onpagesize={(size) => goals.setPageSize(size)} />
+      {/snippet}
     </Table>
-    <Pagination id="goal-catalog-pages" slice={goals.slice} pageSize={goals.pageSize} onpage={(page) => goals.goTo(page)} onpagesize={(size) => goals.setPageSize(size)} />
   {/if}
 {/if}
 

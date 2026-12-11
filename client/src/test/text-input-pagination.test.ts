@@ -55,9 +55,18 @@ describe("Pagination", () => {
     render(Pagination, { id: "p", slice, pageSize: PageSize.SMALL, onpage: vi.fn(), onpagesize });
 
     await userEvent.click(screen.getByRole("button", { name: new RegExp(PaginationText.PAGE_SIZE) }));
-    await userEvent.click(screen.getByRole("option", { name: `${PageSize.MEDIUM} ${PaginationText.PER_PAGE}` }));
+    await userEvent.click(screen.getByRole("option", { name: PageSize.MEDIUM }));
 
     expect(onpagesize).toHaveBeenCalledWith(PageSize.MEDIUM);
+  });
+
+  it("shows the page sizes as numbers only, with full size Previous and Next, as on the Audit Log mockup", async () => {
+    render(Pagination, { id: "p", slice, pageSize: PageSize.SMALL, onpage: vi.fn(), onpagesize: vi.fn() });
+
+    expect(screen.getByRole("button", { name: new RegExp(PaginationText.PAGE_SIZE) })).toHaveTextContent(new RegExp(`^${PageSize.SMALL}$`));
+    expect(screen.getByRole("button", { name: PaginationText.NEXT })).not.toHaveClass("compact");
+    await userEvent.click(screen.getByRole("button", { name: new RegExp(PaginationText.PAGE_SIZE) }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(Object.values(PageSize));
   });
 
   it("keeps the page-size select inside its slot instead of overlapping the arrows", () => {

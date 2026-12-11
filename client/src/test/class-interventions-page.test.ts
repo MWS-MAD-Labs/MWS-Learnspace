@@ -135,7 +135,7 @@ describe("the interventions of a class", () => {
     await screen.findByRole("table", { name: InterventionText.CAPTION });
 
     await userEvent.click(screen.getByRole("button", { name: /Rows per page|per page/i }));
-    await userEvent.click(screen.getByRole("option", { name: "100 per page" }));
+    await userEvent.click(screen.getByRole("option", { name: "100" }));
 
     await vi.waitFor(() => expect(urls(fetch)).toContain(listPath({ size: "100" })));
   });

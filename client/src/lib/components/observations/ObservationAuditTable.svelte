@@ -25,14 +25,16 @@
     {#snippet cell({ item }, column)}
       {observationAuditCell(item, column.key, formatTime)}
     {/snippet}
+    {#snippet footer()}
+      <Pagination
+        id="observation-audit-pagination"
+        slice={audit.slice}
+        pageSize={audit.pageSize}
+        onpage={(page) => audit.goTo(page)}
+        onpagesize={(size) => audit.setPageSize(size)}
+      />
+    {/snippet}
   </Table>
-  <Pagination
-    id="observation-audit-pagination"
-    slice={audit.slice}
-    pageSize={audit.pageSize}
-    onpage={(page) => audit.goTo(page)}
-    onpagesize={(size) => audit.setPageSize(size)}
-  />
 {/if}
 
 <style lang="scss">

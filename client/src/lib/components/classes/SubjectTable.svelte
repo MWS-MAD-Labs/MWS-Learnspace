@@ -16,6 +16,10 @@
   const paged = $derived(subjects.length > Number(PageSize.SMALL));
 </script>
 
+{#snippet pages()}
+  <Pagination id="class-subjects-pages" slice={view.slice} pageSize={view.pageSize} onpage={(page) => view.goTo(page)} onpagesize={(size) => view.setPageSize(size)} />
+{/snippet}
+
 <section class="subjects" aria-labelledby="class-subjects-title">
   <h2 id="class-subjects-title">{ClassSubjectsText.TITLE} ({subjects.length})</h2>
   {#if subjects.length === 0}
@@ -27,7 +31,7 @@
     {#if view.slice.total === 0}
       <EmptyState title={ClassSubjectsText.NO_MATCH} />
     {:else}
-      <Table columns={SUBJECT_COLUMNS} rows={view.slice.rows} rowKey={(row: ClassSubject) => row.subject.id} caption={ClassSubjectsText.CAPTION} sort={view.sort} onsort={(key) => view.toggleSort(key)}>
+      <Table footer={paged ? pages : undefined} columns={SUBJECT_COLUMNS} rows={view.slice.rows} rowKey={(row: ClassSubject) => row.subject.id} caption={ClassSubjectsText.CAPTION} sort={view.sort} onsort={(key) => view.toggleSort(key)}>
         {#snippet cell(row: ClassSubject, column: TableColumn)}
           {#if column.key === SubjectColumn.SUBJECT}
             <span class="name">{row.subject.name}</span>
@@ -46,9 +50,6 @@
           {/if}
         {/snippet}
       </Table>
-      {#if paged}
-        <Pagination id="class-subjects-pages" slice={view.slice} pageSize={view.pageSize} onpage={(page) => view.goTo(page)} onpagesize={(size) => view.setPageSize(size)} />
-      {/if}
     {/if}
   {/if}
 </section>

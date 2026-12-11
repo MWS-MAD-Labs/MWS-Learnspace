@@ -65,6 +65,10 @@
   });
 </script>
 
+{#snippet pages()}
+  <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
+{/snippet}
+
 {#if design}
   {#if canReview && design.plan}
     <div class="review"><Button label={IepReviewText.REVIEW_PLAN} onclick={() => goto(reviewHref({ student: design.student, plan: design.plan }))} /></div>
@@ -100,7 +104,7 @@
         <SegmentedControl id="iep-goal-filter" legend={IepGoalListText.FILTER_LEGEND} options={goalFilters} value={state.goalFilter} onchange={(value) => state.setGoalFilter(value)} />
       {/if}
       <!-- The goals are written and changed for a whole group in the Plan tab; here they are only read. -->
-      <Table columns={GOAL_TABLE_COLUMNS} rows={state.goalRows.rows} rowKey={(goal) => goal.id} caption={IepGoalListText.CAPTION}>
+      <Table footer={state.goalRows.total > 0 ? pages : undefined} columns={GOAL_TABLE_COLUMNS} rows={state.goalRows.rows} rowKey={(goal) => goal.id} caption={IepGoalListText.CAPTION}>
         {#snippet cell(goal, column)}
           {#if column.key === "number"}
             <GoalTag number={goal.number} />
@@ -134,9 +138,6 @@
           {/if}
         {/snippet}
       </Table>
-      {#if state.goalRows.total > 0}
-        <Pagination id="iep-goals" slice={state.goalRows} pageSize={state.goalPageSize} onpage={(page) => state.setGoalPage(page)} onpagesize={(size) => state.setGoalPageSize(size)} />
-      {/if}
     {/if}
   </IepDocSection>
   <IepNoteDialog {state} />

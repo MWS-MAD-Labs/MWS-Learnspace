@@ -53,8 +53,10 @@
               <span title={formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE)}>{formatSchoolDateTime(item.updated_at, SCHOOL_TIME_ZONE)}</span>
             {/if}
           {/snippet}
+          {#snippet footer()}
+            <Pagination id="class-report-queue-page" slice={queue.slice} pageSize={queue.pageSize} onpage={(page) => queue.goTo(page)} onpagesize={(size) => queue.setPageSize(size)} />
+          {/snippet}
         </Table>
-        <Pagination id="class-report-queue-page" slice={queue.slice} pageSize={queue.pageSize} onpage={(page) => queue.goTo(page)} onpagesize={(size) => queue.setPageSize(size)} />
       {/if}
     {:else if queue.status === LoadStatus.UNAVAILABLE || queue.status === LoadStatus.FORBIDDEN || queue.status === LoadStatus.NOT_FOUND}
       <ErrorState title={ClassReportQueueText.FAILED} onretry={() => queue.load()} />

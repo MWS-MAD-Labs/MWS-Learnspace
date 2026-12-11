@@ -90,7 +90,7 @@
   }
 
   .table-foot {
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
   }
 

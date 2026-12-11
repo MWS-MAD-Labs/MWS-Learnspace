@@ -71,6 +71,7 @@
           </span>
         </div>
 
+        <div class="frame">
         <ul class="students" aria-label={ClassNarrativeText.GRID_CAPTION}>
           {#each grid.slice.rows as student, index (student.id)}
             {@const row = grid.slice.start - 1 + index}
@@ -94,8 +95,11 @@
           {/each}
         </ul>
         {#if grid.slice.totalPages > 1 || grid.students.length > 10}
-          <Pagination id="levels-{grid.subjectId}" slice={grid.slice} pageSize={grid.pageSize} onpage={(page) => grid.goTo(page)} onpagesize={(size) => grid.setPageSize(size)} />
+          <div class="foot">
+            <Pagination id="levels-{grid.subjectId}" slice={grid.slice} pageSize={grid.pageSize} onpage={(page) => grid.goTo(page)} onpagesize={(size) => grid.setPageSize(size)} />
+          </div>
         {/if}
+        </div>
 
       </section>
     {/if}
@@ -287,12 +291,21 @@
     font-variant-numeric: tabular-nums;
   }
 
+  // The students and their pages in one frame, the pages at its foot as under a table.
+  .frame {
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+  }
+
+  .foot {
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
   .students {
     margin: 0;
     font-size: var(--text-sm);
     padding: 0;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
     list-style: none;
 
     li {

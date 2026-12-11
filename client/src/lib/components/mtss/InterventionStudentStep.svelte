@@ -20,6 +20,10 @@
   const rows = $derived(intake.chosen && !intake.students.some((student) => student.id === intake.chosen!.id) ? [intake.chosen, ...intake.students] : intake.students);
 </script>
 
+{#snippet pages()}
+  <Pagination id="intervention-students-pages" slice={intake.studentSlice} pageSize={intake.studentPageSize} onpage={(page) => intake.goToStudentPage(page)} onpagesize={(size) => intake.setStudentPageSize(size)} />
+{/snippet}
+
 <div class="picker">
   <SearchInput
     id="intervention-student-search"
@@ -38,7 +42,7 @@
   {:else if rows.length === 0}
     <p class="muted">{InterventionStepText.NO_STUDENT}</p>
   {:else}
-    <Table {columns} rows={rows} rowKey={(student) => student.id} caption={InterventionStepText.CHOOSE_CAPTION} stackOnMobile={false}>
+    <Table footer={intake.studentSlice ? pages : undefined} {columns} rows={rows} rowKey={(student) => student.id} caption={InterventionStepText.CHOOSE_CAPTION} stackOnMobile={false}>
       {#snippet cell(student, column)}
         {#if column.key === InterventionPickColumn.ACTION}
           <input type="radio" name="intervention-student" aria-label={student.full_name} checked={intake.form.student_id === student.id} onchange={() => intake.chooseStudent(student)} />
@@ -53,9 +57,6 @@
         {/if}
       {/snippet}
     </Table>
-    {#if intake.studentSlice}
-      <Pagination id="intervention-students-pages" slice={intake.studentSlice} pageSize={intake.studentPageSize} onpage={(page) => intake.goToStudentPage(page)} onpagesize={(size) => intake.setStudentPageSize(size)} />
-    {/if}
   {/if}
   {#if error}
     <p class="error" role="alert">{error}</p>
