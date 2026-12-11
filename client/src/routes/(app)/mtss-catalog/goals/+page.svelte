@@ -7,7 +7,7 @@
   import { CatalogText, GoalCatalogText, LayoutText } from "#lib/constants/copy.ts";
   import { ALL, CatalogShow, MtssTier } from "#lib/constants/mtss.ts";
   import { MtssGoalCatalogState } from "#lib/stores/mtss-goal-catalog.svelte.ts";
-  import { SHOW_LABEL } from "#lib/utils/mtss-catalog.ts";
+  import { SHOW_LABEL, catalogCount } from "#lib/utils/mtss-catalog.ts";
   import { TIERS, TIER_LABEL } from "#lib/utils/mtss-intervention.ts";
 
   const goals = new MtssGoalCatalogState();
@@ -20,9 +20,10 @@
 
 {#if goals.status === LoadStatus.OK}
   <FilterBar label={LayoutText.FILTERS}>
-      <Select id="goal-filter-area" label={GoalCatalogText.FILTER_AREA} options={areaOptions} value={goals.areaFilter} onchange={(value) => goals.setArea(value)} />
-      <Select id="goal-filter-tier" label={GoalCatalogText.FILTER_TIER} options={tierOptions} value={goals.tierFilter} onchange={(value) => goals.setTier(value as MtssTier | typeof ALL)} />
-      <Select id="goal-filter-show" label={CatalogText.SHOW} options={showOptions} value={goals.show} onchange={(value) => goals.setShow(value)} />
+      <Select id="goal-filter-area" label={GoalCatalogText.FILTER_AREA} hideLabel options={areaOptions} value={goals.areaFilter} onchange={(value) => goals.setArea(value)} />
+      <Select id="goal-filter-tier" label={GoalCatalogText.FILTER_TIER} hideLabel options={tierOptions} value={goals.tierFilter} onchange={(value) => goals.setTier(value as MtssTier | typeof ALL)} />
+      <Select id="goal-filter-show" label={CatalogText.SHOW} hideLabel prefix={CatalogText.SHOW} options={showOptions} value={goals.show} onchange={(value) => goals.setShow(value)} />
+    {#if goals.data}<span class="count">{catalogCount(goals.data.paging.total, CatalogText.GOAL_ONE, CatalogText.GOAL_MANY)}</span>{/if}
     {#snippet end()}<AddButton label={GoalCatalogText.ADD} onclick={() => goals.openAdd()} />{/snippet}
   </FilterBar>
   <GoalTemplateTable {goals} />
@@ -33,3 +34,11 @@
   <InlineLoader label={CatalogText.LOADING} />
 {/if}
 
+<style lang="scss">
+  .count {
+    align-self: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

@@ -16,7 +16,7 @@
     { key: StrategyColumn.FORMAT, label: StrategyCatalogText.COLUMN_FORMAT },
     { key: StrategyColumn.STATUS, label: StrategyCatalogText.COLUMN_STATUS },
     { key: StrategyColumn.CREATED_BY, label: StrategyCatalogText.COLUMN_CREATED_BY },
-    { key: StrategyColumn.ACTIONS, label: StrategyCatalogText.COLUMN_ACTIONS, accessibleLabel: StrategyCatalogText.COLUMN_ACTIONS },
+    { key: StrategyColumn.ACTIONS, label: "", accessibleLabel: StrategyCatalogText.COLUMN_ACTIONS, width: "3rem" },
   ];
 </script>
 
@@ -27,7 +27,7 @@
     <Table {columns} rows={strategies.data.items} rowKey={(strategy) => strategy.id} caption={StrategyCatalogText.CAPTION}>
       {#snippet cell(strategy, column)}
         {#if column.key === StrategyColumn.NAME}
-          <span class="name">{strategy.name}</span>
+          <span class="name" title={strategy.name}>{strategy.name}</span>
         {:else if column.key === StrategyColumn.FOCUS_AREAS}
           {#if strategy.focus_areas.length === 1}
             {strategy.focus_areas[0]!.name}
@@ -57,7 +57,7 @@
         {:else if column.key === StrategyColumn.STATUS}
           <Badge label={strategy.is_active ? FocusAreaText.ACTIVE : FocusAreaText.RETIRED} tone={strategy.is_active ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
         {:else if column.key === StrategyColumn.CREATED_BY}
-          {strategy.created_by?.name ?? FocusAreaText.SYSTEM}
+          {#if strategy.created_by}{strategy.created_by.name}{:else}<span class="muted">{FocusAreaText.SYSTEM}</span>{/if}
         {:else}
           <ActionsMenu
             id="strategy-actions-{strategy.id}"
@@ -78,7 +78,16 @@
 
 <style lang="scss">
   .name {
-    font-weight: 500;
+    display: block;
+    max-width: 13.75rem;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
   }
 
 

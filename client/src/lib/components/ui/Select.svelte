@@ -15,6 +15,8 @@
     error?: string;
     // Keeps the label for screen readers only, for a select inside a table row.
     hideLabel?: boolean;
+    // A muted word before the value in the button ("Show Active"), for a select whose label is hidden.
+    prefix?: string;
     // Marks the label with a star.
     required?: boolean;
     onchange?: (value: T) => void;
@@ -29,6 +31,7 @@
     disabled = false,
     error,
     hideLabel = false,
+    prefix,
     required = false,
     onchange,
   }: Props = $props();
@@ -68,6 +71,7 @@
     onkeydown={(event) => select.onKeydown(event)}
   >
     <span class="value" class:placeholder={!selectedLabel}>
+      {#if prefix}<span class="prefix" aria-hidden="true">{prefix}</span>{/if}
       {#if selected?.tone}<span class="dot {selected.tone}" title={selected.hint} role="img" aria-label={selected.hint}></span>{/if}{selectedLabel ?? placeholder}
     </span>
     <ChevronDown size={16} aria-hidden="true" />
@@ -161,6 +165,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .prefix {
+    margin-right: var(--space-1);
+    color: var(--color-text-muted);
   }
 
   .placeholder {

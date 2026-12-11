@@ -8,7 +8,7 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ALL, CatalogShow, MtssTier } from "#lib/constants/mtss.ts";
   import { MtssStrategyCatalogState } from "#lib/stores/mtss-strategy-catalog.svelte.ts";
-  import { SHOW_LABEL } from "#lib/utils/mtss-catalog.ts";
+  import { SHOW_LABEL, catalogCount } from "#lib/utils/mtss-catalog.ts";
   import { TIERS, TIER_LABEL } from "#lib/utils/mtss-intervention.ts";
 
   const strategies = new MtssStrategyCatalogState();
@@ -36,9 +36,10 @@
             void strategies.search("");
           }}
         />
-      <Select id="strategy-filter-area" label={StrategyCatalogText.FILTER_AREA} options={areaOptions} value={strategies.areaFilter} onchange={(value) => strategies.setArea(value)} />
-      <Select id="strategy-filter-tier" label={StrategyCatalogText.FILTER_TIER} options={tierOptions} value={strategies.tierFilter} onchange={(value) => strategies.setTier(value as MtssTier | typeof ALL)} />
-      <Select id="strategy-filter-show" label={CatalogText.SHOW} options={showOptions} value={strategies.show} onchange={(value) => strategies.setShow(value)} />
+      <Select id="strategy-filter-area" label={StrategyCatalogText.FILTER_AREA} hideLabel options={areaOptions} value={strategies.areaFilter} onchange={(value) => strategies.setArea(value)} />
+      <Select id="strategy-filter-tier" label={StrategyCatalogText.FILTER_TIER} hideLabel options={tierOptions} value={strategies.tierFilter} onchange={(value) => strategies.setTier(value as MtssTier | typeof ALL)} />
+      <Select id="strategy-filter-show" label={CatalogText.SHOW} hideLabel prefix={CatalogText.SHOW} options={showOptions} value={strategies.show} onchange={(value) => strategies.setShow(value)} />
+    {#if strategies.data}<span class="count">{catalogCount(strategies.data.paging.total, CatalogText.STRATEGY_ONE, CatalogText.STRATEGY_MANY)}</span>{/if}
     {#snippet end()}<AddButton label={StrategyCatalogText.ADD} onclick={() => strategies.openAdd()} />{/snippet}
   </FilterBar>
   <StrategyCatalogTable {strategies} />
@@ -49,3 +50,11 @@
   <InlineLoader label={CatalogText.LOADING} />
 {/if}
 
+<style lang="scss">
+  .count {
+    align-self: center;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

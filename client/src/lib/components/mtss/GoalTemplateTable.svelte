@@ -17,7 +17,7 @@
     { key: GoalColumn.CRITERIA, label: GoalCatalogText.COLUMN_CRITERIA },
     { key: GoalColumn.STATUS, label: GoalCatalogText.COLUMN_STATUS },
     { key: GoalColumn.CREATED_BY, label: GoalCatalogText.COLUMN_CREATED_BY },
-    { key: GoalColumn.ACTIONS, label: GoalCatalogText.COLUMN_ACTIONS, accessibleLabel: GoalCatalogText.COLUMN_ACTIONS },
+    { key: GoalColumn.ACTIONS, label: "", accessibleLabel: GoalCatalogText.COLUMN_ACTIONS, width: "3rem" },
   ];
 </script>
 
@@ -28,7 +28,7 @@
     <Table {columns} rows={goals.data.items} rowKey={(goal) => goal.id} caption={GoalCatalogText.CAPTION}>
       {#snippet cell(goal, column)}
         {#if column.key === GoalColumn.TITLE}
-          <span class="name">{goal.title}</span>
+          <span class="name" title={goal.title}>{goal.title}</span>
         {:else if column.key === GoalColumn.FOCUS_AREA}
           {goal.focus_area.name}
         {:else if column.key === GoalColumn.TIERS}
@@ -58,7 +58,7 @@
         {:else if column.key === GoalColumn.STATUS}
           <Badge label={goal.is_active ? FocusAreaText.ACTIVE : FocusAreaText.RETIRED} tone={goal.is_active ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
         {:else if column.key === GoalColumn.CREATED_BY}
-          {goal.created_by?.name ?? FocusAreaText.SYSTEM}
+          {#if goal.created_by}{goal.created_by.name}{:else}<span class="muted">{FocusAreaText.SYSTEM}</span>{/if}
         {:else}
           <ActionsMenu
             id="goal-actions-{goal.id}"
@@ -79,7 +79,16 @@
 
 <style lang="scss">
   .name {
-    font-weight: 500;
+    display: block;
+    max-width: 13.75rem;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
   }
 
 
