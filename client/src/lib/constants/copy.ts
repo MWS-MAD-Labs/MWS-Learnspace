@@ -2039,7 +2039,6 @@ export enum IepIncompleteText {
 // The weeks the IEP plans follow, and the screen where a coordinator moves their dates.
 export enum SchoolWeekText {
   TITLE = "School Weeks",
-  INTRO = "Four weeks a month: the first starts on the first day of the month, the last runs to its end. Change a date when the school year needs it.",
   LOADING = "Loading the weeks...",
   FAILED_TITLE = "Could not load the weeks",
   NO_YEAR = "There is no active academic year yet.",
@@ -2049,7 +2048,7 @@ export enum SchoolWeekText {
   COLUMN_MONTH = "Month",
   COLUMN_WEEK = "Week",
   COLUMN_DATES = "Dates",
-  COLUMN_DAYS = "Days",
+  COLUMN_DAYS = "School Days",
   COLUMN_CLOSES = "Closes",
   COLUMN_STATUS = "Status",
   COLUMN_ACTIONS = "Action",
@@ -2057,6 +2056,10 @@ export enum SchoolWeekText {
   CLOSES_MID_SEMESTER = "Mid Semester",
   CLOSES_SEMESTER = "Semester",
   CLOSES_MANY = "periods",
+  WEEK_ONE = "week",
+  WEEK_MANY = "weeks",
+  CLOSE_ONE = "closes a period",
+  CLOSE_MANY = "close a period",
   EDITED = "Edited",
   LOCKED = "Locked",
   STARTED = "Started",

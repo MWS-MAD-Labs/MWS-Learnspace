@@ -1,7 +1,7 @@
 import { SchoolWeekText } from "#lib/constants/copy.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import type { IepCalendarWeek } from "#lib/validation/iep.ts";
-import { monthYearLabel, shortDateLabel } from "./school-date.ts";
+import { monthNameLabel, monthYearLabel, shortDateLabel } from "./school-date.ts";
 
 export enum WeekColumn {
   MONTH = "month",
@@ -17,10 +17,10 @@ export const WEEK_COLUMNS: readonly TableColumn[] = [
   { key: WeekColumn.MONTH, label: SchoolWeekText.COLUMN_MONTH },
   { key: WeekColumn.WEEK, label: SchoolWeekText.COLUMN_WEEK },
   { key: WeekColumn.DATES, label: SchoolWeekText.COLUMN_DATES },
-  { key: WeekColumn.DAYS, label: SchoolWeekText.COLUMN_DAYS },
+  { key: WeekColumn.DAYS, label: SchoolWeekText.COLUMN_DAYS, align: TableAlignment.RIGHT },
   { key: WeekColumn.CLOSES, label: SchoolWeekText.COLUMN_CLOSES },
   { key: WeekColumn.STATUS, label: SchoolWeekText.COLUMN_STATUS },
-  { key: WeekColumn.ACTIONS, label: SchoolWeekText.COLUMN_ACTIONS },
+  { key: WeekColumn.ACTIONS, label: "", accessibleLabel: SchoolWeekText.COLUMN_ACTIONS, width: "3rem" },
 ];
 
 export const CLOSING_LABEL: Record<IepCalendarWeek["closing"][number], SchoolWeekText> = {
@@ -32,13 +32,28 @@ export const CLOSING_LABEL: Record<IepCalendarWeek["closing"][number], SchoolWee
 // "Week 2", "Week 2, November 2026", "9 Nov to 15 Nov".
 export const weekNumberLabel = (week: Pick<IepCalendarWeek, "week_number">) => `Week ${week.week_number}`;
 export const weekMonthLabel = (week: Pick<IepCalendarWeek, "month">) => monthYearLabel(`${week.month}-01`);
-export const weekDatesLabel = (week: Pick<IepCalendarWeek, "start_date" | "end_date">) => `${shortDateLabel(week.start_date)} to ${shortDateLabel(week.end_date)}`;
+// "1 to 7 Jul" inside one month, "28 Dec to 3 Jan" across two.
+export const weekDatesLabel = (week: Pick<IepCalendarWeek, "start_date" | "end_date">) =>
+  week.start_date.slice(0, 7) === week.end_date.slice(0, 7)
+    ? `${Number(week.start_date.slice(8, 10))} to ${shortDateLabel(week.end_date)}`
+    : `${shortDateLabel(week.start_date)} to ${shortDateLabel(week.end_date)}`;
+
+// The month is named on the first week of it in the list, and left empty under it, so the months read as groups.
+export const weekMonthCell = (weeks: readonly Pick<IepCalendarWeek, "month">[], index: number) =>
+  weeks[index - 1]?.month === weeks[index]!.month ? "" : monthNameLabel(`${weeks[index]!.month}-01`);
+
+// A week that is over is greyed in the list.
+export const isPastWeek = (week: Pick<IepCalendarWeek, "end_date">, today: string) => week.end_date < today;
+
+// At the end of the bar: "24 weeks · 4 close a period".
+export function weekSummary(weeks: readonly Pick<IepCalendarWeek, "closing">[]): string {
+  const closing = weeks.filter((week) => week.closing.length > 0).length;
+  return `${weeks.length} ${weeks.length === 1 ? SchoolWeekText.WEEK_ONE : SchoolWeekText.WEEK_MANY} · ${closing} ${closing === 1 ? SchoolWeekText.CLOSE_ONE : SchoolWeekText.CLOSE_MANY}`;
+}
 
 // What the plain cells say; the periods a week closes, and its state, have their own markup.
 export function weekCell(week: IepCalendarWeek, key: string): string {
   switch (key) {
-    case WeekColumn.MONTH:
-      return weekMonthLabel(week);
     case WeekColumn.WEEK:
       return weekNumberLabel(week);
     case WeekColumn.DATES:

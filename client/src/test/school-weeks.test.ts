@@ -86,7 +86,8 @@ describe("the rules of a week form", () => {
 
   it("names a week and its dates, and starts the form from them", () => {
     expect(weekCell(WEEK_4, "week")).toBe("Week 4");
-    expect(weekCell(WEEK_4, "dates")).toBe("23 Nov to 30 Nov");
+    expect(weekCell(WEEK_4, "dates")).toBe("23 to 30 Nov");
+    expect(weekCell({ ...WEEK_4, start_date: "2026-12-28", end_date: "2027-01-03" }, "dates")).toBe("28 Dec to 3 Jan");
     expect(weekCell(WEEK_4, "days")).toBe("8");
     expect(toWeekForm(WEEK_4)).toEqual({ id: WEEK_4.id, title: "Week 4, November 2026", start: "2026-11-23", end: "2026-11-30" });
   });
@@ -106,8 +107,11 @@ describe("/school-weeks", () => {
     await open();
 
     await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
-    expect(cells(rows()[0]!).slice(0, 4)).toEqual(["November 2026", "Week 1", "1 Nov to 8 Nov", "8"]);
-    expect(cells(rows()[1]!).slice(1, 3)).toEqual(["Week 2", "9 Nov to 15 Nov"]);
+    expect(cells(rows()[0]!).slice(0, 4)).toEqual(["November", "Week 1", "1 to 8 Nov", "8"]);
+    expect(cells(rows()[1]!).slice(1, 3)).toEqual(["Week 2", "9 to 15 Nov"]);
+    expect(cells(rows()[1]!)[0]).toBe("");
+    expect(screen.getByText(/^5 weeks · \d+ close/)).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "School Days" })).toHaveClass("align-right");
     expect(cells(rows()[2]!)[3]).toBe("8");
     expect(within(rows()[2]!).getByRole("button", { name: `2 ${SchoolWeekText.CLOSES_MANY}` })).toBeInTheDocument();
     expect(cells(rows()[0]!)[4]).toBe(ClassText.EMPTY_VALUE);
@@ -129,7 +133,7 @@ describe("/school-weeks", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(JSON.parse(String(calls(fetch, "PUT")[0]![1]!.body))).toEqual({ start_date: "2026-12-02", end_date: "2026-12-09" });
-    expect(await screen.findByText("2 Dec to 9 Dec")).toBeInTheDocument();
+    expect(await screen.findByText("2 to 9 Dec")).toBeInTheDocument();
     expect(screen.getByText(SchoolWeekText.EDITED)).toBeInTheDocument();
     expect(toast.items.map((item) => item.message)).toContain(SchoolWeekText.SAVED);
   });
@@ -194,10 +198,9 @@ describe("/school-weeks", () => {
     const fetch = await open({ [iepSemesterWeeksPath(SECOND)]: [list([other])] });
     await screen.findByRole("table", { name: SchoolWeekText.CAPTION });
 
-    await userEvent.click(screen.getByRole("button", { name: new RegExp(SchoolWeekText.SEMESTER_LABEL) }));
-    await userEvent.click(screen.getByRole("option", { name: "Semester 2" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Semester 2" }));
 
-    expect(await screen.findByText("January 2027")).toBeInTheDocument();
+    expect(await screen.findByText("January")).toBeInTheDocument();
     expect((fetch.mock.calls as unknown as [unknown][]).some(([url]) => String(url).includes(`semester_id=${SECOND}`))).toBe(true);
   });
 
