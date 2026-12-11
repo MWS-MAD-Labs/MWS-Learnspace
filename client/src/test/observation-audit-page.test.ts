@@ -59,6 +59,8 @@ describe("/observation-audit", () => {
       [expect.stringContaining("09:30"), "rina@millennia21.id", ObservationActionLabel.COMPLETED, "Alya Putri", "2400001", "FEDC Sample v1"],
       [expect.stringContaining("09:30"), "kepsek@millennia21.id", ObservationActionLabel.VIEWED, "Budi", "-", "FEDC Sample v1"],
     ]);
+    expect(within(bodyRows()[0]!).getByText(ObservationActionLabel.COMPLETED)).toHaveClass("badge", "success");
+    expect(screen.getByText("2 entries")).toBeInTheDocument();
   });
 
   it("asks for the last seven days first, without an action or a name", async () => {
