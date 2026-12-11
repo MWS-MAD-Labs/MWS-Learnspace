@@ -1,5 +1,9 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { X } from "@lucide/svelte";
+  import IconButton from "./IconButton.svelte";
+  import { ButtonLabel } from "#lib/constants/copy.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { isBackdropClick, syncDialog } from "#lib/utils/dialog.ts";
 
   type Props = {
@@ -32,7 +36,10 @@
   onclick={(event) => isBackdropClick(event) && onclose()}
 >
   {#if open}
-    <h2 id="{id}-title" class="title">{title}</h2>
+    <div class="head">
+      <h2 id="{id}-title" class="title">{title}</h2>
+      <IconButton label={ButtonLabel.CLOSE} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={onclose} />
+    </div>
     <div class="body">{@render children()}</div>
     {#if footer}
       <div class="actions">{@render footer()}</div>
@@ -41,14 +48,16 @@
 </dialog>
 
 <style lang="scss">
+  // Centered in the window, as a modal dialog is.
   .dialog {
     width: min(30rem, calc(100vw - 2 * var(--space-4)));
     max-height: calc(100vh - 2 * var(--space-4));
-    padding: var(--space-6);
-    border: 1px solid var(--color-border-subtle);
+    margin: auto;
+    padding: 0;
+    border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-surface-card);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-dialog);
     color: var(--color-text);
     overflow-y: auto;
 
@@ -61,6 +70,19 @@
     }
   }
 
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-6) 0;
+
+    // Close is quiet, as in the mockup: muted until hovered.
+    :global(button:not(:hover):not(:focus-visible)) {
+      color: var(--color-text-muted);
+    }
+  }
+
   .title {
     font-size: var(--text-lg);
     font-weight: 600;
@@ -70,13 +92,15 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    margin-top: var(--space-4);
+    padding: var(--space-5) var(--space-6);
   }
 
   .actions {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-2);
-    margin-top: var(--space-6);
+    padding: var(--space-4) var(--space-6);
+    border-top: 1px solid var(--color-border-subtle);
   }
 </style>

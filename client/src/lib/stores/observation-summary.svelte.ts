@@ -1,6 +1,6 @@
 import { fetchObservationSummary } from "#lib/api/observation-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { summaryIsEmpty, summaryTiles } from "#lib/utils/observation-summary.ts";
+import { summaryIsEmpty, summaryNote, summaryRows, summaryTiles } from "#lib/utils/observation-summary.ts";
 import type { ObservationSummary } from "#lib/validation/observation.ts";
 
 // The coordinator's block on the Dashboard. It has its own state, so a failure here never hides the rest of the page.
@@ -10,6 +10,8 @@ export class ObservationSummaryState {
   #request = 0;
 
   readonly tiles = $derived(this.data ? summaryTiles(this.data) : []);
+  readonly rows = $derived(this.data ? summaryRows(this.data) : []);
+  readonly note = $derived(this.data ? summaryNote(this.data) : "");
   readonly empty = $derived(this.data !== null && summaryIsEmpty(this.data));
 
   async load() {

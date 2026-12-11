@@ -56,7 +56,9 @@ describe("/audit", () => {
 
     expect(auditCalls(fetch)).toEqual([FIRST]);
     expect(link).toHaveAttribute("href", classAttendanceRoute(CLASS_ID, "2026-10-30"));
-    expect(cells(bodyRows()[0]!)).toEqual(["30 Oct 2026, 10:00", "admin@millennia21.id", "Corrected", "Class 1A", "Ana", "2026-10-30", "Sick", "Present", ""]);
+    expect(cells(bodyRows()[0]!)).toEqual(["30 Oct 2026, 10:00", "admin@millennia21.id", "Corrected", "Class 1A", "Ana", "Fri, 30 Oct 2026", "Sick", "Present", ""]);
+    expect(screen.getByText("Corrected", { selector: ".badge, .badge *" })).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ changes?$/)).toBeInTheDocument();
   });
 
   it("shows a dash as From for a first submit", async () => {
@@ -168,12 +170,12 @@ describe("/audit", () => {
     });
     render(AuditPage);
     await screen.findByRole("table");
-    expect(screen.getByText("1-1 of 12")).toBeInTheDocument();
+    expect(screen.getByText("1 to 1 of 12")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
 
     await vi.waitFor(() => expect(auditCalls(fetch).at(-1)).toBe(second));
-    expect(await screen.findByText("11-11 of 12")).toBeInTheDocument();
+    expect(await screen.findByText("11 to 11 of 12")).toBeInTheDocument();
   });
 
   it("goes back to page one when a filter changes on a later page", async () => {
@@ -189,7 +191,7 @@ describe("/audit", () => {
     await screen.findByRole("table");
     await userEvent.click(screen.getByRole("button", { name: PaginationText.NEXT }));
     await vi.waitFor(() => expect(auditCalls(fetch).at(-1)).toBe(second));
-    await screen.findByText("11-11 of 12");
+    await screen.findByText("11 to 11 of 12");
 
     await chooseOption(/^Type/, "Corrected");
 

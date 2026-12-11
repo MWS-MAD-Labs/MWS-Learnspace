@@ -20,7 +20,7 @@
 <style lang="scss">
   .tabs {
     display: flex;
-    gap: var(--space-6);
+    gap: var(--space-5);
     max-width: 100%;
     overflow-x: auto;
     border-bottom: 1px solid var(--color-border-subtle);
@@ -37,13 +37,13 @@
     align-items: center;
     gap: var(--space-2);
     min-height: 2.5rem;
-    padding: 0 var(--space-1);
+    padding: 0;
     border: 0;
     background: none;
     color: var(--color-text-muted);
     font: inherit;
     font-size: var(--text-sm);
-    font-weight: 600;
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     @include transition(color);
@@ -57,7 +57,7 @@
     }
 
     &[aria-selected="true"] {
-      color: var(--color-primary);
+      color: var(--color-text);
 
       &::after {
         position: absolute;

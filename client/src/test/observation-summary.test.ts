@@ -125,9 +125,9 @@ describe("observation summary on the home page", () => {
     renderAs(COORDINATOR);
 
     const region = await block();
-    await within(region).findByText(ObservationSummaryText.WITHOUT_ASSIGNMENT);
-    const tiles = within(region).getAllByRole("definition").map((item) => item.textContent);
-    expect(tiles).toEqual(["3", "2", "2", "5", "4", "6"]);
+    await within(region).findByText(`4 ${ObservationSummaryText.DUE_NOTE} · 6 ${ObservationSummaryText.WITHOUT_NOTE}`);
+    const counts = within(region).getAllByRole("definition").map((item) => item.textContent);
+    expect(counts).toEqual(["3", "2", "2", "5"]);
     expect(within(region).queryByRole("table")).toBeNull();
     expect(within(region).queryByRole("link")).toBeNull();
   });
@@ -148,7 +148,7 @@ describe("observation summary on the home page", () => {
     expect(screen.getByRole("heading", { name: ObservationSummaryText.TITLE })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: ButtonLabel.TRY_AGAIN }));
 
-    expect(await screen.findByText(ObservationSummaryText.WITHOUT_ASSIGNMENT)).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(ObservationSummaryText.WITHOUT_NOTE))).toBeInTheDocument();
     expect(requested(fetch, ApiPath.OBSERVATION_SUMMARY)).toHaveLength(2);
   });
 

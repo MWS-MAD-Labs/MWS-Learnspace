@@ -74,7 +74,7 @@ describe("auditCell", () => {
     [AuditColumn.KIND, "Corrected"],
     [AuditColumn.CLASS, "Class 1A"],
     [AuditColumn.STUDENT, "Ana"],
-    [AuditColumn.DATE, "2026-10-30"],
+    [AuditColumn.DATE, "Fri, 30 Oct 2026"],
     [AuditColumn.FROM, ClassText.EMPTY_VALUE],
   ])("shows one value for %s", (key, expected) => {
     expect(auditCell(item, key, time)).toBe(expected);

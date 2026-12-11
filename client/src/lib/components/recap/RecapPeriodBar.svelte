@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { IconButton, SegmentedControl, Select, TextInput } from "#lib/components/ui/index.ts";
+  import { PeriodStepper, SegmentedControl, Select, TextInput } from "#lib/components/ui/index.ts";
   import { RecapText } from "#lib/constants/copy.ts";
   import { InputType } from "#lib/constants/ui.ts";
   import type { RecapPeriodState } from "#lib/stores/recap-period.svelte.ts";
@@ -13,11 +12,16 @@
   <SegmentedControl id="recap-period" legend={RecapText.PERIOD_LABEL} options={period.tabs} value={period.tab} hideLegend={hideLabels} onchange={(tab) => period.setTab(tab)} />
 
   {#if period.anchored}
-    <div class="steps">
-      <IconButton label={RecapText.PREVIOUS} icon={ChevronLeft} disabled={!period.canGoBack} onclick={() => period.shift(-1)} />
-      <span class="label" title={period.periodTitle} aria-live="polite">{period.periodLabel}</span>
-      <IconButton label={RecapText.NEXT} icon={ChevronRight} disabled={!period.canGoForward} onclick={() => period.shift(1)} />
-    </div>
+    <PeriodStepper
+      text={period.periodLabel}
+      title={period.periodTitle}
+      previousLabel={RecapText.PREVIOUS}
+      nextLabel={RecapText.NEXT}
+      canPrevious={period.canGoBack}
+      canNext={period.canGoForward}
+      onprevious={() => period.shift(-1)}
+      onnext={() => period.shift(1)}
+    />
   {:else if period.tab === RecapTab.SEMESTER}
     <div class="semester">
       <Select id="recap-semester" label={RecapText.SEMESTER_PICK} hideLabel={hideLabels} options={period.semesterOptions} value={period.choice} onchange={(value) => period.setChoice(value)} />
@@ -60,22 +64,10 @@
     min-width: 14rem;
   }
 
-  .steps,
   .range {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
     gap: var(--space-2);
-  }
-
-  .steps {
-    align-items: center;
-  }
-
-  .label {
-    min-width: 6rem;
-    font-size: var(--text-sm);
-    font-weight: 600;
-    text-align: center;
   }
 </style>

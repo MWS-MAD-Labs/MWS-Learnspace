@@ -32,7 +32,15 @@ describe("who sees which part of a narrative", () => {
   });
 
   it("counts the progress over every part that has a writer", () => {
-    expect(progressOf([{ has_writer: true, done: true }, { has_writer: true, done: false }, { has_writer: false, done: false }], { has_writer: true, done: false })).toEqual({ done: 1, total: 3 });
-    expect(progressOf([], null)).toEqual({ done: 0, total: 0 });
+    expect(progressOf([
+      { subject_id: "math", subject_name: "Math", writers: [{ name: "Rina" }], has_writer: true, done: true },
+      { subject_id: "art", subject_name: "Art", writers: [{ name: "Ayu" }], has_writer: true, done: false },
+      { subject_id: "pbl", subject_name: "PBL", writers: [], has_writer: false, done: false },
+    ], { writers: [{ name: "Wali" }], has_writer: true, done: false })).toEqual({
+      done: 1,
+      total: 3,
+      pending: [{ key: "art", name: "Art", writers: ["Ayu"] }, { key: "summary", name: "Homeroom Summary", writers: ["Wali"] }],
+    });
+    expect(progressOf([], null)).toEqual({ done: 0, total: 0, pending: [] });
   });
 });

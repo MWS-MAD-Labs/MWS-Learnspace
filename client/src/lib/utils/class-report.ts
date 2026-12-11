@@ -1,5 +1,5 @@
 import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
-import { NARRATIVE_STATUS_LABEL, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_STATUS_LABEL, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
@@ -7,6 +7,7 @@ import { BadgeTone, TableAlignment, type TableColumn } from "#lib/constants/ui.t
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import type { ReportOverview, ReportSection, StudentReport, StudentReportSubject } from "#lib/validation/class-report.ts";
+import type { NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
 
 export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -80,6 +81,8 @@ export function reportGroups<T extends { homeroom_held: boolean }>(items: readon
 
 export const REPORT_TRAIL_ID = "report-trail";
 export const REPORT_PHOTOS_ID = "report-photos";
+export const REPORT_FOCUS_ID = "report-focus-general";
+export const REPORT_SUMMARY_ID = "report-summary-level";
 
 // What the teacher of a subject has written of the class for the month: the focus and at least one objective.
 export const sectionReady = (section: ReportSection) => section.focus.length > 0 && section.objectives.length > 0;
@@ -194,6 +197,18 @@ export function reportSectionItems(student: StudentReport, reviews = 0): Section
   const home: [string, string, boolean][] = Object.values(ReportHomeroomField).map((field) => [homeroomSectionId(field), HOMEROOM_LABEL[field], student[field].trim().length > 0]);
   const closing: [string, string, boolean][] = [[REPORT_PHOTOS_ID, ClassReportText.PHOTOS, student.photos.length > 0], [REPORT_TRAIL_ID, ReportReviewText.TRAIL, reviews > 0]];
   return [...subjects, ...home, ...closing].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
+}
+
+// One student's report follows the narrative: the shared focus, this student's homeroom level, then the subjects.
+export function reportStudentSections(student: StudentReport, reviews = 0): NarrativeSection[] {
+  const base = { own: false, done: true, started: true, writer: "", plain: true };
+  return [
+    { ...base, key: REPORT_FOCUS_ID, label: ClassReportText.LEARNING_FOCUS, group: ClassNarrativeText.SUMMARY_TITLE },
+    ...(student.summary_level === null ? [] : [{ ...base, key: REPORT_SUMMARY_ID, label: `${ClassNarrativeText.LEVEL} ${student.summary_level}`, group: ClassNarrativeText.SUMMARY_TITLE }]),
+    ...[...student.subjects].sort((a, b) => a.subject.name.localeCompare(b.subject.name)).map((entry) => ({ ...base, key: reportSectionId(entry.subject.id), label: entry.subject.name })),
+    { ...base, key: REPORT_PHOTOS_ID, label: ClassReportText.PHOTOS, group: ClassReportText.REPORT },
+    { ...base, key: REPORT_TRAIL_ID, label: ReportReviewText.TRAIL, group: ClassReportText.REPORT, started: reviews > 0 },
+  ];
 }
 
 // The columns of the table of objectives of a subject: the objective, then a column for each level of its scale.

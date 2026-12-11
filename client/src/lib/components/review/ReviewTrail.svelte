@@ -26,6 +26,22 @@
   // The rows of a date and its words, the same wherever the trail stands, in a section of a document or on a card of its own.
   .trail {
     @include iep-detail-list(12rem);
+    container-type: inline-size;
+  }
+
+  // In a narrow side panel the words come first and the date under them.
+  @container (max-width: 28rem) {
+    .trail > div {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+
+    dt {
+      order: 1;
+      font-size: var(--text-xs);
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   dd {

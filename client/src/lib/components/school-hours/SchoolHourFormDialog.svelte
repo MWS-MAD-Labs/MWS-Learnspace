@@ -73,7 +73,7 @@
     </form>
   {/if}
   {#snippet footer()}
-    <Button label={ButtonLabel.CANCEL} variant={ButtonVariant.GHOST} onclick={() => admin.closeForm()} />
+    <Button label={ButtonLabel.CANCEL} variant={ButtonVariant.OUTLINE} onclick={() => admin.closeForm()} />
     <Button label={SchoolHourText.SAVE} type={ButtonType.SUBMIT} form="school-hour-form-fields" loading={admin.saving} disabled={!admin.canSave} />
   {/snippet}
 </Dialog>

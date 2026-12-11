@@ -39,7 +39,7 @@ export function midRailRows(semesters: readonly Semester[], selected: string, st
 }
 
 // The activities of the semester as one list, each with the pillar it is under, for the groups a teacher sees: theirs, the homeroom ones, then the pillars.
-export const midActivityItems = <T>(pillars: readonly { pillar: ReportPillar; activities: readonly T[] }[]): (T & { pillar: ReportPillar })[] => pillars.flatMap((group) => group.activities.map((activity) => ({ ...activity, pillar: group.pillar })));
+export const midActivityItems = <T>(pillars: readonly { pillar: ReportPillar | null; activities: readonly T[] }[]): (T & { pillar: ReportPillar | null })[] => pillars.flatMap((group) => group.activities.map((activity) => ({ ...activity, pillar: group.pillar })));
 
 export const midSectionId = (subjectId: string) => `mid-activity-${subjectId}`;
 

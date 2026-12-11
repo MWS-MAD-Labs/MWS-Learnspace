@@ -22,6 +22,7 @@ export enum ButtonLabel {
   CLOSE = "Close",
   TRY_AGAIN = "Try Again",
   BACK_TO_HUB = "Back to MWS Hub",
+  ADD = "Add",
 }
 
 export enum AuthText {
@@ -51,7 +52,6 @@ export enum NavLabel {
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
   CLASS_REPORT_REVIEW = "Class Report Review",
-  PC_STUDENTS = "PC Students",
 }
 
 export enum NavSectionLabel {
@@ -67,6 +67,16 @@ export enum ShellText {
   NAVIGATION = "Main navigation",
   CLOSE_MENU = "Close menu",
   NEEDS_ATTENTION = "Needs attention",
+  COLLAPSE_MENU = "Collapse Menu",
+  EXPAND_MENU = "Expand Menu",
+  BREADCRUMB = "Breadcrumb",
+  MORE_TABS = "More",
+  MORE_TABS_LABEL = "More Tabs",
+}
+
+// Names of the parts every page is built from.
+export enum LayoutText {
+  FILTERS = "Filters",
 }
 
 export enum PageText {
@@ -122,6 +132,13 @@ export enum ClassText {
   NO_CLASS = "No class",
 }
 
+// The two views of the Classes page: the classes, and where the reports of every class stand.
+export enum ClassesViewText {
+  LEGEND = "View",
+  CLASSES = "Classes",
+  REPORTS = "Reports",
+}
+
 export enum ClassTableText {
   SEARCH_LABEL = "Search classes",
   SEARCH_PLACEHOLDER = "Search Classes",
@@ -134,6 +151,11 @@ export enum ClassTableText {
   ALL_UNITS = "All Units",
   RESET_FILTERS = "Reset Filters",
   ATTENDANCE_FAILED = "Could not load attendance for this day.",
+  CLASS_ONE = "class",
+  CLASS_MANY = "classes",
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
+  MORE_HOMEROOM = "more homeroom teachers",
 }
 
 // The parts of the Overview of a class.
@@ -143,6 +165,15 @@ export enum ClassOverviewText {
   MONTHLY_REPORT = "Monthly Trend",
   ATTENDANCE = "Attendance",
   INTERVENTIONS = "Interventions",
+  UNEXCUSED = "Unexcused",
+  DAYS_THIS_MONTH = "days this month",
+  OPEN_ATTENDANCE = "Attendance",
+  OPEN = "open",
+  WEEK = "Week",
+  OF = "of",
+  NO_INTERVENTIONS = "No intervention is open.",
+  FAILED = "This part could not be loaded.",
+  LOADING = "Loading",
 }
 
 export enum ClassTabLabel {
@@ -160,6 +191,9 @@ export enum ClassTabLabel {
 }
 
 export enum AttendanceText {
+  VIEW_LEGEND = "Attendance view",
+  VIEW_DAY = "Day",
+  VIEW_RECAP = "Recap",
   LOADING = "Loading attendance...",
   DATE_LABEL = "Date",
   HOLIDAY = "That day is a school holiday",
@@ -188,6 +222,7 @@ export enum AttendanceText {
   REVISION_LABEL = "Revision",
   NOT_CORRECTED = "Not Corrected",
   SUBMIT = "Submit Attendance",
+  ACTIONS = "Attendance Actions",
   SUBMIT_TITLE = "Submit Attendance?",
   SUBMIT_CONFIRM = "Submit",
   SUBMIT_FOR = "Submit attendance for",
@@ -372,6 +407,7 @@ export enum PaginationText {
   NEXT = "Next",
   PAGE_SIZE = "Rows Per Page",
   OF = "of",
+  TO = "to",
 }
 
 export enum GenderText {
@@ -441,6 +477,9 @@ export enum AuditText {
   SEARCH_SUBMIT = "Search Audit Log",
   CLEAR_SEARCH = "Clear Audit Search",
   RESET = "Reset Filters",
+  RESET_SHORT = "Reset",
+  CHANGE_ONE = "change",
+  CHANGE_MANY = "changes",
   NO_ENTRIES = "No changes match these filters.",
   NO_ENTRIES_MESSAGE = "Try changing or resetting the current filters.",
   ROW_ACTIONS = "Audit Actions",
@@ -484,6 +523,10 @@ export enum ChartText {
   RATE = "Attendance rate",
   RECORDED = "Students recorded",
   LEGEND = "Status",
+  WEEK_OF = "Week of",
+  VERSUS = "vs",
+  POINTS = "pts",
+  NO_CHANGE = "No change",
 }
 
 export enum HolidayText {
@@ -492,6 +535,7 @@ export enum HolidayText {
   CAPTION = "School holidays",
   ADD = "Add Holiday",
   ADD_COMMON = "Add Common Holidays",
+  COMMON = "Common Holidays",
   COMMON_TITLE = "Add Common Holidays",
   COMMON_CONFIRM = "Add Selected",
   COMMON_EMPTY = "All common holidays in this academic year are already covered.",
@@ -520,6 +564,14 @@ export enum HolidayText {
   DELETED = "Holiday deleted.",
   FAILED_TITLE = "Could not load holidays",
   FAILED_MESSAGE = "Please try again in a moment.",
+  NOTE = "Past holidays are greyed. Attendance is not taken on any school day inside a holiday.",
+  HOLIDAY_ONE = "holiday",
+  HOLIDAY_MANY = "holidays",
+  DAYS_OFF = "school days off",
+  DAY_OFF = "school day off",
+  SCHOOL_DAY = "school day",
+  SCHOOL_DAYS = "school days",
+  TO = "to",
 }
 
 export enum CommonHolidayName {
@@ -562,7 +614,6 @@ export enum DashboardText {
   EVERY_CLASS_DONE = "Every class has submitted.",
   MORE = "more classes are not shown.",
   VIEW_ALL = "View All Classes",
-  GREETING = "Good to see you",
   SCHOOL_TIME = "School Time",
   CLASS = "Class",
   CLASSES = "Classes",
@@ -759,10 +810,13 @@ export enum ObservationAuditText {
   TO_LABEL = "To",
   ACTION_LABEL = "Action",
   SEARCH_LABEL = "Search observation log",
-  SEARCH_PLACEHOLDER = "Search student, class, action, instrument, or email",
+  SEARCH_PLACEHOLDER = "Search student, NIS, instrument, or email",
   SEARCH_SUBMIT = "Search Observation Log",
   CLEAR_SEARCH = "Clear Observation Search",
   RESET = "Reset Filters",
+  RESET_SHORT = "Reset",
+  ENTRY_ONE = "entry",
+  ENTRY_MANY = "entries",
   NO_ENTRIES = "No entries match these filters.",
   NO_ENTRIES_MESSAGE = "Try changing or resetting the current filters.",
   PICK_RANGE = "Pick a start and an end date.",
@@ -799,6 +853,21 @@ export enum SchoolSummaryText {
   CLASSES = "Classes",
   HOMEROOM_TEACHERS = "Homeroom Teachers",
   SE_TEACHERS = "SE Teachers",
+  STILL_TO_RECORD = "Still to Record",
+  COMPLETE = "complete",
+  OF = "of",
+  NOT_RECORDED_COUNT = "not recorded",
+  ALL_RECORDED = "Every class is recorded for this period.",
+  ALL_CLASSES = "All Classes",
+  ALL_CLASSES_LABEL = "View All Classes",
+  MORE_CLASSES = "more classes not complete",
+  CLASS_INCOMPLETE = "class not complete",
+  CLASSES_INCOMPLETE = "classes not complete",
+  CLASSES_WORD = "classes",
+  CLASS_WORD = "class",
+  HOMEROOM_WORD = "homeroom",
+  SE_WORD = "SE teachers",
+  STILL_TO_RECORD_LABEL = "Classes still to record",
 }
 
 export enum SchoolHourText {
@@ -840,6 +909,12 @@ export enum SchoolHourText {
   SAVED = "School hours saved.",
   DELETED = "School hours deleted.",
   NO_UNITS = "There are no units yet. They come from Central with the classes.",
+  DAYS_TO = "to",
+  UNIT_ONE = "unit",
+  UNIT_MANY = "units",
+  SCHEDULE_ONE = "schedule",
+  SCHEDULE_MANY = "schedules",
+  DATED = "of them dated",
 }
 
 export enum SchoolHourColumnLabel {
@@ -895,6 +970,9 @@ export enum ObservationSummaryText {
   WEEK_CHART = "Completed per Week",
   DUE_THIS_WEEK = "Due This Week",
   WITHOUT_ASSIGNMENT = "Students Without Assignment",
+  DUE_NOTE = "due this week",
+  WITHOUT_NOTE = "students without assignment",
+  STATUS_LIST = "Observations by status",
   TEACHERS_CAPTION = "Observations per teacher",
   TRUNCATED = "Only the teachers with the most open observations are shown.",
 }
@@ -912,6 +990,12 @@ export enum AuditSummaryText {
   COMPLETED = "Completed",
   CANCELLED = "Cancelled",
   VIEWED = "Viewed",
+  ATTENDANCE_SUBMITTED = "Attendance Submitted",
+  ATTENDANCE_CORRECTED = "Attendance Corrected",
+  OBSERVATIONS_ASSIGNED = "Observations Assigned",
+  OBSERVATIONS_VIEWED = "Observations Viewed",
+  WEEK_OF = "Week of",
+  ACTIVITY_LIST = "Audit activity this week",
 }
 
 export enum ObservationSummaryColumnLabel {
@@ -1777,6 +1861,11 @@ export enum DirectoryText {
   UNIT_LIST = "Units",
   ASSIGNMENT_MANY = "assignments",
   ASSIGNMENT_LIST = "Assignments",
+  FILTERS = "Filter the directory",
+  UNIT = "Unit",
+  ALL_UNITS = "All Units",
+  STUDENT_COUNT = "students",
+  TEACHER_COUNT = "teachers",
 }
 
 export enum DirectoryColumnLabel {
@@ -1789,10 +1878,7 @@ export enum DirectoryColumnLabel {
   EMAIL = "Email",
   ASSIGNMENTS = "Assignments",
   SUPPORTED_STUDENTS = "Supported Students",
-  WAITING = "Waiting",
-  IN_PROGRESS = "In Progress",
-  OVERDUE = "Overdue",
-  COMPLETED = "Completed",
+  UNITS = "Units",
 }
 
 export enum IepPeriodText {
@@ -1901,6 +1987,11 @@ export enum FamilyPortalText {
   LOADING = "Loading the family portal...",
   FAILED_TITLE = "Could not load the family portal",
   PORTAL_LABEL = "Family portal",
+  PORTAL_ABOUT = "Families sign in with the code from school and read the reports that are sent.",
+  STATUS_OPEN = "Open",
+  STATUS_CLOSED = "Closed",
+  UNTIL = "until",
+  OPENS_ON = "opens",
   ON = "Open for families",
   OFF = "Closed",
   CLOSE_TITLE = "Close the portal?",
@@ -1958,7 +2049,6 @@ export enum IepIncompleteText {
 // The weeks the IEP plans follow, and the screen where a coordinator moves their dates.
 export enum SchoolWeekText {
   TITLE = "School Weeks",
-  INTRO = "Four weeks a month: the first starts on the first day of the month, the last runs to its end. Change a date when the school year needs it.",
   LOADING = "Loading the weeks...",
   FAILED_TITLE = "Could not load the weeks",
   NO_YEAR = "There is no active academic year yet.",
@@ -1968,7 +2058,7 @@ export enum SchoolWeekText {
   COLUMN_MONTH = "Month",
   COLUMN_WEEK = "Week",
   COLUMN_DATES = "Dates",
-  COLUMN_DAYS = "Days",
+  COLUMN_DAYS = "School Days",
   COLUMN_CLOSES = "Closes",
   COLUMN_STATUS = "Status",
   COLUMN_ACTIONS = "Action",
@@ -1976,6 +2066,10 @@ export enum SchoolWeekText {
   CLOSES_MID_SEMESTER = "Mid Semester",
   CLOSES_SEMESTER = "Semester",
   CLOSES_MANY = "periods",
+  WEEK_ONE = "week",
+  WEEK_MANY = "weeks",
+  CLOSE_ONE = "closes a period",
+  CLOSE_MANY = "close a period",
   EDITED = "Edited",
   LOCKED = "Locked",
   STARTED = "Started",
@@ -2217,6 +2311,10 @@ export enum IepWorkText {
   EMPTY = "Nothing to write this week. The evidence of every student you support is in.",
   LIST_LABEL = "Students to write evidence for",
   WRITE = "Write Evidence",
+  WRITE_SHORT = "Write",
+  WRITE_FOR = "Write Evidence for",
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
   GOALS_ONE = "active goal",
   GOALS_MANY = "active goals",
   MORE = "more students are not shown. Open the IEP to see all of them.",
@@ -2669,6 +2767,12 @@ export enum CatalogText {
   SHOW_ACTIVE = "Active",
   SHOW_RETIRED = "Retired",
   SHOW_ALL = "All",
+  FOCUS_AREA_ONE = "focus area",
+  FOCUS_AREA_MANY = "focus areas",
+  GOAL_ONE = "goal",
+  GOAL_MANY = "goals",
+  STRATEGY_ONE = "strategy",
+  STRATEGY_MANY = "strategies",
   EMPTY_TITLE = "No focus area yet",
   EMPTY_FILTERED = "Nothing matches this filter.",
   FORBIDDEN = "Only MTSS managers use the catalog.",
@@ -3303,40 +3407,6 @@ export enum IepCatalogText {
   OPEN = "IEP Lists",
 }
 
-// The page of the mentor of a PC room: the students of the room, and the Passion part of their reports.
-export enum PcMentorText {
-  TITLE = "PC Students",
-  INTRO = "Write the Passion part of the reports of the students of your PC rooms. Only the Passion part is yours; the rest of a report is written by the teachers of the class.",
-  EMPTY_TITLE = "No PC Room",
-  EMPTY_MESSAGE = "You are not the mentor of a PC room that has students.",
-  LOADING = "Loading your PC students",
-  FAILED = "Could not load your PC students",
-  STUDENT_COUNT = "students",
-  NO_REPORTS = "No report has been opened for this class yet.",
-  BACK = "Back to PC Students",
-  REPORT = "Report",
-  MONTHLY = "Monthly",
-  PASSION_ONLY = "You write the Passion part only.",
-  NO_PASSION = "This report has no Passion subject for the student.",
-  LOADING_REPORT = "Loading the report",
-  FAILED_REPORT = "Could not load the report",
-  NOT_MENTOR_TITLE = "Not Your Student",
-  NOT_MENTOR_MESSAGE = "You are not the mentor of the PC room this student is in.",
-  HIGHLIGHT = "Highlight",
-  LEARNING_FOCUS = "Learning Focus of the Class",
-  ACCOMPLISHMENTS = "Accomplishments",
-  AREAS_OF_GROWTH = "Areas of Growth",
-  CLASSROOM_SUPPORT = "Classroom Support",
-  PARENTAL_SUPPORT = "Parental Support",
-  CLOSING = "Closing",
-  LEVEL = "Level",
-  SAVE = "Save",
-  SAVED = "Saved",
-  CONFLICT = "Someone saved this first. The report is loaded again; check it and save once more.",
-  READ_ONLY = "This report can no longer be changed.",
-}
-
-
 // The tabs of the IEP page, which holds all the students of the SE teacher together.
 export enum IepProgramTabLabel {
   NAVIGATION = "IEP sections",
@@ -3618,4 +3688,3 @@ export enum IepWeekPlanStatusLabel {
   REVISION_REQUESTED = "Revision Requested",
   APPROVED = "Approved",
 }
-

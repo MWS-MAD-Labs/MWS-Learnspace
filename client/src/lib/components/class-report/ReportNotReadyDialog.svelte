@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Button, Dialog } from "#lib/components/ui/index.ts";
+  import { Dialog } from "#lib/components/ui/index.ts";
   import { ReportReviewText } from "#lib/constants/class-report.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { NotReadyRow } from "#lib/stores/class-report-review.svelte.ts";
 
   // Why the report cannot be sent yet: each student who is not done, with the subjects and parts still to write, each a way to that student.
@@ -15,9 +14,6 @@
       <li><a href={studentRoute(classId, row.id, month)}>{row.name}</a><span class="missing">{row.missing.join(", ")}</span></li>
     {/each}
   </ul>
-  {#snippet footer()}
-    <Button label={ReportReviewText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={onclose} />
-  {/snippet}
 </Dialog>
 
 <style lang="scss">

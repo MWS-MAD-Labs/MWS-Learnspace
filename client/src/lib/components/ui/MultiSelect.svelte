@@ -89,7 +89,8 @@
           <span class="box" aria-hidden="true">
             {#if select.isChecked(option.value)}<Check size={12} />{/if}
           </span>
-          <span>{option.label}</span>
+          <span class="option-label">{option.label}</span>
+          {#if option.hint}<span class="hint">{option.hint}</span>{/if}
         </li>
       {/each}
     </ul>
@@ -199,6 +200,18 @@
       color: var(--color-disabled-text);
       cursor: not-allowed;
     }
+  }
+
+  .option-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hint {
+    margin-left: auto;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .box {

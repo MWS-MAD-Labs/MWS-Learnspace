@@ -1,6 +1,6 @@
 <script lang="ts">
   import { ArrowRight } from "@lucide/svelte";
-  import { Badge, Button, Dialog, ErrorState, InlineLoader, LongText } from "#lib/components/ui/index.ts";
+  import { Badge, Button, DetailItem, DetailList, Dialog, ErrorState, InlineLoader, LongText } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AttendanceText, ClassText } from "#lib/constants/copy.ts";
@@ -30,23 +30,17 @@
       </div>
     </header>
 
-    <dl>
-      <div>
-        <dt>{AttendanceText.STATUS_LABEL}</dt>
-        <dd>
+    <DetailList>
+      <DetailItem label={AttendanceText.STATUS_LABEL}>
           {#if record.status}
             <AttendanceStatusText status={record.status} />
           {:else}
             <span class="muted">{AttendanceText.NOT_RECORDED}</span>
           {/if}
-        </dd>
-      </div>
-      <div><dt>{AttendanceText.MINUTES_LABEL}</dt><dd>{record.minutes_late ?? ClassText.EMPTY_VALUE}</dd></div>
-      <div>
-        <dt>{AttendanceText.NOTES_LABEL}</dt>
-        <dd>{#if record.notes}<LongText text={record.notes} />{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}</dd>
-      </div>
-    </dl>
+        </DetailItem>
+      <DetailItem label={AttendanceText.MINUTES_LABEL}>{record.minutes_late ?? ClassText.EMPTY_VALUE}</DetailItem>
+      <DetailItem label={AttendanceText.NOTES_LABEL}>{#if record.notes}<LongText text={record.notes} />{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}</DetailItem>
+    </DetailList>
 
     {#if record.submitted}
       <section class="history" aria-labelledby="details-history-title">
@@ -95,9 +89,6 @@
       </section>
     {/if}
   {/if}
-  {#snippet footer()}
-    <Button label={AttendanceText.CLOSE} variant={ButtonVariant.OUTLINE} onclick={() => attendance.closeDetails()} />
-  {/snippet}
 </Dialog>
 
 <style lang="scss">
@@ -125,31 +116,6 @@
   .badges {
     display: flex;
     gap: var(--space-2);
-  }
-
-  dl {
-    display: grid;
-    gap: 0;
-    margin: 0;
-  }
-
-  dl div {
-    display: grid;
-    grid-template-columns: 8rem minmax(0, 1fr);
-    gap: var(--space-3);
-    padding: var(--space-3) 0;
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  dt {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    font-weight: 500;
-  }
-
-  dd {
-    margin: 0;
-    min-width: 0;
   }
 
   .muted {

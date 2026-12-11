@@ -120,6 +120,10 @@ export type StudentReportResponse = {
   student_words: IepStudentWords;
   month: string;
   status: ClassReportStatus;
+  // The learning focus is shared by every student in the class.
+  focus_general: string;
+  // The homeroom summary level whose text reaches this student.
+  summary_level: number | null;
   // The highlights of the month, one text across the subjects.
   highlights: string;
   areas_of_growth: string;
@@ -162,6 +166,27 @@ export type ReportProgressSubject = {
 // One report in the queue of a reviewer: which class and month, where it stands and when it last changed.
 export type ClassReportQueueItem = { kind: ClassReportKind; semester_id: string | null; class: { id: string; name: string; grade_name: string }; month: string; status: ClassReportStatus; updated_at: string };
 export type ClassReportQueueResponse = { items: ClassReportQueueItem[]; paging: { page: number; size: number; total: number; total_pages: number } };
+
+// Where one report of a class stands: its narrative (null before anyone writes it) and its sending to the guardians (null before it is approved).
+// While it is written, how many of its parts are done: the subjects that have a writer and, for a monthly one with a homeroom teacher, the homeroom summary.
+// While it is with the editor, the phase that holds it (0 is the first) of how many, who in it has still to approve, and whether that is the person asking.
+export type ClassReportTrackerCell = {
+  narrative_status: ClassNarrativeStatus | null;
+  delivery_state: ClassReportDeliveryState | null;
+  send_on: string | null;
+  progress: { done: number; total: number } | null;
+  review: { phase: number; phases: number; reviewers: { id: string; name: string }[]; waiting_for_me: boolean } | null;
+};
+
+// One class in the tracker: the monthly report of the month, and the two reports of its semester (null when the month is in no semester of its year).
+export type ClassReportTrackerItem = {
+  class: { id: string; name: string; grade_name: string; unit_name: string | null };
+  homeroom: ReportWriterResponse[];
+  semester: { id: string; name: string } | null;
+  reports: { monthly: ClassReportTrackerCell; mid_semester: ClassReportTrackerCell | null; semester: ClassReportTrackerCell | null };
+};
+
+export type ClassReportTrackerResponse = { month: string; items: ClassReportTrackerItem[] };
 
 // How a class stands over the months of its reports, and for one month how far it is written and who needs attention.
 export type ClassReportProgressResponse = {

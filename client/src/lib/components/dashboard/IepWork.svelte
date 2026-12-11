@@ -1,34 +1,32 @@
 <script lang="ts">
-  import { Badge, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Panel } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepWorkText } from "#lib/constants/copy.ts";
   import { iepWeeklyRoute } from "#lib/constants/routes.ts";
+  import { PanelHeading } from "#lib/constants/ui.ts";
   import type { IepWorkState } from "#lib/stores/iep-work.svelte.ts";
-  import { EVIDENCE_STATE_LABEL, EVIDENCE_STATE_TONE } from "#lib/utils/iep-evidence.ts";
+  import { EVIDENCE_STATE_LABEL } from "#lib/utils/iep-evidence.ts";
   import { planMonthName } from "#lib/utils/iep.ts";
 
   let { work }: { work: IepWorkState } = $props();
+
+  const count = $derived(work.data ? `${work.data.total} ${work.data.total === 1 ? IepWorkText.STUDENT_ONE : IepWorkText.STUDENT_MANY}` : undefined);
 </script>
 
-<section class="work" aria-labelledby="iep-work-title">
-  <div class="head">
-    <h2 id="iep-work-title">{IepWorkText.TITLE}</h2>
-  </div>
-
+<Panel title={IepWorkText.TITLE} heading={PanelHeading.SECTION} meta={count} wide>
   {#if work.data}
     {#if work.data.items.length === 0}
       <EmptyState title={IepWorkText.EMPTY} />
     {:else}
-      <p class="intro">{IepWorkText.INTRO}</p>
+      <p class="muted">{IepWorkText.INTRO}</p>
       <ul class="list" aria-label={IepWorkText.LIST_LABEL}>
         {#each work.data.items as item (item.plan.id)}
           <li class="row">
             <div class="who">
               <a class="name" href={iepWeeklyRoute(item.student.id)}>{item.student.full_name}</a>
-              <span class="muted">{planMonthName(item.plan)}, {item.goal_count} {item.goal_count === 1 ? IepWorkText.GOALS_ONE : IepWorkText.GOALS_MANY}</span>
+              <span class="meta">{planMonthName(item.plan)} · {item.goal_count} {item.goal_count === 1 ? IepWorkText.GOALS_ONE : IepWorkText.GOALS_MANY} · {EVIDENCE_STATE_LABEL[item.state]}</span>
             </div>
-            <Badge label={EVIDENCE_STATE_LABEL[item.state]} tone={EVIDENCE_STATE_TONE[item.state]} />
-            <a class="write" href={iepWeeklyRoute(item.student.id)}>{IepWorkText.WRITE}</a>
+            <a class="write" href={iepWeeklyRoute(item.student.id)} aria-label="{IepWorkText.WRITE_FOR} {item.student.full_name}" title={IepWorkText.WRITE}>{IepWorkText.WRITE_SHORT}</a>
           </li>
         {/each}
       </ul>
@@ -41,31 +39,15 @@
   {:else}
     <ErrorState title={IepWorkText.FAILED_TITLE} onretry={() => work.reload()} />
   {/if}
-</section>
+</Panel>
 
 <style lang="scss">
-  .work {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
-  }
-
-  .intro,
   .muted {
     margin: 0;
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 
   .list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -73,33 +55,32 @@
 
   .row {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
+    min-height: 2.75rem;
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .who {
     display: flex;
-    flex: 1 1 12rem;
     flex-direction: column;
-    gap: var(--space-1);
     min-width: 0;
+    padding: 6px 0;
+    line-height: 1.35;
   }
 
   .name {
-    color: var(--color-text);
     font-weight: 600;
-    overflow-wrap: anywhere;
+  }
+
+  .meta {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
   }
 
   .write {
-    color: var(--color-text);
     font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 2px;
+    white-space: nowrap;
   }
 </style>

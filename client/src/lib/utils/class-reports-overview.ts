@@ -1,8 +1,9 @@
 import { ClassReportDeliveryState, ClassReportStatus, MidReportText, PERIOD_KIND_CONFIG, PeriodKind, ReportsOverviewText } from "#lib/constants/class-report.ts";
 import { classMidReportRoute, classMidReportStudentRoute, classMonthlyReportRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-import { monthLabel, notReadyRows } from "#lib/utils/class-report.ts";
+import { MONTH_NAMES, notReadyRows } from "#lib/utils/class-report.ts";
 import { midNotReadyRows } from "#lib/utils/mid-report.ts";
 import type { ClassReport, ReportOverview } from "#lib/validation/class-report.ts";
+import type { Semester } from "#lib/validation/academic.ts";
 import type { MidOverview, MidReport } from "#lib/validation/mid-report.ts";
 
 // One report that is running for the class, as the card of the Overview tells it: its status, how many students are done, when it goes to the guardians, and who is not done
@@ -48,7 +49,7 @@ export function monthlyRow(classId: string, report: ClassReport, overview: Repor
   return {
     key: `monthly-${overview.month}`,
     title: ReportsOverviewText.MONTHLY,
-    period: monthLabel(overview.month),
+    period: MONTH_NAMES[Number(overview.month.slice(5, 7)) - 1] ?? overview.month,
     status: report.status,
     done: overview.students.length - rows.length,
     total: overview.students.length,
@@ -74,3 +75,28 @@ export function periodRow(kind: PeriodKind, classId: string, report: MidReport, 
 }
 
 const withParts = (notDone: ReportsRow["notDone"]) => ({ notDone, parts: missingParts(notDone) });
+
+// A period report in its season: from the first day of the month its period ends, and after that month for as long as it is not sent.
+export type SeasonPeriod = { kind: PeriodKind; semesterId: string; endsThisMonth: boolean };
+
+const periodEnd = (semester: Semester, kind: PeriodKind) => (kind === PeriodKind.MID_SEMESTER ? semester.half_end_date : semester.end_date);
+
+// For each kind, the latest semester whose period has reached its last month; none before that, so a report is not read, and with it made, early.
+export function periodsInSeason(semesters: readonly Semester[], today: string): SeasonPeriod[] {
+  return [PeriodKind.MID_SEMESTER, PeriodKind.SEMESTER].flatMap((kind) => {
+    const latest = semesters
+      .map((semester) => ({ semester, end: periodEnd(semester, kind) }))
+      .filter((row): row is { semester: Semester; end: string } => row.end !== null && `${row.end.slice(0, 7)}-01` <= today)
+      .sort((a, b) => b.end.localeCompare(a.end))[0];
+    return latest ? [{ kind, semesterId: latest.semester.id, endsThisMonth: latest.end.slice(0, 7) === today.slice(0, 7) }] : [];
+  });
+}
+
+// After the month its period ends, a report leaves the card once it is sent.
+export const stillInSeason = (report: Pick<MidReport, "delivery">, endsThisMonth: boolean) => endsThisMonth || !report.delivery?.sent_at;
+
+export const REPORT_CHOICE_LABEL: Record<PeriodKind | "monthly", ReportsOverviewText> = {
+  [PeriodKind.MID_SEMESTER]: ReportsOverviewText.MID_SHORT,
+  [PeriodKind.SEMESTER]: ReportsOverviewText.SEMESTER_SHORT,
+  monthly: ReportsOverviewText.MONTHLY_SHORT,
+};

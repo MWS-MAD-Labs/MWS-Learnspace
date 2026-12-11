@@ -75,8 +75,10 @@
           {durationLabel(item.open_since, today) || ClassText.EMPTY_VALUE}
         {/if}
       {/snippet}
+      {#snippet footer()}
+        <Pagination id="{id}-pages" slice={roster.slice} pageSize={roster.pageSize} onpage={(page) => roster.goTo(page)} onpagesize={(size) => roster.setPageSize(size)} />
+      {/snippet}
     </Table>
-    <Pagination id="{id}-pages" slice={roster.slice} pageSize={roster.pageSize} onpage={(page) => roster.goTo(page)} onpagesize={(size) => roster.setPageSize(size)} />
   {/if}
 {:else if roster.status === LoadStatus.UNAVAILABLE || roster.status === LoadStatus.FORBIDDEN || roster.status === LoadStatus.NOT_FOUND}
   <ErrorState title={RosterText.FAILED_TITLE} onretry={() => roster.load()} />

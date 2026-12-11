@@ -2,13 +2,13 @@
   import { onMount } from "svelte";
   import PortalPeriodDialog from "#lib/components/family-portal/PortalPeriodDialog.svelte";
   import PortalPeriodTable from "#lib/components/family-portal/PortalPeriodTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, PageHeader, Select, Switch } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader, Section, Select, Switch } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, FamilyPortalText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { GuardianPortalState } from "#lib/stores/guardian-portal.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { readingChoice, readingOptionsFor, sessionChoice, sessionOptionsFor } from "#lib/utils/guardian-portal.ts";
+  import { portalEyebrow, readingChoice, readingOptionsFor, sessionChoice, sessionOptionsFor } from "#lib/utils/guardian-portal.ts";
 
   const permissions = $derived(session.user?.permissions ?? []);
   const allowed = $derived(permissions.includes(Permission.GUARDIAN_READ));
@@ -20,71 +20,81 @@
   });
 </script>
 
-<section class="page">
-  <PageHeader title={FamilyPortalText.TITLE} />
+<Page>
+  <PageHeader title={FamilyPortalText.TITLE} eyebrow={state.status === LoadStatus.OK && state.portal ? portalEyebrow(state.portal.is_open, state.periods) : undefined} />
 
   {#if !allowed || state.status === LoadStatus.FORBIDDEN}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
   {:else if state.status === LoadStatus.OK && state.portal}
-    <div class="block">
-      <Switch id="portal-open" label={FamilyPortalText.PORTAL_LABEL} stateLabel={state.portal.is_open ? FamilyPortalText.ON : FamilyPortalText.OFF} checked={state.portal.is_open} disabled={!canManage || state.saving} onchange={(open) => state.setOpen(open)} />
+    <div class="card">
+      <div class="about">
+        <span class="name">{FamilyPortalText.PORTAL_LABEL}</span>
+        <span class="muted">{FamilyPortalText.PORTAL_ABOUT}</span>
+      </div>
+      <Switch id="portal-open" label={FamilyPortalText.PORTAL_LABEL} stateLabel={state.portal.is_open ? FamilyPortalText.ON : FamilyPortalText.OFF} stateFirst checked={state.portal.is_open} disabled={!canManage || state.saving} onchange={(open) => state.setOpen(open)} />
     </div>
 
-    <div class="block">
-      <h2>{FamilyPortalText.SIGN_IN_HEADING}</h2>
-      <div class="selects">
+    <Section title={FamilyPortalText.SIGN_IN_HEADING}>
+      <div class="card selects">
         <Select id="portal-session" label={FamilyPortalText.SESSION_LABEL} options={sessionOptionsFor(state.portal.session_hours)} value={sessionChoice(state.portal.session_hours)} disabled={!canManage || state.saving} onchange={(value) => state.setSession(value)} />
         <Select id="portal-reading" label={FamilyPortalText.READING_LABEL} options={readingOptionsFor(state.portal.report_days)} value={readingChoice(state.portal.report_days)} disabled={!canManage || state.saving} onchange={(value) => state.setReading(value)} />
       </div>
-    </div>
+    </Section>
 
-    <div class="block">
-      <div class="heading">
-        <h2>{FamilyPortalText.PERIODS_HEADING}</h2>
-        {#if canManage && state.periods.length > 0}<Button label={FamilyPortalText.ADD_PERIOD} onclick={() => state.openAdd()} />{/if}
-      </div>
+    <Section title={FamilyPortalText.PERIODS_HEADING} add={canManage && state.periods.length > 0 ? { label: FamilyPortalText.ADD_PERIOD, onclick: () => state.openAdd() } : undefined}>
       <PortalPeriodTable {state} {canManage} />
-    </div>
+    </Section>
     <PortalPeriodDialog {state} />
   {:else if state.status === LoadStatus.UNAVAILABLE || state.status === LoadStatus.NOT_FOUND}
     <ErrorState title={FamilyPortalText.FAILED_TITLE} onretry={() => state.load()} />
   {:else}
     <InlineLoader label={FamilyPortalText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .heading {
+  .card {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
+    gap: var(--space-4);
+    padding: var(--space-5) var(--space-6);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+    font-size: var(--text-sm);
+
+    @include mobile {
+      flex-direction: column;
+      align-items: flex-start;
+    }
   }
 
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .name {
+    font-weight: 600;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
   }
 
   .selects {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 16rem));
-    gap: var(--space-4);
+    justify-content: flex-start;
+    align-items: flex-start;
+    gap: var(--space-6);
 
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
+    > :global(*) {
+      width: 15rem;
+
+      @include mobile {
+        width: 100%;
+      }
     }
   }
 </style>

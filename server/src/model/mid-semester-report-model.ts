@@ -10,7 +10,7 @@ import type { IepStudentWords } from "./iep-report-model";
 
 // `homeroom_held`: the homeroom teachers hold the activity. `can_write`: the person writes it now.
 export type MidActivityResponse = { subject: { id: string; name: string }; learning_focus: string; version: number; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean; can_write: boolean };
-export type MidPillarResponse<T> = { pillar: ReportPillar; activities: T[] };
+export type MidPillarResponse<T> = { pillar: ReportPillar | null; activities: T[] };
 
 export type MidSemesterReportResponse = {
   id: string;
@@ -81,7 +81,7 @@ export type MidStudentReportResponse = {
 export type MidOverviewResponse = {
   // The person is the homeroom teacher and the report can still be changed: the formal and the signature photo are theirs to add.
   can_add_photos: boolean;
-  activities: { id: string; name: string; pillar: ReportPillar }[];
+  activities: { id: string; name: string; pillar: ReportPillar | null }[];
   // `photos`: the formal and the signature photo the homeroom teacher adds, and how many photos each activity has in its Gallery.
   students: { id: string; full_name: string; nick_name: string; activities: Record<string, "EMPTY" | "PARTIAL" | "DONE">; photos: { formal: boolean; signature: boolean; gallery: Record<string, number> } }[];
 };

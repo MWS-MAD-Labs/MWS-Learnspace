@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/svelte";
+import { render, screen, within, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
@@ -34,22 +34,36 @@ describe("the report subjects page", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("lists every subject with the ones of the grade ticked and their scale, and no bar to save until something changes", async () => {
+  it("lists the grades by unit with their subject count, every subject with the ones of the grade ticked and their scale, and Save off until something changes", async () => {
     mockApi({ [ApiPath.GRADES]: [ok(setup([{ id: MATH, name: "Mathematics", scale: "EXPLORING" }]))] });
     render(Page);
 
     expect(await screen.findByRole("checkbox", { name: "In Report: Mathematics" })).toBeChecked();
     expect(screen.getByRole("checkbox", { name: "In Report: Art" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: /Exploring Scale/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Save Subjects" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel Changes" })).toBeDisabled();
+    expect(within(screen.getByRole("navigation", { name: "Grades" })).getByRole("button", { current: true })).toHaveTextContent(/1$/);
+    expect(within(screen.getByRole("row", { name: /Art/ })).getByText("-")).toBeInTheDocument();
   });
 
-  it("saves the subjects ticked with their scale from the bar that appears once something changed", async () => {
+  it("brings back the saved subjects with Cancel", async () => {
+    mockApi({ [ApiPath.GRADES]: [ok(setup())] });
+    render(Page);
+    await userEvent.click(await screen.findByRole("checkbox", { name: "In Report: Art" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel Changes" }));
+
+    expect(screen.getByRole("checkbox", { name: "In Report: Art" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Save Subjects" })).toBeDisabled();
+  });
+
+  it("saves the subjects ticked with their scale once something changed", async () => {
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())], [gradeSubjectsPath(GRADE)]: [ok({})] });
     render(Page);
     await userEvent.click(await screen.findByRole("checkbox", { name: "In Report: Art" }));
 
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Subjects" }));
 
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: ART, scale: "BEGINNER" }] });
   });

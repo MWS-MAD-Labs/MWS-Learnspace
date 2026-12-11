@@ -1,10 +1,11 @@
-import type { NavSectionId } from "#lib/constants/navigation.ts";
-import { KeyboardKey } from "#lib/constants/ui.ts";
+import { Breakpoint, KeyboardKey, StorageKey } from "#lib/constants/ui.ts";
 
-// The navigation drawer on small screens and the collapsed sidebar sections.
+// The navigation drawer on small screens and the sidebar folded to its icons on desktop.
 class LayoutStore {
   menuOpen = $state(false);
-  collapsed = $state<NavSectionId[]>([]);
+  sidebarCollapsed = $state(false);
+  // The fold is for desktop only; the drawer below it always shows the full menu.
+  desktop = $state(true);
   #path: string | null = null;
 
   openMenu() {
@@ -19,12 +20,28 @@ class LayoutStore {
     this.menuOpen = !this.menuOpen;
   }
 
-  isCollapsed(id: NavSectionId) {
-    return this.collapsed.includes(id);
+  // The fold is the person's choice, so it is remembered by the browser.
+  restoreSidebar() {
+    this.sidebarCollapsed = globalThis.localStorage?.getItem(StorageKey.SIDEBAR_COLLAPSED) === "true";
   }
 
-  toggleSection(id: NavSectionId) {
-    this.collapsed = this.isCollapsed(id) ? this.collapsed.filter((item) => item !== id) : [...this.collapsed, id];
+  // Follows the width of the window. Returns the stop, for an $effect.
+  watchViewport(): () => void {
+    const query = globalThis.matchMedia?.(`(min-width: ${Breakpoint.DESKTOP}px)`);
+    if (!query) return () => {};
+    const update = () => (this.desktop = query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }
+
+  get railShown() {
+    return this.desktop && this.sidebarCollapsed;
+  }
+
+  toggleSidebar() {
+    this.sidebarCollapsed = !this.sidebarCollapsed;
+    globalThis.localStorage?.setItem(StorageKey.SIDEBAR_COLLAPSED, String(this.sidebarCollapsed));
   }
 
   onKeydown(event: KeyboardEvent) {

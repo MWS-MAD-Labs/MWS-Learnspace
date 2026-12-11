@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NarrativeDoneProblem, NarrativeKind, NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, fillObjective, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, setEveryone, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, summaryMoves, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
@@ -31,14 +31,14 @@ describe("the draft of a narrative", () => {
     expect(next.objectives[1]!.levels).toEqual({});
     expect(withoutLevel(next.objectives[1]!, students)).toEqual(students);
     expect(unleveled(next, students)).toBe(2);
-    expect(fillObjective(next, "o2", 2, students).objectives[1]!.levels).toEqual({ a: 2, b: 2 });
+    expect(setEveryone(next, "o1", 2, students).objectives[0]!.levels).toEqual({ a: 2, b: 2 });
     expect(requestOf(next, 1).groups).toEqual([]);
   });
 
-  it("is ready to mark as done once the focus, an objective and every level are there, for a monthly subject", () => {
+  it("is ready to mark as done once an objective and every level are there, for a monthly subject, with no focus of its own", () => {
     const students = [ANA, BUDI];
     const base: SubjectDraft = { focus: "F", objectives: [{ id: "o1", text: "One", levels: { a: 3 } }], groups: [] };
-    expect(doneProblemsOf({ ...base, focus: " " }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.NO_FOCUS, NarrativeDoneProblem.LEVELS_MISSING]);
+    expect(doneProblemsOf({ ...base, focus: " " }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
     expect(doneProblemsOf({ ...base, objectives: [] }, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
     expect(doneProblemsOf(base, NarrativeKind.MONTHLY, students)).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
     expect(doneProblemsOf({ ...base, objectives: [{ id: "o1", text: "One", levels: { a: 3, b: 0 } }] }, NarrativeKind.MONTHLY, students)).toEqual([]);
@@ -48,10 +48,12 @@ describe("the draft of a narrative", () => {
     const students = [ANA, BUDI];
     const words = { [NarrativePart.HIGHLIGHTS]: "h", [NarrativePart.AREAS_OF_GROWTH]: "a", [NarrativePart.GOALS_NEXT_MONTH]: "g", [NarrativePart.CLASSROOM_SUPPORT]: "c", [NarrativePart.PARENTAL_SUPPORT]: "p", [NarrativePart.CLOSING]: "x", [NarrativePart.ACCOMPLISHMENTS]: "" };
     const focused = { ...empty, focus: "This month." };
-    expect(summaryDoneProblemsOf(empty, students)).toEqual([NarrativeDoneProblem.NO_FOCUS, NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
-    expect(summaryDoneProblemsOf(focused, students)).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
-    expect(summaryDoneProblemsOf({ ...focused, groups: [{ level: 2, is_rest: true, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }] }, students)).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
-    expect(summaryDoneProblemsOf({ ...focused, groups: [{ level: 2, is_rest: true, student_ids: [], texts: words }] }, students)).toEqual([]);
+    expect(summaryDoneProblemsOf(empty, students)).toEqual([NarrativeDoneProblem.NO_FOCUS, NarrativeDoneProblem.SUMMARY_LEVELS_MISSING, NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    expect(summaryDoneProblemsOf(focused, students)).toEqual([NarrativeDoneProblem.SUMMARY_LEVELS_MISSING, NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
+    const groups: SubjectDraft["groups"] = [1, 2, 3].map((level) => ({ level, is_rest: level === 2, student_ids: level === 2 ? [] : [level === 1 ? ANA.id : BUDI.id], texts: words }));
+    expect(summaryDoneProblemsOf({ ...focused, groups: groups.map((group) => (group.level === 2 ? { ...group, texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } } : group)) }, students)).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryDoneProblemsOf({ ...focused, groups }, students)).toEqual([]);
+    expect(summaryDoneProblemsOf({ ...focused, groups: [{ ...groups[0]!, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }, { ...groups[1]!, is_rest: true }, { ...groups[2]!, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }] }, students)).toEqual([]);
   });
 
   it("gives every activity of a Mid Semester or Semester report the five texts, with no goals", () => {
@@ -133,5 +135,16 @@ describe("the draft of a narrative", () => {
     const draft = setStudents(addGroup(empty, 3), 3, [ANA.id]);
     expect(restCount(draft, [ANA, BUDI])).toBe(1);
     expect(restCount(setStudents(draft, 3, [ANA.id, BUDI.id]), [ANA, BUDI])).toBe(0);
+  });
+
+  it("groups moves between saved and draft levels, not initial assignments", () => {
+    const group = (level: number, ids: string[]) => ({ level, is_rest: false, student_ids: ids, texts: {} as never });
+    const before = { ...empty, groups: [group(1, [ANA.id]), group(2, [BUDI.id]), group(3, [])] };
+    const after = { ...empty, groups: [group(1, []), group(2, [ANA.id]), group(3, [BUDI.id])] };
+    expect(summaryMoves(before, after, [ANA, BUDI])).toEqual([
+      { from: 1, to: 2, names: ["Ana Lestari"] },
+      { from: 2, to: 3, names: ["Budi Santoso"] },
+    ]);
+    expect(summaryMoves(empty, after, [ANA, BUDI])).toEqual([]);
   });
 });

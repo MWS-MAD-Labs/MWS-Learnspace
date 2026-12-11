@@ -25,6 +25,7 @@ export enum ClassNarrativeErrorMessage {
   INVALID_SUBJECT_ID = "Invalid subject id",
   INVALID_STUDENT_ID = "Invalid student id",
   LEVEL_REPEATED = "A level is written for twice in a subject",
+  SUMMARY_LEVELS_REQUIRED = "The homeroom summary needs levels 1, 2 and 3",
   REST_REPEATED = "Only one group of a subject can hold the rest of the students",
   REST_HAS_STUDENTS = "The group of the rest names no students",
   GROUP_WITHOUT_STUDENTS = "A group names at least one student, or is the rest",
@@ -60,4 +61,5 @@ export enum NarrativeDoneProblem {
   STUDENTS_LEFT_OUT = "STUDENTS_LEFT_OUT",
   TEXT_MISSING = "TEXT_MISSING",
   LEVELS_MISSING = "LEVELS_MISSING",
+  SUMMARY_LEVELS_MISSING = "SUMMARY_LEVELS_MISSING",
 }

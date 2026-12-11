@@ -1,45 +1,57 @@
 <script lang="ts">
   import { Avatar } from "#lib/components/ui/index.ts";
-  import { initials } from "#lib/utils/navigation.ts";
+  import { initials, roleLabel } from "#lib/utils/navigation.ts";
 
-  let { email, fullName = null }: { email: string; fullName?: string | null } = $props();
+  type Props = { email: string; fullName?: string | null; role: string; collapsed?: boolean };
+
+  let { email, fullName = null, role, collapsed = false }: Props = $props();
+
+  const name = $derived(fullName ?? email);
+  const roleText = $derived(roleLabel(role));
 </script>
 
-<div class="user-card">
-  <Avatar text={initials(fullName ?? email)} />
-  <div class="details">
-    <p class="email">{fullName ?? email}</p>
-    {#if fullName}<p class="secondary">{email}</p>{/if}
-  </div>
+<div class="user-card" class:collapsed title={collapsed ? `${name}, ${roleText}` : undefined}>
+  <Avatar text={initials(name)} person />
+  {#if !collapsed}
+    <div class="details">
+      <p class="name">{name}</p>
+      <p class="role">{roleText}</p>
+    </div>
+  {/if}
 </div>
 
 <style lang="scss">
   .user-card {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    min-height: 2.5rem;
-    padding: var(--space-1) var(--space-3);
+    gap: 0.625rem;
+    padding: var(--space-1) var(--space-2);
+
+    &.collapsed {
+      justify-content: center;
+      padding-right: 0;
+      padding-left: 0;
+    }
   }
 
   .details {
     min-width: 0;
+    line-height: 1.3;
   }
 
-  .email {
+  .name {
     overflow: hidden;
     font-size: var(--text-sm);
-    font-weight: 500;
+    font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .secondary {
+  .role {
     overflow: hidden;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
 </style>

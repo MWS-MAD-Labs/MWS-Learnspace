@@ -1,7 +1,9 @@
-import { ClassColumn, GENDER_LABEL, StudentColumn, TEACHER_ROLE_LABEL, TeacherRole } from "#lib/constants/academic.ts";
-import { ClassText, DutyHint } from "#lib/constants/copy.ts";
+import { ClassAttendanceState, ClassColumn, GENDER_LABEL, StudentColumn, TEACHER_ROLE_LABEL, TeacherRole } from "#lib/constants/academic.ts";
+import { ClassTableText, ClassText, DutyHint } from "#lib/constants/copy.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import type { SchoolClass, Student, SupportedStudent, TeachingAssignment } from "#lib/validation/academic.ts";
+import type { AttendanceOverview } from "#lib/validation/attendance.ts";
 
 type ClassSummary = TeachingAssignment["class"];
 
@@ -25,7 +27,46 @@ export type ClassTableRow = {
   homeroom: string[];
   duties: string[];
   dutyItems: DutyItem[];
+  // The attendance of today, when it is known for this class.
+  today?: ClassToday;
 };
+
+export type ClassToday = { present: number; state: ClassAttendanceState };
+
+export const CLASS_ATTENDANCE_LABEL: Record<ClassAttendanceState, string> = {
+  [ClassAttendanceState.COMPLETE]: "Complete",
+  [ClassAttendanceState.IN_PROGRESS]: "In Progress",
+  [ClassAttendanceState.NOT_STARTED]: "Not Started",
+};
+
+export const CLASS_ATTENDANCE_TONE: Record<ClassAttendanceState, BadgeTone> = {
+  [ClassAttendanceState.COMPLETE]: BadgeTone.SUCCESS,
+  [ClassAttendanceState.IN_PROGRESS]: BadgeTone.WARNING,
+  [ClassAttendanceState.NOT_STARTED]: BadgeTone.NEUTRAL,
+};
+
+// Today for each class with students: how many came (present or late) and whether everyone, some, or nobody is recorded yet.
+export function todayByClass(overview: AttendanceOverview): Map<string, ClassToday> {
+  const found = new Map<string, ClassToday>();
+  for (const row of overview.classes) {
+    if (row.student_count === 0) continue;
+    const { totals } = row;
+    const recorded = totals.PRESENT + totals.LATE + totals.SICK + totals.EXCUSED_ABSENCE + totals.UNEXCUSED_ABSENCE;
+    const state = recorded === 0 ? ClassAttendanceState.NOT_STARTED : totals.NOT_RECORDED > 0 ? ClassAttendanceState.IN_PROGRESS : ClassAttendanceState.COMPLETE;
+    found.set(row.class.id, { present: totals.PRESENT + totals.LATE, state });
+  }
+  return found;
+}
+
+// "2026/2027 · 24 classes · 412 students", for the end of the filters.
+export function classesMeta(year: string | null, rows: readonly ClassTableRow[]): string {
+  const students = rows.reduce((sum, row) => sum + (row.studentCount ?? 0), 0);
+  return [
+    year,
+    `${rows.length} ${rows.length === 1 ? ClassTableText.CLASS_ONE : ClassTableText.CLASS_MANY}`,
+    `${students} ${students === 1 ? ClassTableText.STUDENT_ONE : ClassTableText.STUDENT_MANY}`,
+  ].filter((part): part is string => part !== null).join(" · ");
+}
 
 // Subject teachers are shown by subject; other roles by their label, plus a subject if any.
 function dutiesOf(assignment: TeachingAssignment): string[] {

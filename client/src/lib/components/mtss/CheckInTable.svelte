@@ -61,8 +61,10 @@
         <IconButton label="{CheckInText.EDIT} {shortDateLabel(checkIn.date)}" icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => onedit(checkIn)} />
       {/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination id="check-in-pages" {slice} pageSize={paging.size} onpage={(page) => paging.go(page)} onpagesize={(size) => paging.setSize(size)} />
+    {/snippet}
   </Table>
-  <Pagination id="check-in-pages" {slice} pageSize={paging.size} onpage={(page) => paging.go(page)} onpagesize={(size) => paging.setSize(size)} />
   {#if plan.more > 0 && slice.page === slice.totalPages}
     <p class="muted">{plan.more} {PlanStatusText.MORE} {shortDateLabel(intervention.review_on)}</p>
   {/if}

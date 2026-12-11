@@ -1,5 +1,5 @@
-import { ClassTableText, GenderText, StudentColumnLabel, TeacherRoleText } from "./copy.ts";
-import type { TableColumn } from "./ui.ts";
+import { GenderText, StudentColumnLabel, TeacherRoleText } from "./copy.ts";
+import { TableAlignment, type TableColumn } from "./ui.ts";
 
 // Same values as the TeacherRole enum on the server.
 export enum TeacherRole {
@@ -63,6 +63,15 @@ export enum ClassColumn {
   ASSIGNMENT = "assignment",
   STUDENTS = "students",
   HOMEROOM = "homeroom",
+  PRESENT_TODAY = "present_today",
+  ATTENDANCE = "attendance",
+}
+
+// Where the attendance of a class stands today: every student recorded, some, or none yet.
+export enum ClassAttendanceState {
+  COMPLETE = "COMPLETE",
+  IN_PROGRESS = "IN_PROGRESS",
+  NOT_STARTED = "NOT_STARTED",
 }
 
 export const MY_CLASS_COLUMNS: readonly TableColumn[] = [
@@ -74,12 +83,17 @@ export const MY_CLASS_COLUMNS: readonly TableColumn[] = [
 
 export const ALL_CLASS_COLUMNS: readonly TableColumn[] = [
   { key: ClassColumn.NAME, label: "Class", sortable: true },
-  { key: ClassColumn.ACADEMIC_YEAR, label: ClassTableText.ACADEMIC_YEAR },
   { key: ClassColumn.GRADE, label: "Grade", sortable: true },
   { key: ClassColumn.ADDITIONAL_GRADES, label: "Additional Grades" },
   { key: ClassColumn.UNIT, label: "Unit", sortable: true },
-  { key: ClassColumn.STUDENTS, label: "Students", sortable: true },
   { key: ClassColumn.HOMEROOM, label: "Homeroom" },
+  { key: ClassColumn.STUDENTS, label: "Students", sortable: true, align: TableAlignment.RIGHT },
+];
+
+// Shown after the others only on a school day of the active year, for those who read the attendance of every class.
+export const TODAY_CLASS_COLUMNS: readonly TableColumn[] = [
+  { key: ClassColumn.PRESENT_TODAY, label: "Present Today", align: TableAlignment.RIGHT },
+  { key: ClassColumn.ATTENDANCE, label: "Attendance" },
 ];
 
 const column = (key: StudentColumn, label: StudentColumnLabel, sortable = false): TableColumn => ({ key, label, sortable });

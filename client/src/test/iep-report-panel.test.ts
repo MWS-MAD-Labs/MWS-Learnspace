@@ -76,7 +76,7 @@ describe("the report on the page of its period", () => {
     await screen.findByText(IepWeeklyText.WAITING);
     // A report that goes to the guardians by itself shows the way from the start, and its first stop is not reached yet.
     const track = within(screen.getByRole("list", { name: /on its way to the guardians/i }));
-    expect(track.getByText(IepDeliveryText.TRACK_FOR_REVIEWERS)).toBeInTheDocument();
+    expect(track.getByText(new RegExp(IepDeliveryText.TRACK_FOR_REVIEWERS))).toBeInTheDocument();
     cleanup();
 
     const delivery = { state: IepDeliveryState.SCHEDULED, send_on: "2026-09-30", sent_at: null, guardian_count: 1, acknowledged_count: 0, note: null, can_send: false };

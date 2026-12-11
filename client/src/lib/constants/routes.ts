@@ -4,6 +4,7 @@ export enum Route {
   HOME = "/",
   AUTH_SSO = "/auth/sso",
   CLASSES = "/classes",
+  CLASSES_REPORTS = "/classes/reports",
   AUDIT = "/audit",
   ATTENDANCE_REQUESTS = "/attendance-requests",
   ATTENDANCE_REQUESTS_REVIEW = "/attendance-requests/review",
@@ -24,7 +25,6 @@ export enum Route {
   MTSS_CATALOG = "/mtss-catalog",
   REPORT_SUBJECTS = "/report-subjects",
   CLASS_REPORT_REVIEW = "/class-report-review",
-  PC_STUDENTS = "/pc-students",
 }
 
 
@@ -73,6 +73,8 @@ export enum ClassTab {
 export const classAttendanceRoute = (classId: string, date?: string) =>
   `${classRoute(classId)}/${ClassTab.ATTENDANCE}${date ? `?${new URLSearchParams({ date })}` : ""}`;
 
+export const classAttendanceViewRoute = (classId: string, view: string) => `${classRoute(classId)}/${ClassTab.ATTENDANCE}?${new URLSearchParams({ view })}`;
+
 export const classTeachersRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.TEACHERS}`;
 export const classSubjectsRoute = (classId: string) => `${classRoute(classId)}/${ClassTab.SUBJECTS}`;
 
@@ -101,6 +103,12 @@ export const classNarrativeRoute = (classId: string, view: NarrativeView = {}) =
   return `${classRoute(classId)}/${ClassTab.NARRATIVE}${query.size > 0 ? `?${query}` : ""}`;
 };
 
+// The narrative of a class as a reviewer reads it, opened from the tracker of every class: the month or the semester, and the section open.
+export const classNarrativeReaderRoute = (classId: string, view: NarrativeView = {}) => {
+  const query = new URLSearchParams(Object.entries(view).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
+  return `${Route.CLASSES_REPORTS}/${encodeURIComponent(classId)}${query.size > 0 ? `?${query}` : ""}`;
+};
+
 // The Mid Semester report of a class, for a semester, and one student of it.
 export const classMidReportRoute = (classId: string, semesterId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;
 export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>
@@ -113,8 +121,8 @@ export const classMonthlyReportGuardianRoute = (classId: string, studentId: stri
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ month })}`;
 
 // One student of the monthly report of a class: the document of the month.
-export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>
-  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month })}`;
+export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string, section?: string) =>
+  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month, ...(section ? { section } : {}) })}`;
 
 
 export enum GuardianRoute {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import AttendanceStatusText from "./AttendanceStatusText.svelte";
   import AttendanceStatusPicker from "./AttendanceStatusPicker.svelte";
   import { ActionsMenu, Button, Table } from "#lib/components/ui/index.ts";
@@ -13,7 +14,7 @@
   import type { AttendanceDayState } from "#lib/stores/attendance-day.svelte.ts";
   import { isOpenRow } from "#lib/utils/attendance.ts";
 
-  let { attendance, caption }: { attendance: AttendanceDayState; caption: string } = $props();
+  let { attendance, caption, footer }: { attendance: AttendanceDayState; caption: string; footer?: Snippet } = $props();
 
   const rows = $derived(attendance.view.slice.rows);
 </script>
@@ -24,6 +25,7 @@
   rowKey={(record) => record.student.id}
   rowClass={(record) => (isOpenRow(record) ? "needs-attendance" : undefined)}
   {caption}
+  {footer}
 >
   {#snippet cell(record, column, index)}
     {@const open = isOpenRow(record)}

@@ -1,0 +1,89 @@
+<script lang="ts">
+  import { untrack, type Snippet } from "svelte";
+  import NarrativeObjectiveLevels from "./NarrativeObjectiveLevels.svelte";
+  import NarrativeObjectiveList from "./NarrativeObjectiveList.svelte";
+  import NarrativeObjectiveReader from "./NarrativeObjectiveReader.svelte";
+  import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
+  import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
+  import { TabList } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, ObjectiveView } from "#lib/constants/class-narrative.ts";
+  import { SCALE_LABEL } from "#lib/constants/class-report.ts";
+  import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
+  import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+  import { monthLabel } from "#lib/utils/class-report.ts";
+  import { readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
+  import { completeObjectives } from "#lib/utils/class-narrative-grid.ts";
+  import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
+
+  // A monthly subject in the workspace: its name and month with Save and Done, the objectives, then the level of each student. Who only reads it sees
+  // each objective with how the class stands at it, as on the reader of the tracker.
+  let { state, subject, nav }: { state: ClassNarrativeState; subject: NarrativeSubject; nav?: Snippet } = $props();
+
+  // The page keys the sheet by subject, so the selection lives as long as the subject is open.
+  const grid = untrack(() => new ObjectiveGridState(state, subject.subject_id));
+  const disabled = $derived(!subject.can_write || subject.done);
+  const reader = $derived(readsOnly(subject));
+  const complete = $derived(completeObjectives(state.draft(subject.subject_id), state.students));
+  const tabs = $derived([
+    { value: ObjectiveView.OBJECTIVES, label: ClassNarrativeText.TAB_OBJECTIVES, count: grid.objectives.length },
+    { value: ObjectiveView.LEVELS, label: ClassNarrativeText.TAB_LEVELS, dot: !disabled && complete.complete < complete.total },
+  ]);
+  const missing = $derived(subject.can_write && !subject.done && subject.version > 0 ? state.doneProblems(subject.subject_id) : []);
+  const writers = $derived(subject.writers.map((writer) => writer.name).join(", "));
+  const kicker = $derived([ClassNarrativeText.OBJECTIVES, subject.scale ? SCALE_LABEL[subject.scale] : "", writers ? `${ClassNarrativeText.WRITTEN_BY} ${writers}` : ""].filter(Boolean).join(" · "));
+</script>
+
+{#snippet objectiveTabs()}
+  <TabList id="objective-view-{subject.subject_id}" label={ClassNarrativeText.SUBJECT_PARTS} {tabs} value={grid.view} onchange={(value) => grid.setView(value)} />
+{/snippet}
+
+<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={subject.subject_name} month={monthLabel(state.month)} status={unitStatus(subject)} tabRow={reader ? undefined : objectiveTabs}>
+  {#snippet actions()}
+    {@render nav?.()}
+    <NarrativeUnitActions {state} unitKey={subject.subject_id} unit={subject} doneLabel={ClassNarrativeText.MARK_DONE} />
+  {/snippet}
+  {#snippet main()}
+    {#if reader}
+      <div class="content"><NarrativeObjectiveReader {subject} students={state.students} bare /></div>
+    {:else}
+      {#if grid.view === ObjectiveView.OBJECTIVES}
+        <NarrativeObjectiveList {grid} {disabled} />
+      {:else}
+        <NarrativeObjectiveLevels {grid} scale={subject.scale} {disabled} />
+      {/if}
+      {#if missing.length > 0}
+        <div class="before" role="status">
+          <p>{ClassNarrativeText.BEFORE_DONE}</p>
+          <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+        </div>
+      {/if}
+    {/if}
+  {/snippet}
+</NarrativeSheetFrame>
+
+<style lang="scss">
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+
+  .before {
+    margin: 0 var(--space-6) var(--space-6);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-soft);
+    font-size: var(--text-sm);
+
+    p {
+      margin: 0 0 var(--space-1);
+      font-weight: 600;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: var(--space-5);
+    }
+  }
+</style>

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import DeliveryPanel from "#lib/components/review/DeliveryPanel.svelte";
 import { BadgeTone } from "#lib/constants/ui.ts";
-import { emailStep, type TrackStep } from "#lib/utils/delivery-track.ts";
+import { emailStep, trackSteps, type TrackStep } from "#lib/utils/delivery-track.ts";
 
 const steps: TrackStep[] = [
   { key: "approved", title: "Approved", status: "Done", tone: BadgeTone.SUCCESS, details: ["27 Nov 2026"] },
@@ -18,7 +18,7 @@ describe("the delivery card every shared report uses", () => {
     expect(screen.getByRole("heading", { name: "Delivery to Guardians" })).toBeInTheDocument();
     expect(screen.getByText("Sent")).toBeInTheDocument();
     expect(screen.getByText("Email Notice")).toBeInTheDocument();
-    expect(screen.getByText("no route")).toBeInTheDocument();
+    expect(screen.getByText("Failed · no route")).toBeInTheDocument();
     expect(screen.getByText("Guardians get an email.")).toBeInTheDocument();
   });
 
@@ -40,6 +40,21 @@ describe("the delivery card every shared report uses", () => {
   it("warns in a line of its own", () => {
     render(DeliveryPanel, props({ warning: "A newer version was not shared." }));
     expect(screen.getByRole("status")).toHaveTextContent("A newer version was not shared.");
+  });
+});
+
+describe("the stops as a short list of steps", () => {
+  it("marks done stops, the first one not done as now, those after as ahead, and keeps the colour of one that went wrong", () => {
+    const base = { status: "s", details: [] as string[] };
+    const list = trackSteps([
+      { key: "approved", title: "Approved", tone: BadgeTone.SUCCESS, ...base },
+      { key: "portal", title: "Portal", tone: BadgeTone.INFO, ...base },
+      { key: "email", title: "Email", tone: BadgeTone.DANGER, ...base },
+      { key: "read", title: "Read", tone: BadgeTone.NEUTRAL, ...base },
+    ], { label: "Resend", run: () => undefined });
+    expect(list.map((step) => step.state)).toEqual(["done", "current", "danger", "open"]);
+    expect(list.find((step) => step.key === "email")?.action?.label).toBe("Resend");
+    expect(list.filter((step) => step.action)).toHaveLength(1);
   });
 });
 

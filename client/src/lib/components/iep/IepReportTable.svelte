@@ -50,8 +50,10 @@
         {reportCell(item, column.key)}
       {/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination {id} {slice} {pageSize} {onpage} {onpagesize} />
+    {/snippet}
   </Table>
-  <Pagination {id} {slice} {pageSize} {onpage} {onpagesize} />
 {/if}
 
 <style lang="scss">

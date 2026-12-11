@@ -11,7 +11,7 @@
 
   // A photo that is not in a gallery: one of its slot, added and taken away by the homeroom teacher while the report is a draft.
   const photoState = (slot: MidPhotoSlot) =>
-    new MidGalleryState(document.classId, document.semesterId, document.studentId, { slot }, () => { const photo = slot === MidPhotoSlot.FORMAL ? document.student?.formal_photo : document.student?.main_photo; return photo ? [photo] : []; }, () => (document.student?.can_write_main_photo ?? false) && document.editing === null, (student) => document.applyStudent(student), document.kind);
+    new MidGalleryState(document.classId, document.semesterId, document.studentId, { slot }, () => { const photo = slot === MidPhotoSlot.FORMAL ? document.student?.formal_photo : document.student?.main_photo; return photo ? [photo] : []; }, () => document.student?.can_write_main_photo ?? false, (student) => document.applyStudent(student), document.kind);
   // svelte-ignore state_referenced_locally
   const formalState = photoState(MidPhotoSlot.FORMAL);
   // svelte-ignore state_referenced_locally

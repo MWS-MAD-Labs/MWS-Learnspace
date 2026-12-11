@@ -1,9 +1,9 @@
-import { SchoolHourColumnLabel, SchoolHourText, WeekdayShort } from "#lib/constants/copy.ts";
+import { ClassText, SchoolHourColumnLabel, SchoolHourText, WeekdayShort } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Weekday, WEEKDAYS } from "#lib/constants/school-hour.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import { TIME_PATTERN, type SchoolHour, type SchoolHourBody } from "#lib/validation/school-hour.ts";
-import { daysBetween } from "./school-date.ts";
+import { daysBetween, weekdayDateLabel } from "./school-date.ts";
 
 export type SchoolHourForm = {
   id: string | null;
@@ -67,12 +67,12 @@ const SHORT: Record<Weekday, WeekdayShort> = {
 
 export const WEEKDAY_OPTIONS = WEEKDAYS.map((day) => ({ value: day, label: SHORT[day] }));
 
-// "Mon - Fri" for the whole week or a run of days, else the days one by one.
+// "Mon to Fri" for the whole week or a run of days, else the days one by one.
 export function daysText(days: readonly Weekday[]): string {
   const picked = WEEKDAYS.filter((day) => days.includes(day));
   const indexes = picked.map((day) => WEEKDAYS.indexOf(day));
   const run = picked.length > 2 && indexes.every((index, position) => position === 0 || index === indexes[position - 1]! + 1);
-  return run ? `${SHORT[picked[0]!]} - ${SHORT[picked.at(-1)!]}` : picked.map((day) => SHORT[day]).join(", ");
+  return run ? `${SHORT[picked[0]!]} ${SchoolHourText.DAYS_TO} ${SHORT[picked.at(-1)!]}` : picked.map((day) => SHORT[day]).join(", ");
 }
 
 // The regular schedule first, then dated ones by date; units by name.
@@ -100,14 +100,14 @@ export const SCHOOL_HOUR_COLUMNS: readonly TableColumn[] = [
   { key: SchoolHourColumn.UNIT, label: SchoolHourColumnLabel.UNIT },
   { key: SchoolHourColumn.NAME, label: SchoolHourColumnLabel.NAME },
   { key: SchoolHourColumn.DAYS, label: SchoolHourColumnLabel.DAYS },
-  { key: SchoolHourColumn.STARTS, label: SchoolHourColumnLabel.STARTS },
-  { key: SchoolHourColumn.ENDS, label: SchoolHourColumnLabel.ENDS },
+  { key: SchoolHourColumn.STARTS, label: SchoolHourColumnLabel.STARTS, align: TableAlignment.RIGHT },
+  { key: SchoolHourColumn.ENDS, label: SchoolHourColumnLabel.ENDS, align: TableAlignment.RIGHT },
   { key: SchoolHourColumn.FROM, label: SchoolHourColumnLabel.FROM },
   { key: SchoolHourColumn.TO, label: SchoolHourColumnLabel.TO },
-  { key: SchoolHourColumn.ACTIONS, label: SchoolHourColumnLabel.ACTIONS },
+  { key: SchoolHourColumn.ACTIONS, label: "", accessibleLabel: SchoolHourText.ROW_ACTIONS, width: "3rem" },
 ];
 
-const EMPTY = "-";
+const EMPTY = ClassText.EMPTY_VALUE;
 
 export function schoolHourCell(item: SchoolHour, key: string): string {
   switch (key) {
@@ -122,10 +122,18 @@ export function schoolHourCell(item: SchoolHour, key: string): string {
     case SchoolHourColumn.ENDS:
       return item.end_time;
     case SchoolHourColumn.FROM:
-      return item.start_date ?? EMPTY;
+      return item.start_date ? weekdayDateLabel(item.start_date) : EMPTY;
     case SchoolHourColumn.TO:
-      return item.end_date ?? EMPTY;
+      return item.end_date ? weekdayDateLabel(item.end_date) : EMPTY;
     default:
       return "";
   }
+}
+
+// Above the title: "3 units · 6 schedules, 2 of them dated".
+export function schoolHourSummary(items: readonly Pick<SchoolHour, "unit" | "start_date">[]): string {
+  const units = new Set(items.map((item) => item.unit.id)).size;
+  const dated = items.filter((item) => item.start_date).length;
+  const schedules = `${items.length} ${items.length === 1 ? SchoolHourText.SCHEDULE_ONE : SchoolHourText.SCHEDULE_MANY}`;
+  return `${units} ${units === 1 ? SchoolHourText.UNIT_ONE : SchoolHourText.UNIT_MANY} · ${dated > 0 ? `${schedules}, ${dated} ${SchoolHourText.DATED}` : schedules}`;
 }

@@ -21,6 +21,18 @@ const group = z
   .refine((value) => value.is_rest || value.student_ids.length > 0, { message: ClassNarrativeErrorMessage.GROUP_WITHOUT_STUDENTS, path: ["student_ids"] })
   .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
 
+// All three summary levels exist from the start, so an unassigned Selected Students level is a valid draft. Assignment and complete text are required at Done.
+const summaryGroup = z
+  .object({
+    level,
+    is_rest: z.boolean(),
+    student_ids: z.array(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID)).max(LIMITS.NARRATIVE_STUDENTS_MAX),
+    texts: z.partialRecord(z.enum(NarrativePart), words),
+  })
+  .strict()
+  .refine((value) => !value.is_rest || value.student_ids.length === 0, { message: ClassNarrativeErrorMessage.REST_HAS_STUDENTS, path: ["student_ids"] })
+  .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
+
 // The level of each student at one objective, by student: 0 when the objective does not assess the student.
 const objectiveLevels = z.record(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID), z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value)));
 
@@ -47,8 +59,9 @@ export class ClassNarrativeValidation {
 
   // The homeroom summary of a monthly narrative: the general learning focus and the words for each group of students, level by level.
   static readonly SAVE_SUMMARY = z
-    .object({ expected_version: z.number().int().min(0), focus_general: z.string().trim().max(LIMITS.REPORT_FOCUS_GENERAL_MAX), groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX) })
+    .object({ expected_version: z.number().int().min(0), focus_general: z.string().trim().max(LIMITS.REPORT_FOCUS_GENERAL_MAX), groups: z.array(summaryGroup).max(LIMITS.NARRATIVE_GROUPS_MAX) })
     .strict()
+    .refine((value) => NARRATIVE_LEVELS.every((level) => value.groups.some((entry) => entry.level === level)), { message: ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED, path: ["groups"] })
     .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
     .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });

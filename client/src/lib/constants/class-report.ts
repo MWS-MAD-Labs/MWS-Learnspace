@@ -147,8 +147,11 @@ export enum ReportSubjectsText {
   SAVED = "Saved.",
   SAVE_FAILED = "It could not be saved.",
   CANCEL = "Cancel",
-  EDITING = "Setting the subjects of the grade",
   SUBJECTS_TITLE = "Subjects",
+  GRADES = "Grades",
+  ACTIONS = "Actions",
+  SAVE_SUBJECTS = "Save Subjects",
+  CANCEL_SUBJECTS = "Cancel Changes",
   MERGE = "Merge Subject",
   MERGE_TITLE = "Merge Subject",
   MERGE_INTO = "Merge Into",
@@ -158,8 +161,6 @@ export enum ReportSubjectsText {
   MERGED = "Merged.",
   MERGE_INTO_WORD = "will be merged into",
   MERGE_WARNING = "Its reports, grades and teacher assignments move to the subject that stays. This cannot be undone.",
-  HINT = "A subject chosen here is in the monthly report of every class of the grade. Homeroom writes a subject that has no subject teacher in the class.",
-  SCALE_HINT = "The scale sets the three levels a student is marked on: Exploring, Emerging, Thriving, or Beginner, Developing, Achieved.",
 }
 
 // A scale is named once; its levels are shown one to a line wherever they are listed.
@@ -271,19 +272,18 @@ export enum ReportProgressText {
   TREND_LABEL = "Mean level of the class by subject and month",
   LEVEL = "Level",
   NOT_MARKED = "Not marked",
+  LEVEL_FIRST = "First level",
+  LEVEL_SECOND = "Second level",
+  LEVEL_THIRD = "Third level",
   STUDENT_UNIT = "students",
   ATTENTION = "Needs Attention",
-  ATTENTION_NOTE = "Students at the first level in several subjects this month.",
-  ATTENTION_NONE = "No student stands at the first level in several subjects.",
-  SUBJECTS_AT_FIRST = "Subjects at the First Level",
-  SUBJECTS_LIST_TITLE = "Subjects",
-  SUBJECTS_LIST_LABEL = "Subjects at the first level of",
   LEGEND = "Subjects shown",
   NO_POINTS = "No subject has a level marked yet.",
   AVERAGE = "Mean",
 }
 
 export enum ClassReportText {
+  REPORT = "Report",
   HOMEROOM_PARTS = "Homeroom Parts",
   PHOTOS = "Highlights of This Month",
   PHOTOS_NONE = "No photo has been added yet.",
@@ -343,7 +343,7 @@ export enum ClassReportText {
   OPEN = "Open",
   FOCUS_SAVED = "Focus Saved",
   FOCUS_NOT_SAVED = "Focus Not Saved",
-  SUBJECTS_HINT = "The words and the objectives of a subject are written in the Narrative tab, by the teachers named on its card. Once the narrative is approved, its link opens the first student whose levels are still to mark. Passion is written in the report of each student.",
+  SUBJECTS_HINT = "Every subject is written in the Narrative tab by the teachers named on its card. Student reports display its objectives and levels after approval.",
   WRITE_IN_NARRATIVE = "Write in Narrative",
   WRITE_FOR = "Write for",
   OPEN_FOR = "Open",
@@ -411,6 +411,8 @@ export enum AttentionText {
   MTSS = "Active Interventions",
   HINT = "Students at the first level in several subjects, with several unexcused absences in the last 30 days, or with an intervention going.",
   OPEN = "Open",
+  STUDENT_ONE = "student",
+  STUDENT_MANY = "students",
 }
 
 export enum ReportsOverviewText {
@@ -426,6 +428,10 @@ export enum ReportsOverviewText {
   MISSING = "Missing",
   OPEN = "Open",
   MONTHLY = "Monthly Report",
+  MONTHLY_SHORT = "Monthly",
+  MID_SHORT = "Mid Semester",
+  SEMESTER_SHORT = "Semester",
+  CHOICE_LEGEND = "Report shown",
 }
 
 export enum MidReportText {
@@ -442,7 +448,7 @@ export enum MidReportText {
   ACTIVITIES = "Activities",
   FOCUS_BADGE = "Focus Saved",
   FOCUS_BADGE_NOT = "Focus Not Saved",
-  ACTIVITIES_HINT = "The words of an activity are written in the Narrative tab, by the teachers named on its card. Passion is written in the report of each student, and the photos in the report of each student.",
+  ACTIVITIES_HINT = "The words of every activity are written in the Narrative tab by the teachers named on its card. Activity photos are added in the report of each student.",
   LEARNING_FOCUS = "Learning Focus",
   FOCUS_NOTE = "The learning focus is the same for every student of the class.",
   ACCOMPLISHMENTS = "Accomplishments",
@@ -614,3 +620,102 @@ export const PERIOD_KIND_CONFIG: Record<PeriodKind, { apiSegment: string; routeS
   [PeriodKind.SEMESTER]: { apiSegment: "semester-reports", routeSegment: "semester", title: "Semester" },
 };
 
+
+// Where one report of a class stands in the tracker of every class, as one badge.
+export enum TrackerState {
+  NOT_STARTED = "NOT_STARTED",
+  WRITING = "WRITING",
+  REVISION = "REVISION",
+  EDITOR_REVIEW = "EDITOR_REVIEW",
+  APPROVED = "APPROVED",
+  SEND_FAILED = "SEND_FAILED",
+  SENT = "SENT",
+}
+
+// The report a column of the tracker holds.
+export enum TrackerReport {
+  MONTHLY = "monthly",
+  MID_SEMESTER = "mid_semester",
+  SEMESTER = "semester",
+}
+
+// The two views of the Classes page.
+export enum ClassesView {
+  CLASSES = "classes",
+  REPORTS = "reports",
+}
+
+export enum ReportTrackerText {
+  CAPTION = "Where each report of each class stands",
+  CLASS = "Class",
+  HOMEROOM = "Homeroom",
+  MONTHLY = "Monthly",
+  MID = "Mid",
+  STATUS = "Status",
+  ALL_STATUSES = "All Statuses",
+  MONTH = "Month",
+  PREVIOUS_MONTH = "Previous Month",
+  NEXT_MONTH = "Next Month",
+  SENT = "Sent",
+  WAITING_FOR_YOU = "Waiting for You",
+  WRITING = "Writing",
+  NOT_STARTED = "Not Started",
+  OF = "of",
+  CLASSES_THIS_MONTH = "classes this month",
+  IN_EDITOR_REVIEW = "in Editor Review",
+  SENT_BACK = "sent back for revision",
+  CLASS_ONE = "class",
+  CLASS_MANY = "classes",
+  SUBJECTS_DONE = "subjects done",
+  PHASE = "Phase",
+  WAITING_FOR = "Waiting for",
+  WAITING_FOR_EDITOR = "Waiting for the editor",
+  WAITING_FOR_YOU_TIP = "Waiting for you",
+  SENT_BACK_TIP = "Sent back to the teachers",
+  SENDS_ON = "Sends on",
+  SENT_TIP = "Sent to guardians",
+  SEND_FAILED_TIP = "Sending to guardians failed",
+  NOT_STARTED_TIP = "Not started yet",
+  OPEN = "Open the narrative",
+  HINT = "Each status opens the narrative of that class for that report, to read and review. The students stay one click further, from the class.",
+  NOTHING = "No classes to track.",
+  FAILED = "Could not load the reports of the classes.",
+  LOADING = "Loading reports",
+}
+
+// The words of the class page of a monthly report: the row of controls, the tables, and the cards beside them.
+export enum MonthlyPageText {
+  MONTH = "Month",
+  PREVIOUS_MONTH = "Previous Month",
+  NEXT_MONTH = "Next Month",
+  STUDENTS_DONE = "students done",
+  OF = "of",
+  SENDS_ON = "Sends on",
+  SENT_ON = "Sent",
+  GUARDIAN_VIEW = "Guardian View",
+  SEND = "Send",
+  REVISE = "Revise",
+  APPROVE = "Approve",
+  STUDENTS_CAPTION = "What is written for each student",
+  SHOWN = "students shown",
+  ALL_STUDENTS = "All Students",
+  FEWER_STUDENTS = "Fewer Students",
+  SUBJECTS_CAPTION = "Subjects of the class",
+  SUBJECT = "Subject",
+  TEACHER = "Teacher",
+  DONE_COLUMN = "Students Done",
+  STATUS = "Status",
+  TEACHERS_OF = "Teachers of",
+  STATUS_DONE = "Done",
+  STATUS_WRITING = "Writing",
+  STATUS_NOT_STARTED = "Not Started",
+  PREVIEW = "Preview",
+  OPEN = "Open",
+  LEARNING_FOCUS = "Learning Focus",
+  PHOTOS = "Photos",
+  PHOTOS_NOTE = "A photo is still to add for these students.",
+  PHOTOS_DONE = "Every student has a photo.",
+  STUDENTS = "students",
+  TREND = "Trend",
+  REPORT_PANEL = "The report",
+}

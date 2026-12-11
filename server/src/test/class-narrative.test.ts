@@ -51,7 +51,7 @@ const objectivesOf = (levels: [Record<string, number>, Record<string, number>] =
 const save = (person: TestPerson, subject: string, expected_version: number, objectives: unknown[] = objectivesOf(), focus = "Focus.", extra: object = {}) => call<ClassNarrativeResponse>("PUT", `${base()}/subjects/${subject}`, person, { expected_version, focus, objectives, ...extra });
 const wordsFor = (suffix: string) => ({ highlights: `#N shone${suffix}.`, areas_of_growth: "#N is learning to plan.", goals_next_month: "#N will plan.", classroom_support: "We guide #N.", parental_support: "Ask #N.", closing: "Keep going, #N!" });
 const summary = (person: TestPerson, expected_version: number, groups: unknown[], focus_general = "This month the class explored enterprise.") => call<ClassNarrativeResponse>("PUT", `${base()}/summary`, person, { expected_version, focus_general, groups });
-const fullSummary = () => [group(3, [ana], wordsFor(" brightly")), group(2, [], wordsFor(""), true)];
+const fullSummary = () => [group(3, [ana], wordsFor(" brightly")), group(2, [], wordsFor(""), true), group(1, [budi], wordsFor(" steadily"))];
 const done = (person: TestPerson, subject: string) => call<ClassNarrativeResponse>("POST", `${base()}/subjects/${subject}/done`, person);
 const summaryDone = (person: TestPerson) => call<ClassNarrativeResponse>("POST", `${base()}/summary/done`, person);
 const read = async (person: TestPerson = homeroom) => (await call<ClassNarrativeResponse>("GET", base(), person)).body.data!;
@@ -87,7 +87,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     await people.cleanup();
   });
 
-  it("is written by the writer of each subject: the focus, the objectives and the level of every student at each", async () => {
+  it("is written by the writer of each subject: the objectives and the level of every student at each, and no focus of its own", async () => {
     expect((await save(artTeacher, math, 0)).status).toBe(403);
     // A monthly subject writes no groups of words.
     expect((await save(homeroom, math, 0, objectivesOf(), "Focus.", { groups: [group(3, [ana], { accomplishments: "x" })] })).status).toBe(400);
@@ -98,7 +98,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(first.status).toBe(200);
     expect(first.body.data!.status).toBe("DRAFT");
     const own = first.body.data!.subjects.find((row) => row.subject_id === math)!;
-    expect(own).toMatchObject({ version: 1, focus: "Focus.", can_write: true });
+    // The learning focus of a month is the one of the summary: what a subject sends for it is not kept.
+    expect(own).toMatchObject({ version: 1, focus: "", can_write: true });
     // The levels are kept by the id the objective was given.
     expect(own.objective_levels).toEqual({ [own.objectives[0]!.id]: { [ana]: 3, [budi]: 1 }, [own.objectives[1]!.id]: { [ana]: 2, [budi]: 1 } });
     expect((await save(homeroom, math, 0)).status).toBe(409);
@@ -108,20 +109,20 @@ describe("the narrative of a class: written, checked by the editor, and put into
   it("makes the words and the levels of the report come from the narrative: a form with other values is refused, the rest of the form is not", async () => {
     const url = `${root()}/students/${ana}`;
     const home = { expected_version: 0, highlights: "", areas_of_growth: "Typed by hand.", goals_next_month: "", classroom_support: "", parental_support: "", closing: "" };
-    expect((await call("PUT", url, homeroom, home)).status).toBe(400);
-    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "Typed by hand.", levels: {} })).status).toBe(400);
+    expect((await call("PUT", url, homeroom, home)).status).toBe(404);
+    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "Typed by hand.", levels: {} })).status).toBe(404);
     const one = (await call<ClassNarrativeResponse>("GET", base(), homeroom)).body.data!.subjects.find((row) => row.subject_id === math)!.objectives[0]!.id;
-    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: { [one]: 3 } })).status).toBe(400);
-    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: {} })).status).toBe(200);
-    expect((await call("PUT", url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(200);
+    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: { [one]: 3 } })).status).toBe(404);
+    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: {} })).status).toBe(404);
+    expect((await call("PUT", url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(404);
   });
 
-  it("is marked done only when complete: the focus, the objectives and a level for every student at every objective", async () => {
+  it("is marked done only when complete: the objectives and a level for every student at every objective", async () => {
     expect((await done(artTeacher, math)).status).toBe(403);
     // A subject that was not written cannot be marked done.
     expect((await done(artTeacher, art)).status).toBe(409);
     expect((await save(artTeacher, art, 0, objectivesOf([{ [ana]: 3 }, { [ana]: 2, [budi]: 1 }]), "")).status).toBe(200);
-    // No focus, and Budi has no level (not even "not assessed") at the first objective.
+    // Budi has no level (not even "not assessed") at the first objective.
     expect((await done(artTeacher, art)).status).toBe(409);
     expect((await save(artTeacher, art, 1, objectivesOf([{ [ana]: 3 }, { [ana]: 2, [budi]: 1 }]))).status).toBe(200);
     expect((await done(artTeacher, art)).status).toBe(409);
@@ -152,9 +153,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await summary(homeroom, 0, [group(3, [ana], { accomplishments: "x" })])).status).toBe(400);
     expect((await summary(homeroom, 0, [group(3, ["00000000-0000-4000-8000-000000000000"], wordsFor(""))])).status).toBe(400);
     expect((await summaryDone(homeroom)).status).toBe(409);
-    const incomplete = await summary(homeroom, 0, [group(3, [ana], wordsFor("")), group(2, [], { highlights: "#N did well." }, true)]);
+    const incomplete = await summary(homeroom, 0, [group(3, [ana], wordsFor("")), group(2, [], { highlights: "#N did well." }, true), group(1, [budi], wordsFor(""))]);
     expect(incomplete.status).toBe(200);
-    expect(incomplete.body.data!.summary).toMatchObject({ version: 1, groups: [expect.objectContaining({ level: 2, is_rest: true }), expect.objectContaining({ level: 3, student_ids: [ana] })] });
+    expect(incomplete.body.data!.summary).toMatchObject({ version: 1 });
+    expect(incomplete.body.data!.summary!.groups).toEqual(expect.arrayContaining([expect.objectContaining({ level: 2, is_rest: true }), expect.objectContaining({ level: 3, student_ids: [ana] })]));
     // A part is missing from the group of the rest.
     expect((await summaryDone(homeroom)).status).toBe(409);
     expect((await summary(homeroom, 0, fullSummary())).status).toBe(409);
@@ -347,9 +349,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: budi } }, create: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, update: { closing: "Mine." }, select: { id: true } });
     await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id } });
+    // A focus kept on a subject before the month had one focus does not reach the report.
+    await prismaClient.classNarrativeSubject.updateMany({ where: { subject_id: math, narrative: { class_id: classId, kind: "MONTHLY" } }, data: { focus: "Old focus of Math." } });
     const done = await decide("APPROVE");
     expect(done.status).toBe(200);
     expect(done.body.data).toEqual({ written: expect.any(Number), kept: 1, too_long: 0 });
+    expect((await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { focus: true } })).focus).not.toBe("Old focus of Math.");
     // The objectives the narrative wrote become the ones of the report, with the ids it gave them.
     const objectives = (await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { objectives: true } })).objectives as { id: string; text: string }[];
     expect(objectives.map((objective) => objective.text)).toEqual(["One", "Two"]);
@@ -361,7 +366,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(anaReport).toMatchObject({ highlights: "ana shone brightly.", areas_of_growth: "ana is learning to plan.", closing: "Keep going, ana!" });
     expect(anaReport.subjects.find((row) => row.subject.id === math)!.highlight).toBe("");
     const budiReport = await student(budi);
-    expect(budiReport).toMatchObject({ highlights: "budi shone.", closing: "Mine." });
+    expect(budiReport).toMatchObject({ highlights: "budi shone steadily.", closing: "Mine." });
     const after = await prismaClient.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, delivery_state: true, focus_general: true } });
     expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED", focus_general: "This month the class explored enterprise." });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);

@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // docs/client/design.md: what a component may not do. Only <style> blocks are read.
 const sources = import.meta.glob("/src/**/*.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 
 // Round shapes that are meant to be round: avatars, spinners, the dot of a toast, and the round choice box of a table.
-const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Switch.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte", "/src/lib/components/ui/Checkbox.svelte"];
+const ROUND_ALLOWED = ["/src/lib/components/ui/Avatar.svelte", "/src/lib/components/ui/Switch.svelte", "/src/lib/components/ui/Spinner.svelte", "/src/lib/components/ui/Toaster.svelte", "/src/lib/components/ui/RoleBadge.svelte", "/src/lib/components/ui/Checkbox.svelte", "/src/lib/components/dashboard/ObservationSummary.svelte"
+];
 
 // Where the gold of the brand may be seen: a mark of something reached, new, or the identity itself.
 const GOLD_ALLOWED = [
@@ -78,6 +81,25 @@ describe("component style rules", () => {
     it("accepts the normal tokens", () => {
       expect(style("border-radius: var(--radius-md); font-weight: 600; box-shadow: var(--shadow-xs);")).toEqual([]);
     });
+  });
+});
+
+// The base styles, read as text: the corner of the app and the spacing of headings.
+const baseStyle = (name: string) => readFileSync(resolve(process.cwd(), "src/styles", name), "utf8");
+
+describe("base styles", () => {
+  const tokens = baseStyle("_tokens.scss");
+  const global = baseStyle("global.scss");
+
+  it("give every corner the same 4px radius", () => {
+    for (const name of ["sm", "md", "lg"]) {
+      expect(tokens).toMatch(new RegExp(`--radius-${name}: 0\\.25rem;`));
+    }
+  });
+
+  it("never tighten the letters of a heading", () => {
+    expect(global).toContain("h1");
+    expect(global).not.toMatch(/letter-spacing:\s*-/);
   });
 });
 

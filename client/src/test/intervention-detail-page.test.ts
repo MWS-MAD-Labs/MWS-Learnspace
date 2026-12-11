@@ -293,12 +293,12 @@ describe("many check-ins and many changes", () => {
     open({ [mtssCheckInsPath(INTERVENTION_ID)]: [ok(manyCheckIns)] }, due({ started_on: "2026-11-02", next_check_in_due: "2026-11-21" }));
     await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION });
 
-    expect(screen.getByText("11-15 of 15")).toBeInTheDocument();
+    expect(screen.getByText("11 to 15 of 15")).toBeInTheDocument();
     expect(rowsOf(dueCheckIns())).toHaveLength(5);
 
     await userEvent.click(screen.getAllByRole("button", { name: "Previous" })[0]!);
 
-    expect(screen.getByText("1-10 of 15")).toBeInTheDocument();
+    expect(screen.getByText("1 to 10 of 15")).toBeInTheDocument();
     expect(rowsOf(dueCheckIns())).toHaveLength(10);
   });
 
@@ -306,7 +306,7 @@ describe("many check-ins and many changes", () => {
     open();
     await screen.findByRole("table", { name: InterventionDetailText.HISTORY_CAPTION });
 
-    expect(screen.getByText("1-4 of 4")).toBeInTheDocument();
+    expect(screen.getByText("1 to 4 of 4")).toBeInTheDocument();
   });
 
   it("pages the history from its newest change", async () => {
@@ -314,9 +314,9 @@ describe("many check-ins and many changes", () => {
     const table = within(await screen.findByRole("table", { name: InterventionHistoryText.CAPTION }));
 
     expect(table.getAllByRole("row").slice(1)).toHaveLength(10);
-    expect(screen.getByText("1-10 of 12")).toBeInTheDocument();
+    expect(screen.getByText("1 to 10 of 12")).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole("button", { name: "Next" }).at(-1)!);
-    expect(screen.getByText("11-12 of 12")).toBeInTheDocument();
+    expect(screen.getByText("11 to 12 of 12")).toBeInTheDocument();
   });
 });
 

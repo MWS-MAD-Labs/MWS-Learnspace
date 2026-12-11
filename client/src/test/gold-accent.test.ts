@@ -15,6 +15,14 @@ describe("the gold accent", () => {
     expect(warning.getByText("Draft")).not.toHaveClass("accent");
   });
 
+  it("keeps the text of an accent badge dark, so the gold is only its dot", () => {
+    const style = Object.values(import.meta.glob("/src/lib/components/ui/Badge.svelte", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0]!;
+    const accent = style.match(/\.accent \{([^}]*)\}/)![1]!;
+    expect(accent).toContain("--badge-ink: var(--color-text)");
+    expect(accent).toContain("--badge-dot: var(--color-secondary)");
+    expect(accent).not.toContain("--badge-soft");
+  });
+
   it("turns a full score gold and leaves a lower one burgundy", () => {
     const full = render(ScoreMeter, { value: 5, max: 5, label: "5 of 5", text: "5/5" });
     expect(full.getByRole("img")).toHaveClass("full");

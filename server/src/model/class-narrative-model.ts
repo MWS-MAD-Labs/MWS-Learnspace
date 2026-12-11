@@ -19,7 +19,7 @@ export type ClassNarrativeResponse = {
   // Whether the person sees every subject and the summary, or only what they write.
   sees_all: boolean;
   // Over every subject that has a writer and the summary, whatever the person sees.
-  progress: { done: number; total: number };
+  progress: { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] };
   status: ClassNarrativeStatus | null;
   version: number;
   subjects: NarrativeSubjectResponse[];

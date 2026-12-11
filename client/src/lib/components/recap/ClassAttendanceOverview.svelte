@@ -1,118 +1,97 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { page } from "$app/state";
-  import RecapCharts from "#lib/components/recap/RecapCharts.svelte";
-  import RecapPeriodBar from "#lib/components/recap/RecapPeriodBar.svelte";
-  import { Download } from "@lucide/svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Panel } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassText, RecapText } from "#lib/constants/copy.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { AttendanceRecapState } from "#lib/stores/attendance-recap.svelte.ts";
-  import { dailyComposition, dailyRates, recapSummary } from "#lib/utils/recap-chart.ts";
-  import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
+  import { ClassOverviewText, ClassText, RecapText } from "#lib/constants/copy.ts";
+  import { classAttendanceRoute } from "#lib/constants/routes.ts";
+  import { PanelHeading } from "#lib/constants/ui.ts";
+  import { ClassAttendanceCardState } from "#lib/stores/class-attendance-card.svelte.ts";
+  import { MONTH_NAMES } from "#lib/utils/class-report.ts";
+  import { rateChangeText } from "#lib/utils/recap-chart.ts";
 
-  const recap = $derived(new AttendanceRecapState(page.params.id ?? ""));
+  // The attendance of the class this month in two numbers, with the way to the full recap on the Attendance tab when the person has it.
+  let { recapHref = true }: { recapHref?: boolean } = $props();
+  const classId = $derived(page.params.id ?? "");
+  const attendance = $derived(new ClassAttendanceCardState(classId));
 
-  // The Overview is a summary: the numbers of the class and the charts; the table of every student is not here.
-  const summary = $derived(recap.recap ? recapSummary(recap.recap) : null);
-  const counts = $derived(summary ? ([[AttendanceStatus.PRESENT, summary.present], [AttendanceStatus.LATE, summary.late], [AttendanceStatus.SICK, summary.sick], [AttendanceStatus.EXCUSED_ABSENCE, summary.excused], [AttendanceStatus.UNEXCUSED_ABSENCE, summary.unexcused]] as const) : []);
-  // load() reads its own state before it awaits; untrack keeps those reads from re-running it.
   $effect(() => {
-    const state = recap;
-    untrack(() => state.load());
+    const current = attendance;
+    untrack(() => void current.load());
   });
+
+  const monthName = (month: string) => MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? "";
+  const card = $derived(attendance.card);
 </script>
 
-<section class="recap">
-  {#if recap.period.year}
-    <div class="toolbar">
-      <RecapPeriodBar period={recap.period} />
-      <Button label={RecapText.EXPORT} icon={Download} variant={ButtonVariant.OUTLINE} disabled={!recap.canExport} onclick={() => recap.exportCsv()} />
-    </div>
-  {/if}
-
-  {#if recap.status === LoadStatus.OK}
-    {#if recap.truncated}
-      <p class="note">{RecapText.TRUNCATED}</p>
-    {/if}
-    {#if summary && recap.recap && recap.recap.students.length > 0}
-      <dl class="tiles" aria-label={RecapText.SUMMARY}>
-        <div class="tile rate"><dt>{RecapText.CLASS_RATE}</dt><dd>{summary.rate === null ? "-" : `${summary.rate}%`}</dd></div>
-        {#each counts as [status, value] (status)}
-          <div class="tile"><dt>{ATTENDANCE_STATUS_LABEL[status]}</dt><dd>{value}</dd></div>
-        {/each}
-      </dl>
-      <RecapCharts rates={dailyRates(recap.recap)} composition={dailyComposition(recap.recap)} />
-    {:else if recap.recap}
+<Panel title={ClassOverviewText.ATTENDANCE} heading={PanelHeading.SECTION} meta={monthName(attendance.month)}>
+  {#if attendance.status === LoadStatus.OK && card}
+    {#if card.students === 0}
       <EmptyState title={RecapText.NO_STUDENTS} />
+    {:else}
+      <div class="figures">
+        <div>
+          <span class="label">{RecapText.CLASS_RATE}</span>
+          <strong>{card.rate === null ? "-" : `${card.rate.toFixed(1)}%`}</strong>
+          {#if card.change !== null}<span class="note">{rateChangeText(card.change, monthName(attendance.previousMonth))}</span>{/if}
+        </div>
+        <div>
+          <span class="label">{ClassOverviewText.UNEXCUSED}</span>
+          <strong>{card.unexcused}</strong>
+          <span class="note">{ClassOverviewText.DAYS_THIS_MONTH}</span>
+        </div>
+      </div>
+      {#if recapHref}<a class="more" href={classAttendanceRoute(classId)}>{ClassOverviewText.OPEN_ATTENDANCE}</a>{/if}
     {/if}
-
-  {:else if recap.status === LoadStatus.INVALID}
-    <EmptyState title={recap.message ?? RecapText.NOT_STARTED} />
-  {:else if recap.status === LoadStatus.FORBIDDEN}
+  {:else if attendance.status === LoadStatus.FORBIDDEN || attendance.status === LoadStatus.NOT_FOUND}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
-  {:else if recap.status === LoadStatus.NOT_FOUND}
-    <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
-  {:else if recap.status === LoadStatus.UNAVAILABLE}
-    <ErrorState onretry={() => recap.reload()} />
+  {:else if attendance.status === LoadStatus.INVALID}
+    <EmptyState title={RecapText.NOT_STARTED} />
+  {:else if attendance.status === LoadStatus.UNAVAILABLE}
+    <ErrorState title={ClassOverviewText.FAILED} onretry={() => attendance.load()} />
   {:else}
     <InlineLoader label={RecapText.LOADING} />
   {/if}
-</section>
+</Panel>
 
 <style lang="scss">
-  .tiles {
+  .figures {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-    gap: var(--space-3);
-    margin: 0;
-  }
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
 
-  .tile {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
-    background: var(--color-surface-card);
-
-    dt {
-      color: var(--color-text-muted);
-      font-size: var(--text-sm);
-    }
-
-    dd {
-      margin: 0;
-      font-family: var(--font-heading);
-      font-size: var(--text-xl);
-      font-weight: 700;
+    div {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
     }
   }
 
-  .rate {
-    border-color: var(--color-primary);
-    background: var(--color-primary-soft);
+  .label {
+    color: var(--color-text-muted);
   }
 
-  .recap {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4);
+  strong {
+    font-size: 1.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
   }
 
   .note {
-    margin: 0;
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .more {
+    align-self: flex-start;
+    color: var(--color-primary);
+    font-weight: 500;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 </style>

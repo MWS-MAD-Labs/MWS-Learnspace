@@ -41,6 +41,9 @@ export class ClassReportValidation {
 
   static readonly MONTH_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }).strict();
 
+  // The month the tracker of every class looks at; its semester gives the Mid Semester and Semester reports.
+  static readonly TRACKER_QUERY = z.object({ month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }).strict();
+
   // The month the progress is looked at, the latest one with a report when it is left out.
   static readonly PROGRESS_QUERY = z.object({ month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH).optional() }).strict();
 
@@ -129,3 +132,4 @@ export type DeliveryRequest = z.infer<typeof ClassReportValidation.DELIVERY>;
 export type SubmitClassReportRequest = z.infer<typeof ClassReportValidation.SUBMIT>;
 export type DecideClassReportRequest = z.infer<typeof ClassReportValidation.DECIDE>;
 export type SaveReportSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_SUBJECT>;
+export type ClassReportTrackerQuery = z.infer<typeof ClassReportValidation.TRACKER_QUERY>;

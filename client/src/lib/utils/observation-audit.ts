@@ -1,7 +1,7 @@
 import type { ObservationAuditQuery } from "#lib/constants/api.ts";
-import { ObservationActionLabel, ObservationAuditColumnLabel } from "#lib/constants/copy.ts";
+import { ObservationActionLabel, ObservationAuditColumnLabel, ObservationAuditText } from "#lib/constants/copy.ts";
 import { OBSERVATION_AUDIT_ALL, ObservationAction } from "#lib/constants/observation.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { ObservationAuditItem } from "#lib/validation/observation.ts";
 import { addDays } from "./school-date.ts";
 
@@ -32,6 +32,18 @@ export const ACTION_LABEL: Record<ObservationAction, ObservationActionLabel> = {
   [ObservationAction.CANCELLED]: ObservationActionLabel.CANCELLED,
   [ObservationAction.VIEWED]: ObservationActionLabel.VIEWED,
 };
+
+// Completed and cancelled stand out; the rest are quiet.
+export const ACTION_TONE: Record<ObservationAction, BadgeTone> = {
+  [ObservationAction.ASSIGNED]: BadgeTone.NEUTRAL,
+  [ObservationAction.DRAFT_SAVED]: BadgeTone.INFO,
+  [ObservationAction.COMPLETED]: BadgeTone.SUCCESS,
+  [ObservationAction.CANCELLED]: BadgeTone.DANGER,
+  [ObservationAction.VIEWED]: BadgeTone.NEUTRAL,
+};
+
+// At the end of the filters: "86 entries".
+export const observationAuditCount = (total: number) => `${total} ${total === 1 ? ObservationAuditText.ENTRY_ONE : ObservationAuditText.ENTRY_MANY}`;
 
 export const ACTION_OPTIONS: { value: ObservationAuditFilters["action"]; label: string }[] = [
   { value: OBSERVATION_AUDIT_ALL, label: ObservationActionLabel.ALL },

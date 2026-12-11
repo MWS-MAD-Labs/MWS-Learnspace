@@ -38,8 +38,10 @@
         {line.by}
       {/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination id="history-pages" {slice} pageSize={paging.size} onpage={(page) => paging.go(page)} onpagesize={(size) => paging.setSize(size)} />
+    {/snippet}
   </Table>
-  <Pagination id="history-pages" {slice} pageSize={paging.size} onpage={(page) => paging.go(page)} onpagesize={(size) => paging.setSize(size)} />
 {/if}
 
 <style lang="scss">

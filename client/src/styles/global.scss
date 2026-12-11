@@ -24,12 +24,21 @@ h4 {
   margin: 0;
   font-family: var(--font-heading);
   font-weight: 600;
-  letter-spacing: -0.01em;
   line-height: 1.25;
 }
 
 p {
   margin: 0;
+}
+
+// Links are burgundy without an underline until hovered, as in the mockup. A component with its own link style keeps it.
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
 }
 
 button,

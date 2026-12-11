@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MoreHorizontal } from "@lucide/svelte";
+  import { ChevronDown, MoreHorizontal } from "@lucide/svelte";
   import { onMount, type Component } from "svelte";
   import { ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
   import { FloatingAlign, floating } from "#lib/utils/floating.ts";
@@ -7,8 +7,9 @@
 
   export type ActionMenuItem = { label: string; disabled?: boolean; action: () => void };
 
-  // `icon` is what the button shows; the three dots by default.
-  let { id, label, items, icon = MoreHorizontal }: { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component } = $props();
+  // `icon` is what the button shows; the three dots by default. `text` shows a word with a chevron instead, such as More after a row of tabs.
+  type Props = { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component; text?: string };
+  let { id, label, items, icon = MoreHorizontal, text }: Props = $props();
   let open = $state(false);
   let trigger = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
@@ -22,6 +23,13 @@
     if (anchor) trigger = anchor;
     open = true;
     queueMicrotask(() => enabledItems()[0]?.focus());
+  };
+  const toggle = (event: MouseEvent) => (open ? close() : openMenu(event.currentTarget as HTMLButtonElement));
+  const openOnKey = (event: KeyboardEvent) => {
+    if (!open && (event.key === KeyboardKey.ARROW_DOWN || event.key === KeyboardKey.ENTER || event.key === KeyboardKey.SPACE)) {
+      event.preventDefault();
+      openMenu(event.currentTarget as HTMLButtonElement);
+    }
   };
   const move = (event: KeyboardEvent) => {
     const buttons = enabledItems();
@@ -50,23 +58,35 @@
 </script>
 
 <div class="actions-menu">
-  <IconButton
-    bind:element={trigger}
-    {label}
-    {icon}
-    variant={ButtonVariant.GHOST}
-    size={IconButtonSize.COMPACT}
-    haspopup="menu"
-    expanded={open}
-    controls={id}
-    onclick={(event) => (open ? close() : openMenu(event.currentTarget as HTMLButtonElement))}
-    onkeydown={(event) => {
-      if (!open && (event.key === KeyboardKey.ARROW_DOWN || event.key === KeyboardKey.ENTER || event.key === KeyboardKey.SPACE)) {
-        event.preventDefault();
-        openMenu(event.currentTarget as HTMLButtonElement);
-      }
-    }}
-  />
+  {#if text}
+    <button
+      bind:this={trigger}
+      type="button"
+      class="text-trigger"
+      aria-label={label}
+      title={label}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      aria-controls={id}
+      onclick={toggle}
+      onkeydown={openOnKey}
+    >
+      {text}<ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+  {:else}
+    <IconButton
+      bind:element={trigger}
+      {label}
+      {icon}
+      variant={ButtonVariant.GHOST}
+      size={IconButtonSize.COMPACT}
+      haspopup="menu"
+      expanded={open}
+      controls={id}
+      onclick={toggle}
+      onkeydown={openOnKey}
+    />
+  {/if}
   {#if open}
     <div
       use:floating={{ trigger: () => trigger, align: FloatingAlign.END }}
@@ -97,6 +117,33 @@
 <style lang="scss">
   .actions-menu {
     display: inline-flex;
+  }
+
+  // Looks like a tab of the row it closes.
+  .text-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 2.5rem;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    @include transition(color);
+
+    &:hover,
+    &[aria-expanded="true"] {
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
   }
 
   .menu {

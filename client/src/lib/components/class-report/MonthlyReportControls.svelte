@@ -1,0 +1,67 @@
+<script lang="ts">
+  import { Badge, Button, PeriodStepper } from "#lib/components/ui/index.ts";
+  import { MonthlyPageText, ReportReviewText, STATUS_LABEL } from "#lib/constants/class-report.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
+  import { monthLabel, statusTone } from "#lib/utils/class-report.ts";
+
+  // The row above the monthly report of a class: the month with its arrows, where the report stands, how far it is, and what the person may do with it.
+  type Props = { month: string; canPrevious: boolean; canNext: boolean; onmonth: (step: -1 | 1) => void; meta: string; review: ClassReportReviewState; guardianHref: string | null };
+  let { month, canPrevious, canNext, onmonth, meta, review, guardianHref }: Props = $props();
+
+  const send = $derived(review.sendAction[0]);
+</script>
+
+<div class="controls">
+  <div class="where">
+    <PeriodStepper text={monthLabel(month)} title={MonthlyPageText.MONTH} previousLabel={MonthlyPageText.PREVIOUS_MONTH} nextLabel={MonthlyPageText.NEXT_MONTH} {canPrevious} {canNext} onprevious={() => onmonth(-1)} onnext={() => onmonth(1)} />
+    {#if review.report}<Badge label={STATUS_LABEL[review.report.status]} tone={statusTone(review.report.status)} />{/if}
+    <span class="meta">{meta}</span>
+  </div>
+  <div class="actions">
+    {#if guardianHref}<a class="link-button" href={guardianHref} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a>{/if}
+    {#if review.report?.can_review}
+      <Button label={MonthlyPageText.REVISE} title={ReportReviewText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={review.saving} onclick={() => review.openRevision()} />
+      <Button label={MonthlyPageText.APPROVE} title={ReportReviewText.APPROVE} loading={review.saving} onclick={() => review.approve()} />
+    {/if}
+    {#if send}
+      <Button label={MonthlyPageText.SEND} title={send.title ?? ReportReviewText.SEND} disabled={send.disabled} loading={send.loading} onclick={send.run} />
+    {/if}
+  </div>
+</div>
+
+<style lang="scss">
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .where,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .actions {
+    gap: var(--space-2);
+  }
+
+  // A way to another page, drawn as the outline button beside it.
+  .link-button {
+    @include button-base;
+    @include button-outline;
+    display: inline-flex;
+    padding: 0 var(--space-4);
+    text-decoration: none;
+  }
+
+  .meta {
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

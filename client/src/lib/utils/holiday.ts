@@ -2,7 +2,7 @@ import { CommonHolidayName, HolidayColumnLabel, HolidayText, RecapText } from "#
 import { LIMITS } from "#lib/constants/limits.ts";
 import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import type { Holiday, HolidayBody } from "#lib/validation/holiday.ts";
-import { addCalendarMonthsClamped, addDays, isWeekday, longDateLabel } from "./school-date.ts";
+import { addCalendarMonthsClamped, addDays, isWeekday, longDateLabel, weekdayDateLabel, weekdayName } from "./school-date.ts";
 
 export type HolidayForm = { id: string | null; name: string; start: string; end: string };
 export type CommonHoliday = { id: string; name: CommonHolidayName; date: string; dateLabel: string };
@@ -92,8 +92,8 @@ export const HOLIDAY_COLUMNS: readonly TableColumn[] = [
   { key: HolidayColumn.NAME, label: HolidayColumnLabel.NAME },
   { key: HolidayColumn.FROM, label: HolidayColumnLabel.FROM },
   { key: HolidayColumn.TO, label: HolidayColumnLabel.TO },
-  { key: HolidayColumn.DAYS, label: HolidayColumnLabel.DAYS, align: TableAlignment.CENTER },
-  { key: HolidayColumn.ACTIONS, label: HolidayColumnLabel.ACTIONS },
+  { key: HolidayColumn.DAYS, label: HolidayColumnLabel.DAYS, align: TableAlignment.RIGHT },
+  { key: HolidayColumn.ACTIONS, label: "", accessibleLabel: HolidayText.ROW_ACTIONS, width: "3rem" },
 ];
 
 export function holidayCell(holiday: Holiday, key: string): string {
@@ -101,12 +101,30 @@ export function holidayCell(holiday: Holiday, key: string): string {
     case HolidayColumn.NAME:
       return holiday.name;
     case HolidayColumn.FROM:
-      return holiday.start_date;
+      return weekdayDateLabel(holiday.start_date);
     case HolidayColumn.TO:
-      return holiday.end_date;
+      return weekdayDateLabel(holiday.end_date);
     case HolidayColumn.DAYS:
       return String(schoolDaysIn(holiday));
     default:
       return "";
   }
+}
+
+// A holiday that is over is greyed in the list.
+export const isPastHoliday = (holiday: Pick<Holiday, "end_date">, today: string) => holiday.end_date < today;
+
+// Above the title: "2026/2027 · 14 holidays · 23 school days off".
+export function holidaySummary(yearName: string, items: readonly Pick<Holiday, "start_date" | "end_date">[]): string {
+  const days = items.reduce((sum, holiday) => sum + schoolDaysIn(holiday), 0);
+  return [yearName, `${items.length} ${items.length === 1 ? HolidayText.HOLIDAY_ONE : HolidayText.HOLIDAY_MANY}`, `${days} ${days === 1 ? HolidayText.DAY_OFF : HolidayText.DAYS_OFF}`].join(" · ");
+}
+
+// Under the dates of the form: "4 school days, Tuesday to Friday", or nothing while the dates are not right.
+export function holidayDaysHint(form: Pick<HolidayForm, "start" | "end">): string {
+  if (!form.start || !form.end || form.start > form.end || calendarDays(form.start, form.end) > LIMITS.HOLIDAY_DAYS_MAX) return "";
+  const days = schoolDaysIn({ start_date: form.start, end_date: form.end });
+  if (days === 0) return "";
+  const span = form.start === form.end ? weekdayName(form.start) : `${weekdayName(form.start)} ${HolidayText.TO} ${weekdayName(form.end)}`;
+  return `${days} ${days === 1 ? HolidayText.SCHOOL_DAY : HolidayText.SCHOOL_DAYS}, ${span}`;
 }

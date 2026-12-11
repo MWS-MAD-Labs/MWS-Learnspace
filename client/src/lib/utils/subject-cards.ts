@@ -27,9 +27,6 @@ export type SubjectCardData = {
 };
 
 const LINKS = { write: ClassReportText.WRITE_FOR, open: ClassReportText.OPEN_FOR };
-// Every subject but a Passion one is written by the narrative.
-const writtenByNarrative = (pillar: ReportPillar | null) => pillar !== ReportPillar.PASSION;
-
 export const monthlyCards = (sections: readonly ReportSection[], overview: ReportOverview, classId: string): SubjectCardData[] =>
   sections.map((section) => ({
     id: section.subject.id,
@@ -42,9 +39,8 @@ export const monthlyCards = (sections: readonly ReportSection[], overview: Repor
     writers: section.writers,
     progress: reportSubjectProgress(overview, section.subject.id),
     hrefOf: (studentId) => `${classMonthlyReportStudentRoute(classId, studentId, overview.month)}#${reportSectionId(section.subject.id)}`,
-    // The narrative writes the words, the objectives and the levels of every subject but a Passion one, before and after it is approved.
     linkLabels: LINKS,
-    narrativeHref: writtenByNarrative(section.subject.pillar) ? classNarrativeRoute(classId, { month: overview.month }) : null,
+    narrativeHref: classNarrativeRoute(classId, { month: overview.month, section: section.subject.id }),
   }));
 
 export const midCards = (pillars: MidReport["pillars"], overview: MidOverview, classId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): SubjectCardData[] =>
@@ -60,5 +56,5 @@ export const midCards = (pillars: MidReport["pillars"], overview: MidOverview, c
     progress: midActivityProgress(overview, activity.subject.id),
     hrefOf: (studentId) => `${classMidReportStudentRoute(classId, studentId, semesterId, kind)}#${midSectionId(activity.subject.id)}`,
     linkLabels: LINKS,
-    narrativeHref: writtenByNarrative(activity.pillar) ? classNarrativeRoute(classId, { kind, semester: semesterId }) : null,
+    narrativeHref: classNarrativeRoute(classId, { kind, semester: semesterId, section: activity.subject.id }),
   }));

@@ -1,7 +1,8 @@
 import { redirect } from "@sveltejs/kit";
-import { classOverviewRoute } from "#lib/constants/routes.ts";
+import { classAttendanceViewRoute } from "#lib/constants/routes.ts";
+import { AttendanceView } from "#lib/utils/class-tabs.ts";
 
-// The recap of the attendance is a part of the Overview of the class.
+// The recap of the attendance is a view of the Attendance tab of the class.
 export function load({ params }: { params: { id: string } }) {
-  redirect(307, classOverviewRoute(params.id));
+  redirect(307, classAttendanceViewRoute(params.id, AttendanceView.RECAP));
 }

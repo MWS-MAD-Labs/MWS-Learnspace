@@ -11,8 +11,14 @@ export function visibleSections<T extends { subject_id: string }>(sections: read
   return sections.filter((section) => (writers.get(section.subject_id) ?? []).includes(viewer.personId));
 }
 
-// How many of the parts that have a writer are done, over every subject and the summary, whoever reads it.
-export function progressOf(subjects: readonly { has_writer: boolean; done: boolean }[], summary: { has_writer: boolean; done: boolean } | null): { done: number; total: number } {
-  const needed = [...subjects.filter((row) => row.has_writer), ...(summary?.has_writer ? [summary] : [])];
-  return { done: needed.filter((row) => row.done).length, total: needed.length };
+// How many required sections are done, and what still waits, over every subject and the summary, whoever reads it.
+export function progressOf(
+  subjects: readonly { subject_id: string; subject_name: string; writers: { name: string }[]; has_writer: boolean; done: boolean }[],
+  summary: { writers: { name: string }[]; has_writer: boolean; done: boolean } | null,
+): { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] } {
+  const needed = [
+    ...subjects.filter((row) => row.has_writer).map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name), done: row.done })),
+    ...(summary?.has_writer ? [{ key: "summary", name: "Homeroom Summary", writers: summary.writers.map((writer) => writer.name), done: summary.done }] : []),
+  ];
+  return { done: needed.filter((row) => row.done).length, total: needed.length, pending: needed.filter((row) => !row.done).map(({ key, name, writers }) => ({ key, name, writers })) };
 }

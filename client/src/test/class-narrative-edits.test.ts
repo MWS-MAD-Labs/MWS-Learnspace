@@ -4,7 +4,7 @@ import { NarrativeKind, NarrativePart, NarrativeStatus } from "#lib/constants/cl
 import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { EditProblem, editPartsOf, editProblem, editsByStudent, existingEdit, isEditableNarrative, partCountLabel } from "#lib/utils/class-narrative-edits.ts";
+import { EditProblem, editPartsOf, editProblem, classTextOf, editCounts, existingEdit, isEditableNarrative, partCountLabel } from "#lib/utils/class-narrative-edits.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -52,9 +52,8 @@ describe("the parts changed for one student", () => {
     const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom"))!;
     expect(JSON.parse(String(init.body))).toEqual({ field: "highlights", text: "Ana leads.", reason: "She did." });
     expect(edits.rows).toHaveLength(1);
-    expect(edits.text).toBe("");
-    // The form closes once the part is saved.
-    expect(edits.open).toBe(false);
+    // The saved part stays in the form, read back from the list.
+    expect([edits.open, edits.studentId, edits.field]).toEqual([true, ANA, "highlights"]);
   });
 
   it("goes back to the narrative after asking, and reads the list again", async () => {
@@ -77,36 +76,43 @@ describe("the parts changed for one student", () => {
     expect([NarrativeStatus.EDITOR_REVIEW, NarrativeStatus.APPROVED].some((status) => isEditableNarrative(status))).toBe(false);
   });
 
-  it("opens the form empty and closes it without saving", () => {
+  it("opens the form empty with Add, and Cancel puts back the words written for the part", () => {
     const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
     Object.assign(edits, { studentId: ANA, field: NarrativePart.CLOSING, text: "old", reason: "old" });
     edits.openForm();
     expect(edits.open).toBe(true);
-    expect([edits.studentId, edits.field, edits.text, edits.reason]).toEqual(["", "", "", ""]);
-    edits.closeForm();
-    expect(edits.open).toBe(false);
+    expect([edits.studentId, edits.field, edits.text, edits.reason, edits.changed]).toEqual(["", "", "", "", false]);
+    const row = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: null, field: "closing", reason: "Why.", text: "Old.", edited_by_name: "T", created_at: "" };
+    edits.rows = [row];
+    edits.show(row);
+    edits.text = "Changed.";
+    expect(edits.changed).toBe(true);
+    edits.revert();
+    expect([edits.text, edits.changed]).toEqual(["Old.", false]);
   });
 
-  it("groups the parts by student, by name, each student's parts in the order written", () => {
-    const part = (id: string, student: string, name: string, created_at: string) => ({ id, student: { id: student, full_name: name }, subject_name: null, field: "closing", reason: "r", text: "t", edited_by_name: "T", created_at });
-    const groups = editsByStudent([part("1", "b", "Budi", "2026-11-02"), part("2", "a", "Ana", "2026-11-03"), part("3", "a", "Ana", "2026-11-01")]);
-    expect(groups.map((group) => [group.student.full_name, group.parts.map((row) => row.id)])).toEqual([["Ana", ["3", "2"]], ["Budi", ["1"]]]);
+  it("keeps words typed for a new part when the student changes, and empties the form when leaving a written part", () => {
+    const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
+    const row = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: null, field: "closing", reason: "Why.", text: "Old.", edited_by_name: "T", created_at: "" };
+    edits.rows = [row];
+    edits.openForm();
+    edits.text = "Draft.";
+    edits.chooseStudent("b0000000-0000-4000-8000-000000000002");
+    expect(edits.text).toBe("Draft.");
+    edits.show(row);
+    edits.choosePart(NarrativePart.HIGHLIGHTS);
+    expect([edits.text, edits.reason]).toEqual(["", ""]);
+  });
+
+  it("counts the parts of each student, and finds the text the class gets for the level of a student", () => {
+    const part = (id: string, student: string) => ({ id, student: { id: student, full_name: student }, subject_name: null, field: "closing", reason: "r", text: "t", edited_by_name: "T", created_at: "" });
+    expect([...editCounts([part("1", "a"), part("2", "a"), part("3", "b")])]).toEqual([["a", 2], ["b", 1]]);
     expect([partCountLabel(1), partCountLabel(2)]).toEqual(["1 part", "2 parts"]);
-    expect(editsByStudent([])).toEqual([]);
-  });
-
-  it("resets every part of one student after one question, and none of another", async () => {
-    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
-    const fetchMock = mockApi({
-      [classNarrativeResetPath(CLASS, SEMESTER, ANA, NarrativeKind.SEMESTER)]: [ok({})],
-      [classNarrativeEditsPath(CLASS, SEMESTER, NarrativeKind.SEMESTER)]: [ok([])],
-    });
-    const edits = new ClassNarrativeEditsState(CLASS, SEMESTER, narrative(NarrativeKind.SEMESTER));
-    const part = (field: string) => ({ id: field, student: { id: ANA, full_name: "Ana" }, subject_name: "Math", field, reason: "r", text: "t", edited_by_name: "T", created_at: "" });
-    await edits.resetStudent({ student: { id: ANA, full_name: "Ana" }, parts: [part("closing"), part("accomplishments")] });
-    expect(ask).toHaveBeenCalledOnce();
-    const resets = (fetchMock.mock.calls as unknown as [string, RequestInit][]).filter(([url]) => url.endsWith("/reset"));
-    expect(resets.map(([, init]) => JSON.parse(String(init.body)).field)).toEqual(["closing", "accomplishments"]);
+    const texts = (closing: string) => ({ closing }) as never;
+    const draft = { focus: "", objectives: [], groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: texts("Top.") }, { level: 2, is_rest: true, student_ids: [], texts: texts("Rest.") }] };
+    expect(classTextOf(draft, ANA, "closing")).toBe("Top.");
+    expect(classTextOf(draft, "other", "closing")).toBe("Rest.");
+    expect(classTextOf({ ...draft, groups: [] }, ANA, "closing")).toBe("");
   });
 
   it("finds the part already written for a student, and brings its words into the form to change", () => {
@@ -126,7 +132,7 @@ describe("the parts changed for one student", () => {
     expect(edits.canSave).toBe(true);
   });
 
-  it("opens a part to change with the student and part fixed, and saves the new words over it", async () => {
+  it("opens a part to change, and saves the new words over it", async () => {
     const fetchMock = mockApi({
       [classNarrativeCustomPath(CLASS, "2026-11", ANA)]: [ok({})],
       [classNarrativeEditsPath(CLASS, "2026-11")]: [ok([])],
@@ -134,13 +140,12 @@ describe("the parts changed for one student", () => {
     const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
     const row = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: null, field: "closing", reason: "Why.", text: "Old.", edited_by_name: "T", created_at: "" };
     edits.rows = [row];
-    edits.editPart(row);
-    expect(edits.editing).toEqual(row);
+    edits.show(row);
     expect([edits.studentId, edits.field, edits.text, edits.reason, edits.open]).toEqual([ANA, "closing", "Old.", "Why.", true]);
     edits.text = " Better. ";
     await edits.save();
     const [, init] = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([url]) => url.endsWith("/custom"))!;
     expect(JSON.parse(String(init.body))).toEqual({ field: "closing", text: "Better.", reason: "Why." });
-    expect(edits.open).toBe(false);
+    expect(edits.open).toBe(true);
   });
 });

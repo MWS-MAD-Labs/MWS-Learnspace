@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, attendanceOverviewPath } from "#lib/constants/api.ts";
-import { ButtonLabel, ChartText, ClassTableText, DashboardText, RecapText, SchoolSummaryText } from "#lib/constants/copy.ts";
+import { ButtonLabel, ChartText, ClassTableText, NavLabel, RecapText, SchoolSummaryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { CLASS_ID, mockApi, ok, validAcademicYear, validAssignment, validClass } from "./academic-fixtures.ts";
 import { attendanceOverview, overviewClass, overviewTotals } from "./attendance-fixtures.ts";
@@ -88,25 +88,24 @@ describe("home page", () => {
       expect(tiles).toEqual([
         [SchoolSummaryText.ATTENDANCE_RATE, "66.7%"],
         [SchoolSummaryText.RECORDING_COVERAGE, "50%"],
-        [SchoolSummaryText.STUDENTS, "8"],
         [SchoolSummaryText.NOT_RECORDED, "4"],
-        [SchoolSummaryText.CLASSES, "2"],
-        [SchoolSummaryText.HOMEROOM_TEACHERS, "2"],
-        [SchoolSummaryText.SE_TEACHERS, "1"],
+        [SchoolSummaryText.STUDENTS, "8"],
       ]);
+      expect(screen.getByText(`2 ${SchoolSummaryText.CLASSES_WORD} · 2 ${SchoolSummaryText.HOMEROOM_WORD} · 1 ${SchoolSummaryText.SE_WORD}`)).toBeInTheDocument();
       expect(screen.getByText(ChartText.TREND_TITLE)).toBeInTheDocument();
       expect(screen.getByText(ChartText.COMPOSITION_TITLE)).toBeInTheDocument();
       expect(radio(RecapText.WEEK)).toBeChecked();
     });
 
-    it("has no table, search or class list on the Dashboard", async () => {
+    it("has no table or search, and lists only the classes still to record, each a way to its attendance", async () => {
       mockApi(summaryRoutes());
       renderAs(MANAGER);
       await screen.findByText(SchoolSummaryText.ATTENDANCE_RATE);
 
       expect(screen.queryByRole("table", { name: /analytics/i })).toBeNull();
       expect(screen.queryByRole("searchbox")).toBeNull();
-      expect(screen.queryByText("Class A")).toBeNull();
+      const pending = screen.queryByRole("list", { name: SchoolSummaryText.STILL_TO_RECORD_LABEL });
+      for (const link of pending ? within(pending).getAllByRole("link") : []) expect(link.getAttribute("href")).toMatch(/\/attendance$/);
     });
 
     it("names the period in a few words and keeps the dates for a tooltip", async () => {
@@ -226,9 +225,8 @@ describe("home page", () => {
 
       await vi.waitFor(() => expect(requested(fetch, "/overview").at(-1)).toBe(oldOverviewPath));
       const values = screen.getAllByRole("term").map((term) => [term.textContent, term.nextElementSibling?.textContent]);
-      expect(values).toContainEqual([SchoolSummaryText.CLASSES, "1"]);
-      expect(values).toContainEqual([SchoolSummaryText.HOMEROOM_TEACHERS, "-"]);
-      expect(values).toContainEqual([SchoolSummaryText.SE_TEACHERS, "-"]);
+      expect(values).toContainEqual([SchoolSummaryText.STUDENTS, "5"]);
+      expect(screen.getByText(`1 ${SchoolSummaryText.CLASS_WORD}`)).toBeInTheDocument();
     });
 
     it("drops a slow answer that arrives after a newer period was picked", async () => {
@@ -279,7 +277,7 @@ describe("home page", () => {
 
       expect(await screen.findByRole("heading", { name: SchoolSummaryText.TITLE })).toBeInTheDocument();
       expect(await screen.findByText(SchoolSummaryText.NO_CLASSES)).toBeInTheDocument();
-      expect(screen.getByText(new RegExp(`${DashboardText.GREETING}, Test Teacher`))).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: NavLabel.DASHBOARD })).toBeInTheDocument();
     });
 
     it("shows the failure state and tries again", async () => {

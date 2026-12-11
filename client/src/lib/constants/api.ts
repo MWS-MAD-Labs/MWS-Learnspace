@@ -29,6 +29,7 @@ export enum ApiPath {
 
 export enum DirectoryQuery {
   SEARCH = "search",
+  UNIT = "unit_id",
   PAGE = "page",
   SIZE = "size",
 }
@@ -62,6 +63,7 @@ export const classAttendancePath = (classId: string, date?: string): ClassAttend
 
 export enum AttendanceQuery {
   DATE = "date",
+  VIEW = "view",
   STUDENT_ID = "student_id",
   FROM = "from",
   TO = "to",
@@ -297,20 +299,7 @@ export const iepEvidenceVersionsPath = (planId: string, week: string): IepPath =
 export const iepEvidenceVersionPath = (planId: string, number: number, week: string): IepPath => `${iepEvidencePath(planId)}/versions/${number}?${query({ [IepEvidenceQuery.WEEK_STARTING]: week })}`;
 export const iepEvidenceRestorePath = (planId: string, number: number): IepPath => `${iepEvidencePath(planId)}/versions/${number}/restore`;
 
-export type PcMentorPath = `/api/pc-mentor/students${string}`;
-export const pcMentorStudentsPath = (): PcMentorPath => "/api/pc-mentor/students";
-export const pcMentorMonthlyPath = (studentId: string, month: string): PcMentorPath => `/api/pc-mentor/students/${encodeURIComponent(studentId)}/monthly/${encodeURIComponent(month)}`;
-export const pcMentorMonthlySubjectPath = (studentId: string, month: string, subjectId: string): PcMentorPath => `${pcMentorMonthlyPath(studentId, month)}/subjects/${encodeURIComponent(subjectId)}`;
-// The Mid Semester and Semester reports are told apart by the word in the path.
-export const pcMentorPeriodPath = (studentId: string, period: string, semesterId: string): PcMentorPath => `/api/pc-mentor/students/${encodeURIComponent(studentId)}/${period}/${encodeURIComponent(semesterId)}`;
-export const pcMentorActivityPath = (studentId: string, period: string, semesterId: string, subjectId: string): PcMentorPath => `${pcMentorPeriodPath(studentId, period, semesterId)}/activities/${encodeURIComponent(subjectId)}`;
-
-export const pcMentorPhotosPath = (studentId: string, period: string, semesterId: string, subjectId: string): PcMentorPath => `${pcMentorActivityPath(studentId, period, semesterId, subjectId)}/photos`;
-export const pcMentorPhotoPath = (studentId: string, period: string, semesterId: string, subjectId: string, photoId: string): PcMentorPath => `${pcMentorPhotosPath(studentId, period, semesterId, subjectId)}/${encodeURIComponent(photoId)}`;
-
-
 export type ApiUrl =
-  | PcMentorPath
   | ApiPath
   | IepPath
   | IepCountsPath
@@ -329,6 +318,7 @@ export type ApiUrl =
   | UnitReviewChainPath
   | UnitReviewCandidatesPath
   | ClassReportQueuePath
+  | ClassReportTrackerPath
   | MidReportPath
   | SubjectMergePath
   | MtssPath
@@ -425,6 +415,8 @@ export enum ClassReportQueueQuery {
   SIZE = "size",
 }
 export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
+export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;
+export const classReportTrackerPath = (month: string): ClassReportTrackerPath => `${ApiPath.CLASS_REPORTS}/tracker?${new URLSearchParams({ month })}`;
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;

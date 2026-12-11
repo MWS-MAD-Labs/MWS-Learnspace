@@ -56,6 +56,19 @@ describe("the goals of the catalog", () => {
     expect(cells(rows()[1]!).slice(0, 5)).toEqual(["Self-Regulation", "Indonesian", "2 tiers", "Observation", "Consistent twice in a row"]);
   });
 
+  it("counts the goals at the end of the filters, hides the filter labels, and names the Show filter inside its button", async () => {
+    open();
+    await screen.findByRole("table", { name: GoalCatalogText.CAPTION });
+
+    expect(screen.getByText("2 goals")).toBeInTheDocument();
+    expect(document.getElementById("goal-filter-area-label")).toHaveClass("hidden");
+    const show = document.getElementById("goal-filter-show")!;
+    expect(show).toHaveTextContent(`${CatalogText.SHOW} ${CatalogText.SHOW_ACTIVE}`);
+    expect(within(show).getByText(CatalogText.SHOW)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("columnheader", { name: GoalCatalogText.COLUMN_ACTIONS }).textContent?.trim()).toBe("");
+    expect(within(rows()[0]!).getByText("Reading Fluency")).toHaveAttribute("title", "Reading Fluency");
+  });
+
   it("opens the tiers and the criteria of a goal as a list when there are several", async () => {
     open();
     await screen.findByRole("table", { name: GoalCatalogText.CAPTION });

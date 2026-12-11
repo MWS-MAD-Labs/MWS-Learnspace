@@ -1,4 +1,4 @@
-import { seedFocus, seedPeriodTexts } from "./narrative-seed";
+import { seedFocus } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import sharp from "sharp";
@@ -111,12 +111,12 @@ describe.each(KINDS)("the delivery of the $kind report of a class to the guardia
     math = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Math") } })).id;
 
     // Everything written for both students, a photo of the gallery and the two photos each, and sent to the coordinator.
-    const created = await report();
-    await call("PUT", `${base()}/activities/${math}`, await signIn(mathTeacher), { expected_version: created.pillars[0]!.activities[0]!.version, learning_focus: "" });
+    await report();
     await seedFocus(classId, math, "Fractions.");
     for (const student of [ana, budi]) {
-      await call("PUT", `${base()}/students/${student}/activities/${math}`, await signIn(mathTeacher), { expected_version: 0, accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" });
-      await seedPeriodTexts(student, math, TEXTS);
+      const reportRow = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: current.kind }, select: { id: true } });
+      const studentReport = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: reportRow.id, student_id: student } }, create: { report_id: reportRow.id, student_id: student, version: 0 }, update: {}, select: { id: true } });
+      await prismaClient.studentReportSubject.upsert({ where: { student_report_id_subject_id: { student_report_id: studentReport.id, subject_id: math } }, create: { student_report_id: studentReport.id, subject_id: math, texts: TEXTS, version: 1 }, update: { texts: TEXTS } });
       for (const url of [`${base()}/students/${student}/activities/${math}/photos`, `${base()}/students/${student}/photos/formal`, `${base()}/students/${student}/photos/signature`]) {
         const form = new FormData();
         form.set("file", new File([(await picture()) as BlobPart], "p.jpg", { type: "image/jpeg" }));

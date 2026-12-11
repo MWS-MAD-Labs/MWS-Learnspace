@@ -13,7 +13,8 @@ describe("what a monthly subject still needs before it is marked as done", () =>
   });
 
   it("names each thing that is missing", () => {
-    expect(doneProblems(monthly({ focus: "  " }))).toEqual([NarrativeDoneProblem.NO_FOCUS]);
+    // A month has no focus for each subject: the homeroom summary writes it.
+    expect(doneProblems(monthly({ focus: "  " }))).toEqual([]);
     expect(doneProblems(monthly({ objectives: 0 }))).toEqual([NarrativeDoneProblem.NO_OBJECTIVES]);
     expect(doneProblems(monthly({ unleveled: 3 }))).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
   });
@@ -30,8 +31,10 @@ describe("what a Mid Semester or Semester subject, and the homeroom summary, sti
     expect(doneProblems(period({ groups: [] }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
     expect(doneProblems(period({ groups: [{ is_rest: false, texts: full }], named: 1 }))).toEqual([NarrativeDoneProblem.STUDENTS_LEFT_OUT]);
     expect(doneProblems(period({ groups: [{ is_rest: true, texts: { accomplishments: "a" } }] }))).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
-    expect(summaryProblems({ focus_general: "F.", parts: ALL, groups: [{ is_rest: true, texts: { closing: "c" } }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
-    expect(summaryProblems({ focus_general: "  ", parts: ALL, groups: [{ is_rest: true, texts: full }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.NO_FOCUS]);
-    expect(summaryProblems({ focus_general: "F.", parts: ALL, groups: [{ is_rest: true, texts: full }], students: 2, named: 0 })).toEqual([]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, levels: [1, 2, 3], groups: [{ is_rest: true, texts: { closing: "c" } }, { is_rest: false, texts: full }, { is_rest: false, texts: full }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
+    expect(summaryProblems({ focus_general: "  ", parts: ALL, levels: [1, 2, 3], groups: [{ is_rest: true, texts: full }, { is_rest: false, texts: full }, { is_rest: false, texts: full }], students: 2, named: 0 })).toEqual([NarrativeDoneProblem.NO_FOCUS]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, levels: [1, 2, 3], groups: [{ is_rest: true, texts: full }, { is_rest: false, texts: full }, { is_rest: false, texts: full }], students: 2, named: 0 })).toEqual([]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, levels: [1, 2, 3], groups: [{ is_rest: true, member_count: 0, texts: full }, { is_rest: false, member_count: 0, texts: {} }, { is_rest: false, member_count: 0, texts: {} }], students: 2, named: 0 })).toEqual([]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, levels: [2], groups: [{ is_rest: true, texts: full }], students: 2, named: 0 })).toContain(NarrativeDoneProblem.SUMMARY_LEVELS_MISSING);
   });
 });

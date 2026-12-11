@@ -50,8 +50,10 @@
         <span class="nowrap">{iepCell(item, column.key)}</span>
       {/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination id="iep" slice={list.slice} pageSize={list.pageSize} onpage={(page) => list.goTo(page)} onpagesize={(size) => list.setPageSize(size)} />
+    {/snippet}
   </Table>
-  <Pagination id="iep" slice={list.slice} pageSize={list.pageSize} onpage={(page) => list.goTo(page)} onpagesize={(size) => list.setPageSize(size)} />
 {/if}
 
 <style lang="scss">

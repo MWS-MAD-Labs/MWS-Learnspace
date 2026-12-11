@@ -14,7 +14,7 @@
     { key: FocusAreaColumn.RULES, label: FocusAreaText.COLUMN_RULES },
     { key: FocusAreaColumn.STATUS, label: FocusAreaText.COLUMN_STATUS },
     { key: FocusAreaColumn.CREATED_BY, label: FocusAreaText.COLUMN_CREATED_BY },
-    { key: FocusAreaColumn.ACTIONS, label: FocusAreaText.COLUMN_ACTIONS, accessibleLabel: FocusAreaText.COLUMN_ACTIONS },
+    { key: FocusAreaColumn.ACTIONS, label: "", accessibleLabel: FocusAreaText.COLUMN_ACTIONS, width: "3rem" },
   ];
 </script>
 
@@ -24,7 +24,7 @@
   <Table {columns} rows={areas.areas} rowKey={(area) => area.id} caption={FocusAreaText.CAPTION}>
     {#snippet cell(area, column)}
       {#if column.key === FocusAreaColumn.NAME}
-        <span class="name">{area.name}</span>
+        <span class="name" title={area.name}>{area.name}</span>
       {:else if column.key === FocusAreaColumn.UNIVERSAL}
         {area.is_universal ? FocusAreaText.YES : FocusAreaText.NO}
       {:else if column.key === FocusAreaColumn.RULES}
@@ -43,7 +43,7 @@
       {:else if column.key === FocusAreaColumn.STATUS}
         <Badge label={area.is_active ? FocusAreaText.ACTIVE : FocusAreaText.RETIRED} tone={area.is_active ? BadgeTone.SUCCESS : BadgeTone.NEUTRAL} />
       {:else if column.key === FocusAreaColumn.CREATED_BY}
-        {area.created_by?.name ?? FocusAreaText.SYSTEM}
+        {#if area.created_by}{area.created_by.name}{:else}<span class="muted">{FocusAreaText.SYSTEM}</span>{/if}
       {:else}
         <ActionsMenu
           id="focus-area-actions-{area.id}"
@@ -60,7 +60,16 @@
 
 <style lang="scss">
   .name {
-    font-weight: 500;
+    display: block;
+    max-width: 13.75rem;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .muted {
+    color: var(--color-text-muted);
   }
 
 

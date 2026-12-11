@@ -9,6 +9,8 @@
     size?: ButtonSize;
     type?: ButtonType;
     icon?: Component;
+    // An icon before the label on every screen, such as the plus of Add. `icon` instead replaces the label on a phone.
+    leading?: Component;
     loading?: boolean;
     disabled?: boolean;
     expanded?: boolean;
@@ -26,6 +28,7 @@
     size = ButtonSize.DEFAULT,
     type = ButtonType.BUTTON,
     icon: Icon,
+    leading: Leading,
     loading = false,
     disabled = false,
     expanded,
@@ -50,6 +53,7 @@
   {title}
   {onclick}
 >
+  {#if Leading}<span class="leading" class:hidden={loading} aria-hidden="true"><Leading size={16} strokeWidth={1.5} /></span>{/if}
   <span class="label" class:hidden={loading}>{label}</span>
   {#if Icon}
     <span class="icon" class:hidden={loading} aria-hidden="true"><Icon size={18} /></span>
@@ -94,6 +98,16 @@
 
   .hidden {
     visibility: hidden;
+  }
+
+  .leading {
+    display: inline-flex;
+    margin-right: calc(var(--space-1) * -0.5);
+    color: var(--color-primary);
+  }
+
+  .default .leading {
+    color: inherit;
   }
 
   .icon {
