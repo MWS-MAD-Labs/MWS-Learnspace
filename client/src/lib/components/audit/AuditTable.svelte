@@ -1,12 +1,11 @@
 <script lang="ts">
-  import AttendanceStatusText from "#lib/components/attendance/AttendanceStatusText.svelte";
-  import { ActionsMenu, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
-  import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+  import { ActionsMenu, Badge, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
+  import { ATTENDANCE_STATUS_LABEL, SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { AuditText, ClassText } from "#lib/constants/copy.ts";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import { classAttendanceRoute } from "#lib/constants/routes.ts";
   import type { AuditLogState } from "#lib/stores/audit-log.svelte.ts";
-  import { AUDIT_COLUMNS, AuditColumn, auditCell } from "#lib/utils/audit.ts";
+  import { AUDIT_COLUMNS, AUDIT_KIND_LABEL, AUDIT_KIND_TONE, AuditColumn, auditCell } from "#lib/utils/audit.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import type { AttendanceAuditItem } from "#lib/validation/attendance.ts";
 
@@ -27,12 +26,14 @@
 {:else if audit.slice}
   <Table columns={AUDIT_COLUMNS} {rows} rowKey={(row) => row.key} caption={AuditText.CAPTION}>
     {#snippet cell({ item, key }, column)}
-      {#if column.key === AuditColumn.CLASS}
+      {#if column.key === AuditColumn.KIND}
+        <Badge label={AUDIT_KIND_LABEL[item.kind]} tone={AUDIT_KIND_TONE[item.kind]} />
+      {:else if column.key === AuditColumn.CLASS}
         <a class="class-link" href={classAttendanceRoute(item.class.id, item.attendance_date)}>{item.class.name}</a>
       {:else if column.key === AuditColumn.FROM}
-        {#if item.previous}<AttendanceStatusText status={item.previous.status} />{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}
+        {#if item.previous}{ATTENDANCE_STATUS_LABEL[item.previous.status]}{:else}<span class="muted">{ClassText.EMPTY_VALUE}</span>{/if}
       {:else if column.key === AuditColumn.TO}
-        <AttendanceStatusText status={item.current.status} />
+        {ATTENDANCE_STATUS_LABEL[item.current.status]}
       {:else if column.key === AuditColumn.ACTIONS}
         <ActionsMenu
           id="audit-actions-{key}"
@@ -61,8 +62,7 @@
   }
 
   .class-link {
-    color: var(--color-primary);
-    font-weight: 600;
+    color: inherit;
     text-decoration: none;
 
     &:hover {

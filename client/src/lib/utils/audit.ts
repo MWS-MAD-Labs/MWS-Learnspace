@@ -2,9 +2,9 @@ import type { AttendanceQuery } from "#lib/constants/api.ts";
 import { AttendanceChangeKind } from "#lib/constants/attendance.ts";
 import { AuditColumnLabel, AuditKindLabel, AuditText, ClassText, RecapText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import type { TableColumn } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AttendanceAuditItem } from "#lib/validation/attendance.ts";
-import { addDays, isWithinCalendarMonths } from "./school-date.ts";
+import { addDays, isWithinCalendarMonths, weekdayDateLabel } from "./school-date.ts";
 
 // Stands for "every class" in the class select, which works with text values.
 export const ALL_CLASSES = "all";
@@ -32,7 +32,7 @@ export const AUDIT_COLUMNS: readonly TableColumn[] = [
   { key: AuditColumn.DATE, label: AuditColumnLabel.DATE },
   { key: AuditColumn.FROM, label: AuditColumnLabel.FROM },
   { key: AuditColumn.TO, label: AuditColumnLabel.TO },
-  { key: AuditColumn.ACTIONS, label: AuditColumnLabel.ACTIONS },
+  { key: AuditColumn.ACTIONS, label: "", accessibleLabel: AuditColumnLabel.ACTIONS, width: "3rem" },
 ];
 
 export const AUDIT_KIND_LABEL: Record<AttendanceChangeKind, AuditKindLabel> = {
@@ -86,6 +86,16 @@ export function auditSlice(paging: { page: number; size: number; total: number; 
 }
 
 // Text cells, one value each. Status cells are drawn by the table.
+// At the end of the filters: "128 changes".
+export const auditCount = (total: number) => `${total} ${total === 1 ? AuditText.CHANGE_ONE : AuditText.CHANGE_MANY}`;
+
+// A correction stands out from a first record.
+export const AUDIT_KIND_TONE: Record<AttendanceChangeKind, BadgeTone> = {
+  [AttendanceChangeKind.ALL]: BadgeTone.NEUTRAL,
+  [AttendanceChangeKind.SUBMITTED]: BadgeTone.NEUTRAL,
+  [AttendanceChangeKind.CORRECTED]: BadgeTone.WARNING,
+};
+
 export function auditCell(item: AttendanceAuditItem, key: string, formatTime: (iso: string) => string): string {
   switch (key) {
     case AuditColumn.WHEN:
@@ -99,7 +109,7 @@ export function auditCell(item: AttendanceAuditItem, key: string, formatTime: (i
     case AuditColumn.STUDENT:
       return item.student.full_name;
     case AuditColumn.DATE:
-      return item.attendance_date;
+      return weekdayDateLabel(item.attendance_date);
     default:
       return ClassText.EMPTY_VALUE;
   }
