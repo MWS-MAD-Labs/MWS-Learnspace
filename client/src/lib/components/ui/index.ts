@@ -56,6 +56,7 @@ export { default as StickyBar } from "./StickyBar.svelte";
 export { default as SplitPane } from "./SplitPane.svelte";
 export { default as ListDetail } from "./ListDetail.svelte";
 export { default as ListDetailItem } from "./ListDetailItem.svelte";
+export { default as NavList } from "./NavList.svelte";
 export { default as LevelDistribution } from "./LevelDistribution.svelte";
 export { default as StepList } from "./StepList.svelte";
 export { default as Panel } from "./Panel.svelte";

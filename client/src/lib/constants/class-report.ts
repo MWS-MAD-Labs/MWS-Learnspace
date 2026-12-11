@@ -147,8 +147,11 @@ export enum ReportSubjectsText {
   SAVED = "Saved.",
   SAVE_FAILED = "It could not be saved.",
   CANCEL = "Cancel",
-  EDITING = "Setting the subjects of the grade",
   SUBJECTS_TITLE = "Subjects",
+  GRADES = "Grades",
+  ACTIONS = "Actions",
+  SAVE_SUBJECTS = "Save Subjects",
+  CANCEL_SUBJECTS = "Cancel Changes",
   MERGE = "Merge Subject",
   MERGE_TITLE = "Merge Subject",
   MERGE_INTO = "Merge Into",
@@ -158,8 +161,6 @@ export enum ReportSubjectsText {
   MERGED = "Merged.",
   MERGE_INTO_WORD = "will be merged into",
   MERGE_WARNING = "Its reports, grades and teacher assignments move to the subject that stays. This cannot be undone.",
-  HINT = "A subject chosen here is in the monthly report of every class of the grade. Homeroom writes a subject that has no subject teacher in the class.",
-  SCALE_HINT = "The scale sets the three levels a student is marked on: Exploring, Emerging, Thriving, or Beginner, Developing, Achieved.",
 }
 
 // A scale is named once; its levels are shown one to a line wherever they are listed.
