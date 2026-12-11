@@ -8,7 +8,8 @@ import {
   emptyPeriodForm,
   hasPeriodErrors,
   periodCell,
-  periodDay,
+  portalEyebrow,
+  periodRowClass,
   periodErrors,
   periodFormOf,
   readingChoice,
@@ -40,11 +41,23 @@ describe("the choices of the portal", () => {
   });
 });
 
+describe("the portal above its title", () => {
+  it("says it is closed, or open with the period open now, else the next one", () => {
+    const open = periodFixture({ state: PortalPeriodState.OPEN });
+    const next = periodFixture({ name: "Semester 1 Report", state: PortalPeriodState.UPCOMING, opens_on: "2027-01-11" });
+    expect(portalEyebrow(false, [open])).toBe(FamilyPortalText.STATUS_CLOSED);
+    expect(portalEyebrow(true, [next, open])).toBe("Open · Reports for October until Fri, 30 Oct 2026");
+    expect(portalEyebrow(true, [next])).toBe("Open · Semester 1 Report opens Mon, 11 Jan 2027");
+    expect(portalEyebrow(true, [])).toBe(FamilyPortalText.STATUS_OPEN);
+    expect(periodRowClass(periodFixture({ state: PortalPeriodState.CLOSED }))).toBe("past");
+    expect(periodRowClass(open)).toBeUndefined();
+  });
+});
+
 describe("the periods", () => {
-  it("writes a day with its year, and names the cells", () => {
-    expect(periodDay("2026-10-26")).toBe("26 Oct 2026");
+  it("writes a day with its weekday and year, and names the cells", () => {
     const period = periodFixture();
-    expect([PeriodColumn.NAME, PeriodColumn.OPENS, PeriodColumn.CLOSES, PeriodColumn.DUE].map((key) => periodCell(period, key))).toEqual(["Reports for October", "26 Oct 2026", "30 Oct 2026", "24 Oct 2026"]);
+    expect([PeriodColumn.NAME, PeriodColumn.OPENS, PeriodColumn.CLOSES, PeriodColumn.DUE].map((key) => periodCell(period, key))).toEqual(["Reports for October", "Mon, 26 Oct 2026", "Fri, 30 Oct 2026", "Sat, 24 Oct 2026"]);
     expect(PERIOD_STATE_LABEL[PortalPeriodState.OPEN]).toBe(PeriodStateLabel.OPEN);
   });
 

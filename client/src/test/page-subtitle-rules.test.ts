@@ -9,6 +9,8 @@ const ALLOWED_DYNAMIC_METADATA = new Set([
   "/src/routes/(app)/holidays/+page.svelte",
   // How many units and schedules, and how many are dated.
   "/src/routes/(app)/school-hours/+page.svelte",
+  // Whether the portal is open, and the period open now or next.
+  "/src/routes/(app)/family-portal/+page.svelte",
 ]);
 
 export function subtitleViolations(files: Record<string, string>): string[] {

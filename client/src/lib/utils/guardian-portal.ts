@@ -3,7 +3,7 @@ import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { PortalPeriod, PortalPeriodBody } from "#lib/validation/guardian-portal.ts";
-import { daysBetween, shortDateLabel } from "./school-date.ts";
+import { daysBetween, weekdayDateLabel } from "./school-date.ts";
 import type { SelectOption } from "./select.ts";
 
 // ---- The two selects. Each value is the hours or the days it stands for, "none" for no limit.
@@ -50,11 +50,8 @@ export const PERIOD_COLUMNS: readonly TableColumn[] = [
   { key: PeriodColumn.CLOSES, label: FamilyPortalText.COLUMN_CLOSES },
   { key: PeriodColumn.DUE, label: FamilyPortalText.COLUMN_DUE },
   { key: PeriodColumn.STATUS, label: FamilyPortalText.COLUMN_STATUS },
-  { key: PeriodColumn.ACTIONS, label: FamilyPortalText.COLUMN_ACTIONS },
+  { key: PeriodColumn.ACTIONS, label: "", accessibleLabel: FamilyPortalText.COLUMN_ACTIONS, width: "3rem" },
 ];
-
-// "26 Oct 2026".
-export const periodDay = (isoDate: string) => `${shortDateLabel(isoDate)} ${isoDate.slice(0, 4)}`;
 
 export const PERIOD_STATE_LABEL: Record<PortalPeriodState, PeriodStateLabel> = {
   [PortalPeriodState.UPCOMING]: PeriodStateLabel.UPCOMING,
@@ -68,16 +65,28 @@ export const PERIOD_STATE_TONE: Record<PortalPeriodState, BadgeTone> = {
   [PortalPeriodState.CLOSED]: BadgeTone.NEUTRAL,
 };
 
+// Above the title: "Open · Reports for November until Fri, 18 Dec 2026", the period that is open, else the next one.
+export function portalEyebrow(isOpen: boolean, periods: readonly Pick<PortalPeriod, "name" | "state" | "opens_on" | "closes_on">[]): string {
+  if (!isOpen) return FamilyPortalText.STATUS_CLOSED;
+  const open = periods.find((period) => period.state === PortalPeriodState.OPEN);
+  if (open) return `${FamilyPortalText.STATUS_OPEN} · ${open.name} ${FamilyPortalText.UNTIL} ${weekdayDateLabel(open.closes_on)}`;
+  const next = periods.filter((period) => period.state === PortalPeriodState.UPCOMING).sort((a, b) => a.opens_on.localeCompare(b.opens_on))[0];
+  return next ? `${FamilyPortalText.STATUS_OPEN} · ${next.name} ${FamilyPortalText.OPENS_ON} ${weekdayDateLabel(next.opens_on)}` : FamilyPortalText.STATUS_OPEN;
+}
+
+// A period that is over is quiet in the list.
+export const periodRowClass = (period: Pick<PortalPeriod, "state">) => (period.state === PortalPeriodState.CLOSED ? "past" : undefined);
+
 export function periodCell(period: PortalPeriod, key: string): string {
   switch (key) {
     case PeriodColumn.NAME:
       return period.name;
     case PeriodColumn.OPENS:
-      return periodDay(period.opens_on);
+      return weekdayDateLabel(period.opens_on);
     case PeriodColumn.CLOSES:
-      return periodDay(period.closes_on);
+      return weekdayDateLabel(period.closes_on);
     case PeriodColumn.DUE:
-      return periodDay(period.fill_deadline);
+      return weekdayDateLabel(period.fill_deadline);
     default:
       return "";
   }
