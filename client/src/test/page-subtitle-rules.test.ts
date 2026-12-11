@@ -7,6 +7,8 @@ const ALLOWED_DYNAMIC_METADATA = new Set([
   "/src/routes/(app)/observations/[id]/+page.svelte",
   // The year, how many holidays and how many school days off, as in the mockup.
   "/src/routes/(app)/holidays/+page.svelte",
+  // How many units and schedules, and how many are dated.
+  "/src/routes/(app)/school-hours/+page.svelte",
 ]);
 
 export function subtitleViolations(files: Record<string, string>): string[] {

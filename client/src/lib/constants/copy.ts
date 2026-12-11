@@ -904,6 +904,12 @@ export enum SchoolHourText {
   SAVED = "School hours saved.",
   DELETED = "School hours deleted.",
   NO_UNITS = "There are no units yet. They come from Central with the classes.",
+  DAYS_TO = "to",
+  UNIT_ONE = "unit",
+  UNIT_MANY = "units",
+  SCHEDULE_ONE = "schedule",
+  SCHEDULE_MANY = "schedules",
+  DATED = "of them dated",
 }
 
 export enum SchoolHourColumnLabel {

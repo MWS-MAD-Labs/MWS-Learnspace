@@ -72,9 +72,12 @@ describe("/school-hours", () => {
       await screen.findByRole("table");
 
       expect(bodyRows().map((row) => cells(row).slice(0, 7))).toEqual([
-        ["Elementary", "Regular", "Mon - Fri", "07:00", "15:00", "-", "-"],
+        ["Elementary", "Regular", "Mon to Fri", "07:00", "15:00", "-", "-"],
         ["Kindergarten", "Kinder", "Mon, Wed", "07:30", "12:00", "-", "-"],
       ]);
+      expect(screen.getByText("2 units · 2 schedules")).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Starts" })).toHaveClass("align-right");
+      expect(screen.getByRole("columnheader", { name: "School Hours Actions" })).toHaveTextContent("");
     });
 
     it("hands the list to the clock every page reads", async () => {

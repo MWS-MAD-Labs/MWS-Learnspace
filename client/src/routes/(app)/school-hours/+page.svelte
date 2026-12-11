@@ -8,6 +8,7 @@
   import { Permission } from "#lib/constants/permissions.ts";
   import { SchoolHourAdminState } from "#lib/stores/school-hour-admin.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { schoolHourSummary } from "#lib/utils/school-hour.ts";
 
   const allowed = session.user?.permissions.includes(Permission.ATTENDANCE_MANAGE) ?? false;
   const admin = new SchoolHourAdminState();
@@ -18,7 +19,7 @@
 </script>
 
 <Page>
-  <PageHeader title={SchoolHourText.TITLE}>
+  <PageHeader title={SchoolHourText.TITLE} eyebrow={admin.status === LoadStatus.OK && admin.items.length > 0 ? schoolHourSummary(admin.items) : undefined}>
     {#snippet actions()}
       {#if allowed && admin.status === LoadStatus.OK && admin.items.length > 0}
         <AddButton label={SchoolHourText.ADD} onclick={() => admin.openAdd()} />
