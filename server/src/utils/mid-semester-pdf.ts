@@ -246,7 +246,7 @@ export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: Rea
   sheet.pillars.forEach((group) =>
     group.activities.forEach((activity, index) => {
       const key = `activity-${activity.subject.id}`;
-      const kind: PageKind = { kind: "activity", title: PILLAR_NAME[group.pillar], subtitle: activity.subject.name };
+      const kind: PageKind = { kind: "activity", title: group.pillar === null ? "Subjects" : PILLAR_NAME[group.pillar], subtitle: activity.subject.name };
       const blocks: Content[] = SECTIONS.flatMap(([name, field]): Content[] => {
         const text = activity[field].trim();
         if (field === "closing" && text === "") return [];

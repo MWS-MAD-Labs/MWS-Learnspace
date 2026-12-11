@@ -1,10 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import DashboardHeader from "#lib/components/dashboard/DashboardHeader.svelte";
   import IepWork from "#lib/components/dashboard/IepWork.svelte";
   import AuditSummary from "#lib/components/dashboard/AuditSummary.svelte";
   import ObservationSummary from "#lib/components/dashboard/ObservationSummary.svelte";
   import SchoolSummary from "#lib/components/dashboard/SchoolSummary.svelte";
+  import { Page, PageHeader } from "#lib/components/ui/index.ts";
+  import { NavLabel } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { AuditSummaryState } from "#lib/stores/audit-summary.svelte.ts";
   import { holidays } from "#lib/stores/holidays.svelte.ts";
@@ -43,31 +44,41 @@
   });
 </script>
 
-<section class="page">
-  {#if session.user}<DashboardHeader user={session.user} />{/if}
+<Page>
+  <PageHeader title={NavLabel.DASHBOARD} />
 
   {#if canSeeAttendance}
     <SchoolSummary {summary} />
   {/if}
 
-  {#if canSeeIepWork}
-    <IepWork work={iepWork} />
+  {#if canSeeIepWork || canSeeObservations || canSeeAudit}
+    <div class="cards">
+      {#if canSeeIepWork}
+        <IepWork work={iepWork} />
+      {/if}
+      {#if canSeeObservations}
+        <ObservationSummary summary={observationSummary} />
+      {/if}
+      {#if canSeeAudit}
+        <AuditSummary summary={auditSummary} />
+      {/if}
+    </div>
   {/if}
-
-  {#if canSeeObservations}
-    <ObservationSummary summary={observationSummary} />
-  {/if}
-
-  {#if canSeeAudit}
-    <AuditSummary summary={auditSummary} />
-  {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
     gap: var(--space-4);
 
+    @include below-desktop {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @include mobile {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

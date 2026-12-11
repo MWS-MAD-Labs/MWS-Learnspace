@@ -1,18 +1,32 @@
 import { describe, expect, it } from "vitest";
 import { ClassTabLabel } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { canUseAttendanceTab, visibleClassTabs } from "#lib/utils/class-tabs.ts";
+import { AttendanceView, attendanceViewOf, attendanceViews, canUseAttendanceTab, visibleClassTabs } from "#lib/utils/class-tabs.ts";
 
 const labels = (permissions: Permission[]) => visibleClassTabs(permissions, "c1").map((tab) => tab.label);
 
 describe("class tabs", () => {
   it.each([
     ["a subject teacher without record rights", [Permission.USE]],
-    ["a principal who only reads", [Permission.USE, Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.SCOPE_ORGANIZATION]],
     ["an auditor", [Permission.USE, Permission.AUDIT_READ]],
   ])("hides Attendance for %s", (_who, permissions) => {
     expect(canUseAttendanceTab(permissions)).toBe(false);
     expect(labels(permissions)).toEqual([ClassTabLabel.OVERVIEW, ClassTabLabel.STUDENTS, ClassTabLabel.TEACHERS, ClassTabLabel.SUBJECTS]);
+  });
+
+  it("shows Attendance to a principal who only reads, with the recap alone", () => {
+    const permissions = [Permission.USE, Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ, Permission.SCOPE_ORGANIZATION];
+    expect(canUseAttendanceTab(permissions)).toBe(false);
+    expect(labels(permissions)).toContain(ClassTabLabel.ATTENDANCE);
+    expect(attendanceViews(permissions).map((view) => view.value)).toEqual([AttendanceView.RECAP]);
+  });
+
+  it("offers the day before the recap to whoever records, and keeps an address to a view the person has", () => {
+    const views = attendanceViews([Permission.USE, Permission.ATTENDANCE_RECORD]);
+    expect(views.map((view) => view.value)).toEqual([AttendanceView.DAY, AttendanceView.RECAP]);
+    expect(attendanceViewOf(views, null)).toBe(AttendanceView.DAY);
+    expect(attendanceViewOf(views, AttendanceView.RECAP)).toBe(AttendanceView.RECAP);
+    expect(attendanceViewOf(attendanceViews([Permission.ATTENDANCE_READ]), AttendanceView.DAY)).toBe(AttendanceView.RECAP);
   });
 
   it.each([

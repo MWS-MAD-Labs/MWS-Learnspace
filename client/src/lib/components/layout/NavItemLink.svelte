@@ -4,22 +4,24 @@
   import { attention } from "#lib/stores/attention.svelte.ts";
   import { showsDot } from "#lib/utils/attention.ts";
 
-  let { item, active }: { item: NavItem; active: boolean } = $props();
+  // Folded to its icon, the item keeps its name for screen readers and as its tooltip.
+  let { item, active, collapsed = false }: { item: NavItem; active: boolean; collapsed?: boolean } = $props();
 </script>
 
-<a href={item.href} class="nav-item" aria-current={active ? "page" : undefined}>
-  <item.icon size={16} aria-hidden="true" />
-  <span>{item.label}</span>
+<a href={item.href} class="nav-item" class:collapsed aria-current={active ? "page" : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined}>
+  <span class="icon"><item.icon size={16} strokeWidth={1.5} aria-hidden="true" /></span>
+  {#if !collapsed}<span class="text">{item.label}</span>{/if}
   {#if showsDot(item, attention.flags)}<span class="end"><AttentionDot /></span>{/if}
 </a>
 
 <style lang="scss">
   .nav-item {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    min-height: 2rem;
-    padding: 0 var(--space-3);
+    gap: 0.625rem;
+    height: 2rem;
+    padding: 0 var(--space-2);
     border-radius: var(--radius-md);
     color: var(--color-text);
     font-size: var(--text-sm);
@@ -30,18 +32,44 @@
       background: var(--color-accent);
     }
 
-    .end {
-      display: inline-flex;
-      margin-left: auto;
-    }
-
     &:focus-visible {
       @include focus-ring;
     }
 
     &[aria-current="page"] {
       background: var(--color-accent);
-      font-weight: 500;
+      font-weight: 600;
+
+      .icon {
+        color: var(--color-primary);
+      }
+    }
+  }
+
+  .icon {
+    display: inline-flex;
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  .text {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .end {
+    display: inline-flex;
+  }
+
+  .collapsed {
+    justify-content: center;
+
+    .end {
+      position: absolute;
+      top: var(--space-1);
+      right: 0.375rem;
     }
   }
 </style>

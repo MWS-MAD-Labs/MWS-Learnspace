@@ -31,14 +31,16 @@
         {observationCell(item, column.key)}
       {/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination
+        id="observations"
+        slice={list.slice}
+        pageSize={list.pageSize}
+        onpage={(page) => list.goTo(page)}
+        onpagesize={(size) => list.setPageSize(size)}
+      />
+    {/snippet}
   </Table>
-  <Pagination
-    id="observations"
-    slice={list.slice}
-    pageSize={list.pageSize}
-    onpage={(page) => list.goTo(page)}
-    onpagesize={(size) => list.setPageSize(size)}
-  />
 {/if}
 
 <style lang="scss">

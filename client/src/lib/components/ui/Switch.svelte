@@ -3,19 +3,23 @@
 
   // An on and off switch for a setting that takes effect at once. The text beside it says what it is, and the one next to
   // that says which way it is set.
-  type Props = { id: string; label: string; checked: boolean; stateLabel?: string; disabled?: boolean; size?: SwitchSize; onchange?: (checked: boolean) => void };
+  // `stateFirst` is for a switch on a card that names the setting itself: only the state is said, before the switch, green when on.
+  type Props = { id: string; label: string; checked: boolean; stateLabel?: string; stateFirst?: boolean; disabled?: boolean; size?: SwitchSize; onchange?: (checked: boolean) => void };
 
-  let { id, label, checked, stateLabel, disabled = false, size = SwitchSize.DEFAULT, onchange }: Props = $props();
+  let { id, label, checked, stateLabel, stateFirst = false, disabled = false, size = SwitchSize.DEFAULT, onchange }: Props = $props();
 </script>
 
 <div class="switch {size}">
+  {#if stateFirst && stateLabel}<span class="state-first" class:on={checked}>{stateLabel}</span>{/if}
   <button {id} type="button" role="switch" aria-checked={checked} aria-label={label} {disabled} class:on={checked} onclick={() => onchange?.(!checked)}>
     <span class="thumb" aria-hidden="true"></span>
   </button>
-  <span class="text">
-    <span class="label">{label}</span>
-    {#if stateLabel}<span class="state">{stateLabel}</span>{/if}
-  </span>
+  {#if !stateFirst}
+    <span class="text">
+      <span class="label">{label}</span>
+      {#if stateLabel}<span class="state">{stateLabel}</span>{/if}
+    </span>
+  {/if}
 </div>
 
 <style lang="scss">
@@ -105,5 +109,14 @@
   .state {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .state-first {
+    color: var(--color-text-muted);
+    font-weight: 500;
+
+    &.on {
+      color: var(--color-success);
+    }
   }
 </style>

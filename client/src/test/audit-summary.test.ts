@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, attendanceOverviewPath } from "#lib/constants/api.ts";
 import { AuditSummaryText, ObservationSummaryText, SchoolSummaryText } from "#lib/constants/copy.ts";
@@ -39,8 +39,9 @@ describe("audit summary on the Dashboard", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.AUDIT_READ] });
     render(HomePage);
 
-    expect(await screen.findByText(AuditSummaryText.ATTENDANCE_CHART)).toBeInTheDocument();
-    expect(screen.getByText(AuditSummaryText.OBSERVATION_CHART)).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: AuditSummaryText.ACTIVITY_LIST });
+    const rows = within(list).getAllByRole("listitem").map((row) => row.textContent?.replace(/\s+/g, " ").trim());
+    expect(rows).toEqual([`${AuditSummaryText.ATTENDANCE_SUBMITTED}4`, `${AuditSummaryText.OBSERVATIONS_VIEWED}2`, `${AuditSummaryText.OBSERVATIONS_ASSIGNED}2`, `${AuditSummaryText.ATTENDANCE_CORRECTED}1`]);
     expect(screen.queryByText(SchoolSummaryText.TITLE)).toBeNull();
     expect(screen.queryByText(ObservationSummaryText.TITLE)).toBeNull();
     expect(requested(fetch, ApiPath.AUDIT_SUMMARY)).toHaveLength(1);

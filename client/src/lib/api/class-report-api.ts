@@ -1,13 +1,15 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportActivityPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
   reviewCandidatesResponseSchema,
   classReportQueueResponseSchema,
+  reportTrackerResponseSchema,
+  type ReportTracker,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
   studentPublicationsResponseSchema,
@@ -41,22 +43,7 @@ export const fetchClassReport = (classId: string, month: string) => read(classRe
 export const fetchReportOverview = (classId: string, month: string): Promise<ApiResult<ReportOverview>> => read(classReportOverviewPath(classId, month), reportOverviewResponseSchema);
 export const fetchStudentReport = (classId: string, month: string, studentId: string) => read(classReportStudentPath(classId, month, studentId), studentReportResponseSchema);
 
-export type SubjectSaveBody = { expected_version: number; focus: string; objectives: { id?: string; text: string }[] };
-export type StudentSubjectSaveBody = { expected_version: number; highlight: string; levels: Record<string, number> };
-export type StudentSaveBody = { expected_version: number; areas_of_growth: string; goals_next_month: string; classroom_support: string; parental_support: string; closing: string };
-
-export async function saveReportSubject(classId: string, month: string, subjectId: string, body: SubjectSaveBody): Promise<ChangeResult<ClassReport>> {
-  return change(await putJsonWithRefresh(classReportSubjectPath(classId, month, subjectId), body), [HttpStatus.OK], parseReport);
-}
-
-export async function saveStudentSubject(classId: string, month: string, studentId: string, subjectId: string, body: StudentSubjectSaveBody): Promise<ChangeResult<StudentReport>> {
-  return change(await putJsonWithRefresh(classReportStudentSubjectPath(classId, month, studentId, subjectId), body), [HttpStatus.OK], parseStudent);
-}
-
-export async function saveStudentReport(classId: string, month: string, studentId: string, body: StudentSaveBody): Promise<ChangeResult<StudentReport>> {
-  return change(await putJsonWithRefresh(classReportStudentPath(classId, month, studentId), body), [HttpStatus.OK], parseStudent);
-}
-
+export const fetchReportTracker = (month: string): Promise<ApiResult<ReportTracker>> => read(classReportTrackerPath(month), reportTrackerResponseSchema);
 export const fetchClassReportQueue = (params: Partial<Record<ClassReportQueueQuery, string>>) => read(classReportQueuePath(params), classReportQueueResponseSchema);
 
 export const fetchGradeSetup = (): Promise<ApiResult<GradeSetup>> => read(ApiPath.GRADES, gradeSetupResponseSchema);
@@ -133,17 +120,6 @@ export const fetchMidOverview = (classId: string, semesterId: string, kind: Peri
 export const fetchMidStudent = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidStudentReport>> => read(midReportStudentPath(classId, semesterId, studentId, kind), midStudentResponseSchema);
 
 export const fetchMidSheet = (classId: string, semesterId: string, studentId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ApiResult<MidSheet>> => read(`${midReportStudentPath(classId, semesterId, studentId, kind)}/sheet`, midSheetResponseSchema);
-
-export type MidFocusBody = { expected_version: number; learning_focus: string };
-export type MidStudentBody = { expected_version: number; accomplishments: string; areas_of_growth: string; classroom_support: string; parental_support: string; closing: string };
-
-export async function saveMidFocus(classId: string, semesterId: string, subjectId: string, body: MidFocusBody, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
-  return change(await putJsonWithRefresh(midReportActivityPath(classId, semesterId, subjectId, kind), body), [HttpStatus.OK], parseMid);
-}
-
-export async function saveMidStudent(classId: string, semesterId: string, studentId: string, subjectId: string, body: MidStudentBody, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
-  return change(await putJsonWithRefresh(midReportStudentActivityPath(classId, semesterId, studentId, subjectId, kind), body), [HttpStatus.OK], parseMidStudent);
-}
 
 export async function uploadMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, file: File, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
   const form = new FormData();

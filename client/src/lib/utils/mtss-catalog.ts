@@ -6,6 +6,9 @@ import { Route, MTSS_CATALOG_GOALS_ROUTE, MTSS_CATALOG_STRATEGIES_ROUTE } from "
 import { Permission } from "#lib/constants/permissions.ts";
 import type { FocusAreaBody, MtssFocusAreaCatalog } from "#lib/validation/mtss.ts";
 
+// At the end of the filters: "32 goals".
+export const catalogCount = (total: number, one: CatalogText, many: CatalogText) => `${total} ${total === 1 ? one : many}`;
+
 export const SHOW_LABEL: Record<CatalogShow, CatalogText> = {
   [CatalogShow.ACTIVE]: CatalogText.SHOW_ACTIVE,
   [CatalogShow.RETIRED]: CatalogText.SHOW_RETIRED,

@@ -51,6 +51,11 @@ export enum Breakpoint {
   DESKTOP = 1024,
 }
 
+// Keys of what the browser remembers for the person between visits.
+export enum StorageKey {
+  SIDEBAR_COLLAPSED = "learnspace.sidebar-collapsed",
+}
+
 export enum KeyboardKey {
   ARROW_DOWN = "ArrowDown",
   ARROW_UP = "ArrowUp",
@@ -135,4 +140,27 @@ export enum HttpStatus {
   CONFLICT = 409,
   CREATED = 201,
   PAYLOAD_TOO_LARGE = 413,
+}
+
+// The shade of a level in a LevelDistribution bar: the lowest level lightest, the highest burgundy.
+export enum LevelTone {
+  LOW = "low",
+  MID = "mid",
+  HIGH = "high",
+}
+
+// How a Panel names itself: as a section of the page (h2, 18px) or as a part of a section (h3, 14px).
+export enum PanelHeading {
+  SECTION = "section",
+  PART = "part",
+}
+
+// Where a step of a StepList stands: done, the one now, or still ahead.
+export enum StepState {
+  DONE = "done",
+  CURRENT = "current",
+  OPEN = "open",
+  // A step that went wrong, or only partly right: the dot and its line take the colour.
+  DANGER = "danger",
+  WARNING = "warning",
 }

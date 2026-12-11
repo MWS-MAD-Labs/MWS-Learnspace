@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
-  import { ClassTabLabel, ClassText } from "#lib/constants/copy.ts";
+  import { ClassTabLabel, ClassText, NavLabel } from "#lib/constants/copy.ts";
   import { Route, classAttendanceRoute } from "#lib/constants/routes.ts";
   import { ClassHeaderState } from "#lib/stores/class-header.svelte.ts";
   import { provideTabBar } from "#lib/stores/tab-bar-context.ts";
@@ -19,6 +18,7 @@
   let { children }: { children: Snippet } = $props();
 
   const classId = $derived(page.params.id ?? "");
+  const back = { href: Route.CLASSES, text: NavLabel.CLASSES, label: ClassText.BACK };
   // What a page puts at the right of the row of tabs (Send to Coordinator for the monthly report) is shown here, as in the IEP of a student.
   const bar = new TabBarState();
   bar.hosted = true;
@@ -38,13 +38,9 @@
   });
 </script>
 
-<section class="page">
-  {#snippet back()}
-    <IconLink href={Route.CLASSES} label={ClassText.BACK} icon={ArrowLeft} />
-  {/snippet}
-
+<Page>
   {#if header.status === LoadStatus.OK && header.klass}
-    <PageHeader title={header.klass.name} subtitle={classMeta(header.klass)} action={back} />
+    <PageHeader title={header.klass.name} eyebrow={classMeta(header.klass)} {back} />
     <div class="tab-row">
       <div class="tabs-grow"><TabRow label={ClassTabLabel.NAVIGATION} {tabs} current={page.url.pathname} actions={bar.items} /></div>
       {#if attendanceWeekday}
@@ -53,21 +49,16 @@
     </div>
     {@render children()}
   {:else if header.status === LoadStatus.NOT_FOUND}
-    <PageHeader title={ClassText.NOT_FOUND_TITLE} action={back} />
+    <PageHeader title={ClassText.NOT_FOUND_TITLE} {back} />
     <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
   {:else if header.status === LoadStatus.UNAVAILABLE || header.status === LoadStatus.FORBIDDEN}
     <ErrorState title={ClassText.FAILED_TITLE} onretry={() => header.load()} />
   {:else}
     <InlineLoader label={ClassText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
 
   .tab-row {
     display: flex;

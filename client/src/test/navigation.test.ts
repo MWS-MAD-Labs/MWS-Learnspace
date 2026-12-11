@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { NavLabel } from "#lib/constants/copy.ts";
+import { NavLabel, NavSectionLabel } from "#lib/constants/copy.ts";
 import { NavSectionId } from "#lib/constants/navigation.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { initials, isActivePath, visibleNavSections } from "#lib/utils/navigation.ts";
+import { breadcrumbFor, initials, isActivePath, roleLabel, visibleNavSections } from "#lib/utils/navigation.ts";
 import { OTHER_PERMISSION, testSections } from "./nav-fixtures.ts";
 
 describe("visibleNavSections", () => {
@@ -170,5 +170,27 @@ describe("initials", () => {
     ["  Ana   Putri ", "AP"],
   ])("initials(%s) is %s", (email, expected) => {
     expect(initials(email)).toBe(expected);
+  });
+});
+
+describe("breadcrumbFor", () => {
+  it("names the group and the item that cover the page, sub pages included", () => {
+    expect(breadcrumbFor("/classes/abc/narrative")).toEqual({ section: NavSectionLabel.LEARNING, page: NavLabel.CLASSES });
+    expect(breadcrumbFor("/directory")).toEqual({ section: NavSectionLabel.ADMIN, page: NavLabel.DIRECTORY });
+  });
+
+  it("gives Dashboard alone, since it has no group", () => {
+    expect(breadcrumbFor("/")).toEqual({ section: null, page: NavLabel.DASHBOARD });
+  });
+
+  it("gives nothing for a page outside the menu", () => {
+    expect(breadcrumbFor("/nowhere")).toBeNull();
+  });
+});
+
+describe("roleLabel", () => {
+  it("turns the role from the Hub into words", () => {
+    expect(roleLabel("SUPER_ADMIN")).toBe("Super Admin");
+    expect(roleLabel("TEACHER")).toBe("Teacher");
   });
 });

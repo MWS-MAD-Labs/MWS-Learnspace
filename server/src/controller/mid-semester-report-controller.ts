@@ -53,12 +53,6 @@ export class MidSemesterReportController {
     return c.json({ data: await ClassReportPublicationService.listOf({ class_id: p.id, kind: kindOf(c), month: context.semester.start_date }, p.student_id) });
   }
 
-  static async saveFocus(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.ACTIVITY_PARAMS, c.req.param());
-    const request = Validation.validate(MidSemesterReportValidation.SAVE_FOCUS, await body(c));
-    return c.json({ data: await MidSemesterReportService.saveFocus(kindOf(c), p.id, p.semester_id, p.subject_id, request, c.get("principal")) });
-  }
-
   static async overview(c: Ctx) {
     const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
     return c.json({ data: await MidSemesterReportService.overview(kindOf(c), p.id, p.semester_id, c.get("principal")) });
@@ -101,12 +95,6 @@ export class MidSemesterReportController {
     const p = Validation.validate(MidSemesterReportValidation.SLOT_PARAMS, c.req.param());
     const file = await MidSemesterPhotoService.downloadMain(kindOf(c), p.id, p.semester_id, p.student_id, slotOf(p.slot), c.get("principal"));
     return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
-  }
-
-  static async saveStudent(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.STUDENT_ACTIVITY_PARAMS, c.req.param());
-    const request = Validation.validate(MidSemesterReportValidation.SAVE_STUDENT, await body(c));
-    return c.json({ data: await MidSemesterReportService.saveStudent(kindOf(c), p.id, p.semester_id, p.student_id, p.subject_id, request, c.get("principal")) });
   }
 
   static async uploadPhoto(c: Ctx) {

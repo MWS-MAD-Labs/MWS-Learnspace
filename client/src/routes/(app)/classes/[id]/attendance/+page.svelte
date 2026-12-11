@@ -1,129 +1,47 @@
 <script lang="ts">
-  import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import AttendanceCorrectionDialog from "#lib/components/attendance/AttendanceCorrectionDialog.svelte";
-  import AttendanceDateBar from "#lib/components/attendance/AttendanceDateBar.svelte";
-  import AttendanceNoteDialog from "#lib/components/attendance/AttendanceNoteDialog.svelte";
-  import AttendanceDetailsDialog from "#lib/components/attendance/AttendanceDetailsDialog.svelte";
-  import AttendanceProgressNotice from "#lib/components/attendance/AttendanceProgressNotice.svelte";
-  import AttendanceSummary from "#lib/components/attendance/AttendanceSummary.svelte";
-  import AttendanceTable from "#lib/components/attendance/AttendanceTable.svelte";
-  import { Button, EmptyState, ErrorState, InlineLoader, Pagination, SearchInput } from "#lib/components/ui/index.ts";
-  import { LoadStatus } from "#lib/constants/academic.ts";
+  import ClassAttendanceDay from "#lib/components/attendance/ClassAttendanceDay.svelte";
+  import ClassAttendanceRecap from "#lib/components/recap/ClassAttendanceRecap.svelte";
+  import { SegmentedControl } from "#lib/components/ui/index.ts";
   import { AttendanceQuery } from "#lib/constants/api.ts";
-  import { AttendanceText, ClassTableText, ClassText } from "#lib/constants/copy.ts";
-  import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
-  import { AttendanceDayState, defaultAttendanceDate, schoolToday } from "#lib/stores/attendance-day.svelte.ts";
-  import { classRoute } from "#lib/constants/routes.ts";
+  import { AttendanceText } from "#lib/constants/copy.ts";
+  import { classAttendanceViewRoute, classRoute } from "#lib/constants/routes.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { canUseAttendanceTab } from "#lib/utils/class-tabs.ts";
+  import { AttendanceView, attendanceViewOf, attendanceViews, canReadAttendanceTab } from "#lib/utils/class-tabs.ts";
 
-  const attendance = $derived(new AttendanceDayState(page.params.id ?? ""));
-  const date = $derived(page.url.searchParams.get(AttendanceQuery.DATE) ?? defaultAttendanceDate());
+  // The Attendance tab: the day, for whoever records or corrects, and the recap of a period with its export. Someone who only reads has the recap alone, without the switch.
+  const classId = $derived(page.params.id ?? "");
+  const views = $derived(attendanceViews(session.user?.permissions ?? []));
+  const view = $derived(attendanceViewOf(views, page.url.searchParams.get(AttendanceQuery.VIEW)));
 
-  // Someone who only reads has no Attendance tab, so the address goes to Students too.
+  // Someone with no part in the attendance of the class has no Attendance tab, so the address goes to Students.
   $effect(() => {
     const user = session.user;
-    if (user && !canUseAttendanceTab(user.permissions)) void goto(classRoute(page.params.id ?? ""), { replaceState: true });
-  });
-
-  // load() reads its own state before it awaits; untrack keeps those reads from re-running it.
-  $effect(() => {
-    const state = attendance;
-    const day = date;
-    untrack(() => state.load(day));
+    if (user && !canReadAttendanceTab(user.permissions)) void goto(classRoute(classId), { replaceState: true });
   });
 </script>
 
-<section class="attendance">
-  <AttendanceDateBar
-    date={attendance.date || date}
-    today={schoolToday()}
-    min={attendance.year?.start_date}
-    onpick={(next) => attendance.requestDate(next)}
-  />
-
-  {#if attendance.status === LoadStatus.OK && attendance.day}
-    {#if attendance.progress}
-      <AttendanceProgressNotice progress={attendance.progress} />
-    {/if}
-    <AttendanceSummary summary={attendance.summary} />
-
-    {#if attendance.day.records.length === 0}
-      <EmptyState title={AttendanceText.NO_STUDENTS} />
-    {:else}
-      <SearchInput
-        id="attendance-search"
-        label={ClassText.SEARCH_LABEL}
-        placeholder={ClassText.SEARCH_PLACEHOLDER}
-        value={attendance.view.search}
-        maxlength={LIMITS.SEARCH_MAX}
-        clearLabel={ClassText.CLEAR_STUDENT_SEARCH}
-        oninput={(value) => attendance.view.setSearch(value)}
-      />
-      {#if attendance.view.slice.total === 0}
-        <EmptyState title={ClassText.NO_MATCH} />
-      {:else}
-        <AttendanceTable {attendance} caption={AttendanceText.STATUS_LABEL} />
-        <Pagination
-          id="attendance"
-          slice={attendance.view.slice}
-          pageSize={attendance.view.pageSize}
-          onpage={(nextPage) => attendance.view.goTo(nextPage)}
-          onpagesize={(size) => attendance.view.setPageSize(size)}
-        />
-      {/if}
-
-      {#if attendance.hasOpenRows}
-        <div class="actions footer">
-          {#if attendance.conflict}
-            <Button label={AttendanceText.RELOAD} variant={ButtonVariant.OUTLINE} onclick={() => attendance.reloadKeepingDraft()} />
-          {/if}
-          <Button
-            label={AttendanceText.SUBMIT}
-            loading={attendance.saving}
-            disabled={!attendance.canSubmit || attendance.hasErrors}
-            onclick={() => attendance.submit()}
-          />
-        </div>
-      {/if}
-    {/if}
-    <AttendanceCorrectionDialog {attendance} />
-    <AttendanceDetailsDialog {attendance} />
-    <AttendanceNoteDialog {attendance} />
-  {:else if attendance.status === LoadStatus.INVALID}
-    <EmptyState title={attendance.dateError ?? AttendanceText.INVALID_DATE} />
-  {:else if attendance.status === LoadStatus.FORBIDDEN}
-    <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
-  {:else if attendance.status === LoadStatus.NOT_FOUND}
-    <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
-  {:else if attendance.status === LoadStatus.UNAVAILABLE}
-    <ErrorState title={ClassTableText.ATTENDANCE_FAILED} onretry={() => attendance.reload()} />
-  {:else}
-    <InlineLoader label={AttendanceText.LOADING} />
+<div class="attendance">
+  {#if views.length > 1}
+    <SegmentedControl id="attendance-view" legend={AttendanceText.VIEW_LEGEND} options={views} value={view} onchange={(next) => goto(classAttendanceViewRoute(classId, next), { replaceState: true })} />
   {/if}
-</section>
+  {#if view === AttendanceView.DAY}
+    <ClassAttendanceDay />
+  {:else}
+    <ClassAttendanceRecap />
+  {/if}
+</div>
 
 <style lang="scss">
   .attendance {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: var(--space-4);
-  }
 
-  .footer {
-    position: sticky;
-    bottom: 0;
-    padding: var(--space-3) 0;
-    background: var(--color-surface);
-  }
-
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-2);
+    > :global(fieldset) {
+      align-self: flex-start;
+    }
   }
 </style>

@@ -14,6 +14,8 @@
     disabled?: boolean;
     // The label stays for screen readers when the field explains itself.
     hideLabel?: boolean;
+    // A muted word inside the box before the value ("From"), for an input whose label is hidden.
+    prefix?: string;
     // Shows "n/max" under the field. Needs maxlength.
     showCount?: boolean;
     // Marks the field with a star in the label and tells screen readers it is required.
@@ -36,6 +38,7 @@
     max,
     disabled = false,
     hideLabel = false,
+    prefix,
     showCount = false,
     error,
     simpleFocus = false,
@@ -44,7 +47,8 @@
   }: Props = $props();
 </script>
 
-<div class="field">
+<div class="field" class:has-prefix={prefix} style:--prefix-ch={prefix ? prefix.length + 1 : undefined}>
+  {#if prefix}<span class="prefix" aria-hidden="true">{prefix}</span>{/if}
   <label for={id} class:hidden={hideLabel} class:required>{label}</label>
   <input
     bind:this={element}
@@ -80,6 +84,26 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .has-prefix {
+    position: relative;
+
+    input {
+      padding-left: calc(var(--space-3) + var(--prefix-ch) * 1ch);
+    }
+  }
+
+  .prefix {
+    position: absolute;
+    bottom: 0;
+    left: var(--space-3);
+    display: flex;
+    align-items: center;
+    height: var(--control-height);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    pointer-events: none;
   }
 
   label {

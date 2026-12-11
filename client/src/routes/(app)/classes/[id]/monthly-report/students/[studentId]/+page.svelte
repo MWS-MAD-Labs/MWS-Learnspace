@@ -1,24 +1,22 @@
 <script lang="ts">
-  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
-    import { untrack } from "svelte";
+  import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
-  import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
+  import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import ReportStudentDocument from "#lib/components/class-report/ReportStudentDocument.svelte";
-  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassReportText, ReportReviewText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportGuardianRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-  import { ClassReportProgressState } from "#lib/stores/class-report-progress.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { useTabBar } from "#lib/stores/tab-bar-context.ts";
-  import { isLocked, monthLabel, monthRailRows, readMonth, reportSectionItems } from "#lib/utils/class-report.ts";
+  import { isLocked, monthLabel, readMonth, reportStudentSections } from "#lib/utils/class-report.ts";
+  import { pickSection, sectionOptions } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
@@ -27,7 +25,9 @@
   const review = new ClassReportReviewState();
   const tabBar = useTabBar();
   const document = $derived(new ReportDocumentState(classId, month, studentId));
-  const months = $derived(new ClassReportProgressState(classId));
+  const sections = $derived(document.student ? reportStudentSections(document.student, review.report?.reviews.length ?? 0) : []);
+  const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
+  const open = (section: string) => goto(classMonthlyReportStudentRoute(classId, studentId, month, section), { replaceState: true });
 
   $effect(() => {
     void review.point(classId, month);
@@ -38,23 +38,14 @@
   });
 
   $effect(() => {
-    const current = months;
-    void review.changes;
-    untrack(() => void current.load());
-  });
-  $effect(() => {
     const current = document;
     void review.changes;
     untrack(() => void current.load());
   });
-  $effect(() => {
-    void schoolYear.load();
-  });
 </script>
 
 {#snippet side()}
-  <IepMonthPanel rows={monthRailRows(month, months.stands, undefined, schoolYear.months)} selected={month} onselect={(next) => goto(classMonthlyReportStudentRoute(classId, studentId, next), { replaceState: true })} />
-  {#if document.student}<IepSectionsIndex sections={reportSectionItems(document.student, review.report?.reviews.length ?? 0)} />{/if}
+  {#if document.student}<div class="section-rail"><NarrativeSectionList {sections} {active} onpick={open} plain /></div>{/if}
 {/snippet}
 
 {#if document.status === LoadStatus.OK && document.student && document.report}
@@ -64,8 +55,9 @@
   </header>
   {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
   <ReportShell {side}>
+    <div class="section-picker"><Select id="monthly-report-section" label={ClassReportText.SECTIONS} hideLabel options={sectionOptions(sections)} value={active} onchange={open} /></div>
     <ClassReportReviewBar {review} onview={() => goto(classMonthlyReportGuardianRoute(classId, studentId, month))} />
-    <ReportStudentDocument {document} {review} />
+    <ReportStudentDocument {document} {review} {active} />
   </ReportShell>
 {:else if document.status === LoadStatus.FORBIDDEN || document.status === LoadStatus.NOT_FOUND}
   <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
@@ -101,6 +93,20 @@
     margin: 0 0 var(--space-4);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .section-picker {
+    display: none;
+  }
+
+  @include below-desktop {
+    .section-rail {
+      display: none;
+    }
+
+    .section-picker {
+      display: block;
+    }
   }
 
 </style>

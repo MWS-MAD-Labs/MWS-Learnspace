@@ -143,10 +143,13 @@ export const outstandingItems = (actions: readonly IepOutstanding[]) => actions.
 // "November 2026" for a plan: a plan is the weeks of a month.
 export const planMonthName = (plan: Pick<IepPlanInfo, "month">) => monthYearLabel(`${plan.month}-01`);
 
+// A plan of a month is named by its month; a plan of the school year, by its dates, since its first month is not its name.
+export const planName = (plan: Pick<IepPlanInfo, "month" | "days" | "period_start" | "period_end">) => (plan.days > LIMITS.IEP_WEEK_DAYS_MAX ? planPeriodLabel(plan) : planMonthName(plan));
+
 // The plan that waits to be marked, with how many more wait after it: "Jun 2026" or "Jun 2026 +2".
 export function waitingPlanLabel(item: Pick<IepStudent, "plan" | "ready_plan_count">): string {
   if (!item.plan) return ClassText.EMPTY_VALUE;
-  return item.ready_plan_count > 1 ? `${planMonthName(item.plan)} +${item.ready_plan_count - 1}` : planMonthName(item.plan);
+  return item.ready_plan_count > 1 ? `${planName(item.plan)} +${item.ready_plan_count - 1}` : planName(item.plan);
 }
 
 // The plain cells. The student, status and open items have their own markup.
@@ -316,6 +319,9 @@ export const onWeekPage = (pathname: string, studentId: string) => {
 };
 
 // The pages of a month: the months of the school year are beside them, in place of the weeks.
+// The plan of a student is read on its own page, from any page of the student: the tabs are for the whole IEP, so the plan is not one of them.
+export const onPlanPage = (pathname: string, studentId: string) => [iepPlanRoute(studentId), `${iepStudentRoute(studentId)}/plan`].some((base) => pathname === base || pathname.startsWith(`${base}/`));
+
 export const onMonthPage = (pathname: string, studentId: string) => pathname === iepMonthlyRoute(studentId) || pathname.startsWith(`${iepMonthlyRoute(studentId)}/`);
 
 // The pages that wait for a ready plan: the weeks, the evidence, the months and the reports. Until then the address goes to the plan.
@@ -360,7 +366,7 @@ export type JourneyStep = { title: string; detail: string; state: JourneyState }
 // open yet says why and what comes first.
 export function iepJourney(design: Pick<IepDesign, "plan" | "plan_status" | "goals"> & Partial<Pick<IepDesign, "open_note_count" | "can_manage" | "can_write">>): JourneyStep[] {
   const ready = planHasWeeks(design.plan_status);
-  const month = design.plan ? planMonthName(design.plan) : "";
+  const month = design.plan ? planName(design.plan) : "";
   const count = design.goals.length;
   const planDetail = !design.plan ? IepJourneyText.NO_PLAN : ready ? IepJourneyText.READY : count === 0 ? IepJourneyText.DRAFT_EMPTY : `${IepJourneyText.DRAFT_GOALS} ${count} ${count === 1 ? IepJourneyText.GOAL_ONE : IepJourneyText.GOAL_MANY}.`;
   const next = design.plan && !ready ? iepNextStep(design as IepDesign) : null;

@@ -110,8 +110,8 @@ describe("the review of the monthly report of a class", () => {
     expect(sent.body.data!.reviews.map((row) => row.decision)).toEqual([ClassReportDecision.SUBMITTED]);
     const section = (await report()).subjects[0]!;
     expect(section.can_write).toBe(false);
-    expect((await call("PUT", `${base()}/subjects/${mathId}`, await signIn(mathTeacher), { expected_version: section.version, focus: "x", objectives: [] })).status).toBe(409);
-    expect((await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 1, areas_of_growth: "x", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "" })).status).toBe(409);
+    expect((await call("PUT", `${base()}/subjects/${mathId}`, await signIn(mathTeacher), { expected_version: section.version, focus: "x", objectives: [] })).status).toBe(404);
+    expect((await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 1, areas_of_growth: "x", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "" })).status).toBe(404);
     expect((await submit(homeroom, ready.version + 1)).status).toBe(409);
   });
 
@@ -166,7 +166,7 @@ describe("the review of the monthly report of a class", () => {
 
   it("is not changed after it is approved, and an approval is not decided twice", async () => {
     const approved = await report();
-    expect((await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 2, areas_of_growth: "x", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "" })).status).toBe(409);
+    expect((await call("PUT", `${base()}/students/${ana}`, await signIn(homeroom), { expected_version: 2, areas_of_growth: "x", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "" })).status).toBe(404);
     expect((await decide("director", principal, PRINCIPAL, { command: "APPROVE", expected_version: approved.version })).status).toBe(409);
   });
 });

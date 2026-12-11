@@ -20,7 +20,7 @@
     <h2 id="confirm-title" class="title">{confirm.request.title}</h2>
     <p class="message">{confirm.request.message}</p>
     <div class="actions">
-      <Button variant={ButtonVariant.GHOST} label={confirm.request.cancelLabel} onclick={() => confirm.answer(false)} />
+      <Button variant={ButtonVariant.OUTLINE} label={confirm.request.cancelLabel} onclick={() => confirm.answer(false)} />
       <Button label={confirm.request.confirmLabel} onclick={() => confirm.answer(true)} />
     </div>
   {/if}
@@ -29,11 +29,12 @@
 <style lang="scss">
   .dialog {
     width: min(26rem, calc(100vw - 2 * var(--space-4)));
+    margin: auto;
     padding: var(--space-6);
-    border: 1px solid var(--color-border-subtle);
+    border: 0;
     border-radius: var(--radius-lg);
     background: var(--color-surface-card);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-dialog);
     color: var(--color-text);
 
     &::backdrop {
@@ -50,6 +51,7 @@
     margin-top: var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+    white-space: pre-line;
   }
 
   .actions {

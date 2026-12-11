@@ -1,5 +1,5 @@
 import type { PeriodKind } from "../constants/class-report";
-import { ReportPhotoSlot, ReportPillar, type ClassReportStatus } from "../generated/prisma/client";
+import { ReportPhotoSlot, type ClassReportStatus } from "../generated/prisma/client";
 import { createHash } from "node:crypto";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassReportErrorMessage, EDITABLE_STATUSES, MidSemesterErrorMessage } from "../constants/class-report";
@@ -37,13 +37,11 @@ export class MidSemesterPhotoService {
   static async upload(kind: PeriodKind, classId: string, semesterId: string, studentId: string, subjectId: string, file: File, principal: AuthPrincipal): Promise<void> {
     const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
-    // The Passion part of a student is the mentor's of the room.
-    if (context.activities.find((row) => row.subject.id === subjectId)?.pillar === ReportPillar.PASSION) throw new ResponseError(403, MidSemesterErrorMessage.NOT_ACTIVITY_WRITER);
     await MidSemesterPhotoService.student(classId, studentId);
     await MidSemesterPhotoService.add(context.reportId, context.status, studentId, subjectId, file, principal.user.id);
   }
 
-  // The part of an upload after who may do it is settled: the same for the teacher of the activity and the mentor of the room.
+  // The part of an upload after the assigned teacher has been checked.
   static async add(reportId: string, status: ClassReportStatus, studentId: string, subjectId: string, file: File, userId: string): Promise<void> {
     if (!EDITABLE_STATUSES.includes(status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
     if (file.size === 0) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);

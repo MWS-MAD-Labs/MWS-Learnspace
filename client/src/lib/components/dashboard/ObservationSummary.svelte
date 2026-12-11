@@ -1,86 +1,87 @@
 <script lang="ts">
-  import CountBars from "#lib/components/charts/CountBars.svelte";
-  import StackedBars from "#lib/components/charts/StackedBars.svelte";
-  import { EmptyState, ErrorState, InlineLoader, KpiTiles } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Panel } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ObservationChartText, ObservationSummaryText } from "#lib/constants/copy.ts";
+  import { ObservationSummaryText } from "#lib/constants/copy.ts";
+  import { PanelHeading } from "#lib/constants/ui.ts";
   import type { ObservationSummaryState } from "#lib/stores/observation-summary.svelte.ts";
-  import { STATUS_LEGEND, statusRow, weekPoints } from "#lib/utils/observation-chart.ts";
 
   let { summary }: { summary: ObservationSummaryState } = $props();
 </script>
 
-<section class="summary" aria-labelledby="observation-summary-title">
-  <div class="head">
-    <h2 id="observation-summary-title">{ObservationSummaryText.TITLE}</h2>
-  </div>
-
+<Panel title={ObservationSummaryText.TITLE} heading={PanelHeading.SECTION}>
   {#if summary.data}
     {#if summary.empty}
       <EmptyState title={ObservationSummaryText.EMPTY} />
     {:else}
-      <KpiTiles tiles={summary.tiles} />
-      <div class="charts">
-        <section class="card" aria-labelledby="observation-status-chart">
-          <h3 id="observation-status-chart">{ObservationSummaryText.STATUS_CHART}</h3>
-          <StackedBars title={ObservationSummaryText.STATUS_CHART} rows={[statusRow(summary.data)]} legend={STATUS_LEGEND} />
-        </section>
-        <section class="card" aria-labelledby="observation-week-chart">
-          <h3 id="observation-week-chart">{ObservationSummaryText.WEEK_CHART}</h3>
-          <CountBars title={ObservationSummaryText.WEEK_CHART} valueLabel={ObservationChartText.COMPLETED_VALUE} points={weekPoints(summary.data.completed_per_week)} />
-        </section>
-      </div>
+      <dl class="rows" aria-label={ObservationSummaryText.STATUS_LIST}>
+        {#each summary.rows as row (row.label)}
+          <div class="row">
+            <dt><span class="dot {row.tone}" aria-hidden="true"></span>{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        {/each}
+      </dl>
+      <p class="note">{summary.note}</p>
     {/if}
   {:else if summary.status === LoadStatus.LOADING}
     <InlineLoader label={ObservationSummaryText.LOADING} />
   {:else}
     <ErrorState title={ObservationSummaryText.FAILED_TITLE} onretry={() => summary.reload()} />
   {/if}
-</section>
+</Panel>
 
 <style lang="scss">
-  .summary {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
+  .rows {
+    margin: 0;
   }
 
-  .head {
+  .row {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    min-height: 2.5rem;
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
-  h2 {
+  dt {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  dd {
     margin: 0;
-    font-size: var(--text-lg);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
-  .charts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4);
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--radius-full);
 
-    @include mobile {
-      grid-template-columns: minmax(0, 1fr);
+    &.neutral {
+      background: var(--color-text-placeholder);
+    }
+
+    &.warning {
+      background: var(--color-warning);
+    }
+
+    &.danger {
+      background: var(--color-danger);
+    }
+
+    &.success {
+      background: var(--color-success);
     }
   }
 
-  .card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
-  }
-
-  h3 {
+  .note {
     margin: 0;
-    font-size: var(--text-md);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
-
 </style>

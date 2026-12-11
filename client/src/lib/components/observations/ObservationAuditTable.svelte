@@ -1,11 +1,11 @@
 <script lang="ts">
-  import { EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, Pagination, Table } from "#lib/components/ui/index.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { ObservationAuditText } from "#lib/constants/copy.ts";
   import { EmptyStateVariant } from "#lib/constants/ui.ts";
   import type { ObservationAuditState } from "#lib/stores/observation-audit.svelte.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
-  import { OBSERVATION_AUDIT_COLUMNS, observationAuditCell } from "#lib/utils/observation-audit.ts";
+  import { ACTION_LABEL, ACTION_TONE, OBSERVATION_AUDIT_COLUMNS, ObservationAuditColumn, observationAuditCell } from "#lib/utils/observation-audit.ts";
 
   let { audit }: { audit: ObservationAuditState } = $props();
 
@@ -23,16 +23,22 @@
 {:else if audit.slice}
   <Table columns={OBSERVATION_AUDIT_COLUMNS} {rows} rowKey={(row) => row.key} caption={ObservationAuditText.CAPTION}>
     {#snippet cell({ item }, column)}
-      {observationAuditCell(item, column.key, formatTime)}
+      {#if column.key === ObservationAuditColumn.ACTION}
+        <Badge label={ACTION_LABEL[item.action]} tone={ACTION_TONE[item.action]} />
+      {:else}
+        {observationAuditCell(item, column.key, formatTime)}
+      {/if}
+    {/snippet}
+    {#snippet footer()}
+      <Pagination
+        id="observation-audit-pagination"
+        slice={audit.slice}
+        pageSize={audit.pageSize}
+        onpage={(page) => audit.goTo(page)}
+        onpagesize={(size) => audit.setPageSize(size)}
+      />
     {/snippet}
   </Table>
-  <Pagination
-    id="observation-audit-pagination"
-    slice={audit.slice}
-    pageSize={audit.pageSize}
-    onpage={(page) => audit.goTo(page)}
-    onpagesize={(size) => audit.setPageSize(size)}
-  />
 {/if}
 
 <style lang="scss">

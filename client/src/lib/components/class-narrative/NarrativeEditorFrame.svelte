@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { Avatar, Badge, Button, Card, ListPopover } from "#lib/components/ui/index.ts";
+  import { Avatar, Badge, Button, ListPopover } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_DONE_TEXT } from "#lib/constants/class-narrative.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -16,8 +16,7 @@
   const missing = $derived(unit.can_write && !unit.done && unit.version > 0 ? state.doneProblems(unitKey) : []);
 </script>
 
-<Card>
-  <section class="frame" aria-labelledby={id}>
+<section class="frame" aria-labelledby={id}>
     <div class="head">
       <h2 {id}>{title}</h2>
       {#if unit.writers.length > 0}
@@ -54,13 +53,13 @@
       {/if}
     </div>
   </section>
-</Card>
 
 <style lang="scss">
   .frame {
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
+    padding: var(--space-5) var(--space-6) var(--space-6);
   }
 
   .head {

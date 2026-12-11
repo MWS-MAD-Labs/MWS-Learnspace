@@ -69,14 +69,16 @@
           {/if}
         {/if}
       {/snippet}
+      {#snippet footer()}
+        <Pagination
+          id="{id}-pages"
+          slice={view.slice}
+          pageSize={view.pageSize}
+          onpage={(page) => view.goTo(page)}
+          onpagesize={(size) => view.setPageSize(size)}
+        />
+      {/snippet}
     </Table>
-    <Pagination
-      id="{id}-pages"
-      slice={view.slice}
-      pageSize={view.pageSize}
-      onpage={(page) => view.goTo(page)}
-      onpagesize={(size) => view.setPageSize(size)}
-    />
   {/if}
 </div>
 

@@ -1,15 +1,15 @@
 <script lang="ts">
-  import { Badge, Button, Card } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, StepList } from "#lib/components/ui/index.ts";
   import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
-  import type { TrackStep } from "#lib/utils/delivery-track.ts";
-  import DeliveryTrack from "./DeliveryTrack.svelte";
+  import { trackSteps, type TrackStep } from "#lib/utils/delivery-track.ts";
 
   // How a report reaches the guardians, in one card: where it stands, the button that sends it now, and the stops it goes through. The same card
   // for every report that is shared with the guardians; the words and the stops are the caller's.
   type Props = {
     id: string;
     title: string;
-    badge: { label: string; tone: BadgeTone };
+    // Where the delivery stands, beside the title; left out where the stops already say it.
+    badge?: { label: string; tone: BadgeTone };
     // The one button, for the one who may send: Send Now, or Publish Again.
     action?: { label: string; run: () => void };
     steps: TrackStep[];
@@ -33,7 +33,7 @@
     <header class="head">
       <div class="title">
         {#if !bare}<h2 {id}>{title}</h2>{/if}
-        <Badge label={badge.label} tone={badge.tone} />
+        {#if badge}<Badge label={badge.label} tone={badge.tone} />{/if}
       </div>
       <div class="tools">
         {#if action}
@@ -42,7 +42,7 @@
       </div>
     </header>
 
-    <DeliveryTrack {steps} caption={trackCaption} {resendLabel} {onresend} resending={saving} />
+    <StepList steps={trackSteps(steps, onresend ? { label: resendLabel, run: onresend, loading: saving } : undefined)} label={trackCaption} />
 
     {#if note}<p class="receive">{note}</p>{/if}
     {#if warning}<p class="warning" role="status">{warning}</p>{/if}
@@ -88,12 +88,14 @@
   }
 
   h2 {
-    font-size: var(--text-md);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   .receive {
     color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    font-size: var(--text-xs);
   }
 
   .warning {

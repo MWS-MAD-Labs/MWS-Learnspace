@@ -1,7 +1,6 @@
 <script lang="ts">
   import ClassTable from "./ClassTable.svelte";
   import { EmptyState } from "#lib/components/ui/index.ts";
-  import { ALL_CLASS_COLUMNS } from "#lib/constants/academic.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import type { ClassesPageState } from "#lib/stores/classes-page.svelte.ts";
 
@@ -15,7 +14,8 @@
   <ClassTable
     {id}
     caption={ClassText.ALL_CLASSES}
-    columns={ALL_CLASS_COLUMNS}
+    columns={classes.allColumns}
+    meta={classes.allMeta}
     view={classes.allView}
     academicYears={classes.academicYears}
     academicYearId={classes.academicYearId}

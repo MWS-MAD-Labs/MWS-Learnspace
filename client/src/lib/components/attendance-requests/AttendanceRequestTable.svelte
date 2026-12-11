@@ -48,6 +48,8 @@
       {:else if column.key === "status"}<Badge label={labels[item.status]} tone={tones[item.status]} />
       {:else}<ActionsMenu id="attendance-request-{item.id}" label="{AttendanceRequestText.ROW_ACTIONS}: {item.student.full_name}" items={actions(item)} />{/if}
     {/snippet}
+    {#snippet footer()}
+      <Pagination id="attendance-requests" slice={requests.slice} pageSize={requests.pageSize} onpage={(page) => requests.goTo(page)} onpagesize={(size) => requests.setPageSize(size)} />
+    {/snippet}
   </Table>
-  <Pagination id="attendance-requests" slice={requests.slice} pageSize={requests.pageSize} onpage={(page) => requests.goTo(page)} onpagesize={(size) => requests.setPageSize(size)} />
 {/if}

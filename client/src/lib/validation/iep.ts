@@ -56,13 +56,13 @@ export const iepPlanInfoSchema = z.object({
   // The month the week counts for (YYYY-MM), its place in the month, how many days it lasts, and what it closes.
   month: z.string().regex(/^\d{4}-\d{2}$/),
   week_number: z.number().int().min(1).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
-  days: z.number().int().min(1).max(LIMITS.IEP_WEEK_DAYS_MAX),
+  days: z.number().int().min(1).max(LIMITS.IEP_PLAN_DAYS_MAX),
   closing: z.array(z.enum(["MONTH", "MID_SEMESTER", "SEMESTER"])).max(3),
 });
 
 const iepReportRefSchema = z.object({ id: z.uuid(), status: z.string().max(LIMITS.IEP_STATUS_MAX) });
 
-// A week of a plan: a plan holds the weeks of a month, each with where its evidence stands and its weekly report.
+// A week of a plan: a plan holds the weeks of a school year, each with where its evidence stands and its weekly report.
 export const iepPlanUnitSchema = z.object({
   week_starting: date,
   week_number: z.number().int().min(1).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
@@ -75,7 +75,7 @@ export const iepPlanItemSchema = iepPlanInfoSchema.extend({
   goal_count: z.number().int().min(0),
   evidence_state: z.enum(IepEvidenceState),
   report: iepReportRefSchema.nullable(),
-  units: z.array(iepPlanUnitSchema).max(LIMITS.IEP_WEEKS_PER_MONTH_MAX),
+  units: z.array(iepPlanUnitSchema).max(LIMITS.IEP_PLAN_UNITS_MAX),
 });
 export const iepPlanListResponseSchema = z.object({ data: z.object({ items: z.array(iepPlanItemSchema).max(LIMITS.IEP_PLANS_MAX) }) });
 

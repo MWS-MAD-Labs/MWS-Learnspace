@@ -143,6 +143,12 @@ export function clockDate(now: Date): string {
   return `${part("weekday")}, ${part("day")} ${part("month")} ${part("year")}`;
 }
 
+// "Wednesday, 9 December 2026 · 08:42", the school's day and time for the header of every page.
+export function headerClockLabel(now: Date): string {
+  const date = new Intl.DateTimeFormat("en-GB", { timeZone: SCHOOL_TIME_ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+  return `${date} · ${clockTime(now)}`;
+}
+
 // One short sentence for the unit with the next start or dismissal ("Kindergarten dismissal 12:00, in 1 h"),
 // or null when nothing is left today. The clocks are already sorted, the nearest first.
 export function clockHeadline(clocks: readonly UnitClock[]): string | null {

@@ -57,8 +57,10 @@
           {/if}
         {/if}
       {/snippet}
+      {#snippet footer()}
+        <Pagination id="interventions-pages" slice={list.slice} pageSize={list.pageSize} onpage={(page) => list.goTo(page)} onpagesize={(size) => list.setPageSize(size)} />
+      {/snippet}
     </Table>
-    <Pagination id="interventions-pages" slice={list.slice} pageSize={list.pageSize} onpage={(page) => list.goTo(page)} onpagesize={(size) => list.setPageSize(size)} />
   {/if}
 {:else if list.status === LoadStatus.UNAVAILABLE || list.status === LoadStatus.FORBIDDEN || list.status === LoadStatus.NOT_FOUND}
   <ErrorState title={InterventionText.FAILED_TITLE} onretry={() => list.load()} />

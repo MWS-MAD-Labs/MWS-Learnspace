@@ -84,8 +84,8 @@ describe("form and body", () => {
 
 describe("daysText", () => {
   it("shortens a run of days to its ends, and lists the others", () => {
-    expect(daysText(WEEKDAYS)).toBe("Mon - Fri");
-    expect(daysText([Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY])).toBe("Tue - Thu");
+    expect(daysText(WEEKDAYS)).toBe("Mon to Fri");
+    expect(daysText([Weekday.TUESDAY, Weekday.WEDNESDAY, Weekday.THURSDAY])).toBe("Tue to Thu");
     expect(daysText([Weekday.MONDAY, Weekday.WEDNESDAY])).toBe("Mon, Wed");
     expect(daysText([Weekday.MONDAY, Weekday.TUESDAY])).toBe("Mon, Tue");
     expect(daysText([Weekday.MONDAY, Weekday.TUESDAY, Weekday.THURSDAY])).toBe("Mon, Tue, Thu");
@@ -93,7 +93,16 @@ describe("daysText", () => {
   });
 
   it("does not depend on the order the days arrive in", () => {
-    expect(daysText([Weekday.FRIDAY, Weekday.MONDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.TUESDAY])).toBe("Mon - Fri");
+    expect(daysText([Weekday.FRIDAY, Weekday.MONDAY, Weekday.WEDNESDAY, Weekday.THURSDAY, Weekday.TUESDAY])).toBe("Mon to Fri");
+  });
+});
+
+describe("schoolHourSummary", () => {
+  it("counts the units and schedules, and the dated ones when there are any", async () => {
+    const { schoolHourSummary } = await import("#lib/utils/school-hour.ts");
+    const dated = schoolHourItem({ id: "d", start_date: "2027-03-01", end_date: "2027-03-30" });
+    expect(schoolHourSummary([schoolHourItem()])).toBe("1 unit · 1 schedule");
+    expect(schoolHourSummary([schoolHourItem(), dated])).toBe("1 unit · 2 schedules, 1 of them dated");
   });
 });
 
@@ -101,8 +110,8 @@ describe("table", () => {
   it("shows one value per cell, with a dash for no date", () => {
     const item = schoolHourItem();
 
-    expect(["unit", "name", "days", "starts", "ends", "from", "to"].map((key) => schoolHourCell(item, key))).toEqual(["Elementary", "Regular", "Mon - Fri", "07:00", "15:00", "-", "-"]);
-    expect(schoolHourCell(schoolHourItem({ start_date: "2027-03-01", end_date: "2027-03-30" }), "from")).toBe("2027-03-01");
+    expect(["unit", "name", "days", "starts", "ends", "from", "to"].map((key) => schoolHourCell(item, key))).toEqual(["Elementary", "Regular", "Mon to Fri", "07:00", "15:00", "-", "-"]);
+    expect(schoolHourCell(schoolHourItem({ start_date: "2027-03-01", end_date: "2027-03-30" }), "from")).toBe("Mon, 1 Mar 2027");
   });
 
   it("lists units by name, the regular schedule before the dated ones, then by time", () => {

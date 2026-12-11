@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { NavSectionId } from "#lib/constants/navigation.ts";
-import { KeyboardKey } from "#lib/constants/ui.ts";
+import { KeyboardKey, StorageKey } from "#lib/constants/ui.ts";
 import { layout } from "#lib/stores/layout.svelte.ts";
 
 const key = (value: string) => new KeyboardEvent("keydown", { key: value });
@@ -39,17 +38,31 @@ describe("layout store", () => {
   });
 });
 
-describe("layout sections", () => {
+describe("sidebar fold", () => {
   afterEach(() => {
-    layout.collapsed = [];
+    localStorage.clear();
+    layout.sidebarCollapsed = false;
+    layout.desktop = true;
   });
 
-  it("collapses and opens a section", () => {
-    expect(layout.isCollapsed(NavSectionId.LEARNING)).toBe(false);
-    layout.toggleSection(NavSectionId.LEARNING);
-    expect(layout.isCollapsed(NavSectionId.LEARNING)).toBe(true);
-    expect(layout.isCollapsed(NavSectionId.MAIN)).toBe(false);
-    layout.toggleSection(NavSectionId.LEARNING);
-    expect(layout.isCollapsed(NavSectionId.LEARNING)).toBe(false);
+  it("folds and opens the sidebar and remembers the choice", () => {
+    layout.toggleSidebar();
+    expect(layout.sidebarCollapsed).toBe(true);
+    expect(localStorage.getItem(StorageKey.SIDEBAR_COLLAPSED)).toBe("true");
+
+    layout.sidebarCollapsed = false;
+    layout.restoreSidebar();
+    expect(layout.sidebarCollapsed).toBe(true);
+
+    layout.toggleSidebar();
+    layout.restoreSidebar();
+    expect(layout.sidebarCollapsed).toBe(false);
+  });
+
+  it("shows the rail on desktop only", () => {
+    layout.sidebarCollapsed = true;
+    expect(layout.railShown).toBe(true);
+    layout.desktop = false;
+    expect(layout.railShown).toBe(false);
   });
 });

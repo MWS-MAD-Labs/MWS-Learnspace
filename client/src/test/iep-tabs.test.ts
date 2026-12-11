@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { IepProgramTabLabel } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { canOpenNarrativeTexts, visibleIepTabs } from "#lib/utils/iep-tabs.ts";
+import { IepTabLabel } from "#lib/constants/copy.ts";
+import { canOpenNarrativeTexts, visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
+import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { reportItem } from "./iep-report-fixtures.ts";
 import { NarrativeView, filterByName, parseKind, parseView, periodRailRows, pickPeriod } from "#lib/utils/iep-period-reports.ts";
 
@@ -53,5 +55,22 @@ describe("the tabs of the IEP page", () => {
     expect(pickPeriod(periods, "2026-10-01")).toBe("2026-10-01");
     expect(pickPeriod(periods, "2000-01-01")).toBe("2026-11-01");
     expect(pickPeriod([], null)).toBe("");
+  });
+});
+
+describe("the tabs of one student", () => {
+  const studentLabels = (permissions: string[]) => visibleStudentTabs(permissions, IEP_STUDENT_ID).map((tab) => tab.label);
+
+  it.each([
+    ["the SE teacher", [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]],
+    ["the coordinator", [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE]],
+    ["a reader", [Permission.USE, Permission.IEP_READ]],
+  ])("has the plan with the overview and each stretch of the IEP for %s", (_who, permissions) => {
+    expect(studentLabels(permissions)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.WEEKLY, IepTabLabel.MONTHLY, IepTabLabel.MID_SEMESTER, IepTabLabel.PROGRAM]);
+  });
+
+  it("has no tab for a person who may not read the IEP", () => {
+    expect(studentLabels([Permission.USE])).toEqual([]);
+    expect(studentLabels([Permission.USE, Permission.IEP_WRITE])).toEqual([]);
   });
 });

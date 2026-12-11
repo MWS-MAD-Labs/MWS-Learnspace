@@ -6,7 +6,7 @@ import { Route } from "#lib/constants/routes.ts";
 
 export const OTHER_PERMISSION = "learnspace.other" as Permission;
 
-// One open section and one collapsible section, for testing the sidebar shape.
+// A section without a label and one with a label, for testing the sidebar shape.
 export const testSections: NavSection[] = [
   {
     id: NavSectionId.MAIN,

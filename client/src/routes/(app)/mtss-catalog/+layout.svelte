@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { EmptyState, PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { EmptyState, Page, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { CatalogText, ClassText, GoalCatalogText } from "#lib/constants/copy.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { catalogTabs } from "#lib/utils/mtss-catalog.ts";
@@ -12,7 +12,7 @@
   const tabs = $derived(catalogTabs(session.user?.permissions ?? []));
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={CatalogText.TITLE} />
   {#if tabs.length === 0}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={CatalogText.FORBIDDEN} />
@@ -22,12 +22,4 @@
     {/if}
     {@render children()}
   {/if}
-</section>
-
-<style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-</style>
+</Page>

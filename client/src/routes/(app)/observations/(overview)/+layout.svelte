@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
-  import { PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { Page, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { ObservationTabLabel, ObservationText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route } from "#lib/constants/routes.ts";
@@ -16,18 +16,10 @@
   ];
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={ObservationText.TITLE} />
   {#if canManage}
     <Tabs label={ObservationTabLabel.NAVIGATION} {tabs} current={page.url.pathname} />
   {/if}
   {@render children()}
-</section>
-
-<style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-</style>
+</Page>

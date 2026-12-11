@@ -11,7 +11,7 @@
 
   // One subject of the narrative. A month: the grid of its objectives, with the level of each student. A Mid Semester or Semester activity: what it
   // taught and the groups with their words. Its own Save, for the teacher who writes it.
-  let { state, subject, nav, aside, review }: { state: ClassNarrativeState; subject: NarrativeSubject; nav?: Snippet; aside?: Snippet; review?: Snippet } = $props();
+  let { state, subject, nav, aside }: { state: ClassNarrativeState; subject: NarrativeSubject; nav?: Snippet; aside?: Snippet } = $props();
 
   const draft = $derived(state.draft(subject.subject_id));
   // A subject marked as done is read only until it is reopened.
@@ -19,7 +19,7 @@
 </script>
 
 {#if state.kind === NarrativeKind.MONTHLY}
-  <NarrativeObjectiveSheet {state} {subject} {nav} {review} />
+  <NarrativeObjectiveSheet {state} {subject} {nav} />
 {:else}
   <NarrativeEditorFrame id="narrative-{subject.subject_id}" title={subject.subject_name} {state} unitKey={subject.subject_id} unit={subject} {nav} {aside}>
     <Textarea id="narrative-focus-{subject.subject_id}" label={ClassNarrativeText.FOCUS} {disabled} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} oninput={(value) => state.setFocus(subject.subject_id, value)} />

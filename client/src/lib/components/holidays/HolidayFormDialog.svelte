@@ -3,10 +3,12 @@
   import { ButtonLabel, HolidayText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant, InputType } from "#lib/constants/ui.ts";
   import type { HolidayAdminState } from "#lib/stores/holiday-admin.svelte.ts";
+  import { holidayDaysHint } from "#lib/utils/holiday.ts";
 
   let { admin }: { admin: HolidayAdminState } = $props();
 
   const form = $derived(admin.form);
+  const hint = $derived(form ? holidayDaysHint(form) : "");
 </script>
 
 <Dialog
@@ -55,13 +57,14 @@
           oninput={(value) => admin.setEnd(value)}
         />
       </div>
+      {#if hint && !admin.visibleErrors.dates}<p class="hint">{hint}</p>{/if}
       {#if admin.refusal}
         <p class="refusal" role="alert">{admin.refusal}</p>
       {/if}
     </form>
   {/if}
   {#snippet footer()}
-    <Button label={ButtonLabel.CANCEL} variant={ButtonVariant.GHOST} onclick={() => admin.closeForm()} />
+    <Button label={ButtonLabel.CANCEL} variant={ButtonVariant.OUTLINE} onclick={() => admin.closeForm()} />
     <Button label={HolidayText.SAVE} type={ButtonType.SUBMIT} form="holiday-form-fields" loading={admin.saving} disabled={!admin.canSave} />
   {/snippet}
 </Dialog>
@@ -77,6 +80,13 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
   }
 
   .refusal {

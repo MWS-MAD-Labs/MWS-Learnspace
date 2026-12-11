@@ -1,7 +1,7 @@
 import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
 import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeStatus, ClassReportKind, ReportPillar, TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeStatus, ClassReportKind, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReportObjective, ReportOverviewResponse, StudentReportResponse, StudentReportSubjectResponse } from "../model/class-report-model";
@@ -102,18 +102,8 @@ export class StudentReportService {
         const filled = HOMEROOM_TEXTS.filter((key) => (row?.[key] ?? "").length > 0).length;
         const progress: Record<string, ReportProgress> = {};
         for (const section of sections) {
-          const own = row?.subjects.find((subject) => subject.subject_id === section.subject_id);
-          const objectives = section.objectives as unknown as ReportObjective[];
-          const levels = (own?.levels ?? {}) as Record<string, number>;
-          const marked = objectives.filter((objective) => levels[objective.id] !== undefined).length;
-          // A subject the narrative writes is done once the narrative is approved (a student it does not assess at an objective has no level there).
-          if (section.subject.pillar !== ReportPillar.PASSION) {
-            progress[section.subject_id] = approved ? ReportProgress.DONE : ReportProgress.EMPTY;
-            continue;
-          }
-          const parts = [(own?.highlight ?? "").length > 0, ...objectives.map((objective) => levels[objective.id] !== undefined)];
-          const done = parts.filter(Boolean).length;
-          progress[section.subject_id] = done === 0 ? ReportProgress.EMPTY : done === parts.length && marked === objectives.length ? ReportProgress.DONE : ReportProgress.PARTIAL;
+          // Every subject is supplied by the narrative. A student an objective does not assess has no level there.
+          progress[section.subject_id] = approved ? ReportProgress.DONE : ReportProgress.EMPTY;
         }
         return { id: student.id, full_name: student.full_name, nick_name: student.nick_name, photos: photoCount.get(student.id) ?? 0, homeroom: filled === 0 ? ReportProgress.EMPTY : filled === HOMEROOM_TEXTS.length ? ReportProgress.DONE : ReportProgress.PARTIAL, subjects: progress };
       }),
@@ -130,10 +120,8 @@ export class StudentReportService {
     const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
-    // Passion is written by the mentor of the room of the student, not by the teachers of the class.
-    const passion = new Set((await prismaClient.subject.findMany({ where: { id: { in: subjects.map((row) => row.subject.id) }, pillar: ReportPillar.PASSION }, select: { id: true } })).map((row) => row.id));
-    const writers = new Map(subjects.map((row) => [row.subject.id, passion.has(row.subject.id) ? [] : row.writers.map((writer) => writer.person_id)]));
-    const names = new Map(subjects.map((row) => [row.subject.id, passion.has(row.subject.id) ? [] : row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))]));
+    const writers = new Map(subjects.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)]));
+    const names = new Map(subjects.map((row) => [row.subject.id, row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))]));
     return { reportId: report.id, status: report.status, month, homeroom, writers, names };
   }
 
@@ -165,8 +153,18 @@ export class StudentReportService {
         };
       })
       .sort((a, b) => byPillarThenName({ name: a.subject.name, pillar: a.subject.pillar }, { name: b.subject.name, pillar: b.subject.pillar }));
-    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { class_id: true, month: true } });
-    const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: report.class_id, kind: ClassReportKind.MONTHLY, month: report.month } }, select: { status: true } });
+    const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: context.reportId }, select: { class_id: true, month: true, focus_general: true } });
+    const narrative = await prismaClient.classNarrative.findUnique({
+      where: { class_id_kind_month: { class_id: report.class_id, kind: ClassReportKind.MONTHLY, month: report.month } },
+      select: {
+        status: true,
+        groups: {
+          where: { subject_id: null },
+          select: { level: true, is_rest: true, members: { where: { student_id: student.id }, select: { id: true } } },
+        },
+      },
+    });
+    const summaryLevel = narrative?.groups.find((group) => group.members.length > 0)?.level ?? narrative?.groups.find((group) => group.is_rest)?.level ?? null;
     const meta = await reportSheetMeta(prismaClient, student.id);
     const student_words = await reportPeople(prismaClient, student.id);
     return {
@@ -177,6 +175,8 @@ export class StudentReportService {
       student_words,
       month: context.month,
       status: context.status,
+      focus_general: report.focus_general,
+      summary_level: summaryLevel,
       highlights: row?.highlights ?? "",
       areas_of_growth: row?.areas_of_growth ?? "",
       goals_next_month: row?.goals_next_month ?? "",

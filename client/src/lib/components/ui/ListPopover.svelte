@@ -21,6 +21,8 @@
   };
 
   onMount(() => {
+    // The id is kept from the start: on teardown the props may come from a parent whose data is already gone.
+    const mine = id;
     const outside = (event: MouseEvent) => {
       const path = event.composedPath();
       if (open && !path.includes(panel as EventTarget) && !path.includes(trigger as EventTarget)) close();
@@ -33,7 +35,7 @@
     return () => {
       document.removeEventListener("mousedown", outside);
       document.removeEventListener("keydown", escape);
-      close();
+      if (listPopovers.openId === mine) listPopovers.openId = null;
     };
   });
 </script>

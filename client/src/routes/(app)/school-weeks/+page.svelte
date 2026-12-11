@@ -2,13 +2,14 @@
   import { onMount } from "svelte";
   import SchoolWeekDialog from "#lib/components/iep/SchoolWeekDialog.svelte";
   import SchoolWeekTable from "#lib/components/iep/SchoolWeekTable.svelte";
-  import { EmptyState, ErrorState, InlineLoader, PageHeader, Select } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, FilterBar, InlineLoader, Page, PageHeader, SegmentedControl } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassText, SchoolWeekText } from "#lib/constants/copy.ts";
+  import { ClassText, LayoutText, SchoolWeekText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { SchoolWeeksState } from "#lib/stores/school-weeks.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { weekSummary } from "#lib/utils/iep-weeks.ts";
 
   // Only those who move the weeks come here; everyone else sees nothing, as the menu has no item for them.
   const allowed = session.user?.permissions.includes(Permission.IEP_CALENDAR) ?? false;
@@ -20,22 +21,22 @@
   });
 </script>
 
-<section class="page">
+<Page>
   <PageHeader title={SchoolWeekText.TITLE} />
 
   {#if !allowed || weeks.status === LoadStatus.FORBIDDEN}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
   {:else if weeks.status === LoadStatus.OK}
-    <p class="intro">{SchoolWeekText.INTRO}</p>
-    {#if options.length > 1}
-      <div class="bar">
-        <Select id="school-week-semester" label={SchoolWeekText.SEMESTER_LABEL} {options} value={weeks.semesterId} onchange={(value) => weeks.selectSemester(value)} />
-      </div>
-    {/if}
+    <FilterBar label={LayoutText.FILTERS}>
+      {#if options.length > 1}
+        <SegmentedControl id="school-week-semester" legend={SchoolWeekText.SEMESTER_LABEL} {options} value={weeks.semesterId} onchange={(value) => weeks.selectSemester(value)} />
+      {/if}
+      {#snippet end()}<span class="count">{weekSummary(weeks.items)}</span>{/snippet}
+    </FilterBar>
     {#if weeks.reading}
       <InlineLoader label={SchoolWeekText.LOADING} />
     {:else}
-      <SchoolWeekTable {weeks} />
+      <SchoolWeekTable {weeks} today={schoolToday()} />
     {/if}
     <SchoolWeekDialog {weeks} />
   {:else if weeks.status === LoadStatus.INVALID}
@@ -45,25 +46,12 @@
   {:else}
     <InlineLoader label={SchoolWeekText.LOADING} />
   {/if}
-</section>
+</Page>
 
 <style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  .intro {
-    margin: 0;
+  .count {
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: var(--space-3);
+    font-variant-numeric: tabular-nums;
   }
 </style>

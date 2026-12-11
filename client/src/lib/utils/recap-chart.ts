@@ -1,7 +1,7 @@
 import { ATTENDANCE_STATUS_LABEL, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { ChartText } from "#lib/constants/copy.ts";
 import type { AttendanceRecap } from "#lib/validation/attendance.ts";
-import { shortDayLabel } from "./school-date.ts";
+import { shortDateLabel, shortDayLabel } from "./school-date.ts";
 
 const PERCENT = 100;
 const ONE_DECIMAL = 10;
@@ -87,4 +87,73 @@ export function recapSummary(recap: AttendanceRecap): { rate: number | null; pre
     excused: sum(AttendanceStatus.EXCUSED_ABSENCE),
     unexcused: sum(AttendanceStatus.UNEXCUSED_ABSENCE),
   };
+}
+
+// The rate axis starts a little under the lowest day, so a school that is always near 95% still shows its ups and downs.
+export function rateAxis(points: readonly DailyRate[]): { low: number; ticks: number[] } {
+  const rated = points.map((point) => point.rate).filter((rate): rate is number => rate !== null);
+  if (rated.length === 0) return { low: 0, ticks: [0, 50, PERCENT] };
+  const low = Math.max(0, Math.min(94, Math.floor((Math.min(...rated) - 2) / 2) * 2));
+  return { low, ticks: [low, Math.round((low + PERCENT) / 2), PERCENT] };
+}
+
+export type BreakdownRow = { key: string; label: string; shares: Record<AttendanceStatus, number>; rate: number | null };
+
+const DAY_MS = 86_400_000;
+const mondayOf = (isoDate: string) => {
+  const day = new Date(`${isoDate}T00:00:00Z`);
+  const back = (day.getUTCDay() + 6) % 7;
+  return new Date(day.getTime() - back * DAY_MS).toISOString().slice(0, 10);
+};
+
+const row = (key: string, label: string, counts: Record<AttendanceStatus, number>): BreakdownRow => {
+  const recorded = Object.values(AttendanceStatus).reduce((sum, status) => sum + counts[status], 0);
+  const attending = ATTENDING.reduce((sum, status) => sum + counts[status], 0);
+  const shares = Object.fromEntries(Object.values(AttendanceStatus).map((status) => [status, recorded === 0 ? 0 : (counts[status] / recorded) * PERCENT])) as Record<AttendanceStatus, number>;
+  return { key, label, shares, rate: recorded === 0 ? null : Math.round((attending / recorded) * PERCENT * ONE_DECIMAL) / ONE_DECIMAL };
+};
+
+// One row per school day, each bar the share of every status. A day keeps the rate the line shows; a long period is read per week instead, so the list stays short.
+export function breakdownRows(days: readonly DailyComposition[], rates: readonly DailyRate[] = [], maxDays = 10): BreakdownRow[] {
+  if (days.length <= maxDays) {
+    const rateOf = new Map(rates.map((point) => [point.date, point.rate]));
+    return days.map((day) => {
+      const computed = row(day.date, shortDayLabel(day.date), day.counts);
+      return rateOf.has(day.date) ? { ...computed, rate: rateOf.get(day.date) ?? null } : computed;
+    });
+  }
+  const weeks = new Map<string, Record<AttendanceStatus, number>>();
+  for (const day of days) {
+    const monday = mondayOf(day.date);
+    const counts = weeks.get(monday) ?? (Object.fromEntries(Object.values(AttendanceStatus).map((status) => [status, 0])) as Record<AttendanceStatus, number>);
+    for (const status of Object.values(AttendanceStatus)) counts[status] += day.counts[status];
+    weeks.set(monday, counts);
+  }
+  return [...weeks].map(([monday, counts]) => row(monday, `${ChartText.WEEK_OF} ${shortDateLabel(monday)}`, counts));
+}
+
+// The mean of the rates of the students of a recap, to one decimal; null when no student has a school day in it.
+export function meanRate(recap: AttendanceRecap): number | null {
+  const rates = recap.students.map((row) => row.attendance_rate).filter((rate): rate is number => rate !== null);
+  return rates.length === 0 ? null : Math.round((rates.reduce((total, rate) => total + rate, 0) / rates.length) * ONE_DECIMAL) / ONE_DECIMAL;
+}
+
+// The attendance card of a class Overview: the month so far, its mean rate against the month before, and the unexcused days.
+export type AttendanceCard = { rate: number | null; change: number | null; unexcused: number; students: number };
+
+export function attendanceCard(current: AttendanceRecap, previous: AttendanceRecap | null): AttendanceCard {
+  const rate = meanRate(current);
+  const before = previous ? meanRate(previous) : null;
+  return {
+    rate,
+    change: rate === null || before === null ? null : Math.round((rate - before) * ONE_DECIMAL) / ONE_DECIMAL,
+    unexcused: current.students.reduce((total, row) => total + row.totals[AttendanceStatus.UNEXCUSED_ABSENCE], 0),
+    students: current.students.length,
+  };
+}
+
+// "+0.8 pts vs November", "-1.2 pts vs November", "No change vs November".
+export function rateChangeText(change: number, month: string): string {
+  const sign = change > 0 ? "+" : change < 0 ? "-" : "";
+  return change === 0 ? `${ChartText.NO_CHANGE} ${ChartText.VERSUS} ${month}` : `${sign}${Math.abs(change).toFixed(1)} ${ChartText.POINTS} ${ChartText.VERSUS} ${month}`;
 }

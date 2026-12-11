@@ -1,20 +1,19 @@
 <script lang="ts">
-  import { ArrowLeft } from "@lucide/svelte";
   import { onDestroy, onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { Badge, EmptyState, ErrorState, IconLink, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
     import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
-  import { IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import { IepProgramTabLabel, IepTabLabel, IepText, NavLabel } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { prettyAddress } from "#lib/utils/iep-address.ts";
-  import { iepMidSemesterRoute, iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, Route } from "#lib/constants/routes.ts";
+  import { iepMidSemesterRoute, iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { monthPanelRows } from "#lib/utils/iep-month-panel.ts";
@@ -22,8 +21,8 @@
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
-  import { visibleIepTabs } from "#lib/utils/iep-tabs.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, iepBackTarget, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planMonthName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, leavesForPlan, onMonthPage, onPlanPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -35,6 +34,7 @@
     previous = from ? { pathname: from.url.pathname, search: from.url.search } : null;
   });
   const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
+  const back = $derived({ href: backHref, text: NavLabel.IEP, label: IepText.BACK });
   const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams), canReviewReports(session.user?.permissions ?? []));
   provideIepStudent(student);
   // Pages tell their report to the row of tabs while this layout is there.
@@ -73,6 +73,9 @@
   // The overview is of the whole year, so no week is picked beside it.
   // The middle of the semester has its reports beside it, and no plan is needed to read them.
   const midPage = $derived(page.url.pathname === iepMidSemesterRoute(studentId));
+  const atPlan = $derived(onPlanPage(page.url.pathname, studentId));
+  const studentTabs = $derived(visibleStudentTabs(session.user?.permissions ?? [], studentId));
+  const studentCurrent = $derived(activeTabHref(page.url.pathname, studentTabs, studentId, student.reportType) ?? "");
   const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
   const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
   // What the page puts at the right of the row of tabs, such as Send to Coordinator.
@@ -101,22 +104,19 @@
   const lockedName = $derived(onMonthPage(page.url.pathname, studentId) || page.url.pathname.startsWith(iepStudentReportsRoute(studentId)) ? IepTabLabel.MONTHLY : IepTabLabel.WEEKLY);
 </script>
 
-{#snippet back()}
-  <IconLink href={backHref} label={IepText.BACK} icon={ArrowLeft} />
-{/snippet}
-
 {#if allowed}
   <section class="page">
     {#if student.status === LoadStatus.OK && design}
       <PageHeader title={IepText.TITLE} />
-      <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={page.url.pathname} actions={barItems} />
-      <PageHeader title={design.student.full_name} action={back} />
+      <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={atPlan ? IEP_STUDENTS_TAB : page.url.pathname} actions={barItems} />
+      <PageHeader title={design.student.full_name} {back} />
       <p class="state">
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
         {IepText.PLAN_LABEL}
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
-        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planMonthName(design.plan)}</span>{/if}
+        {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planName(design.plan)}</span>{/if}
       </p>
+      <TabRow label={IepTabLabel.NAVIGATION} tabs={studentTabs} current={studentCurrent} />
       <div class="body" class:with-panel={showSide}>
         <div class="content">
           {#if waiting && !student.switching}
@@ -139,7 +139,7 @@
         {/if}
       </div>
     {:else if student.status === LoadStatus.FORBIDDEN || student.status === LoadStatus.NOT_FOUND}
-      <PageHeader title={IepText.TITLE} action={back} />
+      <PageHeader title={IepText.TITLE} {back} />
       <EmptyState title={IepText.FAILED_TITLE} />
     {:else if student.status === LoadStatus.UNAVAILABLE}
       <ErrorState title={IepText.FAILED_TITLE} onretry={() => student.load()} />

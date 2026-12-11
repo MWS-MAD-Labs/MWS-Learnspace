@@ -16,3 +16,11 @@ export const overviewSections = (permissions: readonly string[]): OverviewSectio
   OverviewSection.ATTENDANCE,
   ...(permissions.includes(Permission.MTSS_READ) ? [OverviewSection.INTERVENTIONS] : []),
 ];
+
+// The cards of the Overview in two columns: the wide one for who needs attention and the levels, the narrow one for the reports, the attendance and the interventions.
+const MAIN: readonly OverviewSection[] = [OverviewSection.ATTENTION, OverviewSection.MONTHLY_REPORT];
+
+export const overviewColumns = (sections: readonly OverviewSection[]) => ({
+  main: sections.filter((section) => MAIN.includes(section)),
+  side: [OverviewSection.REPORTS, OverviewSection.ATTENDANCE, OverviewSection.INTERVENTIONS].filter((section) => sections.includes(section)),
+});

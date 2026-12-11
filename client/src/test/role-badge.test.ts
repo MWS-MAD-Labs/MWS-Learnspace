@@ -95,18 +95,25 @@ describe("RoleBadge", () => {
 });
 
 describe("UserCard", () => {
-  it("shows the name, the email and the initials, and no role", () => {
-    render(UserCard, { email: "ana@millennia21.id", fullName: "Ana Putri" });
+  it("shows the name, the role as words and the initials, without a role badge", () => {
+    render(UserCard, { email: "ana@millennia21.id", fullName: "Ana Putri", role: "SUPER_ADMIN" });
 
     expect(screen.getByText("Ana Putri")).toBeInTheDocument();
-    expect(screen.getByText("ana@millennia21.id")).toBeInTheDocument();
+    expect(screen.getByText("Super Admin")).toBeInTheDocument();
     expect(screen.getByText("AP")).toBeInTheDocument();
     expect(document.querySelector(".role-badge")).toBeNull();
   });
 
-  it("shows the email alone when there is no full name", () => {
-    render(UserCard, { email: "dummystaff@millennia21.id" });
+  it("shows the email as the name when there is no full name", () => {
+    render(UserCard, { email: "dummystaff@millennia21.id", role: "TEACHER" });
 
     expect(screen.getAllByText("dummystaff@millennia21.id")).toHaveLength(1);
+  });
+
+  it("folded to the rail, keeps only the initials with the name and role as its tooltip", () => {
+    const { container } = render(UserCard, { email: "ana@millennia21.id", fullName: "Ana Putri", role: "TEACHER", collapsed: true });
+
+    expect(screen.queryByText("Ana Putri")).toBeNull();
+    expect(container.querySelector(".user-card")).toHaveAttribute("title", "Ana Putri, Teacher");
   });
 });

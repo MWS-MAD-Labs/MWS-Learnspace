@@ -9,7 +9,7 @@
   let { classId, semesterId, overview, kind = PeriodKind.MID_SEMESTER }: { classId: string; semesterId: string; overview: MidOverview; kind?: PeriodKind } = $props();
 
   type Row = MidOverview["students"][number];
-  const columns = $derived<TableColumn[]>([{ key: "student", label: MidReportText.STUDENT }, ...overview.activities.map((activity) => ({ key: activity.id, label: activity.name, sublabel: PILLAR_LABEL[activity.pillar], align: TableAlignment.CENTER }))]);
+  const columns = $derived<TableColumn[]>([{ key: "student", label: MidReportText.STUDENT }, ...overview.activities.map((activity) => ({ key: activity.id, label: activity.name, sublabel: activity.pillar === null ? undefined : PILLAR_LABEL[activity.pillar], align: TableAlignment.CENTER }))]);
   const LABEL: Record<MidProgress, string> = { [MidProgress.EMPTY]: "Not Started", [MidProgress.PARTIAL]: "In Progress", [MidProgress.DONE]: "Done" };
   const TONE: Record<MidProgress, BadgeTone> = { [MidProgress.EMPTY]: BadgeTone.NEUTRAL, [MidProgress.PARTIAL]: BadgeTone.WARNING, [MidProgress.DONE]: BadgeTone.SUCCESS };
   const progressOf = (row: Row, key: string): MidProgress => row.activities[key] ?? MidProgress.EMPTY;

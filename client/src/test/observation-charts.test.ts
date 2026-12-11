@@ -156,16 +156,14 @@ describe("the charts on the home page", () => {
     vi.useRealTimers();
   });
 
-  it("shows a coordinator the two aggregate charts and still the numbers", async () => {
+  it("shows a coordinator the four states as a short list instead of charts on the Dashboard", async () => {
     mockApi(routes({ [ApiPath.OBSERVATION_SUMMARY]: [ok(observationSummary())] }));
     renderAs([Permission.USE, Permission.OBSERVATION_READ, Permission.OBSERVATION_MANAGE]);
 
     const region = await screen.findByRole("region", { name: ObservationSummaryText.TITLE });
-    await within(region).findByRole("heading", { name: ObservationSummaryText.STATUS_CHART });
-    for (const title of [ObservationSummaryText.STATUS_CHART, ObservationSummaryText.WEEK_CHART]) {
-      expect(within(region).getByRole("heading", { name: title })).toBeInTheDocument();
-      expect(within(region).getByRole("img", { name: new RegExp(`^${title}`) })).toBeInTheDocument();
-    }
+    expect(await within(region).findByText(ObservationSummaryText.WAITING)).toBeInTheDocument();
+    expect(within(region).getAllByRole("definition")).toHaveLength(4);
+    expect(within(region).queryByRole("img")).toBeNull();
   });
 
   it("shows no chart for a unit with nothing yet", async () => {

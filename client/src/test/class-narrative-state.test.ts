@@ -34,6 +34,14 @@ afterEach(() => {
 });
 
 describe("the narrative of a class in a month", () => {
+  const summaryState = () => {
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    state.narrative = narrative({ summary: { version: 1, focus_general: "", done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [] } }) as never;
+    state.students = [{ id: ANA, full_name: "Ana Lestari" }, { id: BUDI, full_name: "Budi Santoso" }];
+    state.drafts = { [SUMMARY_KEY]: { focus: "", objectives: [], groups: [1, 2, 3].map((level) => ({ level, is_rest: false, student_ids: [], texts: {} as never })) } };
+    return state;
+  };
+
   it("loads the subjects and the students, saves only what is allowed, and keeps the draft it saved", async () => {
     const saved = narrative({ status: "DRAFT", version: 1, subjects: [{ subject_id: SCIENCE, subject_name: "Science", homeroom_held: false, focus: "Plants.", version: 1, done: false, has_writer: true, can_write: true, groups: [{ level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } }] }] });
     const fetchMock = mockApi({
@@ -79,26 +87,53 @@ describe("the narrative of a class in a month", () => {
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
-    expect(state.progress).toEqual({ done: 0, total: 1 });
+    expect(state.progress).toEqual({ done: 0, total: 1, pending: [] });
     state.setFocus(SCIENCE, "Changed.");
     expect(state.canMarkDone(SCIENCE)).toBe(false);
     state.setFocus(SCIENCE, "Plants.");
     expect(state.canMarkDone(SCIENCE)).toBe(true);
     await state.markDone(SCIENCE);
     expect(state.narrative?.status).toBe("EDITOR_REVIEW");
-    expect(state.progress).toEqual({ done: 1, total: 1 });
+    expect(state.progress).toEqual({ done: 1, total: 1, pending: [] });
+  });
+
+  it("asks the last required writer before Done sends the narrative to review", async () => {
+    const complete = { focus: "Plants.", objectives: [{ id: "o1", text: "Name the parts" }], objective_levels: { o1: { [ANA]: 3, [BUDI]: 2 } }, groups: [] };
+    const subject = { ...narrative().subjects[0]!, ...complete, version: 2, done: false };
+    const fetchMock = mockApi({
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, progress: { done: 1, total: 2, pending: [{ key: SCIENCE, name: "Science", writers: ["Guru Science"] }] }, subjects: [subject] })), ok(narrative({ status: "EDITOR_REVIEW", version: 2, progress: { done: 2, total: 2, pending: [] }, subjects: [{ ...subject, done: true }] }))],
+      [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
+      [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([]), ok([])],
+      [classNarrativesPath(CLASS)]: [ok([]), ok([])],
+      [classNarrativeDonePath(CLASS, MONTH, SCIENCE)]: [ok(true)],
+    });
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+
+    const cancelled = state.markDone(SCIENCE);
+    expect(confirm.request?.title).toBe("Complete and Send to Review?");
+    expect(confirm.request?.confirmLabel).toBe("Complete and Send");
+    confirm.answer(false);
+    await cancelled;
+    expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => url.endsWith("/done"))).toBe(false);
+
+    const confirmed = state.markDone(SCIENCE);
+    confirm.answer(true);
+    await confirmed;
+    expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => url.endsWith("/done"))).toBe(true);
+    expect(state.narrative?.status).toBe("EDITOR_REVIEW");
   });
 
   it("takes the progress from the server, which counts the subjects the person does not see", async () => {
     mockApi({
-      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, sees_all: false, progress: { done: 2, total: 6 } }))],
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, sees_all: false, progress: { done: 2, total: 6, pending: [{ key: "english", name: "English", writers: ["Ayu"] }] } }))],
       [classReportOverviewPath(CLASS, MONTH)]: [overview],
       [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
       [classNarrativesPath(CLASS)]: [ok([])],
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
-    expect(state.progress).toEqual({ done: 2, total: 6 });
+    expect(state.progress).toEqual({ done: 2, total: 6, pending: [{ key: "english", name: "English", writers: ["Ayu"] }] });
     expect(state.narrative?.sees_all).toBe(false);
   });
 
@@ -119,7 +154,7 @@ describe("the narrative of a class in a month", () => {
     state.addObjective(SCIENCE);
     state.setObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, "Name the parts");
     expect(state.doneProblems(SCIENCE)).toEqual(["LEVELS_MISSING"]);
-    state.fillObjective(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, 2);
+    state.setEveryone(SCIENCE, state.draft(SCIENCE).objectives[0]!.id, 2);
     expect(state.doneProblems(SCIENCE)).toEqual([]);
   });
 
@@ -192,24 +227,103 @@ describe("the narrative of a class in a month", () => {
       [classReportOverviewPath(CLASS, MONTH)]: [overview, overview],
       [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([]), ok([])],
       [classNarrativesPath(CLASS)]: [ok([]), ok([])],
-      [classNarrativeSummaryPath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, summary: summary(1, false, [{ level: 2, is_rest: true, student_ids: [], texts: words }]) }))],
+      [classNarrativeSummaryPath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, summary: summary(1, false, [1, 2, 3].map((level) => ({ level, is_rest: level === 2, student_ids: level === 2 ? [] : [level === 1 ? ANA : BUDI], texts: words }))) }))],
       [classNarrativeSummaryDonePath(CLASS, MONTH)]: [ok(true)],
     });
     const state = new ClassNarrativeState(CLASS, MONTH);
     await state.load();
-    expect(state.progress).toEqual({ done: 0, total: 2 });
+    expect(state.progress).toEqual({ done: 0, total: 2, pending: [] });
     expect(state.doneProblems(SUMMARY_KEY)).toEqual(["NO_FOCUS", "STUDENTS_LEFT_OUT"]);
     state.setFocus(SUMMARY_KEY, "  This month.  ");
-    state.addGroup(SUMMARY_KEY, 2);
+    expect(state.canSave(SUMMARY_KEY)).toBe(true);
+    expect(state.canSave(SUMMARY_KEY, 1)).toBe(false);
     state.setRest(SUMMARY_KEY, 2, true);
-    for (const [part, text] of Object.entries(words)) state.setText(SUMMARY_KEY, 2, part as NarrativePart, text);
+    state.setStudents(SUMMARY_KEY, 1, [ANA]);
+    state.setStudents(SUMMARY_KEY, 3, [BUDI]);
+    expect(state.canSave(SUMMARY_KEY, 1)).toBe(true);
+    for (const level of [1, 2, 3]) for (const [part, text] of Object.entries(words)) state.setText(SUMMARY_KEY, level, part as NarrativePart, text);
     expect(state.canSave(SUMMARY_KEY)).toBe(true);
     await state.save(SUMMARY_KEY);
     const put = (fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]).find(([url, init]) => init?.method === "PUT" && url.endsWith("/narrative/summary"))!;
-    expect(JSON.parse(String(put[1]!.body))).toEqual({ expected_version: 0, focus_general: "This month.", groups: [{ level: 2, is_rest: true, student_ids: [], texts: words }] });
+    expect(JSON.parse(String(put[1]!.body))).toEqual({ expected_version: 0, focus_general: "This month.", groups: [{ level: 1, is_rest: false, student_ids: [ANA], texts: words }, { level: 2, is_rest: true, student_ids: [], texts: words }, { level: 3, is_rest: false, student_ids: [BUDI], texts: words }] });
     expect(state.doneProblems(SUMMARY_KEY)).toEqual([]);
     expect(state.canMarkDone(SUMMARY_KEY)).toBe(true);
     await state.markDone(SUMMARY_KEY);
     expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => String(url).endsWith("/narrative/summary/done"))).toBe(true);
   });
+
+  it("applies Everyone to the draft at once and summarises the moves for Save", () => {
+    const state = summaryState();
+    state.setStudents(SUMMARY_KEY, 1, [ANA]);
+    state.setStudents(SUMMARY_KEY, 2, [BUDI]);
+    state.setSummaryScope(3, true);
+    expect(state.draft(SUMMARY_KEY).groups.map((group) => ({ level: group.level, everyone: group.is_rest, students: group.student_ids }))).toEqual([
+      { level: 1, everyone: false, students: [] },
+      { level: 2, everyone: false, students: [] },
+      { level: 3, everyone: true, students: [] },
+    ]);
+    // The baseline had no assignment yet, so initial placement is not called a move.
+    expect(state.summaryMoveConfirmation()).toBeNull();
+  });
+
+  it("moves a student out of Everyone in the draft without interrupting selection", () => {
+    const state = summaryState();
+    state.setSummaryScope(3, true);
+    state.setSummaryStudents(2, [ANA]);
+    expect(state.draft(SUMMARY_KEY).groups.map((group) => ({ level: group.level, everyone: group.is_rest, students: group.student_ids }))).toEqual([
+      { level: 1, everyone: false, students: [] },
+      { level: 2, everyone: false, students: [ANA] },
+      { level: 3, everyone: false, students: [BUDI] },
+    ]);
+  });
+
+  it("can move a student again after Everyone has already become Selected Students", () => {
+    const state = summaryState();
+    state.setSummaryScope(1, true);
+    state.setSummaryStudents(2, [ANA]);
+
+    expect(state.summaryStudentOptions(3)).toEqual([
+      { value: ANA, label: "Ana Lestari", hint: "Level 2" },
+      { value: BUDI, label: "Budi Santoso", hint: "Level 1" },
+    ]);
+    state.setSummaryStudents(3, [BUDI]);
+    expect(state.draft(SUMMARY_KEY).groups.map((group) => ({ level: group.level, students: group.student_ids }))).toEqual([
+      { level: 1, students: [] },
+      { level: 2, students: [ANA] },
+      { level: 3, students: [BUDI] },
+    ]);
+  });
+
+  it("asks once at Save for all moves, keeps the draft on Cancel, then saves after confirmation", async () => {
+    const words = { highlights: "h", areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "x" };
+    const groups = [{ level: 1, is_rest: false, student_ids: [ANA], texts: words }, { level: 2, is_rest: false, student_ids: [BUDI], texts: words }, { level: 3, is_rest: false, student_ids: [], texts: words }];
+    const summary = { version: 1, focus_general: "Focus.", done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups };
+    const saved = { ...summary, version: 2, groups: [{ ...groups[0], student_ids: [] }, { ...groups[1], student_ids: [] }, { ...groups[2], student_ids: [ANA, BUDI] }] };
+    const fetchMock = mockApi({
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, summary }))],
+      [classReportOverviewPath(CLASS, MONTH)]: [overview],
+      [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
+      [classNarrativesPath(CLASS)]: [ok([])],
+      [classNarrativeSummaryPath(CLASS, MONTH)]: [ok(narrative({ status: "DRAFT", version: 1, summary: saved }))],
+    });
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    state.setSummaryStudents(3, [ANA, BUDI]);
+    expect(confirm.request).toBeNull();
+
+    const cancelled = state.save(SUMMARY_KEY, 3);
+    expect(confirm.request?.title).toBe("Save Student Moves?");
+    expect(confirm.request?.message).toContain("Level 1 -> Level 3\nAna Lestari");
+    expect(confirm.request?.message).toContain("Level 2 -> Level 3\nBudi Santoso");
+    confirm.answer(false);
+    await cancelled;
+    expect(state.draft(SUMMARY_KEY).groups[2]!.student_ids).toEqual([ANA, BUDI]);
+    expect((fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]).some(([url, init]) => url.endsWith("/narrative/summary") && init?.method === "PUT")).toBe(false);
+
+    const confirmed = state.save(SUMMARY_KEY, 3);
+    confirm.answer(true);
+    await confirmed;
+    expect((fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]).some(([url, init]) => url.endsWith("/narrative/summary") && init?.method === "PUT")).toBe(true);
+  });
+
 });

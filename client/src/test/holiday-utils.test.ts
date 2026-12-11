@@ -86,11 +86,24 @@ describe("list", () => {
 
   it.each([
     [HolidayColumn.NAME, "Idul Fitri"],
-    [HolidayColumn.FROM, "2026-11-02"],
-    [HolidayColumn.TO, "2026-11-04"],
+    [HolidayColumn.FROM, "Mon, 2 Nov 2026"],
+    [HolidayColumn.TO, "Wed, 4 Nov 2026"],
     [HolidayColumn.DAYS, "3"],
   ])("shows one value for %s", (key, expected) => {
     expect(holidayCell(holidayItem(), key)).toBe(expected);
+  });
+});
+
+describe("the words around the list and the form", () => {
+  it("sums the holidays and school days off of the year, greys a holiday that is over, and names the school days of a range", async () => {
+    const { holidaySummary, holidayDaysHint, isPastHoliday } = await import("#lib/utils/holiday.ts");
+    expect(holidaySummary("2026/2027", [holidayItem(), holidayItem({ start_date: "2026-12-25", end_date: "2026-12-25" })])).toBe("2026/2027 · 2 holidays · 4 school days off");
+    expect(isPastHoliday(holidayItem(), "2026-11-05")).toBe(true);
+    expect(isPastHoliday(holidayItem(), "2026-11-04")).toBe(false);
+    expect(holidayDaysHint({ start: "2027-03-30", end: "2027-04-02" })).toBe("4 school days, Tuesday to Friday");
+    expect(holidayDaysHint({ start: "2026-11-02", end: "2026-11-02" })).toBe("1 school day, Monday");
+    expect(holidayDaysHint({ start: "2026-11-07", end: "2026-11-08" })).toBe("");
+    expect(holidayDaysHint({ start: "", end: "2026-11-08" })).toBe("");
   });
 });
 

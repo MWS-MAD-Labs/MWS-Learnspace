@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { PageHeader, Tabs } from "#lib/components/ui/index.ts";
+  import { Page, PageHeader, Tabs } from "#lib/components/ui/index.ts";
   import { AttendanceRequestText } from "#lib/constants/copy.ts";
   import { Route } from "#lib/constants/routes.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -20,19 +20,11 @@
 </script>
 
 {#if here}
-  <section class="page">
+  <Page>
     <PageHeader title={AttendanceRequestText.TITLE} />
     {#if tabs.length > 1}
       <Tabs label={AttendanceRequestText.NAVIGATION} {tabs} current={page.url.pathname} />
     {/if}
     {@render children()}
-  </section>
+  </Page>
 {/if}
-
-<style lang="scss">
-  .page {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-</style>

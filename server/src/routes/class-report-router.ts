@@ -11,4 +11,7 @@ export const classReportRouter = new Hono<{ Variables: AuthVariables }>();
 // The reports of every class a reviewer works through: for whoever reviews at either stage.
 classReportRouter.get("/queue", readLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_MANAGE, Permission.REPORT_APPROVE), (c) => ClassReportController.queue(c));
 
+// Where each report of every class stands for a month: for whoever reviews at either stage.
+classReportRouter.get("/tracker", readLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_MANAGE, Permission.REPORT_APPROVE), (c) => ClassReportController.tracker(c));
+
 // The words a teacher keeps for each level, for the ones who write the reports.

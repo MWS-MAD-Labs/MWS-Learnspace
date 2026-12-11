@@ -1,10 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/svelte";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, classReportOverviewPath, classReportPath, midReportOverviewPath, midReportPath } from "#lib/constants/api.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
 import { readMonth } from "#lib/utils/class-report.ts";
 import { CLASS_ID, mockApi, ok, validAcademicYear, validClass } from "./academic-fixtures.ts";
-import { monthlyRow, periodRow } from "#lib/utils/class-reports-overview.ts";
+import { monthlyRow, periodRow, periodsInSeason, stillInSeason } from "#lib/utils/class-reports-overview.ts";
 
 const pageState = vi.hoisted(() => ({ params: { id: "7c1e0000-0000-4000-8000-000000000001" } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -59,26 +59,104 @@ describe("the reports running for a class", () => {
     expect(month.parts).toEqual([{ name: "Homeroom Parts", count: 1, href: month.notDone[0]!.href }, { name: "Mathematics", count: 1, href: month.notDone[0]!.href }]);
   });
 
-  it("tells for each report its status, how many are done, and when it goes out, and names who is not done", async () => {
-    mockApi({
-      [ApiPath.CLASSES]: [ok([klass])],
-      [ApiPath.ACADEMIC_YEARS]: [ok([YEAR])],
-      [classReportPath(CLASS_ID, MONTH)]: [ok(monthlyReport)],
-      [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(monthlyOverview)],
-      [midReportPath(CLASS_ID, SEMESTER, PeriodKind.MID_SEMESTER)]: [ok(midReport)],
-      [midReportOverviewPath(CLASS_ID, SEMESTER, PeriodKind.MID_SEMESTER)]: [ok(midOverview)],
-    });
-    render(Card);
+  describe("the card, by the season of each report", () => {
+    const SEMESTER_REPORT = midReportPath(CLASS_ID, SEMESTER, PeriodKind.SEMESTER);
+    const at = (today: string) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${today}T03:00:00Z`));
+      return today.slice(0, 7);
+    };
+    const sent = (report: typeof midReport) => ({ ...report, delivery: { ...report.delivery, state: "SENT", sent_at: "2026-10-03T02:00:00Z" } });
+    const routes = (month: string, extra: Record<string, ReturnType<typeof ok>[]> = {}) =>
+      mockApi({
+        [ApiPath.CLASSES]: [ok([klass])],
+        [ApiPath.ACADEMIC_YEARS]: [ok([YEAR])],
+        [classReportPath(CLASS_ID, month)]: [ok({ ...monthlyReport, month })],
+        [classReportOverviewPath(CLASS_ID, month)]: [ok({ ...monthlyOverview, month })],
+        ...extra,
+      });
+    const midRoutes = (report: unknown) => ({ [midReportPath(CLASS_ID, SEMESTER, PeriodKind.MID_SEMESTER)]: [ok(report)], [midReportOverviewPath(CLASS_ID, SEMESTER, PeriodKind.MID_SEMESTER)]: [ok(midOverview)] });
+    const asked = (fetch: ReturnType<typeof mockApi>, part: string) => fetch.mock.calls.some(([input]) => String(input).includes(part));
 
-    const monthly = (await screen.findByRole("link", { name: "Monthly Report" })).closest("li")!;
-    expect(monthly.textContent).toContain("1 of 2 students done");
-    // What is left is told by part with how many lack it, each opening the first student without it, and no list of names repeats it.
-    expect(within(monthly).getByText("Still to write")).toBeInTheDocument();
-    expect(within(monthly).getByRole("link", { name: /^Mathematics/ })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
-    expect(within(monthly).getByRole("link", { name: /^Homeroom Parts/ })).toBeInTheDocument();
-    expect(within(monthly).queryByRole("button")).toBeNull();
-    const mid = (await screen.findByRole("link", { name: "Mid Semester Report" })).closest("li")!;
-    expect(within(mid).getByText("All students are done.")).toBeInTheDocument();
-    expect(within(mid).getByText("Sends on 5 Dec")).toBeInTheDocument();
+    afterEach(() => vi.useRealTimers());
+
+    it("shows only the monthly report before any period ends, and asks for no period report", async () => {
+      const month = at("2026-07-15");
+      const fetch = routes(month);
+      render(Card);
+
+      expect(await screen.findByRole("link", { name: "Monthly Report · July" })).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Report shown" })).toBeNull();
+      expect(asked(fetch, "mid-semester-reports")).toBe(false);
+      expect(asked(fetch, "semester-reports")).toBe(false);
+    });
+
+    it("offers the Mid Semester report first in the month its period ends, and the monthly one behind the switch", async () => {
+      const month = at("2026-09-10");
+      routes(month, midRoutes(midReport));
+      render(Card);
+
+      expect(await screen.findByRole("link", { name: "Mid Semester Report · Semester 1" })).toBeInTheDocument();
+      expect(screen.getByText("Sends on 5 Dec")).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "Mid Semester" })).toBeChecked();
+      // The monthly report is still written in that month.
+      await fireEvent.click(screen.getByRole("radio", { name: "Monthly" }));
+      expect(await screen.findByRole("link", { name: "Monthly Report · September" })).toBeInTheDocument();
+      expect(document.querySelector(".count")!.textContent).toBe("1 of 2 students done");
+      expect(within(screen.getByRole("link", { name: /^Mathematics/ }).closest("li")!).getByText("1")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /^Mid Semester Report/ })).toBeNull();
+    });
+
+    it("keeps the Mid Semester report after its month while it is not sent, and drops it once sent", async () => {
+      let month = at("2026-10-12");
+      routes(month, midRoutes(midReport));
+      const first = render(Card);
+      expect(await screen.findByRole("link", { name: "Mid Semester Report · Semester 1" })).toBeInTheDocument();
+      first.unmount();
+
+      month = at("2026-10-12");
+      routes(month, midRoutes(sent(midReport)));
+      render(Card);
+      expect(await screen.findByRole("link", { name: "Monthly Report · October" })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /^Mid Semester Report/ })).toBeNull();
+      expect(screen.queryByRole("group", { name: "Report shown" })).toBeNull();
+    });
+
+    it("keeps the Semester report into the next semester while it is not sent", async () => {
+      const month = at("2027-01-11");
+      routes(month, {
+        ...midRoutes(sent(midReport)),
+        [SEMESTER_REPORT]: [ok({ ...midReport, semester: { ...midReport.semester, kind: "SEMESTER" } })],
+        [`${SEMESTER_REPORT}/overview`]: [ok(midOverview)],
+      });
+      render(Card);
+
+      expect(await screen.findByRole("link", { name: "Semester Report · Semester 1" })).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "Semester" })).toBeChecked();
+    });
+  });
+});
+
+describe("the season of a period report", () => {
+  const semesters = YEAR.semesters;
+
+  it("starts on the first day of the month its period ends, for the latest semester that has reached it", () => {
+    expect(periodsInSeason(semesters, "2026-08-31")).toEqual([]);
+    expect(periodsInSeason(semesters, "2026-09-01")).toEqual([{ kind: PeriodKind.MID_SEMESTER, semesterId: SEMESTER, endsThisMonth: true }]);
+    expect(periodsInSeason(semesters, "2026-12-02")).toEqual([
+      { kind: PeriodKind.MID_SEMESTER, semesterId: SEMESTER, endsThisMonth: false },
+      { kind: PeriodKind.SEMESTER, semesterId: SEMESTER, endsThisMonth: true },
+    ]);
+    expect(periodsInSeason(semesters, "2027-03-01")[0]).toEqual({ kind: PeriodKind.MID_SEMESTER, semesterId: semesters[1]!.id, endsThisMonth: true });
+  });
+
+  it("has no Mid Semester report for a semester without a mid date", () => {
+    expect(periodsInSeason([{ ...semesters[0]!, half_end_date: null }], "2026-12-02")).toEqual([{ kind: PeriodKind.SEMESTER, semesterId: SEMESTER, endsThisMonth: true }]);
+  });
+
+  it("lets a report leave once sent, but not in the month its period ends", () => {
+    expect(stillInSeason({ delivery: { ...midReport.delivery, sent_at: "2026-10-03T02:00:00Z" } } as never, true)).toBe(true);
+    expect(stillInSeason({ delivery: { ...midReport.delivery, sent_at: "2026-10-03T02:00:00Z" } } as never, false)).toBe(false);
+    expect(stillInSeason({ delivery: null } as never, false)).toBe(true);
   });
 });

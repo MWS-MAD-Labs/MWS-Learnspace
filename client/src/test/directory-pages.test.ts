@@ -1,11 +1,11 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { DirectoryQuery, directoryStudentsPath, directoryTeachersPath } from "#lib/constants/api.ts";
+import { ApiPath, DirectoryQuery, directoryStudentsPath, directoryTeachersPath } from "#lib/constants/api.ts";
 import { DirectoryText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { PageSize } from "#lib/constants/ui.ts";
-import { mockApi, ok } from "./academic-fixtures.ts";
+import { mockApi, ok, validClass } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
@@ -42,14 +42,33 @@ it("lists students and searches with server-side pagination", async () => {
   await userEvent.click(screen.getByRole("button", { name: DirectoryText.SEARCH_STUDENTS }));
   await screen.findByText(DirectoryText.EMPTY_STUDENTS);
   expect(fetch.mock.calls.some(([input]) => String(input).includes("search=Budi"))).toBe(true);
+  // The search stays in the bar when nothing matches.
+  expect(screen.getByRole("searchbox", { name: DirectoryText.SEARCH_STUDENTS })).toBeInTheDocument();
 });
 
-it("lists teachers with assignment and unit popovers", async () => {
+it("filters by a unit taken from the classes, and says how many it found", async () => {
+  const UNIT = "5d2c0000-0000-4000-8000-000000000004";
+  const fetch = mockApi({
+    [ApiPath.CLASSES]: [ok([validClass({ unit: { id: UNIT, name: "Primary" } })])],
+    [STUDENTS]: [ok({ items: [], paging: paging(58) })],
+    [directoryStudentsPath({ [DirectoryQuery.UNIT]: UNIT, [DirectoryQuery.PAGE]: "1", [DirectoryQuery.SIZE]: PageSize.SMALL })]: [ok({ items: [], paging: paging(12) })],
+  });
+  session.user = validMe({ permissions: [Permission.USE, Permission.DIRECTORY_READ] });
+  render(StudentsPage);
+  expect(await screen.findByText("58 students")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: `${DirectoryText.UNIT} ${DirectoryText.ALL_UNITS}` }));
+  await userEvent.click(await screen.findByRole("option", { name: "Primary" }));
+  expect(await screen.findByText("12 students")).toBeInTheDocument();
+  expect(fetch.mock.calls.some(([input]) => String(input).includes(`unit_id=${UNIT}`))).toBe(true);
+});
+
+it("lists teachers with counts that open their assignments and units", async () => {
   mockApi({ [TEACHERS]: [ok({ items: [{ person_id: "person-1", name: "Guru SE", email: "guru@school.test", units: [{ id: "5d2c0000-0000-4000-8000-000000000004", name: "Primary" }], assignments: [{ class_name: "Grade 1A", role: "HOMEROOM", subject: null }, { class_name: "Grade 2A", role: "SUBJECT_TEACHER", subject: "English" }], supported_students: 2, waiting: 1, in_progress: 0, overdue: 1, completed: 3 }], paging: paging(1) })] });
   session.user = validMe({ permissions: [Permission.USE, Permission.DIRECTORY_READ] });
   render(TeachersPage);
   const table = await screen.findByRole("table", { name: DirectoryText.TEACHER_CAPTION });
   expect(within(table).getByText("Guru SE")).toBeInTheDocument();
-  await userEvent.click(within(table).getByRole("button", { name: `2 ${DirectoryText.ASSIGNMENT_MANY}` }));
+  expect(within(table).queryByRole("columnheader", { name: "Overdue" })).toBeNull();
+  await userEvent.click(within(table).getByRole("button", { name: "2" }));
   expect(within(screen.getByRole("dialog", { name: `${DirectoryText.ASSIGNMENT_LIST}: Guru SE` })).getAllByRole("listitem")).toHaveLength(2);
 });

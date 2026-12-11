@@ -3,7 +3,7 @@
   import CountBars from "#lib/components/charts/CountBars.svelte";
   import StackedBars from "#lib/components/charts/StackedBars.svelte";
   import OverviewGroup from "#lib/components/classes/OverviewGroup.svelte";
-  import { AttentionList, EmptyState, ErrorState, InlineLoader, KpiTiles } from "#lib/components/ui/index.ts";
+  import { AttentionList, EmptyState, ErrorState, InlineLoader, StatRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepOverviewText } from "#lib/constants/copy.ts";
   import { iepStudentRoute } from "#lib/constants/routes.ts";
@@ -28,7 +28,7 @@
     {@const data = overview.data}
     {@const rows = reportRows(data)}
     <p class="period"><span>{IepOverviewText.PERIOD}</span> {overviewPeriod(data)}</p>
-    <OverviewGroup id="iep-summary" title={IepOverviewText.SUMMARY}><KpiTiles tiles={overview.tiles} /></OverviewGroup>
+    <OverviewGroup id="iep-summary" title={IepOverviewText.SUMMARY}><StatRow stats={overview.tiles} /></OverviewGroup>
     <OverviewGroup id="iep-charts" title={IepOverviewText.CHARTS}>
       <div class="charts">
         <section class="card" aria-labelledby="iep-scores-chart">

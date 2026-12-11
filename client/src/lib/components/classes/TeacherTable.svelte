@@ -16,6 +16,10 @@
   const paged = $derived(teachers.length > Number(PageSize.SMALL));
 </script>
 
+{#snippet pages()}
+  <Pagination id="class-teachers-pages" slice={view.slice} pageSize={view.pageSize} onpage={(page) => view.goTo(page)} onpagesize={(size) => view.setPageSize(size)} />
+{/snippet}
+
 <section class="teachers" aria-labelledby="class-teachers-title">
   <h2 id="class-teachers-title">{RosterText.TEACHERS_TITLE} ({teachers.length})</h2>
   {#if teachers.length === 0}
@@ -35,7 +39,7 @@
     {#if view.slice.total === 0}
       <EmptyState title={RosterText.TEACHERS_NO_MATCH} />
     {:else}
-      <Table columns={TEACHER_COLUMNS} rows={view.slice.rows} rowKey={(row) => row.person_id + row.role + (row.subject ?? "")} caption={RosterText.TEACHERS_CAPTION} sort={view.sort} onsort={(key) => view.toggleSort(key)}>
+      <Table footer={paged ? pages : undefined} columns={TEACHER_COLUMNS} rows={view.slice.rows} rowKey={(row) => row.person_id + row.role + (row.subject ?? "")} caption={RosterText.TEACHERS_CAPTION} sort={view.sort} onsort={(key) => view.toggleSort(key)}>
         {#snippet cell(row, column)}
           {#if column.key === TeacherColumn.NAME}
             <span class="name">{row.name}</span>
@@ -46,9 +50,6 @@
           {/if}
         {/snippet}
       </Table>
-      {#if paged}
-        <Pagination id="class-teachers-pages" slice={view.slice} pageSize={view.pageSize} onpage={(page) => view.goTo(page)} onpagesize={(size) => view.setPageSize(size)} />
-      {/if}
     {/if}
   {/if}
 </section>

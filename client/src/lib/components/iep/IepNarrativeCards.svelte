@@ -2,13 +2,13 @@
   import { untrack } from "svelte";
   import IepReportPublication from "#lib/components/iep/IepReportPublication.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
-  import DeliveryTrack from "#lib/components/review/DeliveryTrack.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
-  import { Badge, Button, Card, ErrorState, InlineLoader, Textarea } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Card, ErrorState, InlineLoader, StepList, Textarea } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IEP_NARRATIVE_PART_LABEL, IEP_NARRATIVE_STATUS_LABEL, IepNarrativePart, IepNarrativeText } from "#lib/constants/iep-report-narrative.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import IepNarrativeInsert from "#lib/components/iep/IepNarrativeInsert.svelte";
+  import { trackSteps } from "#lib/utils/delivery-track.ts";
   import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
@@ -94,7 +94,7 @@
     <Card>
       <section aria-labelledby="iep-narrative-next">
         <h2 id="iep-narrative-next">{IepNarrativeText.NEXT_TITLE}</h2>
-        <DeliveryTrack steps={iepNarrativeTrack(narrative)} caption={IepNarrativeText.NEXT_CAPTION} resendLabel="" />
+        <StepList steps={trackSteps(iepNarrativeTrack(narrative))} label={IepNarrativeText.NEXT_CAPTION} />
       </section>
     </Card>
     {#if narrative.status === "APPROVED" && delivery.report}<IepReportPublication state={delivery} />{/if}

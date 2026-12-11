@@ -145,7 +145,7 @@
   {#each sheet.pillars as group (group.pillar)}
     {#each group.activities as activity (activity.subject.id)}
       {#snippet activityPage()}
-        {@render head(PILLAR_LABEL[group.pillar], activity.subject.name)}
+        {@render head(group.pillar === null ? "Subjects" : PILLAR_LABEL[group.pillar], activity.subject.name)}
         <div class="text">
           {#each SECTIONS as [name, field] (field)}
             {@const value = activity[field].trim()}
@@ -156,7 +156,7 @@
           {/each}
         </div>
       {/snippet}
-      {@render page(`${PILLAR_LABEL[group.pillar]}: ${activity.subject.name}`, true, true, activityPage)}
+      {@render page(`${group.pillar === null ? "Subjects" : PILLAR_LABEL[group.pillar]}: ${activity.subject.name}`, true, true, activityPage)}
       {#if activity.photos.length > 0 && photoPath}
         {#snippet galleryPage()}
           {@render head(SheetPageText.GALLERY, activity.subject.name)}

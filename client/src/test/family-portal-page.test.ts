@@ -49,12 +49,15 @@ describe("/family-portal", () => {
 
     expect(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL })).toBeChecked();
     expect(screen.getByText(FamilyPortalText.ON)).toBeInTheDocument();
+    expect(screen.getByText(FamilyPortalText.PORTAL_ABOUT)).toBeInTheDocument();
+    expect(screen.getByText(/^Open · Reports for November opens Thu, 26 Nov 2026$/)).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Reports for October/ })).toHaveClass("past");
     expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.SESSION_LABEL}`) })).toHaveTextContent("12 hours");
     expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.READING_LABEL}`) })).toHaveTextContent("30 days");
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim()).slice(0, 5))).toEqual([
-      ["Reports for November", "26 Nov 2026", "30 Nov 2026", "24 Nov 2026", "Upcoming"],
-      ["Reports for October", "26 Oct 2026", "30 Oct 2026", "24 Oct 2026", "Closed"],
+      ["Reports for November", "Thu, 26 Nov 2026", "Mon, 30 Nov 2026", "Tue, 24 Nov 2026", "Upcoming"],
+      ["Reports for October", "Mon, 26 Oct 2026", "Fri, 30 Oct 2026", "Sat, 24 Oct 2026", "Closed"],
     ]);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });

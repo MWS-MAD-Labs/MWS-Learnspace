@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, classAttendanceCorrectionPath, classAttendanceHistoryPath, classAttendancePath } from "#lib/constants/api.ts";
 import { ATTENDANCE_STATUS_LABEL, AttendanceCorrectionStatus, AttendanceStatus } from "#lib/constants/attendance.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { AttendanceText, ButtonLabel, ClassText, PaginationText } from "#lib/constants/copy.ts";
+import { AttendanceText, ButtonLabel, ClassText, PaginationText, RecapText } from "#lib/constants/copy.ts";
 import { DEFAULT_PAGE_SIZE } from "#lib/constants/ui.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { holidays } from "#lib/stores/holidays.svelte.ts";
@@ -76,6 +76,8 @@ const correctionBody = (fetch: ReturnType<typeof vi.fn>) => JSON.parse(String((c
 describe("attendance tab", () => {
   beforeEach(() => {
     goto.mockClear();
+    // Someone who records and corrects has the day; the recap is behind the switch.
+    session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.record", "learnspace.attendance.manage"] });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(`${TODAY}T03:00:00Z`));
   });
@@ -289,20 +291,33 @@ describe("attendance tab", () => {
     });
   });
 
-  describe("the address of someone who only reads", () => {
-    it("goes to Students", async () => {
+  describe("who has the tab", () => {
+    it("sends someone with no part in the attendance to Students", async () => {
       mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
-      session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.read"] });
+      session.user = validMe({ permissions: ["learnspace.use"] });
       openDay();
       await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true }));
     });
 
-    it("does not leave for someone who records", async () => {
+    it("shows someone who only reads the recap, without the switch and without the day", async () => {
+      mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
+      session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.read"] });
+      openDay();
+
+      expect(await screen.findByRole("button", { name: RecapText.EXPORT })).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: AttendanceText.VIEW_LEGEND })).not.toBeInTheDocument();
+      expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true });
+    });
+
+    it("does not leave for someone who records, and offers the day and the recap", async () => {
       mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
       session.user = validMe({ permissions: ["learnspace.use", "learnspace.attendance.record"] });
       openDay();
       await rowReady("Ana");
 
+      const views = screen.getByRole("group", { name: AttendanceText.VIEW_LEGEND });
+      expect(within(views).getByRole("radio", { name: AttendanceText.VIEW_DAY })).toBeChecked();
+      expect(within(views).getByRole("radio", { name: AttendanceText.VIEW_RECAP })).toBeInTheDocument();
       expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true });
     });
   });
