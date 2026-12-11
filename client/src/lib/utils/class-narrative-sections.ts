@@ -1,4 +1,4 @@
-import { ClassNarrativeText, EDITS_KEY, NARRATIVE_LEVEL_HINT, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, NARRATIVE_LEVEL_HINT, NARRATIVE_LEVELS, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -7,7 +7,7 @@ import { NARRATIVE_TOKEN_GROUPS, NarrativeToken, fillTokens } from "#lib/utils/i
 
 // One page of the narrative: a page of the homeroom summary or a subject. The page shows one at a time. `group` heads the pages that belong
 // together in the list (the homeroom summary), `count` is how many students a level holds. `plain` has no status (Student Edits).
-export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean };
+export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean; unused?: boolean };
 
 // The homeroom summary is written page by page: its learning focus under SUMMARY_KEY, then a page for each level, under "summary:<level>".
 export const summaryLevelKey = (level: number) => `${SUMMARY_KEY}:${level}`;
@@ -27,9 +27,10 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
   const summary = narrative.summary;
   if (!summary) return [];
   const base = { own: summary.can_write, done: summary.done, writer: "", group: ClassNarrativeText.SUMMARY_TITLE };
+  const levels = NARRATIVE_LEVELS.map((level) => pages.levels.find((row) => row.level === level) ?? { level, count: 0, started: false });
   return [
     { ...base, key: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, started: pages.focus.trim() !== "", writer: writerOf(summary.writers) },
-    ...[...pages.levels].sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: NARRATIVE_LEVEL_HINT[row.level], started: row.started, count: row.count })),
+    ...levels.filter((row) => row.count > 0).sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: NARRATIVE_LEVEL_HINT[row.level], started: row.started, count: row.count })),
   ];
 }
 
@@ -42,7 +43,7 @@ export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { fo
 
 // Where a section stands, the same word and dot in the list and in the picker.
 export const sectionStatus = (row: NarrativeSection): { label: string; tone: BadgeTone } =>
-  row.plain ? { label: "", tone: BadgeTone.NEUTRAL } : row.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : row.started ? { label: ClassNarrativeText.IN_PROGRESS, tone: BadgeTone.WARNING } : { label: ClassNarrativeText.NOT_STARTED, tone: BadgeTone.NEUTRAL };
+  row.plain ? { label: "", tone: BadgeTone.NEUTRAL } : row.unused ? { label: ClassNarrativeText.NOT_USED, tone: BadgeTone.NEUTRAL } : row.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : row.started ? { label: ClassNarrativeText.IN_PROGRESS, tone: BadgeTone.WARNING } : { label: ClassNarrativeText.NOT_STARTED, tone: BadgeTone.NEUTRAL };
 
 // The section asked for, else the first one the person still has to write, else the first they write, else the first.
 export function pickSection(sections: readonly NarrativeSection[], wanted: string | null): string {
@@ -78,7 +79,11 @@ export const showsWords = (key: string, period: boolean, canWrite: boolean) => c
 // The pages of the summary as the draft holds them now, so a level added before Save already has its page.
 export const summaryPagesOf = (draft: SubjectDraft, students: readonly StudentRow[]): SummaryPages => ({
   focus: draft.focus,
-  levels: draft.groups.map((group) => ({ level: group.level, count: group.is_rest ? restCount(draft, students) : group.student_ids.length, started: Object.values(group.texts).some((text) => text.trim() !== "") })),
+  levels: NARRATIVE_LEVELS.map((level) => draft.groups.find((group) => group.level === level)).map((group, index) => ({
+    level: NARRATIVE_LEVELS[index]!,
+    count: group ? (group.is_rest ? restCount(draft, students) : group.student_ids.length) : 0,
+    started: group ? Object.values(group.texts).some((text) => text.trim() !== "") : false,
+  })),
 });
 
 // The month's learning focus names a subject when a paragraph starts with it ("In Mathematics, ..."), or the name is anywhere in the text.

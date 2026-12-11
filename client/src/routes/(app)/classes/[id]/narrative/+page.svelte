@@ -105,7 +105,9 @@
     {#if state?.narrative}
       <div class="group">
       <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
-      {#if state.narrative.status === null || state.narrative.status === NarrativeStatus.DRAFT || state.narrative.status === NarrativeStatus.REVISION_REQUESTED}<span class="muted">{state.progress.done}/{state.progress.total} {ClassNarrativeText.PROGRESS}</span>{/if}
+      {#if state.narrative.status === null || state.narrative.status === NarrativeStatus.DRAFT || state.narrative.status === NarrativeStatus.REVISION_REQUESTED}
+        <span class="muted">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</span>
+      {/if}
       {#if waitingFor(state.narrative.review)}<span class="muted">{waitingFor(state.narrative.review)}</span>{/if}
       </div>
     {/if}
@@ -130,7 +132,7 @@
         {/if}
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
-            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} aside={showsWords(active, period, state.narrative.summary.can_write) ? words : undefined} onopen={open} />
+            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
           {:else if active === EDITS_KEY && edits}
             <NarrativeEditsSheet {state} {edits} nav={steps} />
           {:else if activeSubject}

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportDeliveryPath, classReportOverviewPath, classReportProgressPath, classReportPublicationsPath, classReportPath, classReportStudentPath, classReportStudentSubjectPath, classReportSubjectPath } from "#lib/constants/api.ts";
+import { classReportDeliveryPath, classReportOverviewPath, classReportProgressPath, classReportPublicationsPath, classReportPath, classReportStudentPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -41,10 +41,10 @@ const overview = {
   month: MONTH, status: "DRAFT", subjects: [{ id: MATH, name: "Mathematics" }],
   students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", homeroom: "EMPTY", subjects: { [MATH]: "PARTIAL" } }],
 };
-// A Passion subject is written by the mentor, so its form is not read from the narrative; `pillar: null` is one the narrative writes.
+// Pillar is metadata only; every subject is supplied by Narrative.
 const student = (canWrite: boolean, pillar: string | null = "PASSION") => ({
   student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" }, month: MONTH, status: "DRAFT",
-  areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: canWrite, photos: [],
+  focus_general: "This month the class explored patterns.", summary_level: 2, highlights: "", areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: canWrite, photos: [],
   subjects: [{ subject: { id: MATH, name: "Mathematics", pillar }, scale: "EXPLORING", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }], highlight: "", levels: {}, version: 0, can_write: canWrite }],
 });
 
@@ -107,7 +107,7 @@ describe("the monthly report tab of a class", () => {
     const row = within(within(table).getByRole("row", { name: /Mathematics/ }));
     expect(row.getAllByRole("cell").map((cell) => cell.textContent?.trim())).toEqual(["Mathematics", "Teacher Math", "0 of 1", "Writing"]);
     // The narrative has not been approved, so the subject is written there.
-    expect(row.getByRole("link", { name: "Mathematics" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?month=${MONTH}`);
+    expect(row.getByRole("link", { name: "Mathematics" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?month=${MONTH}&section=${MATH}`);
   });
 
   it("says where the report stands and how far it is in the row above the tables, with the way to the report as the family reads it", async () => {
@@ -167,37 +167,31 @@ describe("the overview of the monthly report of a class", () => {
 describe("the document of a student for the month", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-subject-${MATH}`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("reads as numbered sections: each subject, then the parts of the homeroom teacher, with the sections beside it", async () => {
+  it("follows the narrative order and shows only this student's homeroom level", async () => {
     mockApi(routes(true));
     render(StudentPage);
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Mathematics/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Areas of Growth/ })).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
+    const sections = screen.getByRole("navigation", { name: "Sections" });
+    expect(within(sections).getByRole("button", { name: "Learning Focus" })).toBeInTheDocument();
+    expect(within(sections).getByRole("button", { name: "Level 2" })).toBeInTheDocument();
+    expect(within(sections).queryByRole("button", { name: "Level 1" })).toBeNull();
+    expect(within(sections).queryByRole("button", { name: "Level 3" })).toBeNull();
   });
 
-  it("writes a subject in place: the class's focus and the student's level and highlight, saving only when something changed", async () => {
-    const fetchMock = mockApi({
-      ...routes(true),
-      [classReportSubjectPath(CLASS_ID, MONTH, MATH)]: [ok({ ...report(true), subjects: [section(true, { focus: "Circles and volume", version: 3 })] })],
-      [classReportStudentSubjectPath(CLASS_ID, MONTH, ANA, MATH)]: [ok(student(true))],
-    });
+  it("shows only objectives and the student's levels for every subject", async () => {
+    mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true, "PASSION"), subjects: [{ ...student(true, "PASSION").subjects[0]!, levels: { [OBJECTIVE]: 3 } }] })] });
     render(StudentPage);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-
-    await userEvent.type(screen.getByLabelText("Learning Focus"), " and volume");
-    await userEvent.click(screen.getByRole("radio", { name: "Thriving" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    const puts = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
-    expect(puts[0]).toEqual({ expected_version: 2, focus: "Circles and volume", objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }] });
-    expect(puts[1]).toEqual({ expected_version: 0, highlight: "", levels: { [OBJECTIVE]: 3 } });
+    const row = within(await screen.findByRole("row", { name: /Identify parts of a circle/ }));
+    expect(row.getByLabelText("Thriving")).toBeInTheDocument();
+    expect(screen.queryByText("Circles")).toBeNull();
+    expect(screen.queryByText("Highlights")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
   it("waits for the narrative before approval: nothing to edit on a subject it writes, and a line saying why", async () => {
@@ -206,11 +200,10 @@ describe("the document of a student for the month", () => {
       [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(true, null))],
     });
     render(StudentPage);
-    await screen.findAllByText("Waiting for the narrative");
+    await screen.findByText("Identify parts of a circle");
     expect(screen.queryByRole("button", { name: "Edit Section: Mathematics" })).toBeNull();
     expect(screen.queryByText(/not approved yet/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Narrative" })).toBeNull();
-    expect(screen.getAllByText("Waiting for the narrative").length).toBeGreaterThan(0);
   });
 
   it("reads the focus, the objectives and the levels from the narrative once it is approved: no pencil, a check at the level, and the way to change it for one student", async () => {
@@ -226,57 +219,8 @@ describe("the document of a student for the month", () => {
     expect(screen.getAllByLabelText("Emerging")).toHaveLength(1);
   });
 
-  it("adds an objective with the plus button and lets its level be marked at once, before anything is saved", async () => {
-    const NEW = "0b000000-0000-4000-8000-0000000000aa";
-    vi.spyOn(crypto, "randomUUID").mockReturnValueOnce(NEW);
-    const withNew = { ...section(true, { version: 3 }), objectives: [{ id: OBJECTIVE, text: "Identify parts of a circle" }, { id: NEW, text: "Find the volume" }] };
-    const fetchMock = mockApi({
-      ...routes(true),
-      [classReportSubjectPath(CLASS_ID, MONTH, MATH)]: [ok({ ...report(true), subjects: [withNew] })],
-      [classReportStudentSubjectPath(CLASS_ID, MONTH, ANA, MATH)]: [ok(student(true))],
-    });
-    render(StudentPage);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
-    // What counts for the report to be done is marked as required while it is written.
-    expect(screen.getByLabelText("Highlights")).toHaveAttribute("aria-required", "true");
-    const plus = screen.getByRole("button", { name: "Add Objective" });
-    expect(plus.textContent?.trim()).toBe("");
-
-    await userEvent.click(plus);
-    await userEvent.type(screen.getByLabelText("Objective 2"), "Find the volume");
-
-    // The levels of the new objective are there as for any other one.
-    const levels = screen.getByRole("group", { name: "Level: Find the volume" });
-    await userEvent.click(within(levels).getByRole("radio", { name: "Emerging" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    const puts = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
-    expect(puts[0].objectives).toEqual([{ id: OBJECTIVE, text: "Identify parts of a circle" }, { id: NEW, text: "Find the volume" }]);
-    expect(puts[1].levels).toEqual({ [NEW]: 2 });
-  });
-
-  it("empties the highlights with the trash button after asking, and Save sends the empty text", async () => {
-    const fetchMock = mockApi({
-      ...routes(true),
-      [classReportStudentSubjectPath(CLASS_ID, MONTH, ANA, MATH)]: [ok(student(true))],
-    });
-    render(StudentPage);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Mathematics" }));
-    await userEvent.type(screen.getByLabelText("Highlights"), "Worked well");
-    // The focus above has its own button; the one of the highlights is the last.
-    const clearHighlights = () => screen.getAllByRole("button", { name: "Clear Text" }).at(-1)!;
-    expect(clearHighlights()).toBeInTheDocument();
-
-    await userEvent.click(clearHighlights());
-    await vi.waitFor(() => expect(confirm.request?.title).toBe("Clear This Text?"));
-    confirm.answer(true);
-
-    await vi.waitFor(() => expect(screen.getByLabelText("Highlights")).toHaveValue(""));
-    expect(screen.getAllByRole("button", { name: "Clear Text" })).toHaveLength(1);
-    expect((fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([, init]) => init?.method === "PUT")).toBe(false);
-  });
-
   it("shows the highlights and the parts of the homeroom teacher as read from the narrative, with no pencil", async () => {
+    pageState.url.searchParams.set("section", "report-summary-level");
     mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true), highlights: "Ana shone this month.", areas_of_growth: "Reads more." })] });
     render(StudentPage);
     await screen.findByText("Ana shone this month.");
@@ -285,18 +229,19 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("button", { name: "Edit Section: Highlights" })).toBeNull();
   });
 
-  it("shows the objectives as a table with a check at the level of the student, and the rail holds the months and the sections only", async () => {
+  it("shows the objectives as a table and has only the section rail", async () => {
     mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true), subjects: [{ ...student(true).subjects[0], levels: { [OBJECTIVE]: 3 }, version: 1 }] })] });
     render(StudentPage);
 
     const row = within(await screen.findByRole("row", { name: /Identify parts of a circle/ }));
     expect(row.getByLabelText("Thriving")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: "Months" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Months" })).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Students" })).toBeNull();
   });
 
   it("ends with the review trail of the month, newest first, or says the report was not sent", async () => {
+    pageState.url.searchParams.set("section", "report-trail");
     mockApi({
       ...routes(true),
       [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "REVISION_REQUESTED", reviews: [{ decision: "COORDINATOR_REVISION_REQUESTED", comment: "Add more.", actor_name: "Koordinator SE", created_at: "2026-11-27T04:00:00.000Z" }, { decision: "SUBMITTED", comment: "", actor_name: "Wali Kelas", created_at: "2026-11-26T04:00:00.000Z" }] }))],
@@ -351,6 +296,7 @@ describe("the document of a student for the month", () => {
   });
 
   it("says the report has not been sent when the trail is empty", async () => {
+    pageState.url.searchParams.set("section", "report-trail");
     mockApi(routes(true));
     render(StudentPage);
     expect(await screen.findByText("The report has not been sent yet.")).toBeInTheDocument();
@@ -381,14 +327,13 @@ describe("the document of a student for the month", () => {
     expect(await screen.findAllByRole("heading", { name: "Ana Lestari" })).toHaveLength(1);
   });
 
-  it("dims a section that is not the writer's own while the report is a draft, saying who writes it", async () => {
+  it("shows every subject the same in the student report regardless of who writes it", async () => {
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] };
     mockApi({ ...routes(false), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(false))] });
     const { container } = render(StudentPage);
     await screen.findByRole("heading", { name: /Mathematics/ });
 
-    expect(container.querySelectorAll(".dim").length).toBeGreaterThan(0);
-    expect(screen.getByText("Teacher Math")).toBeInTheDocument();
+    expect(container.querySelectorAll(".dim")).toHaveLength(0);
   });
 
   it("does not dim anything for someone who only reads", async () => {

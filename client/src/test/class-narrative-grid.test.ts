@@ -88,9 +88,10 @@ describe("the selection in the grid", () => {
     const grid = new ObjectiveGridState(state, "s");
     render(NarrativeObjectiveLevels, { grid, scale: ReportScale.EXPLORING, disabled: false });
     const user = userEvent.setup();
-    // One objective at a time: O1 first, its full text as the heading.
+    // One objective at a time: O1 first, its full text as the heading. The arrows replace the old objective rail.
     expect(screen.getByRole("heading", { name: /Count to 20/ })).toBeInTheDocument();
-    await user.click(screen.getByRole("option", { name: /O2/ }));
+    expect(screen.queryByRole("listbox", { name: "Objectives" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Next Objective" }));
     expect(screen.getByRole("heading", { name: /Name shapes/ })).toBeInTheDocument();
     screen.getByRole("radiogroup", { name: "Ana Lestari, O2: No level" }).focus();
     await user.keyboard("3");
@@ -98,8 +99,7 @@ describe("the selection in the grid", () => {
     expect(document.activeElement).toBe(screen.getByRole("radiogroup", { name: "Budi Santoso, O2: No level" }));
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(screen.getByRole("radiogroup", { name: "Budi Santoso, O1: Exploring" }));
-    // The list at the left counts the students marked at each objective.
-    expect(screen.getByRole("option", { name: /O2/ })).toHaveTextContent("1/3");
+    expect(screen.getByText("2 of 3 marked")).toBeInTheDocument();
   });
 
   it("puts a level with the buttons of a student, clears it with the same button, and sets everyone to a level from the menu", async () => {

@@ -1,4 +1,4 @@
-import { seedFocus, seedPeriodTexts } from "./narrative-seed";
+import { seedFocus } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import sharp from "sharp";
 import { web } from "../application/web";
@@ -46,6 +46,7 @@ let ana = "";
 let budi = "";
 let dance = "";
 let math = "";
+let loose = "";
 // The two reports of a semester are written, reviewed and shared the same way: every test below runs for each.
 const KINDS = [
   { kind: "MID_SEMESTER", segment: "mid-semester-reports", end: "2026-09-30", endField: "half_end_date" },
@@ -55,21 +56,20 @@ let current: (typeof KINDS)[number] = KINDS[0];
 const base = () => `/api/classes/${classId}/${current.segment}/${semester}`;
 const report = async (person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidSemesterReportResponse>("GET", base(), await signIn(person, permissions))).body.data!;
 const student = async (id: string, person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidStudentReportResponse>("GET", `${base()}/students/${id}`, await signIn(person, permissions))).body.data!;
-const saveStudent = async (id: string, subject: string, person: TestPerson, body: Record<string, unknown>) => call<MidStudentReportResponse>("PUT", `${base()}/students/${id}/activities/${subject}`, await signIn(person), body);
-const saveFocus = async (subject: string, person: TestPerson, body: Record<string, unknown>) => call<MidSemesterReportResponse>("PUT", `${base()}/activities/${subject}`, await signIn(person), body);
-const EMPTY_TEXTS = { accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" };
-// The words of a report come from the narrative: the save counts a version, and the words are put in as approving the narrative would.
-const writeStudent = async (id: string, subject: string, person: TestPerson, texts: Record<string, string>, expected_version: number) => {
-  // The form carries the words that are kept, as the page does.
-  const kept = await prismaClient.studentReportSubject.findFirst({ where: { subject_id: subject, student_report: { student_id: id } }, select: { texts: true } });
-  const res = await saveStudent(id, subject, person, { expected_version, ...EMPTY_TEXTS, ...((kept?.texts ?? {}) as Record<string, string>) });
-  await seedPeriodTexts(id, subject, texts);
-  return res;
+// Seed what final Narrative approval writes into the report, then read the public contract.
+const writeStudent = async (id: string, subject: string, _person: TestPerson, texts: Record<string, string>, _expected_version: number) => {
+  const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: current.kind }, select: { id: true } });
+  const studentReport = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: id } }, create: { report_id: report.id, student_id: id, version: 0 }, update: {}, select: { id: true } });
+  await prismaClient.studentReportSubject.upsert({
+    where: { student_report_id_subject_id: { student_report_id: studentReport.id, subject_id: subject } },
+    create: { student_report_id: studentReport.id, subject_id: subject, texts, version: 1 },
+    update: { texts, version: { increment: 1 } },
+  });
+  return { status: 200, body: { data: await student(id) } };
 };
-const writeFocus = async (subject: string, person: TestPerson, focus: string, expected_version: number) => {
-  const res = await saveFocus(subject, person, { expected_version, learning_focus: "" });
+const writeFocus = async (subject: string, _person: TestPerson, focus: string, _expected_version: number) => {
   await seedFocus(classId, subject, focus);
-  return res;
+  return { status: 200, body: { data: await report() } };
 };
 const upload = async (id: string, subject: string, person: TestPerson) => {
   const form = new FormData();
@@ -89,7 +89,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
       centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "mid-homeroom", homeroom.sub) }),
       centralAssignment("1a", { ...placed("Dance", "ARTISTIC_ABILITY"), workforce_member: memberFor(danceTeacher.email, "mid-dance", danceTeacher.sub) }),
       centralAssignment("1a", { ...placed("Math", "INTELLECT"), workforce_member: memberFor(mathTeacher.email, "mid-math", mathTeacher.sub) }),
-      // A subject that is under no pillar is not an activity of this report.
+      // A subject without a pillar is still part of Narrative and the report.
       centralAssignment("1a", { ...placed("Loose", null), workforce_member: memberFor("loose@millennia21.id", "mid-loose") }),
     ]);
     await ClassSyncService.syncClasses();
@@ -102,6 +102,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
     dance = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Dance") } })).id;
     math = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Math") } })).id;
+    loose = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Loose") } })).id;
   });
 
   afterAll(async () => {
@@ -111,11 +112,11 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     await people.cleanup();
   });
 
-  it("is made with an activity for each subject under a pillar, grouped by pillar in the order of the philosophy, each with who writes it", async () => {
+  it("is made with every Central subject, grouped by pillar with ungrouped subjects last", async () => {
     const res = await report();
 
     expect(res.status).toBe(ClassReportStatus.DRAFT);
-    expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
+    expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]], [null, [testSubject("Loose")]]]);
     expect(res.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers: [{ person_id: danceTeacher.sub }] });
     expect(res.semester).toMatchObject({ position: 1, period_end: current.end, kind: current.kind });
     expect(res.can_send).toBe(true);
@@ -128,33 +129,23 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(await prismaClient.classReport.count({ where: { class_id: classId } })).toBe(2);
   });
 
-  it("has the teacher of an activity write its learning focus, with a version, and no one else", async () => {
+  it("does not expose a direct focus writer outside Narrative", async () => {
     const before = (await report()).pillars[0]!.activities[0]!;
-
-    expect((await saveFocus(dance, mathTeacher, { expected_version: before.version, learning_focus: "x" })).status).toBe(403);
-    expect((await saveFocus(dance, homeroom, { expected_version: before.version, learning_focus: "x" })).status).toBe(403);
+    expect((await call("PUT", `${base()}/activities/${dance}`, await signIn(danceTeacher), { expected_version: before.version, learning_focus: "x" })).status).toBe(404);
     const written = await writeFocus(dance, danceTeacher, "Basic steps.", before.version);
-    expect((await saveFocus(dance, danceTeacher, { expected_version: before.version + 1, learning_focus: "Typed by hand." })).status).toBe(400);
-    expect(written.body.data!.pillars[0]!.activities[0]).toMatchObject({ version: 2 });
-    expect((await saveFocus(dance, danceTeacher, { expected_version: 1, learning_focus: "late" })).status).toBe(409);
-    expect((await saveFocus(dance, danceTeacher, { expected_version: 2, learning_focus: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1) })).status).toBe(400);
-    expect((await saveFocus(dance, danceTeacher, { expected_version: 2, learning_focus: "x", extra: 1 })).status).toBe(400);
+    expect(written.body.data!.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "Basic steps." });
   });
 
-  it("has the teacher of an activity write the texts about a student, once for each version, and refuses the rest", async () => {
+  it("does not expose a direct student text writer outside Narrative", async () => {
+    expect((await call("PUT", `${base()}/students/${ana}/activities/${dance}`, await signIn(danceTeacher), { expected_version: 0, ...TEXTS })).status).toBe(404);
     const first = await writeStudent(ana, dance, danceTeacher, TEXTS, 0);
 
     expect(first.status).toBe(200);
     const row = first.body.data!.pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === dance)!;
-    expect(row).toMatchObject({ version: 1, can_write: true });
-    expect((await saveStudent(ana, dance, danceTeacher, { expected_version: 0, ...TEXTS })).status).toBe(409);
-    expect((await saveStudent(ana, dance, mathTeacher, { expected_version: 1, ...TEXTS })).status).toBe(403);
-    expect((await saveStudent(ana, dance, danceTeacher, { expected_version: 1, ...TEXTS, accomplishments: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1) })).status).toBe(400);
-    expect((await saveStudent(ana, dance, danceTeacher, { expected_version: 1, ...TEXTS, extra: "no" })).status).toBe(400);
-    expect((await saveStudent(crypto.randomUUID(), dance, danceTeacher, { expected_version: 0, ...TEXTS })).status).toBe(404);
+    expect(row).toMatchObject({ accomplishments: TEXTS.accomplishments });
     // Another activity is another row, and the teacher of one does not see the other as writable.
     const seen = await student(ana, danceTeacher);
-    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => [activity.subject.name, activity.can_write])).toEqual([[testSubject("Dance"), true], [testSubject("Math"), false]]);
+    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => [activity.subject.name, activity.can_write])).toEqual([[testSubject("Dance"), true], [testSubject("Math"), false], [testSubject("Loose"), false]]);
     expect(seen.class_label).toBe("Grade 1 Class 1a");
   });
 
@@ -162,9 +153,9 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     await writeStudent(budi, dance, danceTeacher, { ...TEXTS, closing: "" }, 0);
     const overview = (await call<MidOverviewResponse>("GET", `${base()}/overview`, await signIn(homeroom))).body.data!;
 
-    expect(overview.activities.map((activity) => [activity.name, activity.pillar])).toEqual([[testSubject("Dance"), "ARTISTIC_ABILITY"], [testSubject("Math"), "INTELLECT"]]);
+    expect(overview.activities.map((activity) => [activity.name, activity.pillar])).toEqual([[testSubject("Dance"), "ARTISTIC_ABILITY"], [testSubject("Loose"), null], [testSubject("Math"), "INTELLECT"]]);
     const by = Object.fromEntries(overview.students.map((row) => [row.full_name, row.activities]));
-    expect(by["Ana Lestari"]).toEqual({ [dance]: "DONE", [math]: "EMPTY" });
+    expect(by["Ana Lestari"]).toEqual({ [dance]: "DONE", [loose]: "EMPTY", [math]: "EMPTY" });
     expect(overview.students.every((row) => typeof row.photos.formal === "boolean" && typeof row.photos.signature === "boolean" && typeof row.photos.gallery === "object")).toBe(true);
     expect(by["Budi Santoso"]![dance]).toBe("DONE");
     await writeStudent(budi, dance, danceTeacher, { ...TEXTS, parental_support: "" }, 1);
@@ -184,7 +175,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     // The Gallery of another activity is its own.
     expect((await upload(ana, math, mathTeacher)).status).toBe(201);
     const seen = await student(ana, danceTeacher);
-    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => activity.photos.length)).toEqual([LIMITS.MID_GALLERY_PHOTOS_MAX, 1]);
+    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => activity.photos.length)).toEqual([LIMITS.MID_GALLERY_PHOTOS_MAX, 1, 0]);
 
     const photo = seen.pillars[0]!.activities[0]!.photos[0]!;
     const shown = await web.request(`${base()}/students/${ana}/activities/${dance}/photos/${photo.id}`, { headers: { cookie: await signIn(homeroom) } });
@@ -272,7 +263,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(preview.headers.get("content-disposition")).toStartWith("inline");
     expect((await web.request(`${base()}/students/${ana}/sheet/pdf?inline=2`, { headers: { cookie: await signIn(homeroom) } })).status).toBe(400);
     const pdf = new TextDecoder("latin1").decode(new Uint8Array(await (await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } })).arrayBuffer()));
-    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(10);
+    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(11);
 
     const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/photos/signature`, await signIn(homeroom));
     expect(removed.body.data!.main_photo).toBeNull();
@@ -300,7 +291,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(res.status).toBe(200);
     const sheet = res.body.data!;
     expect(sheet).toMatchObject({ student: { full_name: "Ana Lestari" }, class: { name: "Class 1a", label: "Grade 1 Class 1a" }, semester: { position: 1 }, profile: { birth_date: null, father: null, mother: null } });
-    expect(sheet.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]]]);
+    expect(sheet.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]], [null, [testSubject("Loose")]]]);
     expect(sheet.pillars[0]!.activities[0]).toMatchObject({ ...TEXTS, learning_focus: "Basic steps." });
     expect((await call("GET", `${base()}/students/${crypto.randomUUID()}/sheet`, await signIn(homeroom))).status).toBe(404);
 
@@ -311,9 +302,9 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(pdf.headers.get("cache-control")).toContain("no-store");
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
-    // The cover, the main photo, the philosophy, the health, the two activities and the gallery of each of them, and the two pages of the MTSS: ten with the page of the main photo, in landscape.
+    // The cover, the main photo, philosophy, health, three activities, two galleries, and two MTSS pages.
     const text = new TextDecoder("latin1").decode(bytes);
-    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(10);
+    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(11);
     expect(text).toContain("/MediaBox [0 0 792 612]");
   });
 
@@ -326,10 +317,12 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(early.status).toBe(409);
     expect((await report()).not_ready_students).toBe(2);
 
-    // Everything is written: the math focus, and the math texts of both students.
+    // Everything is written: Math and the ungrouped subject for both students.
     const mathActivity = (await report()).pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === math)!;
     await writeFocus(math, mathTeacher, "Fractions.", mathActivity.version);
     for (const id of [ana, budi]) await writeStudent(id, math, mathTeacher, TEXTS, 0);
+    await writeFocus(loose, homeroom, "Open inquiry.", 1);
+    for (const id of [ana, budi]) await writeStudent(id, loose, homeroom, TEXTS, 0);
     const ready = await report();
     expect(ready).toMatchObject({ can_submit: true, not_ready_students: 0 });
 
@@ -339,7 +332,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(sent.status).toBe(200);
     expect(sent.body.data!.status).toBe(ClassReportStatus.COORDINATOR_REVIEW);
     // Sent, it is locked.
-    expect((await saveStudent(ana, math, mathTeacher, { expected_version: 1, ...TEXTS })).status).toBe(409);
+    expect((await call("PUT", `${base()}/students/${ana}/activities/${math}`, await signIn(mathTeacher), { expected_version: 1, ...TEXTS })).status).toBe(404);
     expect((await upload(ana, math, mathTeacher)).status).toBe(409);
 
     const version = sent.body.data!.version;

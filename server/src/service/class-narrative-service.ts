@@ -7,7 +7,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, ReportPillar, type ReportScale, TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, type ReportScale, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
@@ -76,6 +76,15 @@ export class ClassNarrativeService {
     const approved = new Set(approvals.map((row) => row.user_id));
     const report = await prismaClient.classReport.findUnique({ where: ClassNarrativeService.where(context), select: { delivery_state: true, send_on: true, delivery_note: true } });
     const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, version: true, done_at: true } }) : [];
+    // A subject added by Central after submission must be written before review can continue. This also repairs narratives made when a pillar incorrectly bypassed Narrative.
+    const addedRequired = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && context.sections.some((section) => (context.writers.get(section.subject_id) ?? []).length > 0 && !stored.some((row) => row.subject_id === section.subject_id));
+    if (narrative && addedRequired) {
+      await serializable(async (tx) => {
+        await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 } } });
+        await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
+      });
+      return ClassNarrativeService.get(target, principal);
+    }
     const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, level: true, is_rest: true, texts: true } }) : [];
     const members = narrative ? await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrative.id }, select: { group_id: true, student_id: true } }) : [];
     const status = narrative?.status ?? null;
@@ -268,11 +277,11 @@ export class ClassNarrativeService {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true, focus_general: true } });
       if (!narrative || narrative.summary_version === 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
-      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { is_rest: true, texts: true } });
-      const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { student_id: true } });
+      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { id: true, level: true, is_rest: true, texts: true } });
+      const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { group_id: true, student_id: true } });
       const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
       const ids = new Set(students.map((student) => student.id));
-      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, groups: groups.map((group) => ({ is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length });
+      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length });
       if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
@@ -419,15 +428,14 @@ export class ClassNarrativeService {
     }
     const context = await MidSemesterReportService.context(target.kind as PeriodKind, target.classId, target.key, principal);
     const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
-    // Passion is written by the mentor of the room of the student, not by the teachers of the class.
-    const writers = new Map(context.activities.map((row) => [row.subject.id, row.pillar === ReportPillar.PASSION ? [] : row.writers.map((writer) => writer.person_id)]));
+    const writers = new Map(context.activities.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)]));
     return {
       kind: target.kind,
       classId: target.classId,
       reportId: context.reportId,
       status: context.status,
       writers,
-      names: new Map(context.activities.map((row) => [row.subject.id, row.pillar === ReportPillar.PASSION ? [] : row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))])),
+      names: new Map(context.activities.map((row) => [row.subject.id, row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))])),
       homeroom,
       homeroomNames: [],
       sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, scale: null })),

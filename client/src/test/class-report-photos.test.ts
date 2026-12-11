@@ -36,6 +36,9 @@ const student = (canWrite: boolean, photos: ReturnType<typeof photo>[] = []) => 
   student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: Gender.FEMALE },
   month: MONTH,
   status: ClassReportStatus.DRAFT,
+  focus_general: "",
+  summary_level: 2,
+  highlights: "",
   areas_of_growth: "",
   goals_next_month: "",
   classroom_support: "",
@@ -57,7 +60,7 @@ const calls = (fetchMock: ReturnType<typeof mockApi>, method: string) => (fetchM
 describe("the photos of the highlights of the month in the report of a student", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-photos`);
   });
   afterEach(() => vi.unstubAllGlobals());
 

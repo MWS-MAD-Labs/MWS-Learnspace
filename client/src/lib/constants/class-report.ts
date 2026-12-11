@@ -283,6 +283,7 @@ export enum ReportProgressText {
 }
 
 export enum ClassReportText {
+  REPORT = "Report",
   HOMEROOM_PARTS = "Homeroom Parts",
   PHOTOS = "Highlights of This Month",
   PHOTOS_NONE = "No photo has been added yet.",
@@ -342,7 +343,7 @@ export enum ClassReportText {
   OPEN = "Open",
   FOCUS_SAVED = "Focus Saved",
   FOCUS_NOT_SAVED = "Focus Not Saved",
-  SUBJECTS_HINT = "The words and the objectives of a subject are written in the Narrative tab, by the teachers named on its card. Once the narrative is approved, its link opens the first student whose levels are still to mark. Passion is written in the report of each student.",
+  SUBJECTS_HINT = "Every subject is written in the Narrative tab by the teachers named on its card. Student reports display its objectives and levels after approval.",
   WRITE_IN_NARRATIVE = "Write in Narrative",
   WRITE_FOR = "Write for",
   OPEN_FOR = "Open",
@@ -447,7 +448,7 @@ export enum MidReportText {
   ACTIVITIES = "Activities",
   FOCUS_BADGE = "Focus Saved",
   FOCUS_BADGE_NOT = "Focus Not Saved",
-  ACTIVITIES_HINT = "The words of an activity are written in the Narrative tab, by the teachers named on its card. Passion is written in the report of each student, and the photos in the report of each student.",
+  ACTIVITIES_HINT = "The words of every activity are written in the Narrative tab by the teachers named on its card. Activity photos are added in the report of each student.",
   LEARNING_FOCUS = "Learning Focus",
   FOCUS_NOTE = "The learning focus is the same for every student of the class.",
   ACCOMPLISHMENTS = "Accomplishments",

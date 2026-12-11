@@ -7,6 +7,7 @@ const ANA = "11111111-1111-4111-8111-111111111111";
 const BIMA = "22222222-2222-4222-8222-222222222222";
 const named = { level: 3, is_rest: false, student_ids: [ANA], texts: { accomplishments: "#N did well." } };
 const rest = { level: 2, is_rest: true, student_ids: [], texts: { accomplishments: "#N is learning." } };
+const summaryGroups = [{ ...named, level: 1 }, rest, { ...named, level: 3, student_ids: [BIMA] }];
 const save = (groups: unknown[], extra: object = {}) => V.SAVE_SUBJECT.safeParse({ expected_version: 0, focus: "Focus.", groups, ...extra });
 
 describe("narrative validation", () => {
@@ -41,12 +42,18 @@ describe("narrative validation", () => {
 
   it("holds the general focus of the summary to its limit and refuses a summary without it", () => {
     const rest = { level: 2, is_rest: true, student_ids: [], texts: {} };
-    const summary = (focus_general: unknown) => V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general, groups: [rest] });
+    const summary = (focus_general: unknown) => V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general, groups: summaryGroups });
     expect(summary("x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX)).success).toBe(true);
     expect(summary("x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX + 1)).success).toBe(false);
     expect(summary(undefined).success).toBe(false);
     expect(summary(5).success).toBe(false);
-    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, groups: [rest] }).success).toBe(false);
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, groups: summaryGroups }).success).toBe(false);
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general: "Focus.", groups: [rest] }).success).toBe(false);
+  });
+
+  it("saves an incomplete three-level summary as a draft", () => {
+    const empty = (level: number) => ({ level, is_rest: false, student_ids: [], texts: {} });
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general: "", groups: [empty(1), empty(2), empty(3)] }).success).toBe(true);
   });
 
   it("holds the groups and the students of a group to their limits", () => {

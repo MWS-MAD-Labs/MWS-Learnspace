@@ -52,7 +52,6 @@ export enum NavLabel {
   MTSS_CATALOG = "MTSS Catalog",
   REPORT_SUBJECTS = "Report Subjects",
   CLASS_REPORT_REVIEW = "Class Report Review",
-  PC_STUDENTS = "PC Students",
 }
 
 export enum NavSectionLabel {
@@ -3408,40 +3407,6 @@ export enum IepCatalogText {
   OPEN = "IEP Lists",
 }
 
-// The page of the mentor of a PC room: the students of the room, and the Passion part of their reports.
-export enum PcMentorText {
-  TITLE = "PC Students",
-  INTRO = "Write the Passion part of the reports of the students of your PC rooms. Only the Passion part is yours; the rest of a report is written by the teachers of the class.",
-  EMPTY_TITLE = "No PC Room",
-  EMPTY_MESSAGE = "You are not the mentor of a PC room that has students.",
-  LOADING = "Loading your PC students",
-  FAILED = "Could not load your PC students",
-  STUDENT_COUNT = "students",
-  NO_REPORTS = "No report has been opened for this class yet.",
-  BACK = "Back to PC Students",
-  REPORT = "Report",
-  MONTHLY = "Monthly",
-  PASSION_ONLY = "You write the Passion part only.",
-  NO_PASSION = "This report has no Passion subject for the student.",
-  LOADING_REPORT = "Loading the report",
-  FAILED_REPORT = "Could not load the report",
-  NOT_MENTOR_TITLE = "Not Your Student",
-  NOT_MENTOR_MESSAGE = "You are not the mentor of the PC room this student is in.",
-  HIGHLIGHT = "Highlight",
-  LEARNING_FOCUS = "Learning Focus of the Class",
-  ACCOMPLISHMENTS = "Accomplishments",
-  AREAS_OF_GROWTH = "Areas of Growth",
-  CLASSROOM_SUPPORT = "Classroom Support",
-  PARENTAL_SUPPORT = "Parental Support",
-  CLOSING = "Closing",
-  LEVEL = "Level",
-  SAVE = "Save",
-  SAVED = "Saved",
-  CONFLICT = "Someone saved this first. The report is loaded again; check it and save once more.",
-  READ_ONLY = "This report can no longer be changed.",
-}
-
-
 // The tabs of the IEP page, which holds all the students of the SE teacher together.
 export enum IepProgramTabLabel {
   NAVIGATION = "IEP sections",
@@ -3723,4 +3688,3 @@ export enum IepWeekPlanStatusLabel {
   REVISION_REQUESTED = "Revision Requested",
   APPROVED = "Approved",
 }
-

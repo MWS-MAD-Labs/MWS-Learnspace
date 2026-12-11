@@ -1,86 +1,91 @@
 <script lang="ts">
-  import { Plus } from "@lucide/svelte";
   import type { Snippet } from "svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeSummaryLevel from "./NarrativeSummaryLevel.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
-  import { ActionsMenu, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NARRATIVE_LEVEL_HINT, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
+  import { ListPopover, Textarea } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NarrativeStatus, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
-  import { freeLevels } from "#lib/utils/class-narrative.ts";
-  import { mentionedSubjects, paragraphsOf, readsOnly, summaryLevelKey, unitStatus } from "#lib/utils/class-narrative-sections.ts";
+  import { narrativeWaiting } from "#lib/utils/class-narrative.ts";
+  import { mentionedSubjects, paragraphsOf, readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
   import type { NarrativeSummary } from "#lib/validation/class-narrative.ts";
 
   // The homeroom summary, one page at a time: the learning focus of the month for the whole class (level null), or the words for the students at one
-  // level. `onopen` goes to another page of it, after a level is added or removed.
-  let { state, summary, level, nav, aside, onopen }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet; aside?: Snippet; onopen: (key: string) => void } = $props();
+  // level. All three levels are permanent pages of the summary.
+  let { state, summary, level, nav }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet } = $props();
 
   const draft = $derived(state.draft(SUMMARY_KEY));
   const disabled = $derived(!summary.can_write || summary.done);
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
-  const free = $derived(freeLevels(draft));
   const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? state.doneProblems(SUMMARY_KEY) : []);
   const subjects = $derived(mentionedSubjects(draft.focus, (state.narrative?.subjects ?? []).map((subject) => subject.subject_name)));
   const reader = $derived(readsOnly(summary));
-  const add = (value: number) => {
-    state.addGroup(SUMMARY_KEY, value);
-    onopen(summaryLevelKey(value));
-  };
-  const remove = (value: number) => {
-    state.removeGroup(SUMMARY_KEY, value);
-    onopen(SUMMARY_KEY);
-  };
+  const reading = $derived(summary.done || reader);
+  const writableStatus = $derived(state.narrative?.status === null || state.narrative?.status === NarrativeStatus.DRAFT || state.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
+  const waiting = $derived(narrativeWaiting(state.progress.pending ?? []));
 </script>
+
+{#snippet workflow()}
+  <div class="workflow">
+    <p class="title">{ClassNarrativeText.NEXT_TITLE}</p>
+    <p class="progress">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>
+    {#if waiting}
+      <div class="waiting">
+        {#if waiting.direct}
+          <span>{waiting.direct}</span>
+        {:else}
+          <span>{ClassNarrativeText.WAITING_FOR_SECTION}</span>
+          <ListPopover id="narrative-summary-waiting" label="{waiting.count} {ClassNarrativeText.SECTIONS_WAITING}" dialogLabel={ClassNarrativeText.WAITING_SECTIONS} groups={[{ items: waiting.items }]} />
+        {/if}
+      </div>
+    {/if}
+    {#if writableStatus}<p class="note">{ClassNarrativeText.AUTO_SEND}</p>{/if}
+  </div>
+{/snippet}
 
 {#snippet focusPanel()}
   <aside class="panel" aria-label={ClassNarrativeText.SUBJECTS_NAMED}>
-    <div class="block">
-      <p class="title">{ClassNarrativeText.SUBJECTS_NAMED}</p>
-      <p class="note">{ClassNarrativeText.SUBJECTS_NAMED_NOTE}</p>
-      <ul class="subjects">
-        {#each subjects as subject (subject.name)}
-          <li><span class="dot" class:done={subject.mentioned} aria-hidden="true"></span><span class="name">{subject.name}</span><span class:done={subject.mentioned} class="state">{subject.mentioned ? ClassNarrativeText.MENTIONED : ClassNarrativeText.NOT_MENTIONED}</span></li>
-        {/each}
-      </ul>
-      <p class="note">{ClassNarrativeText.SUBJECTS_NAMED_FOOT}</p>
-    </div>
-    {#if draft.groups.length === 0 && !disabled}<p class="muted">{ClassNarrativeText.SUMMARY_NO_GROUPS}</p>{/if}
-    {#if missing.length > 0}
-      <div class="block before" role="status">
-        <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
-        <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+    {#if !reading}
+      <div class="block">
+        <p class="title">{ClassNarrativeText.SUBJECTS_NAMED}</p>
+        <p class="note">{ClassNarrativeText.SUBJECTS_NAMED_NOTE}</p>
+        <ul class="subjects">
+          {#each subjects as subject (subject.name)}
+            <li><span class="dot" class:done={subject.mentioned} aria-hidden="true"></span><span class="name">{subject.name}</span><span class:done={subject.mentioned} class="state">{subject.mentioned ? ClassNarrativeText.MENTIONED : ClassNarrativeText.NOT_MENTIONED}</span></li>
+          {/each}
+        </ul>
+        <p class="note">{ClassNarrativeText.SUBJECTS_NAMED_FOOT}</p>
       </div>
+      {#if draft.groups.length === 0 && !disabled}<p class="muted">{ClassNarrativeText.SUMMARY_NO_GROUPS}</p>{/if}
+      {#if missing.length > 0}
+        <div class="block before" role="status">
+          <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
+          <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+        </div>
+      {/if}
     {/if}
+    {@render workflow()}
   </aside>
-{/snippet}
-
-{#snippet writerTools()}
-  {#if group}<span class="hint">{NARRATIVE_LEVEL_HINT[group.level]}</span>{/if}
-  {#if !disabled && free.length > 0}
-    <ActionsMenu id="narrative-summary-add" label="{ClassNarrativeText.ADD_LEVEL} {ClassNarrativeText.LEVEL}" text="{ClassNarrativeText.ADD_LEVEL} {ClassNarrativeText.LEVEL}" icon={Plus} items={free.map((value) => ({ label: `${ClassNarrativeText.ADD_LEVEL} ${ClassNarrativeText.LEVEL} ${value}`, action: () => add(value) }))} />
-  {/if}
-  {#if group}{@render aside?.()}{/if}
 {/snippet}
 
 <NarrativeSheetFrame
   id="narrative-summary"
-  kicker={group ? ClassNarrativeText.SUMMARY_LEVEL_KICKER : ClassNarrativeText.SUMMARY_FOCUS_KICKER}
+  kicker={group ? ClassNarrativeText.SUMMARY_TITLE : ClassNarrativeText.SUMMARY_FOCUS_KICKER}
   title={group ? `${ClassNarrativeText.LEVEL} ${group.level}` : ClassNarrativeText.FOCUS}
   month={monthLabel(state.month)}
   status={unitStatus(summary)}
-  tools={reader ? undefined : writerTools}
-  panel={!group && !reader ? focusPanel : undefined}
+  panel={!group ? focusPanel : undefined}
 >
   {#snippet actions()}
     {@render nav?.()}
-    <NarrativeUnitActions {state} unitKey={SUMMARY_KEY} unit={summary} doneLabel={ClassNarrativeText.MARK_SUMMARY_DONE} />
+    <NarrativeUnitActions {state} unitKey={SUMMARY_KEY} unit={summary} doneLabel={ClassNarrativeText.MARK_SUMMARY_DONE} saveLevel={level} />
   {/snippet}
   {#snippet main()}
     {#if group}
-      {#key group.level}<NarrativeSummaryLevel {state} {group} {disabled} {reader} {missing} onremove={() => remove(group.level)} />{/key}
-    {:else if reader}
+      {#key group.level}<NarrativeSummaryLevel {state} {group} {disabled} {reader} done={summary.done} {missing} />{/key}
+    {:else if reading}
       <div class="main">
         {#if draft.focus.trim() === ""}
           <p class="muted">{ClassNarrativeText.FOCUS_NONE}</p>
@@ -108,13 +113,22 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 42.5rem;
+    width: min(100%, 48rem);
+    box-sizing: border-box;
+    padding-right: var(--space-6);
+    border-right: 1px solid var(--color-border-subtle);
     font-size: var(--text-sm);
     line-height: 1.7;
 
     p {
       margin: 0;
       overflow-wrap: anywhere;
+    }
+
+    @include below-desktop {
+      width: 100%;
+      padding-right: 0;
+      border-right: 0;
     }
   }
 
@@ -145,6 +159,28 @@
     }
   }
 
+  .workflow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .progress,
+  .waiting {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .waiting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   p {
     margin: 0;
   }
@@ -153,7 +189,6 @@
     font-weight: 600;
   }
 
-  .hint,
   .muted {
     color: var(--color-text-muted);
     font-size: var(--text-sm);

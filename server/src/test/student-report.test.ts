@@ -2,7 +2,6 @@ import { seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./na
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus, ReportProgress } from "../constants/class-report";
-import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { ClassReportResponse, ReportOverviewResponse, StudentReportResponse } from "../model/class-report-model";
@@ -82,7 +81,7 @@ describe("what is said of each student in the monthly report of a class", () => 
       ["Budi Santoso", ReportProgress.EMPTY, ReportProgress.DONE],
     ]);
     const one = (await student(ana, await signIn(homeroom))).body.data!;
-    expect(one).toMatchObject({ version: 0, highlights: "", areas_of_growth: "", can_write: true, status: ClassReportStatus.DRAFT });
+    expect(one).toMatchObject({ version: 0, focus_general: "", summary_level: null, highlights: "", areas_of_growth: "", can_write: true, status: ClassReportStatus.DRAFT });
     expect(one.subjects[0]).toMatchObject({ version: 0, highlight: "", levels: {}, can_write: false });
     // The people around the student, for the words a text of a level may name.
     expect(one.class_label).toBe("Grade 1 Class 1a");
@@ -104,37 +103,33 @@ describe("what is said of each student in the monthly report of a class", () => 
     await approveNarrative(classId, MONTH);
   });
 
-  it("does not let the levels or the highlight of a subject be written from the report: they come from the narrative", async () => {
+  it("returns only the homeroom summary level that reaches the student, including the Everyone level", async () => {
+    const narrative = await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
+    const explicit = await prismaClient.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: null, level: 3, is_rest: false, texts: {} }, select: { id: true } });
+    await prismaClient.classNarrativeMember.create({ data: { narrative_id: narrative.id, group_id: explicit.id, subject_id: null, student_id: ana } });
+    await prismaClient.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: null, level: 1, is_rest: true, texts: {} } });
+    await prismaClient.classReport.updateMany({ where: { class_id: classId, kind: "MONTHLY" }, data: { focus_general: "Shared focus." } });
+
+    expect((await student(ana, await signIn(homeroom))).body.data).toMatchObject({ focus_general: "Shared focus.", summary_level: 3 });
+    expect((await student(budi, await signIn(homeroom))).body.data).toMatchObject({ focus_general: "Shared focus.", summary_level: 1 });
+  });
+
+  it("has no direct subject writer because levels come from Narrative", async () => {
     const cookie = await signIn(mathTeacher);
     const kept = { [objectives[0]!]: 3, [objectives[1]!]: 2 };
-    // The same values go through; any other is refused.
-    expect((await saveMath(ana, cookie, { expected_version: 1, highlight: "", levels: kept })).status).toBe(200);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 1, [objectives[1]!]: 2 } })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 3 } })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "Mine", levels: kept })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 1, highlight: "", levels: kept })).status).toBe(409);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [crypto.randomUUID()]: 1 } })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 4 } })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: { [objectives[0]!]: 0 } })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "x".repeat(LIMITS.REPORT_TEXT_MAX + 1), levels: {} })).status).toBe(400);
-    expect((await saveMath(ana, cookie, { expected_version: 2, highlight: "", levels: {}, extra: 1 })).status).toBe(400);
+    expect((await saveMath(ana, cookie, { expected_version: 1, highlight: "", levels: kept })).status).toBe(404);
   });
 
   it("does not let the highlights or the parts of the homeroom teacher be written from the report either, and only the homeroom teacher may send the same ones", async () => {
-    expect((await saveHomeroom(ana, await signIn(mathTeacher), { expected_version: 0, ...texts })).status).toBe(403);
-    expect((await saveMath(ana, await signIn(homeroom), { expected_version: 2, highlight: "x", levels: {} })).status).toBe(403);
-    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: 0, ...texts })).status).toBe(400);
+    expect((await saveHomeroom(ana, await signIn(mathTeacher), { expected_version: 0, ...texts })).status).toBe(404);
+    expect((await saveMath(ana, await signIn(homeroom), { expected_version: 2, highlight: "x", levels: {} })).status).toBe(404);
     await seedHomeroom(classId, MONTH, ana, { highlights: "Highlights", ...texts });
 
     const res = await student(ana, await signIn(homeroom));
 
     expect(res.body.data).toMatchObject({ highlights: "Highlights", ...texts, can_write: true });
     expect((await overview(await signIn(homeroom))).body.data!.students[0]!.homeroom).toBe(ReportProgress.DONE);
-    const version = res.body.data!.version;
-    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: version, highlights: "Highlights", ...texts })).status).toBe(200);
-    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: version, highlights: "Highlights", ...texts })).status).toBe(409);
-    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: version + 1, highlights: "Highlights", ...texts, closing: "x".repeat(LIMITS.REPORT_CLOSING_MAX + 1) })).status).toBe(400);
-    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: version + 1, ...texts, extra: 1 })).status).toBe(400);
+    expect((await saveHomeroom(ana, await signIn(homeroom), { expected_version: res.body.data!.version, highlights: "Highlights", ...texts })).status).toBe(404);
   });
 
   it("refuses a student who is not in the class, a report that is no longer a draft, and who may not read", async () => {
@@ -144,8 +139,8 @@ describe("what is said of each student in the monthly report of a class", () => 
     expect((await overview(await signIn(people.create("kid-outsider")))).status).toBe(403);
     await prismaClient.classReport.update({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.COORDINATOR_REVIEW } });
 
-    expect((await saveHomeroom(budi, cookie, { expected_version: 0, ...texts })).status).toBe(409);
-    expect((await saveMath(budi, await signIn(mathTeacher), { expected_version: 0, highlight: "x", levels: {} })).status).toBe(409);
+    expect((await saveHomeroom(budi, cookie, { expected_version: 0, ...texts })).status).toBe(404);
+    expect((await saveMath(budi, await signIn(mathTeacher), { expected_version: 0, highlight: "x", levels: {} })).status).toBe(404);
     expect((await student(ana, cookie)).body.data!.can_write).toBe(false);
   });
 });

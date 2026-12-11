@@ -1,8 +1,6 @@
-import { seedObjectives } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus, ReportSubjectSource } from "../constants/class-report";
-import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { ClassReportResponse } from "../model/class-report-model";
@@ -85,57 +83,17 @@ describe("the sections of the monthly report of a class", () => {
     await prismaClient.subject.updateMany({ where: { name: { in: [testSubject("Math"), testSubject("Art")] } }, data: { pillar: null } });
   });
 
-  it("lets only the teacher of a subject write it, and says each section whether the reader may", async () => {
+  it("names the assigned writer but has no direct report subject writer", async () => {
     const own = await report(await signIn(mathTeacher));
     expect(ofSubject(own.body.data!, "Math").can_write).toBe(true);
     expect(ofSubject(own.body.data!, "Art").can_write).toBe(false);
-    // The homeroom teacher does not write a subject that has its teacher, and the art teacher does not write mathematics.
-    expect((await save(await signIn(homeroom), "Math", { expected_version: 1, focus: "x", objectives: [] })).status).toBe(403);
-    expect((await save(await signIn(artTeacher), "Math", { expected_version: 1, focus: "x", objectives: [] })).status).toBe(403);
-    // A teacher without the permission to write cannot, though they teach it.
-    expect((await save(await signIn(watcher, [Permission.REPORT_READ]), "Math", { expected_version: 1, focus: "x", objectives: [] })).status).toBe(403);
+    expect((await save(await signIn(mathTeacher), "Math", { expected_version: 1, focus: "x", objectives: [] })).status).toBe(404);
   });
 
-  it("keeps the objectives for the narrative: the ones it wrote are said again, any other is refused, and the versions are counted", async () => {
-    const cookie = await signIn(mathTeacher);
-    const [first, second] = (await seedObjectives(await classId(), await subjectId("Math"), ["Identify parts of a circle", "Find volumes of 3D shapes"], MONTH)) as [string, string];
-    await report(cookie);
-
-    expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ text: "Typed by hand" }] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ id: second, text: "Identify parts of a circle" }, { id: first, text: "Find volumes of 3D shapes" }] })).status).toBe(400);
-    const written = await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [{ id: first, text: "Identify parts of a circle" }, { text: "Find volumes of 3D shapes" }] });
-
-    expect(written.status).toBe(200);
-    const math = ofSubject(written.body.data!, "Math");
-    expect(math).toMatchObject({ focus: "", version: 2 });
-    expect(math.objectives).toEqual([{ id: first, text: "Identify parts of a circle" }, { id: second, text: "Find volumes of 3D shapes" }]);
-    expect(ofSubject(written.body.data!, "Art").version).toBe(1);
-  });
-
-  it("keeps the learning focus for the narrative: another focus is refused", async () => {
-    expect((await save(await signIn(mathTeacher), "Math", { expected_version: 2, focus: "Typed by hand.", objectives: [] })).status).toBe(400);
-  });
-
-  it("refuses an old version, an objective listed twice, a text over the limit, too many objectives, a field that is not allowed", async () => {
-    const cookie = await signIn(mathTeacher);
-    expect((await save(cookie, "Math", { expected_version: 1, focus: "", objectives: [] })).status).toBe(409);
-    const twice = crypto.randomUUID();
-    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ id: twice, text: "x" }, { id: twice, text: "y" }] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 2, focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1), objectives: [] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ text: "x".repeat(LIMITS.REPORT_OBJECTIVE_MAX + 1) }] })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: Array.from({ length: LIMITS.REPORT_OBJECTIVES_MAX + 1 }, () => ({ text: "x" })) })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [], extra: 1 })).status).toBe(400);
-    expect((await save(cookie, "Math", { expected_version: 2, focus: "", objectives: [{ text: " " }] })).status).toBe(400);
-  });
-
-  it("refuses a month that is not written as YYYY-MM, and a report that is no longer a draft", async () => {
+  it("refuses a month that is not written as YYYY-MM", async () => {
     const cookie = await signIn(mathTeacher);
     expect((await report(cookie, "2026-13")).status).toBe(400);
     expect((await report(cookie, "26-11")).status).toBe(400);
-    await prismaClient.classReport.update({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: await classId(), month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status: ClassReportStatus.COORDINATOR_REVIEW } });
-
-    expect((await save(cookie, "Math", { expected_version: 3, focus: "late", objectives: [] })).status).toBe(409);
-    expect(ofSubject((await report(cookie)).body.data!, "Math").can_write).toBe(false);
   });
 
   it("adds a section for a subject that came into the class after the report was made", async () => {
@@ -147,7 +105,7 @@ describe("the sections of the monthly report of a class", () => {
     const data = (await report(await signIn(homeroom))).body.data!;
 
     expect(data.subjects.map((section) => section.subject.name)).toContain(testSubject("English"));
-    expect(ofSubject(data, "English")).toMatchObject({ scale: "EXPLORING", source: ReportSubjectSource.HOMEROOM, can_write: false });
+    expect(ofSubject(data, "English")).toMatchObject({ scale: "EXPLORING", source: ReportSubjectSource.HOMEROOM, can_write: true });
   });
 
   it("is seen only by who may see the class", async () => {

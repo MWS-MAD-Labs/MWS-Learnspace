@@ -8,8 +8,8 @@
   import { cellId, type ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
   import { cellLabel, cellLegend, cellOptions, objectiveCode, objectiveMarked } from "#lib/utils/class-narrative-grid.ts";
 
-  // The Levels tab of a monthly subject: the objectives in a list at the left, and the one chosen at the right with every student and the three levels.
-  // One objective at a time keeps the buttons wide however many objectives there are. The arrows move between students (up, down) and objectives (left, right).
+  // The Levels tab of a monthly subject: one objective at a time with every student and the three levels. The arrows move between students (up, down)
+  // and objectives (left, right), so a separate objective rail is not needed.
   let { grid, scale, disabled }: { grid: ObjectiveGridState; scale: ReportScale | null; disabled: boolean } = $props();
 
   const options = $derived(cellOptions(scale));
@@ -33,23 +33,8 @@
     <Button label={ClassNarrativeText.TAB_OBJECTIVES} variant={ButtonVariant.OUTLINE} onclick={() => grid.setView(ObjectiveView.OBJECTIVES)} />
   </div>
 {:else}
-  <div class="levels">
-    <div class="rail">
-      <div class="rail-head"><span>{ClassNarrativeText.OBJECTIVE_LIST}</span><span>{ClassNarrativeText.MARKED_HEAD}</span></div>
-      <div class="options" role="listbox" aria-label={ClassNarrativeText.OBJECTIVES}>
-        {#each grid.objectives as row, index (row.id)}
-          {@const count = objectiveMarked(row, grid.students)}
-          <button type="button" role="option" class="option" aria-selected={index === col} onclick={() => grid.selectObjective(index)}>
-            <span class="code">{objectiveCode(index)}</span>
-            <span class="clamp">{row.text || ClassNarrativeText.OBJECTIVE_PLACEHOLDER}</span>
-            <span class="count" class:done={count.marked === count.total}>{count.marked}/{count.total}</span>
-          </button>
-        {/each}
-      </div>
-    </div>
-
-    {#if current && marked}
-      <section class="objective" aria-labelledby="objective-now-{grid.subjectId}">
+  {#if current && marked}
+    <section class="objective" aria-labelledby="objective-now-{grid.subjectId}">
         <div class="objective-head">
           <div class="objective-titles">
             <span class="kicker">{ClassNarrativeText.OBJECTIVE} {col + 1} {NarrativeReaderText.OF} {grid.objectives.length}</span>
@@ -101,9 +86,8 @@
         {/if}
         </div>
 
-      </section>
-    {/if}
-  </div>
+    </section>
+  {/if}
 {/if}
 
 <style lang="scss">
@@ -120,109 +104,11 @@
     }
   }
 
-  .levels {
-    display: grid;
-    grid-template-columns: 18rem minmax(0, 1fr);
-    align-items: stretch;
-
-    @include below-desktop {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .rail {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    border-right: 1px solid var(--color-border-subtle);
-
-    @include below-desktop {
-      border-right: 0;
-      border-bottom: 1px solid var(--color-border-subtle);
-    }
-  }
-
-  .rail-head {
-    display: flex;
-    justify-content: space-between;
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--color-border-subtle);
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    font-weight: 600;
-  }
-
-  .options {
-    max-height: 40rem;
-    overflow-y: auto;
-
-    @include below-desktop {
-      max-height: 16rem;
-    }
-  }
-
-  .option {
-    display: flex;
-    gap: var(--space-2);
-    width: 100%;
-    box-sizing: border-box;
-    padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) - 3px);
-    border: 0;
-    border-bottom: 1px solid var(--color-border-subtle);
-    border-left: 3px solid transparent;
-    background: transparent;
-    color: var(--color-text);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-
-    &:hover {
-      background: var(--color-accent);
-    }
-
-    &[aria-selected="true"] {
-      border-left-color: var(--color-primary);
-      background: var(--color-accent);
-    }
-
-    &:focus-visible {
-      @include focus-ring;
-    }
-  }
-
   .code {
     flex: none;
     color: var(--color-primary);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
-  }
-
-  .option .code {
-    width: 1.5rem;
-  }
-
-  .clamp {
-    display: -webkit-box;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--text-sm);
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-  }
-
-  .count {
-    flex: none;
-    color: var(--color-warning);
-    font-size: var(--text-xs);
-    font-variant-numeric: tabular-nums;
-
-    &.done {
-      color: var(--color-success);
-    }
   }
 
   .objective {

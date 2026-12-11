@@ -6,7 +6,7 @@ import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKi
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, problemsOf, removeGroup, requestOf, setEveryone, setLevel, setObjectiveStudents, setRest, setStudents, setText, summaryDoneProblemsOf, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, setEveryone, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
@@ -101,16 +101,66 @@ export class ClassNarrativeState {
   setStudents = (subjectId: string, level: number, ids: string[]) => this.edit(subjectId, (draft) => setStudents(draft, level, ids));
   toggleStudent = (subjectId: string, level: number, studentId: string, on: boolean) => this.edit(subjectId, (draft) => toggleStudent(draft, level, studentId, on));
 
+  setSummaryScope(level: number, everyone: boolean) {
+    const draft = this.draft(SUMMARY_KEY);
+    const group = draft.groups.find((row) => row.level === level);
+    if (!group || group.is_rest === everyone) return;
+    if (!everyone) {
+      this.edit(SUMMARY_KEY, (current) => setSummarySelected(current, level, this.students));
+      return;
+    }
+    this.edit(SUMMARY_KEY, (current) => setSummaryEveryone(current, level));
+  }
+
+  setSummaryStudents(level: number, ids: string[]) {
+    const draft = this.draft(SUMMARY_KEY);
+    const current = draft.groups.find((group) => group.level === level)?.student_ids ?? [];
+    const newlyMoved = ids.filter((id) => !current.includes(id));
+    const fromOtherLevels = newlyMoved.filter((id) => draft.groups.some((group) => group.level !== level && (group.is_rest || group.student_ids.includes(id))));
+    if (fromOtherLevels.length > 0) {
+      this.edit(SUMMARY_KEY, (value) => moveSummaryStudents(value, level, ids, this.students));
+      return;
+    }
+    this.edit(SUMMARY_KEY, (value) => setStudents(value, level, ids));
+  }
+
+  summaryMoveConfirmation() {
+    const taken = this.#taken[SUMMARY_KEY];
+    if (!taken) return null;
+    const before = JSON.parse(taken) as SubjectDraft;
+    const after = this.draft(SUMMARY_KEY);
+    const moves = summaryMoves(before, after, this.students);
+    if (moves.length === 0) return null;
+    const groups = moves.map(({ from, to, names }) => {
+      const label = `${ClassNarrativeText.LEVEL} ${from} -> ${ClassNarrativeText.LEVEL} ${to}`;
+      return `${label}\n${names.join("\n")}`;
+    });
+    return {
+      title: ClassNarrativeText.SAVE_MOVES_TITLE,
+      message: `${ClassNarrativeText.SAVE_MOVES_MESSAGE}\n\n${groups.join("\n\n")}`,
+      confirmLabel: ClassNarrativeText.SAVE_MOVES_CONFIRM,
+    };
+  }
+
   changed(subjectId: string) {
     return JSON.stringify(this.draft(subjectId)) !== this.#taken[subjectId];
   }
 
   problems(subjectId: string): NarrativeProblem[] {
-    return problemsOf(this.draft(subjectId));
+    const problems = problemsOf(this.draft(subjectId));
+    return subjectId === SUMMARY_KEY ? problems.filter((problem) => problem !== NarrativeProblem.GROUP_WITHOUT_STUDENTS) : problems;
   }
 
   available(subjectId: string, level: number) {
     return availableFor(this.draft(subjectId), level, this.students);
+  }
+
+  summaryStudentOptions(level: number) {
+    const draft = this.draft(SUMMARY_KEY);
+    return this.students.map((student) => {
+      const at = draft.groups.find((group) => group.student_ids.includes(student.id)) ?? draft.groups.find((group) => group.is_rest);
+      return { value: student.id, label: student.full_name, hint: at && at.level !== level ? `${ClassNarrativeText.LEVEL} ${at.level}` : undefined };
+    });
   }
 
   restCount(subjectId: string) {
@@ -122,14 +172,24 @@ export class ClassNarrativeState {
   }
 
   // Save is off until there is something to save and nothing the server would refuse.
-  canSave(subjectId: string) {
-    const subject = this.unit(subjectId);
-    return !!subject?.can_write && !subject.done && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0;
+  summaryLevelProblem(level: number): string | null {
+    const group = this.draft(SUMMARY_KEY).groups.find((row) => row.level === level);
+    if (!group) return ClassNarrativeText.SELECT_STUDENT_FIRST;
+    if (group.is_rest) return this.restCount(SUMMARY_KEY) > 0 ? null : ClassNarrativeText.EVERYONE_EMPTY;
+    return group.student_ids.length > 0 ? null : ClassNarrativeText.SELECT_STUDENT_FIRST;
   }
 
-  async save(subjectId: string) {
+  canSave(subjectId: string, level?: number | null) {
     const subject = this.unit(subjectId);
-    if (!subject || !this.canSave(subjectId)) return;
+    const pageReady = subjectId !== SUMMARY_KEY || level == null || this.summaryLevelProblem(level) === null;
+    return !!subject?.can_write && !subject.done && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0 && pageReady;
+  }
+
+  async save(subjectId: string, level?: number | null) {
+    const subject = this.unit(subjectId);
+    if (!subject || !this.canSave(subjectId, level)) return;
+    const moves = subjectId === SUMMARY_KEY ? this.summaryMoveConfirmation() : null;
+    if (moves && !(await confirm.ask(moves))) return;
     this.saving = subjectId;
     const result = subjectId === SUMMARY_KEY ? await saveNarrativeSummary(this.classId, this.month, summaryRequestOf(this.draft(subjectId), subject.version), this.kind) : await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version), this.kind);
     this.saving = null;
@@ -178,11 +238,17 @@ export class ClassNarrativeState {
     // The server counts every subject, also those the person does not see.
     if (this.narrative?.progress) return this.narrative.progress;
     const needed = [...(this.narrative?.subjects ?? []).filter((subject) => subject.has_writer), ...(this.narrative?.summary?.has_writer ? [this.narrative.summary] : [])];
-    return { done: needed.filter((subject) => subject.done).length, total: needed.length };
+    return { done: needed.filter((subject) => subject.done).length, total: needed.length, pending: [] };
+  }
+
+  isLastRequired(subjectId: string) {
+    const pending = this.progress.pending ?? [];
+    return pending.length === 1 && pending[0]?.key === subjectId;
   }
 
   async markDone(subjectId: string) {
     if (!this.canMarkDone(subjectId)) return;
+    if (this.isLastRequired(subjectId) && !(await confirm.ask({ title: ClassNarrativeText.LAST_DONE_TITLE, message: ClassNarrativeText.LAST_DONE_MESSAGE, confirmLabel: ClassNarrativeText.LAST_DONE_CONFIRM }))) return;
     await this.settle(async () => {
       const result = subjectId === SUMMARY_KEY ? await markSummaryDone(this.classId, this.month, this.kind) : await markNarrativeDone(this.classId, this.month, subjectId, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;

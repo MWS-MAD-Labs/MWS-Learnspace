@@ -101,7 +101,7 @@
         <aside class="rail"><NarrativeSectionList {sections} {active} onpick={open} plain /></aside>
         <div class="body">
           {#if isSummaryKey(active) && state.narrative.summary}
-            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} onopen={open} />
+            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} />
           {:else if activeSubject && !period}
             <NarrativeObjectiveReader subject={activeSubject} students={state.students} />
           {:else if activeSubject}

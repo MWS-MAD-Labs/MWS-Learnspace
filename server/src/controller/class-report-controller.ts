@@ -38,12 +38,6 @@ export class ClassReportController {
     return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
   }
 
-  static async saveSubject(c: Context<{ Variables: AuthVariables }>) {
-    const params = Validation.validate(ClassReportValidation.SUBJECT_PARAMS, c.req.param());
-    const request = Validation.validate(ClassReportValidation.SAVE_SUBJECT, await c.req.json().catch(() => null));
-    return c.json({ data: await ClassReportService.saveSubject(params.id, params.month, params.subject_id, request, c.get("principal")) });
-  }
-
   static async submit(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
     const request = Validation.validate(ClassReportValidation.SUBMIT, await c.req.json().catch(() => null));
@@ -133,18 +127,6 @@ export class ClassReportController {
   static async student(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
     return c.json({ data: await StudentReportService.get(params.id, params.month, params.student_id, c.get("principal")) });
-  }
-
-  static async saveStudent(c: Context<{ Variables: AuthVariables }>) {
-    const params = Validation.validate(ClassReportValidation.STUDENT_PARAMS, c.req.param());
-    const request = Validation.validate(ClassReportValidation.SAVE_STUDENT, await c.req.json().catch(() => null));
-    return c.json({ data: await StudentReportService.save(params.id, params.month, params.student_id, request, c.get("principal")) });
-  }
-
-  static async saveStudentSubject(c: Context<{ Variables: AuthVariables }>) {
-    const params = Validation.validate(ClassReportValidation.STUDENT_SUBJECT_PARAMS, c.req.param());
-    const request = Validation.validate(ClassReportValidation.SAVE_STUDENT_SUBJECT, await c.req.json().catch(() => null));
-    return c.json({ data: await StudentReportService.saveSubject(params.id, params.month, params.student_id, params.subject_id, request, c.get("principal")) });
   }
 
   static async gradeSetup(c: Context<{ Variables: AuthVariables }>) {

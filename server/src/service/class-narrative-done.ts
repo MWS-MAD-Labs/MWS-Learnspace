@@ -1,4 +1,4 @@
-import { NarrativeDoneProblem, type NarrativePart } from "../constants/class-narrative";
+import { NARRATIVE_LEVELS, NarrativeDoneProblem, type NarrativePart } from "../constants/class-narrative";
 
 export type DoneInput = {
   // A monthly subject writes its objectives and the level of every student at each; a Mid Semester or Semester one writes the words of groups.
@@ -9,7 +9,7 @@ export type DoneInput = {
   unleveled: number;
   // The parts every group writes.
   parts: readonly NarrativePart[];
-  groups: { is_rest: boolean; texts: Record<string, string | undefined> }[];
+  groups: { is_rest: boolean; member_count?: number; texts: Record<string, string | undefined> }[];
   // The active students of the class, and how many of them a group names.
   students: number;
   named: number;
@@ -28,8 +28,9 @@ export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
 }
 
 // The homeroom summary: the general focus, every student in a group (or a group of the rest) and every part written in every group.
-export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named"> & { focus_general: string }): NarrativeDoneProblem[] {
+export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named"> & { focus_general: string; levels: readonly number[] }): NarrativeDoneProblem[] {
   const found = input.focus_general.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : [];
+  if (!NARRATIVE_LEVELS.every((level) => input.levels.includes(level))) found.push(NarrativeDoneProblem.SUMMARY_LEVELS_MISSING);
   return found.concat(groupProblems(input));
 }
 
@@ -37,6 +38,6 @@ function groupProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | 
   const found: NarrativeDoneProblem[] = [];
   const hasRest = input.groups.some((group) => group.is_rest);
   if (input.students > 0 && (input.groups.length === 0 || (!hasRest && input.named < input.students))) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
-  if (input.groups.some((group) => input.parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);
+  if (input.groups.some((group) => (group.is_rest || group.member_count === undefined || group.member_count > 0) && input.parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);
   return found;
 }

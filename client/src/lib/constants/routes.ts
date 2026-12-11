@@ -25,7 +25,6 @@ export enum Route {
   MTSS_CATALOG = "/mtss-catalog",
   REPORT_SUBJECTS = "/report-subjects",
   CLASS_REPORT_REVIEW = "/class-report-review",
-  PC_STUDENTS = "/pc-students",
 }
 
 
@@ -122,8 +121,8 @@ export const classMonthlyReportGuardianRoute = (classId: string, studentId: stri
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}/guardian-view?${new URLSearchParams({ month })}`;
 
 // One student of the monthly report of a class: the document of the month.
-export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string) =>
-  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month })}`;
+export const classMonthlyReportStudentRoute = (classId: string, studentId: string, month: string, section?: string) =>
+  `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month, ...(section ? { section } : {}) })}`;
 
 
 export enum GuardianRoute {

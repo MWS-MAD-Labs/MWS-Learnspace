@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
-import { namesOf, narrativeTrack, withStatus } from "#lib/utils/class-narrative.ts";
+import { namesOf, narrativeTrack, narrativeWaiting, withStatus } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
 const subject = (name: string, done: boolean) => ({ subject_id: name, subject_name: name, homeroom_held: false, scale: null, focus: "", objectives: [], objective_levels: {}, version: 1, done, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [] });
@@ -39,5 +39,14 @@ describe("where the narrative goes next", () => {
   it("marks a month in its picker with a dot of where its narrative stands, grey while there is none", () => {
     expect(withStatus("2026-11", "November 2026", "APPROVED")).toEqual({ value: "2026-11", label: "November 2026", tone: "success", hint: "Approved" });
     expect(withStatus("2026-12", "December 2026", undefined)).toMatchObject({ tone: "neutral", hint: "Not Started" });
+  });
+
+  it("shows one waiting section directly and several as a compact list", () => {
+    expect(narrativeWaiting([{ name: "English", writers: ["Guru Mapel TK Ayu"] }])).toEqual({ direct: "Waiting for English · Guru Mapel TK Ayu", count: 1, items: [] });
+    expect(narrativeWaiting([{ name: "English", writers: ["Ayu"] }, { name: "Science", writers: ["Rina", "Dian"] }])).toEqual({
+      direct: null,
+      count: 2,
+      items: [{ label: "English", hint: "Ayu" }, { label: "Science", hint: "Rina, Dian" }],
+    });
   });
 });

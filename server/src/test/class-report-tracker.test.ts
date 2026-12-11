@@ -110,12 +110,12 @@ describe("the tracker of the reports of every class", () => {
     expect(byName(items, "Class 1c").reports).toEqual({ monthly: EMPTY, mid_semester: EMPTY, semester: EMPTY });
   });
 
-  it("counts the parts written so far: subjects with a writer, the homeroom summary of a monthly one, and never Passion", async () => {
+  it("counts every subject with a writer, including Passion, and the monthly homeroom summary", async () => {
     const b = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1b");
     // Math and Art, and the summary of the homeroom teacher; Math is done.
-    expect(b.reports.monthly.progress).toEqual({ done: 1, total: 3 });
+    expect(b.reports.monthly.progress).toEqual({ done: 1, total: 4 });
     // A Mid Semester narrative has no summary.
-    expect(b.reports.mid_semester!.progress).toEqual({ done: 0, total: 2 });
+    expect(b.reports.mid_semester!.progress).toEqual({ done: 0, total: 3 });
   });
 
   it("tells the phase with the editor, who in it has still to approve, and whether it waits for the person asking", async () => {

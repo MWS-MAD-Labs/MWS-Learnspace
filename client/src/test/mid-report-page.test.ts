@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, midReportActivityPath, midReportDeliveryPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentActivityPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
+import { ApiPath, midReportDeliveryPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -111,14 +111,13 @@ describe("the Mid Semester tab of a class", () => {
     expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}`, { replaceState: true });
   });
 
-  it("has a card for each activity with who writes it, how far the class is, and the way to the report of the first student still to write", async () => {
+  it("has a card for each activity with who writes it and links assigned activities to Narrative", async () => {
     mockApi(routes());
     render(ClassPage);
 
     expect(await screen.findByText("1 of 2 students written")).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: /^Write for / });
-    // Only the activity the person writes (Dance, a Passion one) has the way: Ana is done, so Budi is the first still to write. Math is another teacher's and has none.
-    expect(links.map((link) => link.getAttribute("href"))).toEqual([`/classes/${CLASS_ID}/mid-semester/students/${BUDI}?semester=${SEMESTER}#mid-activity-${DANCE}`]);
+    const links = screen.getAllByRole("link", { name: "Write in Narrative" });
+    expect(links.map((link) => link.getAttribute("href"))).toContain(`/classes/${CLASS_ID}/narrative?kind=MID_SEMESTER&semester=${SEMESTER}&section=${DANCE}`);
     expect(screen.getByText(/written in the Narrative tab/)).toBeInTheDocument();
   });
 
@@ -160,28 +159,15 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByRole("heading", { name: /Dance/ })).toBeInTheDocument();
     expect(screen.getByText("Fractions.")).toBeInTheDocument();
     expect(screen.getAllByText("0 of 4 photos")).toHaveLength(2);
-    expect(screen.getAllByText("Not written yet.").length).toBeGreaterThan(4);
+    expect(screen.getAllByText("Waiting for the narrative").length).toBeGreaterThan(4);
   });
 
-  it("writes an activity in place: the focus of the class first, then the texts of the student, marked as required, saving only what changed", async () => {
-    const fetchMock = mockApi({
-      ...routes(),
-      [midReportActivityPath(CLASS_ID, SEMESTER, DANCE)]: [ok(report({ pillars: [{ pillar: "PASSION", activities: [activity(DANCE, "Dance", { learning_focus: "Basic steps.", version: 2 })] }] }))],
-      [midReportStudentActivityPath(CLASS_ID, SEMESTER, ANA, DANCE)]: [ok(student(true))],
-    });
+  it("shows Narrative text read-only for every pillar", async () => {
+    mockApi(routes());
     render(StudentPage);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit Section: Dance" }));
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByLabelText("Learning Focus")).toHaveAttribute("aria-required", "true");
-    expect(screen.getByLabelText("Closing Line")).not.toHaveAttribute("aria-required");
-
-    await userEvent.type(screen.getByLabelText("Learning Focus"), "Basic steps.");
-    await userEvent.type(screen.getByLabelText("Accomplishments"), "Moves well.");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-    const sent = puts(fetchMock);
-    expect(sent[0]).toEqual({ url: expect.stringContaining(midReportActivityPath(CLASS_ID, SEMESTER, DANCE)), body: { expected_version: 1, learning_focus: "Basic steps." } });
-    expect(sent[1]!.body).toEqual({ expected_version: 0, accomplishments: "Moves well.", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "" });
+    await screen.findByRole("heading", { name: /Dance/ });
+    expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
   it("leads to the report as the family reads it by the eye, and the page has no download of its own", async () => {
@@ -239,14 +225,12 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.queryByText("Main Photo")).toBeNull();
   });
 
-  it("lets only the teacher of an activity write it, and shows the others dimmed with who writes them", async () => {
+  it("does not expose a direct text editor for any activity", async () => {
     mockApi(routes());
     render(StudentPage);
 
     await screen.findByRole("heading", { name: /Dance/ });
-    expect(screen.getByRole("button", { name: "Edit Section: Dance" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit Section: Math" })).toBeNull();
-    expect(screen.getByText("Teacher One")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
   it("has the review reach the report by its semester: Send opens the list of who is not done, and sends nothing", async () => {

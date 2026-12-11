@@ -153,6 +153,17 @@ describe("the actors", () => {
     expect(byCode("L").permissions).toContain(Permission.ATTENDANCE_READ);
   });
 
+  it("gives the Kindergarten homeroom teacher reporting and MTSS read-write access", () => {
+    const teacher = DEV_ACTORS.find((actor) => actor.id === "guru-tk")!;
+
+    expect(teacher.permissions).toEqual(expect.arrayContaining([
+      Permission.REPORT_READ,
+      Permission.REPORT_WRITE,
+      Permission.MTSS_READ,
+      Permission.MTSS_WRITE,
+    ]));
+  });
+
   it("belong to a unit in Central that matches the id of a class unit", () => {
     const data = world();
     const unitIds = new Set(data.classes().map((klass) => klass.unit_id));

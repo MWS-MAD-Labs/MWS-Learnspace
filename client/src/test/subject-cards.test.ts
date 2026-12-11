@@ -32,14 +32,15 @@ describe("where a card leads", () => {
   const approved = { ...(monthlyOverview as object), narrative_approved: true } as never;
 
   it("leads a subject the narrative writes to the narrative, before and after it is approved", () => {
-    expect(monthlyCards([section("INTELLECT")], monthlyOverview, "c1")[0]!.narrativeHref).toBe("/classes/c1/narrative?month=2026-11");
-    expect(monthlyCards([section("INTELLECT")], approved, "c1")[0]!.narrativeHref).toBe("/classes/c1/narrative?month=2026-11");
+    expect(monthlyCards([section("INTELLECT")], monthlyOverview, "c1")[0]!.narrativeHref).toBe(`/classes/c1/narrative?month=2026-11&section=${MATH}`);
+    expect(monthlyCards([section("INTELLECT")], approved, "c1")[0]!.narrativeHref).toBe(`/classes/c1/narrative?month=2026-11&section=${MATH}`);
   });
 
-  it("leads a Passion subject to the report of the student as before", () => {
-    const [passion] = monthlyCards([section("PASSION")], monthlyOverview, "c1");
-    expect(passion!.narrativeHref).toBeNull();
-    expect(passion!.linkLabels.write).toBe("Write for");
+  it("leads every pillar, including Passion, to Narrative", () => {
+    for (const pillar of ["PASSION", "INTELLECT", null]) {
+      const [card] = monthlyCards([section(pillar as string)], monthlyOverview, "c1");
+      expect(card!.narrativeHref).toBe(`/classes/c1/narrative?month=2026-11&section=${MATH}`);
+    }
   });
 });
 

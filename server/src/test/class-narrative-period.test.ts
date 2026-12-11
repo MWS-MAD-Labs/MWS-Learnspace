@@ -90,15 +90,15 @@ describe.each([
     await people.cleanup();
   });
 
-  it("is written for every activity but Passion, with the five texts and no goals for next month", async () => {
+  it("is written for every Central subject regardless of pillar, with the five texts and no goals for next month", async () => {
     const own = [group(3, [ana], { accomplishments: "{nick_name} shines.", areas_of_growth: "#N grows in {class}.", closing: "Bye, #N!" }), group(2, [], { accomplishments: "#N tries.", classroom_support: "We help #N." }, true)];
     expect((await save(homeroom, math, 0, [group(3, [ana], { goals_next_month: "x" })])).status).toBe(400);
     expect((await save(artTeacher, math, 0, own)).status).toBe(403);
-    expect((await save(artTeacher, dance, 0, own)).status).toBe(403);
+    expect((await save(artTeacher, dance, 0, own)).status).toBe(200);
     expect((await save(homeroom, math, 0, own)).status).toBe(200);
     const read = await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, artTeacher);
-    // A teacher who only writes sees the activities they write: not Math, and not Passion, which the mentor writes.
-    expect(read.body.data!.subjects.map((row) => row.subject_id)).toEqual([art]);
+    // A teacher sees every activity assigned to them, independent of pillar.
+    expect(read.body.data!.subjects.map((row) => row.subject_id).sort()).toEqual([art, dance].sort());
     expect(read.body.data).toMatchObject({ sees_all: false, summary: null });
     expect(read.body.data!.subjects.find((row) => row.subject_id === art)!.can_write).toBe(true);
     expect((await save(artTeacher, art, 0, [group(3, [budi], { accomplishments: "#N paints." })])).status).toBe(200);
@@ -123,14 +123,18 @@ describe.each([
     expect((await markDone(artTeacher, math)).status).toBe(403);
     expect((await markDone(homeroom, math)).status).toBe(200);
     expect((await markDone(artTeacher, art)).status).toBe(200);
-    expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "REQUEST_REVISION", expected_version: 2 }, EDITOR)).status).toBe(400);
-    const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR);
+    // Passion is required too, so the narrative stays with the writers until Dance is done.
+    expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR)).status).toBe(409);
+    expect((await markDone(artTeacher, dance)).status).toBe(200);
+    const waiting = await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, editor, undefined, EDITOR);
+    const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.body.data!.version }, EDITOR);
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 0, too_long: 0 });
     expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });
     expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
     expect(await textsOf(budi, math)).toMatchObject({ accomplishments: "budi tries.", classroom_support: "We help budi.", closing: "x" });
     expect(await textsOf(budi, art)).toMatchObject({ accomplishments: "budi paints." });
+    expect(await textsOf(ana, dance)).toMatchObject({ accomplishments: "ana shines." });
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { status: true, delivery_state: true, reviews: { select: { decision: true } } } });
     expect(report).toMatchObject({ status: "APPROVED", delivery_state: "SCHEDULED" });
     expect(report.reviews.map((row) => row.decision)).toContain("DIRECTOR_APPROVED");

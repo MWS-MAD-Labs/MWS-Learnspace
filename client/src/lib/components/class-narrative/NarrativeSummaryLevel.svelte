@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { Braces, Trash2 } from "@lucide/svelte";
-  import { ActionsMenu, Button, ListPopover, MultiSelect, Select, Switch, TabList, Textarea } from "#lib/components/ui/index.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { Braces } from "@lucide/svelte";
+  import { ActionsMenu, ListPopover, MultiSelect, Select, SegmentedControl, TabList, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NARRATIVE_PART_LABEL, SUMMARY_KEY, SUMMARY_PARTS, type NarrativeDoneProblem, type NarrativePart } from "#lib/constants/class-narrative.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { partMax, type GroupDraft } from "#lib/utils/class-narrative.ts";
@@ -9,15 +8,17 @@
   import { previewText, tokenPieces } from "#lib/utils/class-narrative-sections.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
 
-  // One level of the homeroom summary: who is in it, then one part at a time in tabs. The writer writes it with a preview for one student beside;
-  // who only reads it sees the text as it stands, the words that change for each student marked.
-  type Props = { state: ClassNarrativeState; group: GroupDraft; disabled: boolean; reader: boolean; missing: readonly NarrativeDoneProblem[]; onremove: () => void };
-  let { state: store, group, disabled, reader, missing, onremove }: Props = $props();
+  // One level of the homeroom summary: who is in it, then one part at a time. Once the writer is done, the result reads as one student's report in the
+  // main space rather than as disabled fields. A reviewer still sees the source text with its changing words marked.
+  type Props = { state: ClassNarrativeState; group: GroupDraft; disabled: boolean; reader: boolean; done?: boolean; missing: readonly NarrativeDoneProblem[] };
+  let { state: store, group: initial, disabled, reader, done = false, missing }: Props = $props();
 
-  const id = (suffix: string) => `narrative-summary-${group.level}-${suffix}`;
+  const level = $derived(initial.level);
+  const group = $derived(store.draft(SUMMARY_KEY).groups.find((row) => row.level === level) ?? initial);
+  const id = (suffix: string) => `narrative-summary-${level}-${suffix}`;
   let part = $state<NarrativePart>(SUMMARY_PARTS[0]!);
   let previewFor = $state<string | null>(null);
-  const options = $derived(store.available(SUMMARY_KEY, group.level).map((student) => ({ value: student.id, label: student.full_name })));
+  const options = $derived(store.summaryStudentOptions(group.level));
   const members = $derived(group.is_rest ? store.students.filter((student) => !store.draft(SUMMARY_KEY).groups.some((row) => !row.is_rest && row.student_ids.includes(student.id))) : store.students.filter((student) => group.student_ids.includes(student.id)));
   const shown = $derived(members.find((student) => student.id === previewFor) ?? members[0]);
   const left = $derived(store.leftOut(SUMMARY_KEY));
@@ -26,33 +27,41 @@
   const insert = (token: string) => store.setText(SUMMARY_KEY, group.level, part, `${group.texts[part]}${token}`);
   const text = $derived(group.texts[part]);
   const marked = $derived(tokenPieces(text).some((piece) => piece.token));
+  const preview = $derived(shown ? previewText(text, shown.full_name, shown.full_name.split(" ")[0]!) : "");
+  const showAside = $derived(!reader && !done && (left.length > 0 || missing.length > 0 || !disabled));
+  const scope = $derived(group.is_rest ? "everyone" : "selected");
+  const scopes = [
+    { value: "everyone", label: ClassNarrativeText.EVERYONE },
+    { value: "selected", label: ClassNarrativeText.SELECTED_STUDENTS },
+  ];
+  const setScope = (value: string) => void store.setSummaryScope(group.level, value === "everyone");
+  const scopeProblem = $derived(store.summaryLevelProblem(group.level));
+  const everyoneCount = $derived(group.is_rest ? store.restCount(SUMMARY_KEY) : 0);
+  const used = $derived(group.is_rest || group.student_ids.length > 0);
 </script>
 
-<div class="level" class:reader>
+<div class="level" class:single={!showAside}>
   <div class="main">
-    <div class="who">
-      <span class="members">
-        <span class="muted">{ClassNarrativeText.STUDENTS}</span>
-        {#if members.length > 0}
-          <ListPopover id={id("members")} label="{members.length} {ClassNarrativeText.STUDENTS.toLowerCase()}" dialogLabel="{ClassNarrativeText.LEVEL} {group.level}" groups={[{ items: members.map((student) => ({ label: student.full_name })) }]} />
-        {:else}
-          <span>0</span>
-        {/if}
-      </span>
+    {#if reader || !done}
+      <div class="who">
       {#if reader}
-        <span class="muted">{ClassNarrativeText.EVERYONE_NOT_NAMED_LONG}: {group.is_rest ? ClassNarrativeText.YES : ClassNarrativeText.NO}</span>
-      {:else}
-        <Switch id={id("rest")} label={ClassNarrativeText.EVERYONE_NOT_NAMED_LONG} {disabled} checked={group.is_rest} onchange={(on) => store.setRest(SUMMARY_KEY, group.level, on)} />
+        <span class="muted">{group.is_rest ? ClassNarrativeText.EVERYONE : ClassNarrativeText.SELECTED_STUDENTS}</span>
+      {:else if !done}
+        <SegmentedControl id={id("scope")} legend={ClassNarrativeText.STUDENT_SCOPE} options={scopes} value={scope} onchange={setScope} />
         {#if !group.is_rest}
           <div class="choose">
-            <MultiSelect id={id("students")} label={ClassNarrativeText.STUDENTS} hideLabel placeholder={ClassNarrativeText.PICK_STUDENTS} manyLabel={ClassNarrativeText.STUDENTS} {disabled} {options} values={group.student_ids} onchange={(values) => store.setStudents(SUMMARY_KEY, group.level, values)} />
+            <MultiSelect id={id("students")} label={ClassNarrativeText.STUDENTS} hideLabel placeholder={ClassNarrativeText.PICK_STUDENTS} manyLabel={ClassNarrativeText.STUDENTS} {disabled} {options} values={group.student_ids} onchange={(values) => void store.setSummaryStudents(group.level, values)} />
           </div>
         {/if}
+        {#if group.is_rest && everyoneCount > 0}<p class="scope-note">{everyoneCount} {everyoneCount === 1 ? ClassNarrativeText.STUDENT.toLowerCase() : ClassNarrativeText.STUDENTS.toLowerCase()} {everyoneCount === 1 ? ClassNarrativeText.CURRENTLY_IN_LEVEL : ClassNarrativeText.CURRENTLY_IN_LEVEL_MANY}</p>{/if}
+        {#if scopeProblem}<p class="scope-warning" role="alert">{scopeProblem}</p>{/if}
       {/if}
-    </div>
+      </div>
+    {/if}
 
-    <TabList id={id("parts")} label={ClassNarrativeText.PARTS} {tabs} value={part} onchange={(value) => (part = value)} />
-    {#key part}
+    {#if used || reader || done}
+      <TabList id={id("parts")} label={ClassNarrativeText.PARTS} {tabs} value={part} onchange={(value) => (part = value)} />
+      {#key part}
       <div role="tabpanel" class="panel-body" aria-labelledby="{id('parts')}-{part}">
         {#if reader}
           {#if text.trim() === ""}
@@ -61,6 +70,23 @@
             <NarrativeTokenText {text} />
             {#if marked}<p class="note">{ClassNarrativeText.TOKEN_NOTE}</p>{/if}
           {/if}
+        {:else if done}
+          <div class="reading">
+            {#if shown}
+              <div class="read-as">
+                <span class="muted">{ClassNarrativeText.PREVIEW_FOR}</span>
+                <Select id={id("preview")} label={ClassNarrativeText.PREVIEW_FOR} hideLabel options={members.map((student) => ({ value: student.id, label: student.full_name }))} value={shown.id} onchange={(value) => (previewFor = value)} />
+              </div>
+              {#if text.trim() === ""}
+                <p class="muted">{ClassNarrativeText.PREVIEW_NOTHING}</p>
+              {:else}
+                <div class="preview-text">{#each preview.split(/\n\s*\n/) as paragraph, index (index)}<p>{paragraph}</p>{/each}</div>
+              {/if}
+              <p class="note">{ClassNarrativeText.PREVIEW_CAPTION}</p>
+            {:else}
+              <p class="muted">{ClassNarrativeText.PICK_OR_REST}</p>
+            {/if}
+          </div>
         {:else}
           <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} rows={10} maxlength={partMax(part)} value={text} oninput={(value) => store.setText(SUMMARY_KEY, group.level, part, value)}>
             {#snippet action()}
@@ -69,26 +95,22 @@
           </Textarea>
         {/if}
       </div>
-    {/key}
+      {/key}
+    {:else}
+      <div class="not-used">
+        <p class="not-used-title">{ClassNarrativeText.NOT_USED}</p>
+        <p>{ClassNarrativeText.NOT_USED_MESSAGE}</p>
+        <p>{ClassNarrativeText.ASSIGN_STUDENTS}</p>
+      </div>
+    {/if}
   </div>
 
-  {#if !reader}
+  {#if showAside}
     <aside class="aside" aria-label={ClassNarrativeText.PREVIEW}>
-      <h3>{ClassNarrativeText.PREVIEW}</h3>
-      {#if shown}
-        <Select id={id("preview")} label={ClassNarrativeText.PREVIEW_FOR} hideLabel options={members.map((student) => ({ value: student.id, label: student.full_name }))} value={shown.id} onchange={(value) => (previewFor = value)} />
-        <p class="preview" class:empty={text.trim() === ""}>{text.trim() === "" ? ClassNarrativeText.PREVIEW_NOTHING : previewText(text, shown.full_name, shown.full_name.split(" ")[0]!)}</p>
-        <p class="note">{ClassNarrativeText.PREVIEW_CAPTION} {NARRATIVE_PART_LABEL[part]}.</p>
-      {:else}
-        <p class="muted">{ClassNarrativeText.PICK_OR_REST}</p>
-      {/if}
       {#if left.length > 0}
         <div class="block">
           <p class="title">{ClassNarrativeText.NOT_IN_LEVEL}</p>
           <p><ListPopover id={id("left")} label={String(left.length)} dialogLabel={ClassNarrativeText.NOT_IN_LEVEL} groups={[{ items: left.map((student) => ({ label: student.full_name })) }]} /></p>
-          {#if !disabled && !group.is_rest}
-            <Button label={ClassNarrativeText.ADD_TO_LEVEL} variant={ButtonVariant.OUTLINE} onclick={() => store.setStudents(SUMMARY_KEY, group.level, [...group.student_ids, ...left.map((student) => student.id)])} />
-          {/if}
         </div>
       {/if}
       {#if missing.length > 0}
@@ -97,7 +119,6 @@
           <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
         </div>
       {/if}
-      {#if !disabled}<div class="remove"><Button label={ClassNarrativeText.REMOVE_GROUP} icon={Trash2} variant={ButtonVariant.GHOST} onclick={onremove} /></div>{/if}
     </aside>
   {/if}
 </div>
@@ -107,7 +128,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 18.75rem;
 
-    &.reader {
+    &.single {
       grid-template-columns: minmax(0, 1fr);
     }
 
@@ -115,7 +136,6 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
-
   .main {
     display: flex;
     flex-direction: column;
@@ -138,17 +158,85 @@
     gap: var(--space-3) var(--space-5);
   }
 
-  .members {
-    display: inline-flex;
-    gap: var(--space-2);
-  }
-
   .choose {
     min-width: 14rem;
   }
 
+  .scope-note,
+  .scope-warning {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+
+  .scope-note {
+    color: var(--color-text-muted);
+  }
+
+  .scope-warning {
+    color: var(--color-warning);
+  }
+
   .panel-body {
     min-width: 0;
+  }
+
+  .not-used {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-5) 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  .not-used-title {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .reading {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    width: min(100%, 48rem);
+    box-sizing: border-box;
+    padding-top: var(--space-2);
+    padding-right: var(--space-6);
+    border-right: 1px solid var(--color-border-subtle);
+
+    @include below-desktop {
+      width: 100%;
+      padding-right: 0;
+      border-right: 0;
+    }
+  }
+
+  .read-as {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+
+    :global(.select) {
+      min-width: 13rem;
+    }
+  }
+
+  .preview-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    font-size: var(--text-sm);
+    line-height: 1.75;
+
+    p {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
   }
 
   .aside {
@@ -165,26 +253,6 @@
       border-left: 0;
     }
 
-    h3 {
-      margin: 0;
-      font-family: var(--font-body);
-      font-size: var(--text-sm);
-      font-weight: 600;
-    }
-  }
-
-  .preview {
-    margin: 0;
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background: var(--color-accent);
-    line-height: 1.6;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-
-    &.empty {
-      color: var(--color-text-muted);
-    }
   }
 
   .block {
@@ -207,10 +275,6 @@
 
   .title {
     font-weight: 600;
-  }
-
-  .remove {
-    display: flex;
   }
 
   .muted,

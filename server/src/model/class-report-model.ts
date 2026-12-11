@@ -120,6 +120,10 @@ export type StudentReportResponse = {
   student_words: IepStudentWords;
   month: string;
   status: ClassReportStatus;
+  // The learning focus is shared by every student in the class.
+  focus_general: string;
+  // The homeroom summary level whose text reaches this student.
+  summary_level: number | null;
   // The highlights of the month, one text across the subjects.
   highlights: string;
   areas_of_growth: string;

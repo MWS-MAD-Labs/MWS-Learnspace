@@ -51,6 +51,7 @@
     margin-top: var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+    white-space: pre-line;
   }
 
   .actions {

@@ -51,7 +51,7 @@ const objectivesOf = (levels: [Record<string, number>, Record<string, number>] =
 const save = (person: TestPerson, subject: string, expected_version: number, objectives: unknown[] = objectivesOf(), focus = "Focus.", extra: object = {}) => call<ClassNarrativeResponse>("PUT", `${base()}/subjects/${subject}`, person, { expected_version, focus, objectives, ...extra });
 const wordsFor = (suffix: string) => ({ highlights: `#N shone${suffix}.`, areas_of_growth: "#N is learning to plan.", goals_next_month: "#N will plan.", classroom_support: "We guide #N.", parental_support: "Ask #N.", closing: "Keep going, #N!" });
 const summary = (person: TestPerson, expected_version: number, groups: unknown[], focus_general = "This month the class explored enterprise.") => call<ClassNarrativeResponse>("PUT", `${base()}/summary`, person, { expected_version, focus_general, groups });
-const fullSummary = () => [group(3, [ana], wordsFor(" brightly")), group(2, [], wordsFor(""), true)];
+const fullSummary = () => [group(3, [ana], wordsFor(" brightly")), group(2, [], wordsFor(""), true), group(1, [budi], wordsFor(" steadily"))];
 const done = (person: TestPerson, subject: string) => call<ClassNarrativeResponse>("POST", `${base()}/subjects/${subject}/done`, person);
 const summaryDone = (person: TestPerson) => call<ClassNarrativeResponse>("POST", `${base()}/summary/done`, person);
 const read = async (person: TestPerson = homeroom) => (await call<ClassNarrativeResponse>("GET", base(), person)).body.data!;
@@ -109,12 +109,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
   it("makes the words and the levels of the report come from the narrative: a form with other values is refused, the rest of the form is not", async () => {
     const url = `${root()}/students/${ana}`;
     const home = { expected_version: 0, highlights: "", areas_of_growth: "Typed by hand.", goals_next_month: "", classroom_support: "", parental_support: "", closing: "" };
-    expect((await call("PUT", url, homeroom, home)).status).toBe(400);
-    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "Typed by hand.", levels: {} })).status).toBe(400);
+    expect((await call("PUT", url, homeroom, home)).status).toBe(404);
+    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "Typed by hand.", levels: {} })).status).toBe(404);
     const one = (await call<ClassNarrativeResponse>("GET", base(), homeroom)).body.data!.subjects.find((row) => row.subject_id === math)!.objectives[0]!.id;
-    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: { [one]: 3 } })).status).toBe(400);
-    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: {} })).status).toBe(200);
-    expect((await call("PUT", url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(200);
+    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: { [one]: 3 } })).status).toBe(404);
+    expect((await call("PUT", `${url}/subjects/${math}`, homeroom, { expected_version: 0, highlight: "", levels: {} })).status).toBe(404);
+    expect((await call("PUT", url, homeroom, { ...home, areas_of_growth: "" })).status).toBe(404);
   });
 
   it("is marked done only when complete: the objectives and a level for every student at every objective", async () => {
@@ -153,9 +153,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await summary(homeroom, 0, [group(3, [ana], { accomplishments: "x" })])).status).toBe(400);
     expect((await summary(homeroom, 0, [group(3, ["00000000-0000-4000-8000-000000000000"], wordsFor(""))])).status).toBe(400);
     expect((await summaryDone(homeroom)).status).toBe(409);
-    const incomplete = await summary(homeroom, 0, [group(3, [ana], wordsFor("")), group(2, [], { highlights: "#N did well." }, true)]);
+    const incomplete = await summary(homeroom, 0, [group(3, [ana], wordsFor("")), group(2, [], { highlights: "#N did well." }, true), group(1, [budi], wordsFor(""))]);
     expect(incomplete.status).toBe(200);
-    expect(incomplete.body.data!.summary).toMatchObject({ version: 1, groups: [expect.objectContaining({ level: 2, is_rest: true }), expect.objectContaining({ level: 3, student_ids: [ana] })] });
+    expect(incomplete.body.data!.summary).toMatchObject({ version: 1 });
+    expect(incomplete.body.data!.summary!.groups).toEqual(expect.arrayContaining([expect.objectContaining({ level: 2, is_rest: true }), expect.objectContaining({ level: 3, student_ids: [ana] })]));
     // A part is missing from the group of the rest.
     expect((await summaryDone(homeroom)).status).toBe(409);
     expect((await summary(homeroom, 0, fullSummary())).status).toBe(409);
@@ -365,7 +366,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(anaReport).toMatchObject({ highlights: "ana shone brightly.", areas_of_growth: "ana is learning to plan.", closing: "Keep going, ana!" });
     expect(anaReport.subjects.find((row) => row.subject.id === math)!.highlight).toBe("");
     const budiReport = await student(budi);
-    expect(budiReport).toMatchObject({ highlights: "budi shone.", closing: "Mine." });
+    expect(budiReport).toMatchObject({ highlights: "budi shone steadily.", closing: "Mine." });
     const after = await prismaClient.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, delivery_state: true, focus_general: true } });
     expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED", focus_general: "This month the class explored enterprise." });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
