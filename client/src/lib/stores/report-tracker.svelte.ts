@@ -79,4 +79,3 @@ export class ReportTrackerState {
     this.view.goTo(1);
   }
 }
-

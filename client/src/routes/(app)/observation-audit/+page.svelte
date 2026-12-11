@@ -30,4 +30,3 @@
     <InlineLoader label={ObservationAuditText.LOADING} />
   {/if}
 </Page>
-

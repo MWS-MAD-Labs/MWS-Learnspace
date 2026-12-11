@@ -45,4 +45,3 @@
     <InlineLoader label={StudentHistoryText.LOADING} />
   {/if}
 </Page>
-

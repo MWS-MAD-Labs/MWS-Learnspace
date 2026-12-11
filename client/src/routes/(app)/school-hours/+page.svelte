@@ -38,4 +38,3 @@
     <InlineLoader label={SchoolHourText.LOADING} />
   {/if}
 </Page>
-

@@ -23,4 +23,3 @@
     {@render children()}
   {/if}
 </Page>
-
