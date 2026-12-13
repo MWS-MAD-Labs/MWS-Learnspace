@@ -277,6 +277,18 @@ describe("the narrative of a class in a month", () => {
     ]);
   });
 
+  it("turns Selected Students back into Everyone when all students are checked", () => {
+    const state = summaryState();
+    state.setSummaryScope(3, true);
+    state.setSummaryStudents(2, [ANA]);
+    state.setSummaryStudents(2, [ANA, BUDI]);
+    expect(state.draft(SUMMARY_KEY).groups.map((group) => ({ level: group.level, everyone: group.is_rest, students: group.student_ids }))).toEqual([
+      { level: 1, everyone: false, students: [] },
+      { level: 2, everyone: true, students: [] },
+      { level: 3, everyone: false, students: [] },
+    ]);
+  });
+
   it("can move a student again after Everyone has already become Selected Students", () => {
     const state = summaryState();
     state.setSummaryScope(1, true);
@@ -317,7 +329,7 @@ describe("the narrative of a class in a month", () => {
     expect(confirm.request?.message).toContain("Level 2 -> Level 3\nBudi Santoso");
     confirm.answer(false);
     await cancelled;
-    expect(state.draft(SUMMARY_KEY).groups[2]!.student_ids).toEqual([ANA, BUDI]);
+    expect(state.draft(SUMMARY_KEY).groups[2]!).toMatchObject({ is_rest: true, student_ids: [] });
     expect((fetchMock.mock.calls as unknown as [string, RequestInit | undefined][]).some(([url, init]) => url.endsWith("/narrative/summary") && init?.method === "PUT")).toBe(false);
 
     const confirmed = state.save(SUMMARY_KEY, 3);

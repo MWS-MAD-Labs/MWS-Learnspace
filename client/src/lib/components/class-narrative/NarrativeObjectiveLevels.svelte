@@ -1,10 +1,10 @@
 <script lang="ts">
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { ActionsMenu, Button, IconButton, Pagination } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NarrativeReaderText, ObjectiveView } from "#lib/constants/class-narrative.ts";
+  import { ActionsMenu, AddButton, IconButton, Pagination } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
   import type { ReportScale } from "#lib/constants/class-report.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+import { ButtonVariant } from "#lib/constants/ui.ts";
   import { cellId, type ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
   import { cellLabel, cellLegend, cellOptions, objectiveCode, objectiveMarked } from "#lib/utils/class-narrative-grid.ts";
 
@@ -30,7 +30,7 @@
 {#if grid.objectives.length === 0}
   <div class="empty">
     <p>{ClassNarrativeText.WRITE_FIRST}</p>
-    <Button label={ClassNarrativeText.TAB_OBJECTIVES} variant={ButtonVariant.OUTLINE} onclick={() => grid.setView(ObjectiveView.OBJECTIVES)} />
+    <AddButton label={ClassNarrativeText.ADD_OBJECTIVE} disabled={disabled} onclick={() => grid.addObjective()} />
   </div>
 {:else}
   {#if current && marked}

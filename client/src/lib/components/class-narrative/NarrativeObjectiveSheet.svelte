@@ -3,6 +3,7 @@
   import NarrativeObjectiveLevels from "./NarrativeObjectiveLevels.svelte";
   import NarrativeObjectiveList from "./NarrativeObjectiveList.svelte";
   import NarrativeObjectiveReader from "./NarrativeObjectiveReader.svelte";
+  import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
   import { TabList } from "#lib/components/ui/index.ts";
@@ -43,6 +44,7 @@
     <NarrativeUnitActions {state} unitKey={subject.subject_id} unit={subject} doneLabel={ClassNarrativeText.MARK_DONE} />
   {/snippet}
   {#snippet main()}
+    <NarrativeRevisionNotice narrativeState={state} subjectId={subject.subject_id} canResolve={subject.can_write} />
     {#if reader}
       <div class="content"><NarrativeObjectiveReader {subject} students={state.students} bare /></div>
     {:else}

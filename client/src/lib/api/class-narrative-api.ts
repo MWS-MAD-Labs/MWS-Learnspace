@@ -1,6 +1,7 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
+import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+import type { NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -51,11 +52,15 @@ export async function reopenSummary(classId: string, key: string, kind: Narrativ
 
 export type NarrativeApplied = { written: number; kept: number; too_long: number } | null;
 
-export async function decideNarrative(classId: string, key: string, body: { command: string; comment: string; expected_version: number }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<{ applied: NarrativeApplied }>> {
+export async function decideNarrative(classId: string, key: string, body: { command: string; comment: string; expected_version: number; target?: NarrativeRevisionTarget; targets?: NarrativeRevisionTarget[]; revision_items?: { target: NarrativeRevisionTarget; comment: string }[] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<{ applied: NarrativeApplied }>> {
   return change(await postJsonWithRefresh(classNarrativeDecisionPath(classId, key, kind), body), [HttpStatus.OK], (parsed) => {
     const result = narrativeApplyResponseSchema.safeParse(parsed);
     return result.success ? { applied: result.data.data } : null;
   });
+}
+
+export async function resolveNarrativeRevision(classId: string, key: string, reviewId: string, itemIndex: number, body: { status: "RESOLVED" | "UNCLEAR"; note?: string }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(classNarrativeRevisionItemPath(classId, key, reviewId, itemIndex, kind), body), [HttpStatus.OK], () => true as const);
 }
 
 // The parts written for one student on its own in this narrative.

@@ -71,6 +71,7 @@ for (const [kind, base] of narrativeBases) {
   const narrative = new ClassNarrativeController(kind);
   classRouter.get(`${base}/narrative`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.get);
   classRouter.get(`${base}/narrative/reviews`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.reviews);
+  classRouter.post(`${base}/narrative/revision-items/:review_id/:item_index`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.resolveRevision);
   classRouter.put(`${base}/narrative/subjects/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSubject);
   classRouter.post(`${base}/narrative/subjects/:subject_id/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.done);
   classRouter.post(`${base}/narrative/subjects/:subject_id/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.reopen);

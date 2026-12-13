@@ -27,10 +27,14 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
   const summary = narrative.summary;
   if (!summary) return [];
   const base = { own: summary.can_write, done: summary.done, writer: "", group: ClassNarrativeText.SUMMARY_TITLE };
+  // Keep every level visible even before students are assigned. The level page is
+  // where the homeroom writer chooses students and enters the report parts.
   const levels = NARRATIVE_LEVELS.map((level) => pages.levels.find((row) => row.level === level) ?? { level, count: 0, started: false });
+  // Writers need empty level pages to assign students and start writing. Readers and reviewers only see levels that actually have narrative text.
+  const visibleLevels = summary.can_write ? levels : levels.filter((row) => row.started);
   return [
     { ...base, key: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, started: pages.focus.trim() !== "", writer: writerOf(summary.writers) },
-    ...levels.filter((row) => row.count > 0).sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: NARRATIVE_LEVEL_HINT[row.level], started: row.started, count: row.count })),
+    ...visibleLevels.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: NARRATIVE_LEVEL_HINT[row.level], started: row.started, count: row.count })),
   ];
 }
 

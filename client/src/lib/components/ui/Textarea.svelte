@@ -16,9 +16,40 @@
     placeholder?: string;
     // A button at the right of the label (Last Week).
     action?: Snippet;
+    // Grows with the text up to the component's maximum height.
+    autoGrow?: boolean;
+    // Joins visual line breaks copied from documents while preserving paragraph breaks.
+    normalizeParagraphPaste?: boolean;
   };
 
-  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, action, hideLabel = false, placeholder }: Props = $props();
+  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, action, hideLabel = false, placeholder, autoGrow = false, normalizeParagraphPaste = false }: Props = $props();
+  let element = $state<HTMLTextAreaElement>();
+  const resize = () => {
+    if (!autoGrow || !element) return;
+    element.style.height = "auto";
+    element.style.height = `${Math.min(element.scrollHeight, 512)}px`;
+    element.style.overflowY = element.scrollHeight > 512 ? "auto" : "hidden";
+  };
+  $effect(() => {
+    value;
+    autoGrow;
+    resize();
+  });
+  const paste = (event: ClipboardEvent) => {
+    if (!normalizeParagraphPaste) return;
+    event.preventDefault();
+    const source = event.clipboardData?.getData("text/plain") ?? "";
+    const normalized = source
+      .replace(/\r\n?/g, "\n")
+      .replace(/\n{2,}/g, "\u0000")
+      .replace(/[ \t]*\n[ \t]*/g, " ")
+      .replace(/\u0000/g, "\n\n");
+    const start = element?.selectionStart ?? value.length;
+    const end = element?.selectionEnd ?? start;
+    value = `${value.slice(0, start)}${normalized}${value.slice(end)}`;
+    oninput?.(value);
+    requestAnimationFrame(resize);
+  };
 </script>
 
 <div class="field">
@@ -28,12 +59,15 @@
   </div>
   <textarea
     {id}
-    {rows}
+    rows={autoGrow ? 1 : rows}
     {placeholder}
     {maxlength}
     {disabled}
     bind:value
     class:invalid={error}
+    class:autogrow={autoGrow}
+    bind:this={element}
+    onpaste={paste}
     aria-required={required ? true : undefined}
     aria-invalid={error ? true : undefined}
     aria-describedby="{id}-count{error ? ` ${id}-error` : ''}"
@@ -104,6 +138,13 @@
       color: var(--color-disabled-text);
       cursor: not-allowed;
       box-shadow: none;
+    }
+
+    &.autogrow {
+      min-height: 7rem;
+      max-height: 32rem;
+      overflow-y: hidden;
+      resize: vertical;
     }
   }
 

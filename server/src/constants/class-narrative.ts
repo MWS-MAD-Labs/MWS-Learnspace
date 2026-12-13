@@ -42,6 +42,7 @@ export enum ClassNarrativeErrorMessage {
   GROUPS_NOT_FOR_MONTH = "A monthly subject writes the levels of its objectives, not groups of words",
   LEVEL_STUDENT_UNKNOWN = "A level names a student who is not in this class",
   SUMMARY_DONE = "The homeroom summary is marked as done: reopen it to change it",
+  REVISION_PENDING = "Resolve all requested revisions before marking this section as done",
   NOT_HOMEROOM_WRITER = "Only the homeroom teacher writes the homeroom summary",
   SUMMARY_ONLY_MONTHLY = "Only a monthly narrative has a homeroom summary",
   UNKNOWN_STUDENT = "A student named is not in this class",

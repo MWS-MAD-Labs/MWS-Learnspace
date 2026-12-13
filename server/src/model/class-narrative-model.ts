@@ -7,7 +7,7 @@ export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_
 export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 // The homeroom summary of a monthly narrative: the highlights and the parts of the homeroom teacher, written for groups of students; null for a Mid Semester or Semester narrative.
-export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; revision_parts: NarrativePart[]; revision_levels: { level: number; parts: NarrativePart[] }[]; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 // A phase of the review of a unit and who reviews in it; approved is set while a narrative is in that phase or past it.
 export type ReviewPhaseResponse = { position: number; reviewers: { id: string; name: string; approved: boolean }[] };
@@ -30,7 +30,9 @@ export type ClassNarrativeResponse = {
   delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null } | null;
 };
 
-export type NarrativeReviewResponse = { decision: string; comment: string; phase: number | null; actor_name: string; created_at: string };
+export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART"; subject_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
+export type NarrativeRevisionItem = { target: NarrativeReviewTarget; comment: string; status: "OPEN" | "RESOLVED" | "UNCLEAR" };
+export type NarrativeReviewResponse = { id: string; decision: string; comment: string; phase: number | null; actor_name: string; created_at: string; target?: NarrativeReviewTarget; targets?: NarrativeReviewTarget[]; items?: (NarrativeRevisionItem & { id: string })[] };
 
 // What approving did to the reports of the students: the parts written, and the parts left as they were or too long.
 export type NarrativeApplyResponse = { written: number; kept: number; too_long: number };

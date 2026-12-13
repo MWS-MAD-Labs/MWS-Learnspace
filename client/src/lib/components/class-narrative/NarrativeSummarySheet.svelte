@@ -3,8 +3,9 @@
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeSummaryLevel from "./NarrativeSummaryLevel.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
+  import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import { ListPopover, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NarrativeStatus, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, NarrativeStatus, SUMMARY_KEY, SUMMARY_PARTS } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
@@ -17,12 +18,14 @@
   let { state, summary, level, nav }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet } = $props();
 
   const draft = $derived(state.draft(SUMMARY_KEY));
-  const disabled = $derived(!summary.can_write || summary.done);
+  const revisionParts = $derived(summary.revision_parts ?? []);
+  const revisionLevels = $derived(summary.revision_levels ?? []);
+  const disabled = $derived(!summary.can_write || (summary.done && revisionParts.length === 0));
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
   const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? state.doneProblems(SUMMARY_KEY) : []);
   const subjects = $derived(mentionedSubjects(draft.focus, (state.narrative?.subjects ?? []).map((subject) => subject.subject_name)));
   const reader = $derived(readsOnly(summary));
-  const reading = $derived(summary.done || reader);
+  const reading = $derived((summary.done && revisionParts.length === 0) || reader || (level === null && revisionLevels.length > 0 && revisionParts.length < SUMMARY_PARTS.length));
   const writableStatus = $derived(state.narrative?.status === null || state.narrative?.status === NarrativeStatus.DRAFT || state.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
   const waiting = $derived(narrativeWaiting(state.progress.pending ?? []));
 </script>
@@ -80,13 +83,14 @@
 >
   {#snippet actions()}
     {@render nav?.()}
-    <NarrativeUnitActions {state} unitKey={SUMMARY_KEY} unit={summary} doneLabel={ClassNarrativeText.MARK_SUMMARY_DONE} saveLevel={level} />
+    <NarrativeUnitActions {state} unitKey={SUMMARY_KEY} unit={summary} doneLabel={revisionParts.length > 0 ? ClassNarrativeText.MARK_REVISION_DONE : ClassNarrativeText.MARK_SUMMARY_DONE} saveLevel={level} />
   {/snippet}
   {#snippet main()}
     {#if group}
-      {#key group.level}<NarrativeSummaryLevel {state} {group} {disabled} {reader} done={summary.done} {missing} />{/key}
+      {#key group.level}<NarrativeSummaryLevel {state} {group} {disabled} {reader} done={summary.done && revisionParts.length === 0} revisionMode={revisionLevels.length > 0} revisionParts={revisionLevels.find((row) => row.level === group.level)?.parts ?? []} {missing} />{/key}
     {:else if reading}
       <div class="main">
+        {#if level === null}<NarrativeRevisionNotice narrativeState={state} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
         {#if draft.focus.trim() === ""}
           <p class="muted">{ClassNarrativeText.FOCUS_NONE}</p>
         {:else}
@@ -95,7 +99,8 @@
       </div>
     {:else}
       <div class="main">
-        <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} rows={18} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} oninput={(value) => state.setFocus(SUMMARY_KEY, value)} />
+        {#if level === null}<NarrativeRevisionNotice narrativeState={state} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
+        <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} oninput={(value) => state.setFocus(SUMMARY_KEY, value)} />
       </div>
     {/if}
   {/snippet}
@@ -163,8 +168,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
+    padding-top: var(--space-2);
   }
 
   .progress,

@@ -7,6 +7,7 @@ import { ObjectiveView } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { cellBars, cellLabel, cellLegend, cellOptions, levelOfKey, markedStudents, moveCell, objectiveCode, placedCount, setStudentLevel, tallyOf } from "#lib/utils/class-narrative-grid.ts";
 import type { SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -70,7 +71,7 @@ describe("the selection in the grid", () => {
     expect(grid.key("q", false)).toBe(false);
   });
 
-  it("adds an objective and chooses it, sets everyone to a level, and removes it", () => {
+  it("adds an objective and chooses it, sets everyone to a level, and removes it after confirmation", async () => {
     const state = narrativeState();
     const grid = new ObjectiveGridState(state, "s");
     grid.addObjective();
@@ -78,7 +79,10 @@ describe("the selection in the grid", () => {
     grid.setText("Measure with hands");
     grid.setEveryoneAt(grid.cell.col, 1);
     expect(grid.objective).toMatchObject({ text: "Measure with hands", levels: { a: 1, b: 1, c: 1 } });
-    grid.removeObjective();
+    const removing = grid.removeObjective();
+    expect(confirm.request?.title).toBe("Remove this objective?");
+    confirm.answer(true);
+    await removing;
     expect(state.draft("s").objectives).toHaveLength(2);
     expect(grid.cell.col).toBe(1);
   });

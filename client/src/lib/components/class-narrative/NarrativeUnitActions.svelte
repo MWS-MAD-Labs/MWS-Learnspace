@@ -15,6 +15,6 @@
     <Button label={ClassNarrativeText.REOPEN} variant={ButtonVariant.OUTLINE} disabled={!state.canReopen(unitKey)} onclick={() => void state.reopen(unitKey)} />
   {:else}
     <Button label={ClassNarrativeText.SAVE} variant={ButtonVariant.OUTLINE} loading={state.saving === unitKey} disabled={!state.canSave(unitKey, saveLevel)} title={saveProblem ?? undefined} onclick={() => void state.save(unitKey, saveLevel)} />
-    <Button label={ClassNarrativeText.DONE} title={doneLabel} disabled={!state.canMarkDone(unitKey)} onclick={() => void state.markDone(unitKey)} />
+    <Button label={ClassNarrativeText.DONE} title={state.hasOpenRevision(unitKey) ? "Resolve all requested revisions before marking this section as done." : doneLabel} disabled={!state.canMarkDone(unitKey)} onclick={() => void state.markDone(unitKey)} />
   {/if}
 {/if}

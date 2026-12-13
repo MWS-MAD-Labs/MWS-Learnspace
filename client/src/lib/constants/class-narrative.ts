@@ -9,6 +9,23 @@ export enum NarrativePart {
   CLOSING = "closing",
 }
 
+export type NarrativeRevisionTarget = {
+  scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART";
+  subject_id?: string;
+  level?: number;
+  part?: NarrativePart;
+  selected_text?: string;
+  source_text?: string;
+};
+
+export const NARRATIVE_REVISION_SCOPE_LABEL = {
+  GENERAL: "General narrative",
+  SUMMARY: "Homeroom Summary",
+  SUMMARY_PART: "Summary point",
+  SUBJECT: "Subject",
+  SUBJECT_PART: "Subject point",
+} as const;
+
 // The three reports a narrative is for: each has its own, and they may differ.
 export enum NarrativeKind {
   MONTHLY = "MONTHLY",
@@ -165,7 +182,7 @@ export enum ClassNarrativeText {
   SAVE_MOVES_MESSAGE = "The following level changes will be saved:",
   SAVE_MOVES_CONFIRM = "Save Changes",
   PICK_STUDENTS = "Choose students",
-  PICK_OR_REST = "Choose students, or turn on Everyone",
+  PICK_OR_REST = "Choose students, or assign everyone to this level",
   OBJECTIVES = "Learning Objectives",
   OBJECTIVE = "Objective",
   ADD_OBJECTIVE = "Add Objective",
@@ -183,7 +200,6 @@ export enum ClassNarrativeText {
   WRITTEN_BY = "Written by",
   NOT_STARTED = "Not Started",
   NOT_USED = "Not Used",
-  NOT_USED_MESSAGE = "No student currently uses this level.",
   ASSIGN_STUDENTS = "Assign students to begin writing for this level.",
   IN_PROGRESS = "In Progress",
   WORDS = "Words",
@@ -205,6 +221,7 @@ export enum ClassNarrativeText {
   NOT_IN_LEVEL = "Not in any level yet",
   PARTS = "Parts",
   MARK_SUMMARY_DONE = "Mark Summary as Done",
+  MARK_REVISION_DONE = "Mark the requested revision as done",
   BEFORE_DONE = "Before it can be marked as done:",
   NO_LEVEL = "No level",
   OBJECTIVE_EMPTY = "New objective: write it in the panel",
@@ -245,13 +262,16 @@ export enum ClassNarrativeText {
   AT_MOST = "at most",
   OBJECTIVES_HINT = "What the class worked on this month, one per line",
   REMOVE_NOTE = "Removing an objective also removes the levels given at it.",
+  REMOVE_OBJECTIVE_TITLE = "Remove this objective?",
+  REMOVE_OBJECTIVE_MESSAGE = "Removing this objective also removes every student level assigned to it. This cannot be undone before saving.",
+  REMOVE_OBJECTIVE_CONFIRM = "Remove Objective",
   GO_TO_LEVELS = "Go to Levels",
   OBJECTIVE_LIST = "Objective",
   MARKED_HEAD = "Marked",
   MARKED = "marked",
   PREVIOUS_OBJECTIVE = "Previous Objective",
   NEXT_OBJECTIVE = "Next Objective",
-  WRITE_FIRST = "Write the objectives first, then give each student a level here.",
+  WRITE_FIRST = "Add an objective first, then give each student a level here.",
   FILL_THE_REST_TO = "Everyone else to",
   NO_LEVEL_YET = "Students without a level",
   SUMMARY_TITLE = "Homeroom Summary",
@@ -295,6 +315,7 @@ export enum ClassNarrativeText {
   SUBMIT = "Send to Editor",
   SUBMITTED = "Sent to the editor",
   APPROVE = "Approve",
+  SEND = "Send",
   APPROVED = "Approved",
   REQUEST_REVISION = "Request Revision",
   NO_SUBJECTS = "This report has no subjects yet",
@@ -302,6 +323,7 @@ export enum ClassNarrativeText {
   COMMENT_LABEL = "Reason",
   CLOSE = "Close",
   CONFIRM_REVISION = "Send Back",
+  REVISION_TEXT_NOT_FOUND = "This text has changed and could not be located in the narrative.",
   TRAIL = "Review Trail",
   TRAIL_NONE = "Nothing was decided yet",
   NOT_NAMED = "Students not in a group",

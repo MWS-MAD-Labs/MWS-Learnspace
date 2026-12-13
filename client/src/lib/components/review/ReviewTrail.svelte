@@ -27,6 +27,9 @@
   .trail {
     @include iep-detail-list(12rem);
     container-type: inline-size;
+    max-height: 24rem;
+    overflow-y: auto;
+    padding-right: var(--space-2);
   }
 
   // In a narrow side panel the words come first and the date under them.

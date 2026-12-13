@@ -10,7 +10,7 @@ import { ResponseError } from "../error/response-error";
 import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, type ReportScale, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
+import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { fillTokens, tokenValues, type TokenValues } from "../utils/narrative-tokens";
@@ -25,6 +25,26 @@ import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { StudentReportService } from "./student-report-service";
 
 type Tx = Parameters<Parameters<typeof serializable>[0]>[0];
+const TARGETED_REVISION_PREFIX = "__TARGETED_REVISION__";
+type EncodedRevisionItem = Omit<NarrativeRevisionItem, "comment"> & { comment?: string };
+const encodeRevisionComment = (comment: string, targets: NarrativeReviewTarget[] | undefined, items?: EncodedRevisionItem[]) => targets && targets.length > 0 ? `${TARGETED_REVISION_PREFIX}${JSON.stringify(items ? { comment: "", items } : { comment, targets })}` : comment;
+const decodeRevisionComment = (comment: string): { comment: string; targets?: NarrativeReviewTarget[]; items?: EncodedRevisionItem[] } => {
+  if (!comment.startsWith(TARGETED_REVISION_PREFIX)) return { comment };
+  try {
+    const parsed = JSON.parse(comment.slice(TARGETED_REVISION_PREFIX.length)) as { comment?: unknown; targets?: NarrativeReviewTarget[]; target?: NarrativeReviewTarget; items?: EncodedRevisionItem[] };
+    if (typeof parsed.comment !== "string") return { comment };
+    const items = parsed.items?.map((item) => ({ ...item, comment: item.comment ?? parsed.comment ?? "", status: item.status ?? "OPEN" }));
+    const targets = parsed.targets ?? (parsed.target ? [parsed.target] : undefined) ?? items?.map((item) => item.target) ?? [];
+    const text = parsed.comment || items?.map((item) => item.comment).join("\n") || "";
+    return targets.length > 0 ? { comment: text, targets, items } : { comment: text };
+  } catch {
+    return { comment };
+  }
+};
+const revisionItems = (comment: string) => {
+  const decoded = decodeRevisionComment(comment);
+  return decoded.items ?? decoded.targets?.map((target) => ({ target, status: "OPEN" as const })) ?? [];
+};
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 const WRITABLE: ClassNarrativeStatus[] = [ClassNarrativeStatus.DRAFT, ClassNarrativeStatus.REVISION_REQUESTED];
 export const HOMEROOM_PARTS = [NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING] as const;
@@ -89,6 +109,32 @@ export class ClassNarrativeService {
     const members = narrative ? await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrative.id }, select: { group_id: true, student_id: true } }) : [];
     const status = narrative?.status ?? null;
     const writable = status === null || WRITABLE.includes(status);
+    const latestRevision = narrative && status === ClassNarrativeStatus.REVISION_REQUESTED
+      ? await prismaClient.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } })
+      : null;
+    const revision = latestRevision ? decodeRevisionComment(latestRevision.comment) : null;
+    // A resolve request and the final teacher save can race, or an older build may
+    // have stored the last resolved item without changing the narrative status.
+    // Repair that state when the narrative is read so the teacher is not stranded
+    // on the revision screen with every section already complete.
+    if (narrative && status === ClassNarrativeStatus.REVISION_REQUESTED && revision?.items && revision.items.length > 0 && revision.items.every((item) => item.status === "RESOLVED")) {
+      const resubmitted = await serializable(async (tx) => ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id));
+      if (resubmitted) return ClassNarrativeService.get(target, principal);
+    }
+    const revisionTargets = revision?.items ? revision.items.filter((item) => item.status !== "RESOLVED").map((item) => item.target) : revision?.targets ?? [];
+    const legacyRevision = status === ClassNarrativeStatus.REVISION_REQUESTED && latestRevision !== null && revisionTargets.length === 0;
+    const subjectNeedsRevision = (subjectId: string) => status !== ClassNarrativeStatus.REVISION_REQUESTED || legacyRevision || revisionTargets.some((target) => (target.scope === "SUBJECT" || target.scope === "SUBJECT_PART") && target.subject_id === subjectId);
+    const summaryNeedsRevision = status !== ClassNarrativeStatus.REVISION_REQUESTED || legacyRevision || revisionTargets.some((target) => target.scope === "GENERAL" || target.scope === "SUMMARY" || target.scope === "SUMMARY_PART");
+    const revisionSummaryParts = status === ClassNarrativeStatus.REVISION_REQUESTED
+      ? revisionTargets.some((target) => target.scope === "GENERAL" || target.scope === "SUMMARY")
+        ? [...SUMMARY_PARTS]
+        : [...new Set(revisionTargets.filter((target) => target.scope === "SUMMARY_PART" && target.part).map((target) => target.part!))]
+      : [];
+    const revisionSummaryLevels = status === ClassNarrativeStatus.REVISION_REQUESTED
+      ? revisionTargets.some((target) => target.scope === "GENERAL" || target.scope === "SUMMARY")
+        ? groups.filter((group) => group.subject_id === null).map((group) => ({ level: group.level, parts: [...SUMMARY_PARTS] }))
+        : [...new Set(revisionTargets.filter((target) => target.scope === "SUMMARY_PART" && target.level !== undefined).map((target) => target.level!))].map((level) => ({ level, parts: [...new Set(revisionTargets.filter((target) => target.scope === "SUMMARY_PART" && target.level === level && target.part).map((target) => target.part!))] }))
+      : [];
     const permissions = principal.user.permissions;
     const subjects = context.sections.map((section) => {
       const own = stored.find((row) => row.subject_id === section.subject_id);
@@ -102,7 +148,7 @@ export class ClassNarrativeService {
         objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>,
         version: own?.version ?? 0,
         done: own?.done_at != null,
-        can_reopen: own?.done_at != null && (status === ClassNarrativeStatus.EDITOR_REVIEW || writable) && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
+        can_reopen: own?.done_at != null && (status === ClassNarrativeStatus.EDITOR_REVIEW || (writable && subjectNeedsRevision(section.subject_id))) && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         has_writer: (context.writers.get(section.subject_id) ?? []).length > 0,
         writers: context.names.get(section.subject_id) ?? [],
         can_write: writable && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
@@ -118,8 +164,10 @@ export class ClassNarrativeService {
       : {
           version: narrative?.summary_version ?? 0,
           focus_general: narrative?.focus_general ?? "",
-          done: summaryDone,
-          can_reopen: summaryDone && (status === ClassNarrativeStatus.EDITOR_REVIEW || writable) && homeroomWrites,
+          done: summaryDone && revisionSummaryParts.length === 0,
+          revision_parts: revisionSummaryParts,
+          revision_levels: revisionSummaryLevels,
+          can_reopen: summaryDone && (status === ClassNarrativeStatus.EDITOR_REVIEW || (writable && summaryNeedsRevision)) && homeroomWrites,
           has_writer: context.homeroom.length > 0,
           writers: context.homeroomNames,
           can_write: writable && homeroomWrites,
@@ -200,6 +248,8 @@ export class ClassNarrativeService {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
+      const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
+      if (latestRevision && revisionItems(latestRevision.comment).some((item) => item.status !== "RESOLVED" && (item.target.scope === "SUBJECT" || item.target.scope === "SUBJECT_PART") && item.target.subject_id === subjectId)) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
       const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true } });
       if (!own) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
       // Saving is free while it is a draft; marking as done needs the subject to be complete.
@@ -228,17 +278,20 @@ export class ClassNarrativeService {
   }
 
   // The narrative goes to the editor by itself once every subject that has a writer is done, and, for a monthly one with a homeroom teacher, the homeroom summary too.
-  private static async submitWhenDone(tx: Tx, narrative: { id: string; version: number }, context: NarrativeContext, userId: string) {
+  private static async submitWhenDone(tx: Tx, narrative: { id: string; version: number }, context: NarrativeContext, userId: string): Promise<boolean> {
     const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true } });
     const done = new Set(rows.filter((row) => row.done_at !== null).map((row) => row.subject_id));
     const needed = context.sections.filter((section) => (context.writers.get(section.subject_id) ?? []).length > 0);
     const summary = isPeriod(context.kind) || context.homeroom.length === 0 ? true : (await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { summary_done_at: true } })).summary_done_at !== null;
-    if (needed.some((section) => !done.has(section.subject_id)) || !summary) return;
+    if (needed.some((section) => !done.has(section.subject_id)) || !summary) return false;
+    const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
+    if (latestRevision && decodeRevisionComment(latestRevision.comment).items?.some((item) => item.status !== "RESOLVED")) return false;
     // With no one to write anything there is nothing to send.
-    if (needed.length === 0 && (isPeriod(context.kind) || context.homeroom.length === 0)) return;
+    if (needed.length === 0 && (isPeriod(context.kind) || context.homeroom.length === 0)) return false;
     await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.EDITOR_REVIEW, review_phase: 0, version: { increment: 1 } } });
     await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
     await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.SUBMITTED, narrative_version: narrative.version + 1, actor_id: userId } });
+    return true;
   }
 
   private static async homeroomContext(target: NarrativeTarget, principal: AuthPrincipal) {
@@ -260,7 +313,13 @@ export class ClassNarrativeService {
         (await tx.classNarrative.create({ data: { class_id: context.classId, kind: context.kind, month: context.monthKey, semester_id: context.semesterId, created_by_id: principal.user.id }, select: { id: true, status: true, summary_version: true, summary_done_at: true } }));
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       if (narrative.summary_version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (narrative.summary_done_at) throw new ResponseError(409, ClassNarrativeErrorMessage.SUMMARY_DONE);
+      if (narrative.summary_done_at) {
+        const revision = narrative.status === ClassNarrativeStatus.REVISION_REQUESTED
+          ? await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } })
+          : null;
+        const targetedPart = revision && (decodeRevisionComment(revision.comment).targets ?? []).some((target) => target.scope === "SUMMARY_PART");
+        if (!targetedPart) throw new ResponseError(409, ClassNarrativeErrorMessage.SUMMARY_DONE);
+      }
       await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: null } });
       for (const group of request.groups) {
         const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: null, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
@@ -277,6 +336,8 @@ export class ClassNarrativeService {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true, focus_general: true } });
       if (!narrative || narrative.summary_version === 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
+      const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
+      if (latestRevision && revisionItems(latestRevision.comment).some((item) => item.status !== "RESOLVED" && (item.target.scope === "GENERAL" || item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART"))) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
       const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { id: true, level: true, is_rest: true, texts: true } });
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { group_id: true, student_id: true } });
       const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
@@ -363,11 +424,17 @@ export class ClassNarrativeService {
       else await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
       // Sent back, every subject is open to write again.
       if (!approve) {
-        await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
-        await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
+        const targets = request.targets ?? (request.target ? [request.target] : []);
+        const subjectIds = [...new Set(targets.filter((target) => target.scope === "SUBJECT" || target.scope === "SUBJECT_PART").map((target) => target.subject_id).filter((id): id is string => id !== undefined))];
+        const resetSummary = targets.length === 0 || targets.some((target) => target.scope === "GENERAL" || target.scope === "SUMMARY");
+        if (subjectIds.length === 0 && targets.length === 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
+        else if (subjectIds.length > 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, subject_id: { in: subjectIds } }, data: { done_at: null } });
+        if (resetSummary) await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
       }
+      const targets = request.targets ?? (request.target ? [request.target] : undefined);
+      const items = request.revision_items?.map((item) => ({ target: item.target, comment: item.comment, status: "OPEN" as const }));
       await tx.classNarrativeReview.create({
-        data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: request.comment, narrative_version: narrative.version + 1, actor_id: principal.user.id, phase },
+        data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: encodeRevisionComment(request.comment, approve ? undefined : targets, approve ? undefined : items), narrative_version: narrative.version + 1, actor_id: principal.user.id, phase },
       });
       if (complete && last) {
         // The parts written for single students were read with the narrative.
@@ -393,8 +460,39 @@ export class ClassNarrativeService {
     const context = await ClassNarrativeService.context(target, principal);
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true } });
     if (!narrative) return [];
-    const rows = await prismaClient.classNarrativeReview.findMany({ where: { narrative_id: narrative.id }, orderBy: { created_at: "desc" }, select: { decision: true, comment: true, phase: true, created_at: true, actor: { select: { full_name: true, email: true } } } });
-    return rows.map((row) => ({ decision: row.decision, comment: row.comment, phase: row.phase, actor_name: row.actor.full_name ?? row.actor.email, created_at: row.created_at.toISOString() }));
+    const rows = await prismaClient.classNarrativeReview.findMany({ where: { narrative_id: narrative.id }, orderBy: { created_at: "desc" }, select: { id: true, decision: true, comment: true, phase: true, created_at: true, actor: { select: { full_name: true, email: true } } } });
+    return rows.map((row) => {
+      const decoded = decodeRevisionComment(row.comment);
+      const legacyItems = decoded.items ?? decoded.targets?.map((target) => ({ target, comment: decoded.comment, status: "OPEN" as const }));
+      const items = legacyItems?.map((item, index) => ({ ...item, id: `${row.id}:${index}` }));
+      return { id: row.id, decision: row.decision, comment: decoded.comment, ...(decoded.targets ? { targets: decoded.targets, target: decoded.targets[0] } : {}), ...(items ? { items } : {}), phase: row.phase, actor_name: row.actor.full_name ?? row.actor.email, created_at: row.created_at.toISOString() };
+    });
+  }
+
+  static async resolveRevision(target: NarrativeTarget, reviewId: string, itemIndex: number, request: { status: "RESOLVED" | "UNCLEAR"; note: string }, principal: AuthPrincipal) {
+    const context = await ClassNarrativeService.context(target, principal);
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true } });
+    const review = narrative ? await prismaClient.classNarrativeReview.findFirst({ where: { id: reviewId, narrative_id: narrative.id }, select: { id: true, comment: true, decision: true } }) : null;
+    if (!review || review.decision !== ClassNarrativeDecision.REVISION_REQUESTED) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+    const decoded = decodeRevisionComment(review.comment);
+    const items = decoded.items ?? decoded.targets?.map((target) => ({ target, comment: decoded.comment, status: "OPEN" as const })) ?? [];
+    if (!items[itemIndex]) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+    const item = items[itemIndex];
+    const allowed = item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART" || item.target.scope === "GENERAL"
+      ? context.homeroom.includes(principal.claims.sub)
+      : !!item.target.subject_id && (context.writers.get(item.target.subject_id) ?? []).includes(principal.claims.sub);
+    if (!allowed || !principal.user.permissions.includes(Permission.REPORT_WRITE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const fresh = await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative!.id }, select: { id: true, status: true, version: true } });
+      const freshReview = await tx.classNarrativeReview.findUniqueOrThrow({ where: { id: review.id }, select: { comment: true } });
+      const freshDecoded = decodeRevisionComment(freshReview.comment);
+      const freshItems = freshDecoded.items ?? freshDecoded.targets?.map((target) => ({ target, comment: freshDecoded.comment, status: "OPEN" as const })) ?? [];
+      const freshUpdatedItems = freshItems.map((entry, index) => index === itemIndex ? { ...entry, status: request.status, ...(request.note ? { comment: `${entry.comment}\n${request.note}` } : {}) } : entry);
+      const freshEncodedItems = freshDecoded.items ? freshUpdatedItems : freshUpdatedItems.map(({ target, status }) => ({ target, status }));
+      await tx.classNarrativeReview.update({ where: { id: review.id }, data: { comment: encodeRevisionComment(freshDecoded.comment, freshDecoded.targets ?? freshItems.map((entry) => entry.target), freshEncodedItems) } });
+      if (request.status === "RESOLVED" && freshUpdatedItems.every((entry) => entry.status === "RESOLVED")) await ClassNarrativeService.submitWhenDone(tx, fresh, context, principal.user.id);
+    });
+    return true;
   }
 
   static where(context: Pick<NarrativeContext, "classId" | "kind" | "monthKey">) {

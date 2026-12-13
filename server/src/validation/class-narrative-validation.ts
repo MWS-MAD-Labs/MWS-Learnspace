@@ -70,7 +70,7 @@ export class ClassNarrativeValidation {
   static params(kind: ClassReportKind) {
     const key = kind === ClassReportKind.MONTHLY ? z.object({ month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }) : z.object({ semester_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SEMESTER_ID) });
     return key
-      .extend({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(), student_id: z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID).optional() })
+      .extend({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(), student_id: z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID).optional(), review_id: z.uuid().optional(), item_index: z.coerce.number().int().min(0).max(19).optional() })
       .strict()
       .transform((value) => ({ id: value.id, key: "month" in value ? value.month : (value as { semester_id: string }).semester_id, subject_id: value.subject_id, student_id: value.student_id }));
   }
@@ -82,7 +82,7 @@ export class ClassNarrativeValidation {
 
   // The editor sends it back with the reason, or approves it with no words.
   static readonly DECIDE = z
-    .object({ command: z.enum(ClassReportCommand), comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""), expected_version: z.number().int().min(1) })
+    .object({ command: z.enum(ClassReportCommand), comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""), expected_version: z.number().int().min(1), target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }).optional(), targets: z.array(z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() })).max(20).optional(), revision_items: z.array(z.object({ target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }), comment: z.string().trim().min(1).max(LIMITS.REPORT_COMMENT_MAX) })).max(20).optional() })
     .strict()
     .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
 
@@ -115,6 +115,10 @@ export class ClassNarrativeValidation {
   static readonly CANDIDATES_QUERY = z.object({ kind: z.enum(REVIEW_KINDS, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT) }).strict();
 
   static readonly UNIT_PARAMS = z.object({ id: z.uuid() }).strict();
+
+  // The route also contains the normal narrative address (class id and month/semester).
+  static readonly REVISION_ITEM_PARAMS = z.object({ review_id: z.uuid(), item_index: z.coerce.number().int().min(0).max(19) }).passthrough();
+  static readonly REVISION_ITEM = z.object({ status: z.enum(["RESOLVED", "UNCLEAR"]), note: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default("") }).strict();
 
   static readonly CUSTOM_REASON = z.string().trim().min(1, ClassNarrativeErrorMessage.REASON_REQUIRED).max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX);
 }

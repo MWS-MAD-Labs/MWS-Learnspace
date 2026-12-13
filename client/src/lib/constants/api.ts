@@ -467,6 +467,7 @@ export const classNarrativeEditsPath = (classId: string, key: string, kind: Narr
 export const classNarrativeCustomPath = (classId: string, key: string, studentId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/students/${encodeURIComponent(studentId)}/custom`;
 export const classNarrativeResetPath = (classId: string, key: string, studentId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeCustomPath(classId, key, studentId, kind)}/reset`;
 export const classNarrativeReviewsPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/reviews`;
+export const classNarrativeRevisionItemPath = (classId: string, key: string, reviewId: string, itemIndex: number, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/revision-items/${encodeURIComponent(reviewId)}/${itemIndex}`;
 export const classReportSheetPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportStudentPath(classId, month, studentId)}/sheet`;
 export const classReportSheetPdfPath = (classId: string, month: string, studentId: string): ClassReportPath => `${classReportSheetPath(classId, month, studentId)}/pdf`;
 export const classReportSubmitPath = (classId: string, month: string): ClassReportPath => `${reportPath(classId, month)}/submit`;

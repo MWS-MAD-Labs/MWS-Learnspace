@@ -5,13 +5,14 @@
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { partMax, type GroupDraft } from "#lib/utils/class-narrative.ts";
   import NarrativeTokenText from "./NarrativeTokenText.svelte";
+  import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import { previewText, tokenPieces } from "#lib/utils/class-narrative-sections.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
 
   // One level of the homeroom summary: who is in it, then one part at a time. Once the writer is done, the result reads as one student's report in the
   // main space rather than as disabled fields. A reviewer still sees the source text with its changing words marked.
-  type Props = { state: ClassNarrativeState; group: GroupDraft; disabled: boolean; reader: boolean; done?: boolean; missing: readonly NarrativeDoneProblem[] };
-  let { state: store, group: initial, disabled, reader, done = false, missing }: Props = $props();
+  type Props = { state: ClassNarrativeState; group: GroupDraft; disabled: boolean; reader: boolean; done?: boolean; revisionMode?: boolean; revisionParts?: readonly NarrativePart[]; missing: readonly NarrativeDoneProblem[] };
+  let { state: store, group: initial, disabled, reader, done = false, revisionMode = false, revisionParts = [], missing }: Props = $props();
 
   const level = $derived(initial.level);
   const group = $derived(store.draft(SUMMARY_KEY).groups.find((row) => row.level === level) ?? initial);
@@ -22,7 +23,8 @@
   const members = $derived(group.is_rest ? store.students.filter((student) => !store.draft(SUMMARY_KEY).groups.some((row) => !row.is_rest && row.student_ids.includes(student.id))) : store.students.filter((student) => group.student_ids.includes(student.id)));
   const shown = $derived(members.find((student) => student.id === previewFor) ?? members[0]);
   const left = $derived(store.leftOut(SUMMARY_KEY));
-  const tabs = $derived(SUMMARY_PARTS.map((value) => ({ value, label: NARRATIVE_PART_LABEL[value], dot: !disabled && group.texts[value].trim() === "" })));
+  const partDisabled = $derived(disabled || (revisionMode && !revisionParts.includes(part)));
+  const tabs = $derived(SUMMARY_PARTS.map((value) => ({ value, label: NARRATIVE_PART_LABEL[value], dot: !partDisabled && group.texts[value].trim() === "" })));
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
   const insert = (token: string) => store.setText(SUMMARY_KEY, group.level, part, `${group.texts[part]}${token}`);
   const text = $derived(group.texts[part]);
@@ -59,10 +61,11 @@
       </div>
     {/if}
 
-    {#if used || reader || done}
+    {#if used || reader}
       <TabList id={id("parts")} label={ClassNarrativeText.PARTS} {tabs} value={part} onchange={(value) => (part = value)} />
       {#key part}
       <div role="tabpanel" class="panel-body" aria-labelledby="{id('parts')}-{part}">
+        <NarrativeRevisionNotice narrativeState={store} level={level} part={part} canResolve={store.unit(SUMMARY_KEY)?.can_write === true} text={text} textAreaId={id(part)} />
         {#if reader}
           {#if text.trim() === ""}
             <p class="muted">{ClassNarrativeText.PREVIEW_NOTHING}</p>
@@ -88,9 +91,9 @@
             {/if}
           </div>
         {:else}
-          <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} rows={10} maxlength={partMax(part)} value={text} oninput={(value) => store.setText(SUMMARY_KEY, group.level, part, value)}>
+          <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} disabled={partDisabled} autoGrow normalizeParagraphPaste rows={4} maxlength={partMax(part)} value={text} oninput={(value) => store.setText(SUMMARY_KEY, group.level, part, value)}>
             {#snippet action()}
-              {#if !disabled}<ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />{/if}
+              {#if !partDisabled}<ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />{/if}
             {/snippet}
           </Textarea>
         {/if}
@@ -99,7 +102,6 @@
     {:else}
       <div class="not-used">
         <p class="not-used-title">{ClassNarrativeText.NOT_USED}</p>
-        <p>{ClassNarrativeText.NOT_USED_MESSAGE}</p>
         <p>{ClassNarrativeText.ASSIGN_STUDENTS}</p>
       </div>
     {/if}

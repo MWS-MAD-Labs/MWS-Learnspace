@@ -3,6 +3,7 @@
   import NarrativeEditorFrame from "./NarrativeEditorFrame.svelte";
   import NarrativeLevels from "./NarrativeLevels.svelte";
   import NarrativeObjectiveSheet from "./NarrativeObjectiveSheet.svelte";
+  import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import { Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NarrativeKind, PERIOD_PARTS } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -22,7 +23,8 @@
   <NarrativeObjectiveSheet {state} {subject} {nav} />
 {:else}
   <NarrativeEditorFrame id="narrative-{subject.subject_id}" title={subject.subject_name} {state} unitKey={subject.subject_id} unit={subject} {nav} {aside}>
-    <Textarea id="narrative-focus-{subject.subject_id}" label={ClassNarrativeText.FOCUS} {disabled} rows={5} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} oninput={(value) => state.setFocus(subject.subject_id, value)} />
+    <NarrativeRevisionNotice narrativeState={state} subjectId={subject.subject_id} canResolve={subject.can_write} text={draft.focus} textAreaId="narrative-focus-{subject.subject_id}" />
+    <Textarea id="narrative-focus-{subject.subject_id}" label={ClassNarrativeText.FOCUS} {disabled} autoGrow normalizeParagraphPaste rows={3} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} oninput={(value) => state.setFocus(subject.subject_id, value)} />
     <NarrativeLevels {state} subjectId={subject.subject_id} parts={PERIOD_PARTS} {disabled} />
   </NarrativeEditorFrame>
 {/if}

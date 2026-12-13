@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { NarrativePart, NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { NarrativePart, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 
 const group = z.object({
@@ -22,6 +22,8 @@ const subject = z.object({
   objective_levels: z.record(z.string(), z.record(z.string(), z.number().int().min(0).max(3))).default({}),
   version: z.number().int().min(0),
   done: z.boolean(),
+  revision_parts: z.array(z.enum(NarrativePart)).default([]),
+  revision_levels: z.array(z.object({ level: z.number().int().min(1).max(3), parts: z.array(z.enum(NarrativePart)) })).default([]),
   can_reopen: z.boolean().default(false),
   has_writer: z.boolean(),
   can_write: z.boolean(),
@@ -47,8 +49,11 @@ export type NarrativeSubject = ClassNarrative["subjects"][number];
 export type NarrativeSummary = NonNullable<ClassNarrative["summary"]>;
 export type NarrativeGroup = NarrativeSubject["groups"][number];
 
-export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ decision: z.string(), comment: z.string(), phase: z.number().int().min(0).nullable().default(null), actor_name: z.string(), created_at: z.string() })) });
+const revisionTarget = z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.string().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().max(800).optional(), source_text: z.string().max(600).optional() });
+const revisionItem = z.object({ id: z.string(), target: revisionTarget, comment: z.string(), status: z.enum(["OPEN", "RESOLVED", "UNCLEAR"]) });
+export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ id: z.string(), decision: z.string(), comment: z.string(), phase: z.number().int().min(0).nullable().default(null), actor_name: z.string(), created_at: z.string(), target: revisionTarget.optional(), targets: z.array(revisionTarget).optional(), items: z.array(revisionItem).optional() })) });
 export type NarrativeReview = z.infer<typeof narrativeReviewsResponseSchema>["data"][number];
+export type NarrativeRevision = NarrativeRevisionTarget;
 
 export const customEditsResponseSchema = z.object({
   data: z

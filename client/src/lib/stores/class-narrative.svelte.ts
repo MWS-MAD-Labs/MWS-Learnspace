@@ -1,8 +1,8 @@
-import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
+import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeStatus, SUMMARY_KEY, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -22,6 +22,10 @@ export class ClassNarrativeState {
   working = $state(false);
   asking = $state(false);
   comment = $state("");
+  revisionTarget = $state<NarrativeRevisionTarget>({ scope: "GENERAL" });
+  revisionSelectedText = $state("");
+  revisionSourceText = $state("");
+  revisionItems = $state<{ target: NarrativeRevisionTarget; comment: string }[]>([]);
   refusal = $state<string | null>(null);
   readonly maxComment = LIMITS.REPORT_COMMENT_MAX;
   // What each draft was when it was loaded or saved, to tell what changed.
@@ -113,6 +117,12 @@ export class ClassNarrativeState {
   }
 
   setSummaryStudents(level: number, ids: string[]) {
+    const selected = new Set(ids);
+    const everyone = this.students.length > 0 && this.students.every((student) => selected.has(student.id));
+    if (everyone) {
+      this.edit(SUMMARY_KEY, (current) => setSummaryEveryone(current, level));
+      return;
+    }
     const draft = this.draft(SUMMARY_KEY);
     const current = draft.groups.find((group) => group.level === level)?.student_ids ?? [];
     const newlyMoved = ids.filter((id) => !current.includes(id));
@@ -220,7 +230,19 @@ export class ClassNarrativeState {
   // A subject is done once it is saved and nothing in it is waiting to be saved.
   canMarkDone(subjectId: string) {
     const subject = this.unit(subjectId);
-    return !!subject?.can_write && !subject.done && subject.version > 0 && !this.changed(subjectId) && !this.working && this.saving === null && this.doneProblems(subjectId).length === 0;
+    return !!subject?.can_write && !subject.done && subject.version > 0 && !this.changed(subjectId) && !this.working && this.saving === null && this.doneProblems(subjectId).length === 0 && !this.hasOpenRevision(subjectId);
+  }
+
+  hasOpenRevision(subjectId: string) {
+    const review = this.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
+    if (!review) return false;
+    const items = review.items ?? (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, status: "OPEN" as const }));
+    return items.some((item) => {
+      if (item.status === "RESOLVED") return false;
+      return subjectId === SUMMARY_KEY
+        ? item.target.scope === "GENERAL" || item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART"
+        : (item.target.scope === "SUBJECT" || item.target.scope === "SUBJECT_PART") && item.target.subject_id === subjectId;
+    });
   }
 
   // What is still missing before the subject can be marked as done.
@@ -268,19 +290,31 @@ export class ClassNarrativeState {
   async approve() {
     const narrative = this.narrative;
     if (!narrative?.can_decide) return;
-    if (!(await confirm.ask({ title: ClassNarrativeText.APPROVE, message: ClassNarrativeText.APPLIED, confirmLabel: ClassNarrativeText.APPROVE }))) return;
+    if (this.revisionItems.length > 0) {
+      await this.requestRevision();
+      return;
+    }
+    const action = this.decisionAction;
+    if (!(await confirm.ask({ title: action, message: ClassNarrativeText.APPLIED, confirmLabel: action }))) return;
     await this.settle(async () => {
       const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.APPROVE, comment: "", expected_version: narrative.version }, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.APPROVED);
   }
 
+  get decisionAction() {
+    return ClassNarrativeText.APPROVE;
+  }
+
   get canRequestRevision() {
     return !this.working && this.comment.trim().length > 0;
   }
 
-  openRevision() {
+  openRevision(target: NarrativeRevisionTarget = { scope: "GENERAL" }, sourceText = "") {
     this.comment = "";
+    this.revisionTarget = target;
+    this.revisionSelectedText = typeof window === "undefined" ? "" : window.getSelection()?.toString().trim() ?? "";
+    this.revisionSourceText = sourceText;
     this.refusal = null;
     this.asking = this.narrative?.can_decide === true;
   }
@@ -293,18 +327,56 @@ export class ClassNarrativeState {
     this.comment = value;
   }
 
+  setRevisionTarget(value: NarrativeRevisionTarget) {
+    this.revisionTarget = value;
+    this.revisionSourceText = "";
+  }
+
+  setRevisionSelectedText(value: string) {
+    this.revisionSelectedText = value;
+  }
+
+  addRevision() {
+    if (!this.canRequestRevision) return;
+    const sourceCandidate = this.revisionSourceText.trim();
+    const sourceText = sourceCandidate.length <= 600 ? sourceCandidate : "";
+    this.revisionItems = [...this.revisionItems, { target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}), ...(sourceText ? { source_text: sourceText } : {}) }, comment: this.comment.trim() }];
+    this.comment = "";
+    this.revisionSelectedText = "";
+  }
+
+  saveRevisionDraft() {
+    if (this.canRequestRevision) this.addRevision();
+    this.asking = false;
+  }
+
   async requestRevision() {
     const narrative = this.narrative;
-    if (!narrative?.can_decide || !this.canRequestRevision) return;
+    if (!narrative?.can_decide || (!this.canRequestRevision && this.revisionItems.length === 0)) return;
+    const targets = [...this.revisionItems, ...(this.canRequestRevision ? [{ target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}) }, comment: this.comment.trim() }] : [])];
+    const comment = targets.map((item) => item.comment).join("\n");
     this.working = true;
-    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment: this.comment.trim(), expected_version: narrative.version }, this.kind);
+    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment, targets: targets.map((item) => item.target), revision_items: targets.map((item) => ({ target: item.target, comment: item.comment })), expected_version: narrative.version }, this.kind);
     this.working = false;
     if (result.status === LoadStatus.OK) {
       this.asking = false;
+      this.revisionItems = [];
       await this.load();
       return;
     }
     this.refusal = "message" in result ? result.message : ClassNarrativeText.FAILED;
+  }
+
+  async resolveRevision(itemId: string, status: "RESOLVED" | "UNCLEAR", note = "") {
+    const separator = itemId.lastIndexOf(":");
+    const reviewId = separator < 0 ? "" : itemId.slice(0, separator);
+    const itemIndex = separator < 0 ? -1 : Number(itemId.slice(separator + 1));
+    if (!reviewId || !Number.isInteger(itemIndex) || itemIndex < 0) return;
+    const result = await resolveNarrativeRevision(this.classId, this.month, reviewId, itemIndex, { status, note }, this.kind);
+    if (result.status === LoadStatus.OK) {
+      toast.success(status === "RESOLVED" ? "Revision marked as addressed." : "Revision marked as unclear.");
+      await this.load();
+    } else toast.error("message" in result ? result.message : result.status === LoadStatus.NOT_FOUND ? "The revision could not be found." : result.status === LoadStatus.FORBIDDEN ? "You cannot update this revision." : "The revision could not be updated.");
   }
 
   private async settle(run: () => Promise<{ ok: true } | { status: LoadStatus; message?: string }>, done: string) {

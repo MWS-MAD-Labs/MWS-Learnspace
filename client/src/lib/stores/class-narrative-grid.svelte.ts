@@ -1,4 +1,5 @@
-import { ObjectiveView } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, ObjectiveView } from "#lib/constants/class-narrative.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { PageSize } from "#lib/constants/ui.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import { CLEAR_KEYS, afterTyping, levelOfKey, moveCell, type GridCell } from "#lib/utils/class-narrative-grid.ts";
@@ -121,9 +122,9 @@ export class ObjectiveGridState {
     if (objective) this.narrative.setObjective(this.subjectId, objective.id, text);
   }
 
-  removeAt(col: number) {
+  async removeAt(col: number) {
     this.cell = { row: this.cell.row, col };
-    this.removeObjective();
+    await this.removeObjective();
   }
 
   setEveryoneAt(col: number, level: number) {
@@ -136,9 +137,11 @@ export class ObjectiveGridState {
     this.cell = { row: this.cell.row, col: Math.max(this.objectives.length - 1, 0) };
   }
 
-  removeObjective() {
+  async removeObjective() {
     const objective = this.objective;
     if (!objective) return;
+    const hasData = objective.text.trim() !== "" || Object.keys(objective.levels).length > 0;
+    if (hasData && !(await confirm.ask({ title: ClassNarrativeText.REMOVE_OBJECTIVE_TITLE, message: ClassNarrativeText.REMOVE_OBJECTIVE_MESSAGE, confirmLabel: ClassNarrativeText.REMOVE_OBJECTIVE_CONFIRM }))) return;
     this.narrative.removeObjective(this.subjectId, objective.id);
     this.cell = { row: this.cell.row, col: Math.max(Math.min(this.cell.col, this.objectives.length - 1), 0) };
   }

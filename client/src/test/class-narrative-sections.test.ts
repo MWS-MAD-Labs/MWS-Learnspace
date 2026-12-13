@@ -11,7 +11,7 @@ const narrative = (subjects: unknown[], withSummary: unknown = summary()) => ({ 
 
 describe("the sections of the narrative page", () => {
   it("lists the homeroom summary first, then the subjects, and none for a period narrative's missing summary", () => {
-    expect(sectionsOf(narrative([subject("m", "Math"), subject("b", "Bahasa")])).map((row) => row.key)).toEqual([SUMMARY_KEY, "m", "b"]);
+    expect(sectionsOf(narrative([subject("m", "Math"), subject("b", "Bahasa")])).map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m", "b"]);
     expect(sectionsOf(narrative([subject("m", "Math")], null)).map((row) => row.key)).toEqual(["m"]);
   });
 
@@ -41,7 +41,7 @@ describe("the sections of the narrative page", () => {
     expect(showsSections(sectionsOf(narrative([subject("m", "Math")], null)))).toBe(false);
     expect(showsSections(sectionsOf(narrative([subject("m", "Math")])))).toBe(true);
     const options = sectionOptions(sectionsOf(narrative([subject("m", "Math", { done: true }), subject("b", "Bahasa", { can_write: true })], summary())));
-    expect(options.map((row) => row.hint)).toEqual(["Not Started", "Done", "Not Started"]);
+    expect(options.map((row) => row.hint)).toEqual(["Not Started", "Not Started", "Not Started", "Not Started", "Done", "Not Started"]);
     expect(sectionStatus({ key: "x", label: "X", own: true, done: false, started: true, writer: "" })).toMatchObject({ label: "In Progress", tone: "warning" });
     expect(sectionStatus({ key: "x", label: "X", own: false, done: true, started: true, writer: "" })).toMatchObject({ label: "Done", tone: "success" });
   });
@@ -71,13 +71,13 @@ describe("the pages of the homeroom summary", () => {
   const CITRA = { id: "c", full_name: "Citra Ayu" };
   const texts = (highlights = "") => ({ highlights, growth: "", goals: "", classroom: "", parental: "", positive: "" });
 
-  it("is the learning focus first, then a page for each level from the highest, each with how many students it holds, then the subjects", () => {
+  it("is the learning focus first, then every level from the highest, each with how many students it holds, then the subjects", () => {
     const draft = { focus: "In Mathematics, we counted.", objectives: [], groups: [{ level: 1, is_rest: true, student_ids: [], texts: texts() }, { level: 3, is_rest: false, student_ids: ["a"], texts: texts("#N led.") }] };
     const pages = summaryPagesOf(draft as never, [ANA, BUDI, CITRA]);
     const rows = sectionsOf(narrative([subject("m", "Mathematics")], summary({ can_write: true })), pages);
-    expect(rows.map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(1), "m"]);
-    expect(rows.map((row) => [row.started, row.count])).toEqual([[true, undefined], [true, 1], [false, 2], [false, undefined]]);
-    expect(rows.slice(0, 3).every((row) => row.group === "Homeroom Summary" && row.own)).toBe(true);
+    expect(rows.map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m"]);
+    expect(rows.map((row) => [row.started, row.count])).toEqual([[true, undefined], [true, 1], [false, 0], [false, 2], [false, undefined]]);
+    expect(rows.slice(0, 4).every((row) => row.group === "Homeroom Summary" && row.own)).toBe(true);
     // A level opened by its key, a key that is not one of its pages is not the summary.
     expect([levelOfSummaryKey(summaryLevelKey(2)), levelOfSummaryKey(SUMMARY_KEY), levelOfSummaryKey("summary:x")]).toEqual([2, null, null]);
     expect([isSummaryKey(SUMMARY_KEY), isSummaryKey(summaryLevelKey(1)), isSummaryKey("m")]).toEqual([true, true, false]);
@@ -142,7 +142,7 @@ describe("the learning focus as one text", () => {
 
   it("has no Preview section: the learning focus of a month is the one text of the summary", () => {
     const all = sectionsOf({ ...narrative([subject("m", "Math")]), sees_all: true } as ClassNarrative);
-    expect(all.map((row) => row.key)).toEqual([SUMMARY_KEY, "m"]);
+    expect(all.map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m"]);
   });
 });
 

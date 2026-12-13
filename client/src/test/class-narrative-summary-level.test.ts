@@ -85,7 +85,7 @@ describe("a level of the homeroom summary", () => {
     render(NarrativeSummaryLevel, { state, group: state.draft(SUMMARY_KEY).groups[0]!, disabled: false, reader: false, missing: [] });
 
     expect(screen.getByText("Not Used")).toBeTruthy();
-    expect(screen.getByText("No student currently uses this level.")).toBeTruthy();
+    expect(screen.queryByText("No student currently uses this level.")).toBeNull();
     expect(screen.queryByRole("tab", { name: /Highlights/ })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Highlights" })).toBeNull();
   });

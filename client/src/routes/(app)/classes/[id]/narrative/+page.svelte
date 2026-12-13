@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
+  import NarrativeRevisionDialog from "#lib/components/class-narrative/NarrativeRevisionDialog.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
@@ -12,7 +13,7 @@
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select, StepList } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, EDITS_KEY, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, SUMMARY_KEY, isPeriodKind } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, EDITS_KEY, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -42,6 +43,51 @@
   const around = $derived(neighbours(sections, active));
   const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active, period) : false);
   const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === active));
+  const revisionOptions = $derived.by(() => {
+    const options: { value: string; label: string; target: NarrativeRevisionTarget }[] = [];
+    const summary = state?.narrative?.summary;
+    if (summary) {
+      options.push({ value: "summary", label: "Homeroom Summary", target: { scope: "SUMMARY" } });
+      for (const group of summary.groups) {
+        const writtenParts = SUMMARY_PARTS.filter((part) => group.texts[part]?.trim() !== "");
+        for (const part of writtenParts) options.push({ value: `summary-${group.level}-${part}`, label: `Summary · Level ${group.level} · ${NARRATIVE_PART_LABEL[part]}`, target: { scope: "SUMMARY_PART", level: group.level, part } });
+      }
+    }
+    for (const subject of state?.narrative?.subjects ?? []) {
+      options.push({ value: `subject-${subject.subject_id}`, label: subject.subject_name, target: { scope: "SUBJECT", subject_id: subject.subject_id } });
+      if (period) for (const part of PERIOD_PARTS) options.push({ value: `subject-${subject.subject_id}-${part}`, label: `${subject.subject_name} · ${NARRATIVE_PART_LABEL[part]}`, target: { scope: "SUBJECT_PART", subject_id: subject.subject_id, part } });
+    }
+    return options;
+  });
+  const revisionTargetForActive = $derived.by((): NarrativeRevisionTarget => {
+    if (active === SUMMARY_KEY) return { scope: "SUMMARY" };
+    const level = levelOfSummaryKey(active);
+    if (level !== null) {
+      const group = state?.narrative?.summary?.groups.find((row) => row.level === level);
+      const part = group && SUMMARY_PARTS.find((value) => group.texts[value]?.trim() !== "");
+      return part ? { scope: "SUMMARY_PART", level, part } : { scope: "SUMMARY" };
+    }
+    return activeSubject ? { scope: "SUBJECT", subject_id: activeSubject.subject_id } : { scope: "SUMMARY" };
+  });
+  const revisionSourceTextForActive = $derived.by(() => {
+    if (!state) return "";
+    if (active === SUMMARY_KEY) return state.draft(SUMMARY_KEY).focus;
+    const level = levelOfSummaryKey(active);
+    if (level !== null) {
+      const group = state.draft(SUMMARY_KEY).groups.find((row) => row.level === level);
+      const part = revisionTargetForActive.part;
+      return part ? group?.texts[part] ?? "" : "";
+    }
+    return activeSubject ? state.draft(activeSubject.subject_id).focus : "";
+  });
+  const revisionLabel = (target: NarrativeRevisionTarget) => {
+    if (target.scope === "SUMMARY") return "Homeroom Summary";
+    if (target.scope === "SUMMARY_PART") return `Summary · Level ${target.level ?? ""} · ${target.part ? NARRATIVE_PART_LABEL[target.part] : "Point"}`;
+    const subject = state.narrative?.subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? "Subject";
+    return target.scope === "SUBJECT_PART" && target.part ? `${subject} · ${NARRATIVE_PART_LABEL[target.part]}` : subject;
+  };
+  const reviewTargets = (review: (typeof state.reviews)[number]) => review.targets ?? (review.target ? [review.target] : []);
+  const decisionLabel = $derived(state?.revisionItems.length ? ClassNarrativeText.SEND : state?.decisionAction ?? ClassNarrativeText.APPROVE);
   const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: semesters?.semesterId ?? "" } : { month }), section }), { replaceState: true });
   const kinds = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
   const semesterOptions = $derived((semesters?.semesters ?? []).map((row) => withStatus(row.id, row.name, state?.statuses[`${kind}:${row.id}`])));
@@ -68,8 +114,8 @@
   {/if}
   <!-- Who decides does it from the section being read. -->
   {#if state?.narrative?.can_decide}
-    <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
-    <Button label={NarrativeReaderText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
+    <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision(revisionTargetForActive, revisionSourceTextForActive)} />
+    <Button label={decisionLabel} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
   {/if}
 {/snippet}
 
@@ -84,6 +130,20 @@
         <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
         <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
       </section>
+      {#if state.reviews.some((review) => review.target)}
+        <section class="revision-notices" aria-labelledby="narrative-revisions">
+          <h3 id="narrative-revisions">Targeted revisions</h3>
+          {#each state.reviews.filter((review) => reviewTargets(review).length > 0) as review (review.created_at)}
+            {#each reviewTargets(review) as target, targetIndex (review.created_at + targetIndex)}
+              <div class="revision-notice">
+                <strong>{revisionLabel(target)}</strong>
+                {#if target.selected_text}<q>{target.selected_text}</q>{/if}
+                <span>{review.comment}</span>
+              </div>
+            {/each}
+          {/each}
+        </section>
+      {/if}
     </aside>
   {/if}
 {/snippet}
@@ -146,21 +206,25 @@
 </Page>
 
 {#if state}
-<RevisionDialog
+<NarrativeRevisionDialog
   id="narrative-revision"
-  title={ClassNarrativeText.REVISION_TITLE}
-  commentLabel={ClassNarrativeText.COMMENT_LABEL}
-  closeLabel={ClassNarrativeText.CLOSE}
-  confirmLabel={ClassNarrativeText.CONFIRM_REVISION}
   open={state.asking}
+  options={revisionOptions}
+  target={state.revisionTarget}
   comment={state.comment}
+  selectedText={state.revisionSelectedText}
+  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target), comment: item.comment }))}
   maxLength={state.maxComment}
   refusal={state.refusal}
   saving={state.working}
   canSubmit={state.canRequestRevision}
-  oncomment={(value) => state.setComment(value)}
-  onsubmit={() => void state.requestRevision()}
-  onclose={() => state.closeRevision()}
+  canSend={state.canRequestRevision || state.revisionItems.length > 0}
+  onTarget={(value) => state.setRevisionTarget(value)}
+  onSelectedText={(value) => state.setRevisionSelectedText(value)}
+  onComment={(value) => state.setComment(value)}
+  onAdd={() => state.addRevision()}
+  onSubmit={() => state.saveRevisionDraft()}
+  onClose={() => state.closeRevision()}
 />
 {/if}
 
@@ -185,6 +249,22 @@
     align-items: center;
     gap: var(--space-3);
   }
+
+  .revision-notices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius-md);
+    background: var(--color-danger-soft);
+    max-height: 24rem;
+    overflow-y: auto;
+  }
+
+  .revision-notices h3 { margin: 0; font-size: var(--text-sm); }
+  .revision-notice { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
+  .revision-notice q { color: var(--color-danger); }
 
   .layout {
     display: grid;

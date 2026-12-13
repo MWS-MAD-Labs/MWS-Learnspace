@@ -47,7 +47,7 @@
   {/if}
   </div>
   {#each parts as part (part)}
-    <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} rows={part === "closing" ? 2 : 5} maxlength={partMax(part)} value={group.texts[part]} oninput={(value) => state.setText(subjectId, group.level, part, value)}>
+        <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} autoGrow normalizeParagraphPaste rows={3} maxlength={partMax(part)} value={group.texts[part]} oninput={(value) => state.setText(subjectId, group.level, part, value)}>
       {#snippet action()}
         {#if !disabled}<ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(part, item.token) }))} />{/if}
       {/snippet}

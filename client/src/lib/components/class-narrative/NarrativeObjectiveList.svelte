@@ -32,7 +32,7 @@
             <p class="text">{row.text}</p>
           {:else}
             <Textarea id="objective-{grid.subjectId}-{row.id}" label="{ClassNarrativeText.OBJECTIVE} {objectiveCode(col)}" hideLabel placeholder={ClassNarrativeText.OBJECTIVE_PLACEHOLDER} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} rows={rowsFor(row.text)} value={row.text} oninput={(value) => grid.setTextAt(col, value)} />
-            <IconButton label="{ClassNarrativeText.REMOVE_OBJECTIVE} {objectiveCode(col)}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => grid.removeAt(col)} />
+            <IconButton label="{ClassNarrativeText.REMOVE_OBJECTIVE} {objectiveCode(col)}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => void grid.removeAt(col)} />
           {/if}
         </li>
       {/each}
