@@ -1,14 +1,31 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import NarrativeRevisionList from "./NarrativeRevisionList.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { ListPopover, StepList, TabList } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, isPeriodKind, NarrativeReaderText, NarrativeStatus, ReviewPanelTab } from "#lib/constants/class-narrative.ts";
+  import { ReportReviewText } from "#lib/constants/class-report.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+  import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
+  import { classDeliveryAfter } from "#lib/utils/class-report-review.ts";
   import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs } from "#lib/utils/class-narrative.ts";
 
   // The one review panel of a narrative, the same for who writes and who reviews: how many required sections are done above, then a tab each for what
   // happens next, the revisions asked, and the trail. `beside`: the panel stands next to the sheet, as tall as it, and scrolls.
-  let { state: narrative, beside = false }: { state: ClassNarrativeState; beside?: boolean } = $props();
+  // A monthly narrative goes on to the guardians in the same list: the email notice, with Resend, and who read it, from the report of the month.
+  // `review`: the report the page already holds, else the panel loads its own.
+  let { state: narrative, beside = false, review }: { state: ClassNarrativeState; beside?: boolean; review?: ClassReportReviewState } = $props();
+  const monthly = $derived(!isPeriodKind(narrative.kind));
+  const own = $derived(review || !monthly ? null : new ClassReportReviewState());
+  const report = $derived(review ?? own);
+  $effect(() => {
+    const current = own;
+    const key = [narrative.classId, narrative.month] as const;
+    void narrative.narrative?.status;
+    if (current) untrack(() => void (current.classId === key[0] && current.month === key[1] ? current.load() : current.point(key[0], key[1])));
+  });
+  const after = $derived(monthly && report?.report ? classDeliveryAfter(report.report, report.report.can_resend ? { label: ReportReviewText.RESEND, run: () => void report.resend(), loading: report.saving } : undefined) : []);
+  const steps = $derived(narrative.narrative ? [...narrativeSteps(narrative.narrative, narrative.reviews, monthly), ...after] : []);
 
   const waiting = $derived(narrativeWaiting(narrative.progress.pending ?? []));
   const writable = $derived(narrative.narrative?.status === null || narrative.narrative?.status === NarrativeStatus.DRAFT || narrative.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
@@ -43,7 +60,7 @@
         {/if}
         <section aria-labelledby="narrative-next">
           <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-          <StepList steps={narrativeSteps(narrative.narrative, narrative.reviews, !isPeriodKind(narrative.kind))} label={ClassNarrativeText.NEXT_CAPTION} />
+          <StepList {steps} label={ClassNarrativeText.NEXT_CAPTION} />
         </section>
       {:else if tab === ReviewPanelTab.REVISIONS}
         <NarrativeRevisionList state={narrative} bare />

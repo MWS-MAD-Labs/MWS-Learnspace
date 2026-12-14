@@ -2,7 +2,8 @@ import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, DECIS
 import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { ClassReport, ReportReviewEntry } from "#lib/validation/class-report.ts";
-import { type TrackStep } from "./delivery-track.ts";
+import { trackSteps, type TrackStep } from "./delivery-track.ts";
+import type { Step } from "#lib/components/ui/StepList.svelte";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -77,3 +78,9 @@ export function classDeliveryTrack(report: Pick<ClassReport, "status" | "deliver
     { key: "read", title: IepDeliveryText.TRACK_READ, ...reading },
   ];
 }
+
+// The stops after the report is sent, to follow the steps of the narrative in one list: the email to the guardians, with Resend, and who read it.
+export function classDeliveryAfter(report: Pick<ClassReport, "status" | "delivery" | "reviews">, resend?: Step["action"]): Step[] {
+  return trackSteps(classDeliveryTrack(report), resend).filter((step) => step.key === "email" || step.key === "read");
+}
+

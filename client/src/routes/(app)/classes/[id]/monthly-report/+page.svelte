@@ -2,31 +2,25 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import ClassDeliverySection from "#lib/components/class-report/ClassDeliverySection.svelte";
-  import MonthlyPhotosCard from "#lib/components/class-report/MonthlyPhotosCard.svelte";
-  import MonthlyPreviewCard from "#lib/components/class-report/MonthlyPreviewCard.svelte";
   import MonthlyReportControls from "#lib/components/class-report/MonthlyReportControls.svelte";
   import MonthlyStudentsTable from "#lib/components/class-report/MonthlyStudentsTable.svelte";
-  import MonthlySubjectsTable from "#lib/components/class-report/MonthlySubjectsTable.svelte";
-  import ReportLevelTrend from "#lib/components/class-report/ReportLevelTrend.svelte";
+  import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import ReportNotReadyDialog from "#lib/components/class-report/ReportNotReadyDialog.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
-  import { EmptyState, ErrorState, InlineLoader, Panel, SplitPane } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, MonthlyPageText, ReportReviewText } from "#lib/constants/class-report.ts";
+  import { ClassReportText, MonthlyPageText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportGuardianRoute, classMonthlyReportRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-  import { PanelHeading } from "#lib/constants/ui.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
+  import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
-  import { monthMeta, monthSteps, photoStudents, subjectRows } from "#lib/utils/class-monthly-page.ts";
+  import { monthMeta, monthSteps, sendNowAction } from "#lib/utils/class-monthly-page.ts";
   import { readMonth, shiftMonth } from "#lib/utils/class-report.ts";
-  import { monthlyPhotosTodo } from "#lib/utils/photos-todo.ts";
-  import { monthlyCards } from "#lib/utils/subject-cards.ts";
 
-  // The monthly report of a class: the month and what may be done with it on top, every student and every subject on the left, and beside them how the report
-  // reads, how it goes to the guardians, and the photos still to add.
+  // The monthly report of a class: the month and what may be done with it on top, every student with the narrative and their photos on the left, and beside
+  // them the review of the narrative, with the delivery to the guardians once it is approved.
   const classId = $derived(page.params.id ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
   const review = new ClassReportReviewState();
@@ -34,7 +28,8 @@
   const steps = $derived(monthSteps(month, schoolYear.months, readMonth(null)));
   const overview = $derived(report.overview);
   const firstStudent = $derived(overview?.students[0]?.id ?? null);
-  const photos = $derived(overview ? monthlyPhotosTodo(overview) : []);
+  const narrative = $derived(new ClassNarrativeState(classId, month));
+  const sendNow = $derived(overview ? sendNowAction(review.report?.delivery?.can_send === true, overview, () => void review.sendNow(), review.saving) : null);
 
   $effect(() => {
     const current = report;
@@ -48,6 +43,11 @@
   $effect(() => {
     void schoolYear.load();
   });
+  $effect(() => {
+    const current = narrative;
+    void review.changes;
+    untrack(() => void current.load());
+  });
 </script>
 
 {#if report.status === LoadStatus.OK && overview && report.report}
@@ -60,24 +60,15 @@
       meta={monthMeta(overview, report.report.delivery)}
       {review}
       guardianHref={firstStudent ? classMonthlyReportGuardianRoute(classId, firstStudent, month) : null}
+      {sendNow}
     />
     <SplitPane panelLabel={MonthlyPageText.REPORT_PANEL}>
       <div class="main">
-        <MonthlyStudentsTable {classId} {overview} />
-        <MonthlySubjectsTable rows={subjectRows(monthlyCards(report.report.subjects, overview, classId), ClassReportText.HOMEROOM)} />
-        <Panel title={MonthlyPageText.TREND} heading={PanelHeading.SECTION}>
-          <ReportLevelTrend {classId} />
-        </Panel>
+        <MonthlyStudentsTable {classId} {overview} narrativeStatus={narrative.narrative?.status} />
       </div>
       {#snippet panel()}
         <div class="side">
-          {#if firstStudent}<MonthlyPreviewCard {classId} {month} studentId={firstStudent} />{/if}
-          {#if review.report}
-            <Panel title={ReportReviewText.DELIVERY} heading={PanelHeading.SECTION}>
-              <ClassDeliverySection {review} id="report-delivery" />
-            </Panel>
-          {/if}
-          {#if photos.length > 0}<MonthlyPhotosCard photos={photoStudents(photos, classId, month)} />{/if}
+          {#if narrative.narrative}<NarrativeReviewPanel state={narrative} {review} />{/if}
         </div>
       {/snippet}
     </SplitPane>

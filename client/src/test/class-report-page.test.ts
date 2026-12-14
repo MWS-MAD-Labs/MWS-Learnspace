@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportDeliveryPath, classReportOverviewPath, classReportProgressPath, classReportPublicationsPath, classReportPath, classReportStudentPath } from "#lib/constants/api.ts";
+import { classNarrativePath, classNarrativeReviewsPath, classNarrativesPath, classReportDeliveryPath, classReportOverviewPath, classReportProgressPath, classReportPublicationsPath, classReportPath, classReportStudentPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -24,7 +24,6 @@ vi.mock("$app/state", () => ({
 
 const { default: ReportPage } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
 const { default: OverviewPage } = await import("#lib/components/class-report/ClassMonthlyOverview.svelte");
-const { default: TrendPart } = await import("#lib/components/class-report/ReportLevelTrend.svelte");
 const { default: StudentPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/+page.svelte");
 
 const MONTH = "2026-11";
@@ -39,7 +38,7 @@ const review = { can_send: false, can_submit: false, can_review: false, not_read
 const report = (canWrite: boolean, overrides = {}) => ({ id: "d0000000-0000-4000-8000-000000000001", month: MONTH, status: "DRAFT", version: 1, subjects: [section(canWrite)], ...review, ...overrides });
 const overview = {
   month: MONTH, status: "DRAFT", subjects: [{ id: MATH, name: "Mathematics" }],
-  students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", homeroom: "EMPTY", subjects: { [MATH]: "PARTIAL" } }],
+  students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", homeroom: "EMPTY", photos: 0, subjects: { [MATH]: "PARTIAL" } }],
 };
 // Pillar is metadata only; every subject is supplied by Narrative.
 const student = (canWrite: boolean, pillar: string | null = "PASSION") => ({
@@ -59,6 +58,10 @@ const routes = (canWrite: boolean) => ({
   [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)],
   [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student(canWrite))],
   [classReportPublicationsPath(CLASS_ID, MONTH, ANA)]: [ok({ items: [] })],
+  // The narrative of the month, whose review panel holds the delivery once approved.
+  [classNarrativePath(CLASS_ID, MONTH)]: [ok({ status: "APPROVED", version: 3, subjects: [], can_decide: false })],
+  [classNarrativeReviewsPath(CLASS_ID, MONTH)]: [ok([])],
+  [classNarrativesPath(CLASS_ID)]: [ok([])],
 });
 
 describe("the monthly report tab of a class", () => {
@@ -68,14 +71,17 @@ describe("the monthly report tab of a class", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows every student against the homeroom parts and every subject, a dot and a word in each cell, each student a link to the document of the month", async () => {
+  it("shows every student with the narrative of the class and their highlight photos, a dot and a word in each cell, each student a link to the document of the month", async () => {
     mockApi(routes(true));
     render(ReportPage);
 
     const table = await screen.findByRole("table", { name: "What is written for each student" });
-    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Student", "Homeroom", "Mathematics"]);
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Student", "Narrative", "Highlights of This Month"]);
     const row = within(within(table).getByRole("row", { name: /Ana Lestari/ }));
-    expect(row.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Not Started", "In Progress"]);
+    expect(row.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Approved", "No Photo"]);
+    // No table of subjects and no trend: the words come from the narrative.
+    expect(screen.queryByRole("table", { name: "Subjects of the class" })).toBeNull();
+    expect(screen.queryByText("Trend")).toBeNull();
     expect(row.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
   });
 
@@ -97,17 +103,6 @@ describe("the monthly report tab of a class", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Previous Month" }));
     expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=2026-10`, { replaceState: true });
-  });
-
-  it("lists the subjects with who writes each, how many students are done, and where each stands, the name a way to where it is written", async () => {
-    mockApi(routes(true));
-    render(ReportPage);
-
-    const table = await screen.findByRole("table", { name: "Subjects of the class" });
-    const row = within(within(table).getByRole("row", { name: /Mathematics/ }));
-    expect(row.getAllByRole("cell").map((cell) => cell.textContent?.trim())).toEqual(["Mathematics", "Teacher Math", "0 of 1", "Writing"]);
-    // The narrative has not been approved, so the subject is written there.
-    expect(row.getByRole("link", { name: "Mathematics" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?month=${MONTH}&section=${MATH}`);
   });
 
   it("says where the report stands and how far it is in the row above the tables, with the way to the report as the family reads it", async () => {
@@ -145,16 +140,6 @@ describe("the overview of the monthly report of a class", () => {
     expect(screen.getByRole("img", { name: "Mathematics: 0 exploring, 1 emerging, 1 thriving, 0 not marked" })).toBeInTheDocument();
     expect(screen.getByText("1 thriving")).toBeInTheDocument();
     expect([...document.querySelectorAll(".legend li")].map((item) => item.textContent)).toEqual(["Exploring", "Emerging", "Thriving", "Not marked"]);
-  });
-
-  it("draws the trend of each subject on the Monthly Report tab and lets a subject be turned off", async () => {
-    mockApi({ [progressPath]: [ok(progress)] });
-    render(TrendPart, { classId: CLASS_ID });
-    const pick = await screen.findByRole("button", { name: "Mathematics", pressed: true });
-
-    await userEvent.click(pick);
-
-    expect(screen.getByRole("button", { name: "Mathematics", pressed: false })).toBeInTheDocument();
   });
 
   it("says so when no report has been written yet", async () => {
@@ -262,9 +247,19 @@ describe("the document of a student for the month", () => {
     });
     render(ReportPage);
 
-    expect(await screen.findByRole("heading", { name: /Delivery to Guardians/ })).toBeInTheDocument();
-    expect(screen.getByText("Scheduled · Goes out 30 Nov")).toBeInTheDocument();
+    // One list from the writing to the guardians: the steps of the narrative, then the email and who read it.
+    const steps = await screen.findByRole("list", { name: "Where the narrative is on its way to the guardians" });
+    expect(within(steps).getAllByRole("listitem").map((item) => item.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Email Notice"), expect.stringContaining("Read by Guardians")]));
     expect(screen.queryByRole("button", { name: "Send Now" })).toBeNull();
+  });
+
+  it("keeps Send Now off, left of Guardian View, while a student has no highlight photo", async () => {
+    mockApi({ ...routes(true), [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } }))] });
+    render(ReportPage);
+    const send = await screen.findByRole("button", { name: "Send Now" });
+    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("title", "Every student needs a highlight photo before it is sent");
+    expect(send.compareDocumentPosition(screen.getByRole("link", { name: "Guardian View" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("sends the report to the guardians after the one who may confirms, and shows how many read it once it is sent", async () => {
@@ -273,6 +268,8 @@ describe("the document of a student for the month", () => {
       ...routes(true),
       [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } })), ok(report(true, { status: "APPROVED", version: 2, delivery: { state: "SCHEDULED", send_on: "2026-11-30", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } }))],
       [classReportDeliveryPath(CLASS_ID, MONTH)]: [ok(sentReport)],
+      // Every student has a highlight photo, so Send Now is on.
+      [classReportOverviewPath(CLASS_ID, MONTH)]: [ok({ ...overview, students: [{ ...overview.students[0]!, photos: 1 }] })],
     });
     render(ReportPage);
     const clicked = userEvent.click(await screen.findByRole("button", { name: "Send Now" }));

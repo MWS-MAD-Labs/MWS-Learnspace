@@ -36,7 +36,7 @@ export class ClassNarrativeState {
 
   // `month` is the month of a monthly report, or the semester of a Mid Semester or a Semester report.
   constructor(
-    private readonly classId: string,
+    readonly classId: string,
     readonly month: string,
     readonly kind: NarrativeKind = NarrativeKind.MONTHLY,
   ) {}

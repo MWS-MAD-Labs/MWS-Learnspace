@@ -1,9 +1,6 @@
-import { MonthlyPageText, PROGRESS_LABEL, ReportProgress } from "#lib/constants/class-report.ts";
-import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-import { BadgeTone } from "#lib/constants/ui.ts";
+import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { MonthlyPageText } from "#lib/constants/class-report.ts";
 import { MONTH_NAMES, notReadyRows } from "#lib/utils/class-report.ts";
-import type { PhotoTodo } from "#lib/utils/photos-todo.ts";
-import type { SubjectCardData } from "#lib/utils/subject-cards.ts";
 import type { ClassReport, ReportOverview } from "#lib/validation/class-report.ts";
 
 // How many students the table of the class shows before All Students opens the rest.
@@ -25,43 +22,23 @@ export function monthSteps(month: string, months: readonly string[], current: st
   return { canPrevious: months.length === 0 || months[0]! < month, canNext: month < last };
 }
 
-// One cell of the table of the class: a dot and a word, the dot telling how far it is.
-export const PROGRESS_DOT: Record<ReportProgress, string> = { [ReportProgress.DONE]: "done", [ReportProgress.PARTIAL]: "started", [ReportProgress.EMPTY]: "empty" };
-export const progressCell = (state: ReportProgress | undefined) => ({ dot: PROGRESS_DOT[state ?? ReportProgress.EMPTY], label: PROGRESS_LABEL[state ?? ReportProgress.EMPTY] });
+// Where the narrative of the class stands, the same for every student: a dot and a word.
+const NARRATIVE_CELL: Record<NarrativeStatus, { dot: string; label: string }> = {
+  [NarrativeStatus.APPROVED]: { dot: "done", label: MonthlyPageText.NARRATIVE_APPROVED },
+  [NarrativeStatus.EDITOR_REVIEW]: { dot: "started", label: MonthlyPageText.NARRATIVE_REVIEW },
+  [NarrativeStatus.REVISION_REQUESTED]: { dot: "missing", label: MonthlyPageText.NARRATIVE_REVISION },
+  [NarrativeStatus.DRAFT]: { dot: "started", label: MonthlyPageText.NARRATIVE_WRITING },
+};
+export const narrativeCell = (status: NarrativeStatus | null | undefined) => (status ? NARRATIVE_CELL[status] : { dot: "empty", label: MonthlyPageText.NARRATIVE_NOT_STARTED });
 
-// A row of the subjects table: the way in, who writes it, how many students are done, and one status.
-export type SubjectRow = { id: string; name: string; href: string; teachers: string[]; done: string; status: { label: MonthlyPageText; tone: BadgeTone } };
+// The highlight photos of a student: none is marked, as every student needs one before the report goes.
+export const photoCell = (count: number) =>
+  count === 0 ? { dot: "missing", label: MonthlyPageText.NO_PHOTO } : { dot: "done", label: `${count} ${count === 1 ? MonthlyPageText.PHOTO : MonthlyPageText.PHOTOS_COUNT}` };
 
-export function subjectRows(cards: readonly SubjectCardData[], homeroomLabel: string): SubjectRow[] {
-  return cards.map((card) => {
-    const { done, partial, total, openStudentId } = card.progress;
-    const status =
-      total > 0 && done === total
-        ? { label: MonthlyPageText.STATUS_DONE, tone: BadgeTone.SUCCESS }
-        : done + partial > 0
-          ? { label: MonthlyPageText.STATUS_WRITING, tone: BadgeTone.WARNING }
-          : { label: MonthlyPageText.STATUS_NOT_STARTED, tone: BadgeTone.NEUTRAL };
-    return {
-      id: card.id,
-      name: card.name,
-      href: card.narrativeHref ?? (openStudentId ? card.hrefOf(openStudentId) : "#"),
-      teachers: card.homeroom_held ? [homeroomLabel] : card.writers.map((writer) => writer.name),
-      done: `${done} ${MonthlyPageText.OF} ${total}`,
-      status,
-    };
-  });
+// Send Now for the one who may send: it waits until every student has a highlight photo, as the server does.
+export function sendNowAction(canSend: boolean, overview: ReportOverview, run: () => void, loading: boolean) {
+  if (!canSend) return null;
+  const missing = overview.students.filter((student) => student.photos === 0).length;
+  return { run, loading, disabled: missing > 0, title: missing > 0 ? MonthlyPageText.PHOTOS_FIRST : undefined };
 }
 
-// The students still without a photo, each with what is missing, and how many have every photo.
-export function photoStudents(rows: readonly PhotoTodo[], classId: string, month: string) {
-  const missing = new Map<string, { id: string; name: string; kinds: string[]; href: string }>();
-  for (const row of rows) {
-    for (const student of row.missing) {
-      const entry = missing.get(student.id) ?? { id: student.id, name: student.name, kinds: [], href: classMonthlyReportStudentRoute(classId, student.id, month) };
-      entry.kinds.push(row.label);
-      missing.set(student.id, entry);
-    }
-  }
-  const total = rows[0]?.total ?? 0;
-  return { students: [...missing.values()], have: total - missing.size, total };
-}
