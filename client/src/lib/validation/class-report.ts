@@ -32,6 +32,7 @@ export const reportDeliverySchema = z.object({
   guardian_count: z.number().int().min(0),
   acknowledged_count: z.number().int().min(0),
   notice_waiting: z.number().int().min(0).default(0),
+  notice_failed: z.number().int().min(0).default(0),
   note: z.string().max(LIMITS.REPORT_COMMENT_MAX).nullable(),
   can_send: z.boolean(),
 });

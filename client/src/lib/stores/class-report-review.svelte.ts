@@ -132,12 +132,19 @@ export class ClassReportReviewState {
     const report = this.report;
     if (!report?.delivery?.can_send || !this.driver.sendNow) return;
     const sure = await confirm.ask({ title: ReportReviewText.SEND_NOW_TITLE, message: ReportReviewText.SEND_NOW_MESSAGE, confirmLabel: ReportReviewText.SEND_NOW });
-    if (sure && (await this.#settle(() => this.driver.sendNow!(this.classId, this.month, report.version)))) toast.success(ReportReviewText.SENT_DONE);
+    if (sure) {
+      const result = await this.#settleResult(() => this.driver.sendNow!(this.classId, this.month, report.version));
+      if (result?.delivery?.notice_failed) toast.error(ReportReviewText.SENT_WITH_FAILURES);
+      else if (result?.delivery?.notice_waiting) toast.info(ReportReviewText.SENT_PORTAL_CLOSED);
+      else if (result) toast.success(ReportReviewText.SENT_DONE);
+    }
   }
 
   async resend() {
     if (!this.report?.can_resend || !this.driver.resend) return;
-    if (await this.#settle(() => this.driver.resend!(this.classId, this.month))) toast.success(ReportReviewText.RESENT_DONE);
+    const result = await this.#settleResult(() => this.driver.resend!(this.classId, this.month));
+    if (result?.delivery?.notice_failed) toast.error(ReportReviewText.RESENT_WITH_FAILURES);
+    else if (result) toast.success(ReportReviewText.RESENT_DONE);
   }
 
   openRevision() {
@@ -163,6 +170,10 @@ export class ClassReportReviewState {
 
   // A change that went through is the report as it is now; a conflict loads it again; any other refusal says why.
   async #settle(run: () => Promise<ChangeResult<ReviewedReport>>): Promise<boolean> {
+    return (await this.#settleResult(run)) !== null;
+  }
+
+  async #settleResult(run: () => Promise<ChangeResult<ReviewedReport>>): Promise<ReviewedReport | null> {
     this.saving = true;
     this.refusal = null;
     const result = await run();
@@ -171,18 +182,18 @@ export class ClassReportReviewState {
       this.report = result.data;
       this.asking = false;
       this.changes += 1;
-      return true;
+      return result.data;
     }
     if (result.status === LoadStatus.CONFLICT) {
       toast.error(ReportReviewText.CONFLICT);
       this.asking = false;
       await this.load();
       this.changes += 1;
-      return false;
+      return null;
     }
     const message = "message" in result ? result.message : ReportReviewText.REFUSED;
     this.refusal = message;
     toast.error(message);
-    return false;
+    return null;
   }
 }

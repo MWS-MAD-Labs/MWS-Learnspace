@@ -2,10 +2,11 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import ReportStudentDocument from "#lib/components/class-report/ReportStudentDocument.svelte";
-  import { Badge, EmptyState, ErrorState, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, IconButton, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassReportText, MonthlyPageText, ReportReviewText, StudentReportText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
@@ -13,7 +14,7 @@
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
-  import { narrativeBadge } from "#lib/utils/class-monthly-page.ts";
+  import { narrativeBadge, studentNeighbours } from "#lib/utils/class-monthly-page.ts";
   import { monthLabel, readMonth, reportStudentSections } from "#lib/utils/class-report.ts";
   import { pickSection, sectionOptions } from "#lib/utils/class-narrative-sections.ts";
 
@@ -27,7 +28,9 @@
   const sections = $derived(document.student ? reportStudentSections(document.student) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const badge = $derived(narrativeBadge(narrative.narrative?.status));
+  const neighbours = $derived(document.overview ? studentNeighbours(document.overview.students, studentId) : { previous: null, next: null });
   const open = (section: string) => goto(classMonthlyReportStudentRoute(classId, studentId, month, section), { replaceState: true });
+  const openStudent = (id: string) => goto(classMonthlyReportStudentRoute(classId, id, month, active), { replaceState: true });
 
   $effect(() => {
     void review.point(classId, month);
@@ -53,7 +56,14 @@
       </div>
     </header>
 
-    <div class="guardian-row"><a class="link-button" href={classMonthlyReportGuardianRoute(classId, studentId, month)} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a></div>
+    <div class="guardian-row">
+      <div class="student-nav" aria-label="Student navigation">
+        <IconButton label={StudentReportText.PREVIOUS_STUDENT} icon={ChevronLeft} disabled={neighbours.previous === null} onclick={() => neighbours.previous && openStudent(neighbours.previous.id)} />
+        <span class="student-position">{document.overview ? `${document.overview.students.findIndex((row) => row.id === studentId) + 1} / ${document.overview.students.length}` : ""}</span>
+        <IconButton label={StudentReportText.NEXT_STUDENT} icon={ChevronRight} disabled={neighbours.next === null} onclick={() => neighbours.next && openStudent(neighbours.next.id)} />
+      </div>
+      <a class="link-button" href={classMonthlyReportGuardianRoute(classId, studentId, month)} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a>
+    </div>
 
     <SplitPane panelLabel={StudentReportText.REVIEW}>
       <div class="sheet">
@@ -117,8 +127,25 @@
 
   .guardian-row {
     display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-3);
     justify-content: flex-end;
     margin-top: calc(-1 * var(--space-4));
+  }
+
+  .student-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .student-position {
+    min-width: 3.5rem;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
 
   .link-button {

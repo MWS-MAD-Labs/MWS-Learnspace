@@ -46,6 +46,7 @@ export class ClassReportDeliveryService {
         guardian_count: counts.guardians,
         acknowledged_count: counts.acknowledged,
         notice_waiting: counts.waiting,
+        notice_failed: counts.failed,
         note: report.delivery_note,
         can_send: may && state !== ClassReportDeliveryState.SENT,
       },

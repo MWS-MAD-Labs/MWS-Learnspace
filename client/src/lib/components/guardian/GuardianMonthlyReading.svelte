@@ -451,25 +451,29 @@
     }
   }
 
-  .finished {
+  .parts > section.finished {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex-direction: row;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: var(--space-4);
     padding: var(--space-5) var(--space-6);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
 
-    p {
-      color: var(--color-text-muted);
+    > div {
+      min-width: 0;
+      text-align: left;
     }
 
-    @include mobile {
-      :global(button) {
-        width: 100%;
-      }
+    :global(button) {
+      margin-left: auto;
+    }
+
+    p {
+      color: var(--color-text-muted);
     }
 
     &.read {

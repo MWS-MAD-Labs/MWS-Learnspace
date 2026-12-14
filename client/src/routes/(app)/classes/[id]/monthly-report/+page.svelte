@@ -16,7 +16,7 @@
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
-  import { monthMeta, monthSteps, sendNowAction } from "#lib/utils/class-monthly-page.ts";
+  import { monthSteps, sendNowAction } from "#lib/utils/class-monthly-page.ts";
   import { readMonth, shiftMonth } from "#lib/utils/class-report.ts";
 
   // The monthly report of a class: the month and what may be done with it on top, every student with the narrative and their photos on the left, and beside
@@ -57,7 +57,6 @@
       canPrevious={steps.canPrevious}
       canNext={steps.canNext}
       onmonth={(step) => goto(classMonthlyReportRoute(classId, shiftMonth(month, step)), { replaceState: true })}
-      meta={monthMeta(overview, report.report.delivery)}
       {review}
       guardianHref={firstStudent ? classMonthlyReportGuardianRoute(classId, firstStudent, month) : null}
       {sendNow}

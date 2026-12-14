@@ -56,6 +56,8 @@ export type ClassReportDeliveryResponse = {
   acknowledged_count: number;
   // The guardians of the class who did not get the email notice yet.
   notice_waiting: number;
+  // The notices that failed to send, so the caller can distinguish them from skipped notices while the portal was closed.
+  notice_failed: number;
   note: string | null;
   can_send: boolean;
 };

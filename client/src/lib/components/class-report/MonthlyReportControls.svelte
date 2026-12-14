@@ -7,8 +7,8 @@
 
   // The row above the monthly report of a class: the month with its arrows, where the report stands, how far it is, and what the person may do with it.
   // `sendNow`: Send Now for the one who may, left of Guardian View; it waits while a photo is missing.
-  type Props = { month: string; canPrevious: boolean; canNext: boolean; onmonth: (step: -1 | 1) => void; meta: string; review: ClassReportReviewState; guardianHref: string | null; sendNow?: { run: () => void; loading: boolean; disabled: boolean; title?: string } | null };
-  let { month, canPrevious, canNext, onmonth, meta, review, guardianHref, sendNow = null }: Props = $props();
+  type Props = { month: string; canPrevious: boolean; canNext: boolean; onmonth: (step: -1 | 1) => void; review: ClassReportReviewState; guardianHref: string | null; sendNow?: { run: () => void; loading: boolean; disabled: boolean; title?: string } | null };
+  let { month, canPrevious, canNext, onmonth, review, guardianHref, sendNow = null }: Props = $props();
 
   const send = $derived(review.sendAction[0]);
 </script>
@@ -17,10 +17,9 @@
   <div class="where">
     <PeriodStepper text={monthLabel(month)} title={MonthlyPageText.MONTH} previousLabel={MonthlyPageText.PREVIOUS_MONTH} nextLabel={MonthlyPageText.NEXT_MONTH} {canPrevious} {canNext} onprevious={() => onmonth(-1)} onnext={() => onmonth(1)} />
     {#if review.report}<Badge label={STATUS_LABEL[review.report.status]} tone={statusTone(review.report.status)} />{/if}
-    <span class="meta">{meta}</span>
   </div>
   <div class="actions">
-    {#if sendNow}<Button label={ReportReviewText.SEND_NOW} title={sendNow.title ?? ReportReviewText.SEND_NOW} variant={ButtonVariant.OUTLINE} disabled={sendNow.disabled} loading={sendNow.loading} onclick={sendNow.run} />{/if}
+    {#if sendNow}<Button label={ReportReviewText.SEND_NOW} title={sendNow.title ?? ReportReviewText.SEND_NOW} disabled={sendNow.disabled} loading={sendNow.loading} onclick={sendNow.run} />{/if}
     {#if guardianHref}<a class="link-button" href={guardianHref} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a>{/if}
     {#if review.report?.can_review}
       <Button label={MonthlyPageText.REVISE} title={ReportReviewText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={review.saving} onclick={() => review.openRevision()} />
@@ -62,8 +61,4 @@
     text-decoration: none;
   }
 
-  .meta {
-    color: var(--color-text-muted);
-    font-variant-numeric: tabular-nums;
-  }
 </style>

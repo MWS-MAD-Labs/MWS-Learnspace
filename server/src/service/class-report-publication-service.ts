@@ -1,7 +1,7 @@
 import { ClassReportDeliveryState, ClassReportErrorMessage, ClassReportStatus } from "../constants/class-report";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
-import { IepPublicationStatus, type ClassReportKind } from "../generated/prisma/client";
+import { IepNoticeState, IepPublicationStatus, type ClassReportKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportPublicationResponse } from "../model/class-report-model";
@@ -76,15 +76,17 @@ export class ClassReportPublicationService {
   }
 
   // Guardians of the students that have the report, and how many of them read it; for a report not yet sent, the guardians it will go to.
-  static async counts(reportId: string, classId: string): Promise<{ guardians: number; acknowledged: number; sentAt: Date | null; waiting: number }> {
+  static async counts(reportId: string, classId: string): Promise<{ guardians: number; acknowledged: number; sentAt: Date | null; waiting: number; failed: number }> {
     const current = await ClassReportPublicationService.current(reportId);
     const studentIds = current.length > 0 ? current.map((row) => row.student_id) : undefined;
     const guardians = await prismaClient.guardian.count({ where: { is_active: true, student: studentIds ? { id: { in: studentIds } } : { class_id: classId, is_active: true } } });
     const acknowledged = await prismaClient.classReportAcknowledgment.count({ where: { publication: { report_id: reportId, status: IepPublicationStatus.PUBLISHED } } });
     let waiting = 0;
+    let failed = 0;
     for (const row of current) waiting += (await ClassReportNoticeService.waiting(row.student_id, row.id)).length;
+    for (const row of current) failed += await prismaClient.classReportNotice.count({ where: { publication_id: row.id, state: IepNoticeState.FAILED } });
     const sentAt = current.length === 0 ? null : new Date(Math.max(...current.map((row) => row.published_at.getTime())));
-    return { guardians, acknowledged, sentAt, waiting };
+    return { guardians, acknowledged, sentAt, waiting, failed };
   }
 
   // The notice again to the guardians who did not get it, for every student of the report.
