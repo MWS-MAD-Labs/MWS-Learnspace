@@ -15,6 +15,13 @@ export const NARRATIVE_LEVELS = [1, 2, 3] as const;
 
 // The level of a student at an objective: one of the three, or 0 when the objective does not assess the student.
 
+// Where a point of a revision request stands: open until the writer answers it, by fixing it or by asking what it means.
+export enum NarrativeRevisionStatus {
+  OPEN = "OPEN",
+  RESOLVED = "RESOLVED",
+  UNCLEAR = "UNCLEAR",
+}
+
 export enum ClassNarrativeErrorMessage {
   PHASE_EMPTY = "A review phase needs at least one reviewer",
   REVIEWER_REPEATED = "A reviewer can be in only one phase, once",
@@ -43,6 +50,7 @@ export enum ClassNarrativeErrorMessage {
   LEVEL_STUDENT_UNKNOWN = "A level names a student who is not in this class",
   SUMMARY_DONE = "The homeroom summary is marked as done: reopen it to change it",
   REVISION_PENDING = "Resolve all requested revisions before marking this section as done",
+  QUESTION_REQUIRED = "Say what is unclear so the editor can answer",
   NOT_HOMEROOM_WRITER = "Only the homeroom teacher writes the homeroom summary",
   SUMMARY_ONLY_MONTHLY = "Only a monthly narrative has a homeroom summary",
   UNKNOWN_STUDENT = "A student named is not in this class",

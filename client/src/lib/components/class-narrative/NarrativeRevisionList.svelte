@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { Dialog } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
+  import { Badge, Button, Dialog } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NarrativeRevisionStatus, REVISION_STATUS_LABEL } from "#lib/constants/class-narrative.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { revisionRequestsOf } from "#lib/utils/class-narrative.ts";
 
@@ -11,6 +12,13 @@
   const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? []));
   type Point = (typeof rounds)[number]["points"][number];
   let opened = $state<Point | null>(null);
+  const TONE: Record<NarrativeRevisionStatus, BadgeTone> = { [NarrativeRevisionStatus.OPEN]: BadgeTone.WARNING, [NarrativeRevisionStatus.RESOLVED]: BadgeTone.SUCCESS, [NarrativeRevisionStatus.UNCLEAR]: BadgeTone.INFO };
+  // The editor answers an unclear point with a new point on the same words, sent with the next revision.
+  const canReply = (point: Point) => narrativeState.narrative?.can_decide === true && point.status === NarrativeRevisionStatus.UNCLEAR;
+  const reply = (point: Point) => {
+    const { selected_text: _quote, source_text: _source, ...target } = point.target;
+    narrativeState.openRevision(target, "", point.quote);
+  };
 </script>
 
 {#if rounds.length > 0}
@@ -21,11 +29,19 @@
       <div class="round">
         <p class="round-title">{ClassNarrativeText.REVISION_NUMBER} {round.round} · <span class="when">{round.when}</span></p>
         {#each round.points as point (point.key)}
-          <button type="button" class="point" onclick={() => (opened = point)}>
-            <strong>{point.label}</strong>
-            {#if point.quote}<q class="quote">{point.quote}</q>{/if}
-            <span class="comment">{point.comment}</span>
-          </button>
+          <div class="point">
+            <button type="button" class="open" onclick={() => (opened = point)}>
+              <span class="head"><strong>{point.label}</strong><Badge label={REVISION_STATUS_LABEL[point.status]} tone={TONE[point.status]} compact /></span>
+              {#if point.quote}<q class="quote">{point.quote}</q>{/if}
+              <span class="who">{ClassNarrativeText.EDITOR_ASKED}</span>
+              <span class="comment">{point.comment}</span>
+              {#if point.question}
+                <span class="who">{ClassNarrativeText.WRITER_ASKED}{point.question.by ? ` · ${point.question.by}` : ""}</span>
+                <span class="comment asked">{point.question.text}</span>
+              {/if}
+            </button>
+            {#if canReply(point)}<Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => reply(point)} />{/if}
+          </div>
         {/each}
       </div>
     {/each}
@@ -39,7 +55,10 @@
       {#if opened.quote}
         <div><p class="label">{ClassNarrativeText.REVISION_QUOTE}</p><p class="text">{opened.quote}</p></div>
       {/if}
-      <div><p class="label">{ClassNarrativeText.REVISION_COMMENT}</p><p class="text">{opened.comment}</p></div>
+      <div><p class="label">{ClassNarrativeText.EDITOR_ASKED} · {ClassNarrativeText.REVISION_COMMENT}</p><p class="text">{opened.comment}</p></div>
+      {#if opened.question}
+        <div><p class="label">{ClassNarrativeText.WRITER_ASKED}{opened.question.by ? ` · ${opened.question.by}` : ""}</p><p class="text">{opened.question.text}</p></div>
+      {/if}
     </div>
   {/if}
 </Dialog>
@@ -92,27 +111,56 @@
   .point {
     display: flex;
     flex-direction: column;
-    gap: var(--space-1);
-    width: 100%;
+    align-items: flex-start;
+    gap: var(--space-2);
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border-subtle);
     border-left: 3px solid var(--color-danger);
     border-radius: var(--radius-sm);
     background: var(--color-surface-card);
+  }
+
+  .open {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--color-text);
     font: inherit;
     font-size: var(--text-sm);
     text-align: left;
     cursor: pointer;
 
-    &:hover {
-      background: var(--color-surface-subtle);
+    &:hover strong {
+      text-decoration: underline;
     }
 
     &:focus-visible {
       @include focus-ring;
     }
   }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+
+  .who {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .asked {
+    padding-left: var(--space-2);
+    border-left: 2px solid var(--color-info);
+  }
+
 
   .quote,
   .comment {

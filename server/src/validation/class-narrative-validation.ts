@@ -3,7 +3,7 @@ import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind } from "../generated/prisma/client";
 import { IepNarrativeErrorMessage, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
-import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
 const level = z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value));
@@ -118,7 +118,10 @@ export class ClassNarrativeValidation {
 
   // The route also contains the normal narrative address (class id and month/semester).
   static readonly REVISION_ITEM_PARAMS = z.object({ review_id: z.uuid(), item_index: z.coerce.number().int().min(0).max(19) }).passthrough();
-  static readonly REVISION_ITEM = z.object({ status: z.enum(["RESOLVED", "UNCLEAR"]), note: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default("") }).strict();
+  static readonly REVISION_ITEM = z
+    .object({ status: z.enum([NarrativeRevisionStatus.RESOLVED, NarrativeRevisionStatus.UNCLEAR]), note: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default("") })
+    .strict()
+    .refine((value) => value.status !== NarrativeRevisionStatus.UNCLEAR || value.note.length > 0, { message: ClassNarrativeErrorMessage.QUESTION_REQUIRED, path: ["note"] });
 
   static readonly CUSTOM_REASON = z.string().trim().min(1, ClassNarrativeErrorMessage.REASON_REQUIRED).max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX);
 }

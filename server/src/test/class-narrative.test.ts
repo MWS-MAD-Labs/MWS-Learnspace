@@ -4,7 +4,7 @@ import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { StudentReportResponse } from "../model/class-report-model";
-import type { ClassNarrativeResponse, NarrativeApplyResponse } from "../model/class-narrative-model";
+import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeReviewResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -237,6 +237,26 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(again.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: before.version + 2 });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
     expect(trail.body.data!.slice(0, 2).map((row) => row.decision)).toEqual(["SUBMITTED", "WITHDRAWN"]);
+  });
+
+  it("takes an unclear point as answered: the writer's question is kept apart from the editor's words, and Done sends it back to the editor", async () => {
+    const asked = await call("POST", `${base()}/decision`, editor, { command: "REQUEST_REVISION", comment: "WDYM?\nShorter.", expected_version: (await read()).version, targets: [{ scope: "SUMMARY" }, { scope: "SUBJECT", subject_id: math }], revision_items: [{ target: { scope: "SUMMARY" }, comment: "WDYM?" }, { target: { scope: "SUBJECT", subject_id: math }, comment: "Shorter." }] }, EDITOR);
+    expect(asked.status).toBe(200);
+    expect(asked.status).toBe(200);
+    const request = (await call<NarrativeReviewResponse[]>("GET", `${base()}/reviews`, homeroom)).body.data![0]!;
+    const mark = (index: number, body: object) => call("POST", `${base()}/revision-items/${request.id}/${index}`, homeroom, body);
+    expect((await mark(0, { status: "UNCLEAR", note: "" })).status).toBe(400);
+    expect((await mark(0, { status: "UNCLEAR", note: "Which part?" })).status).toBe(200);
+    expect((await mark(1, { status: "RESOLVED" })).status).toBe(200);
+
+    const items = (await call<NarrativeReviewResponse[]>("GET", `${base()}/reviews`, homeroom)).body.data!.find((row) => row.id === request.id)!.items!;
+    expect(items[0]).toMatchObject({ comment: "WDYM?", status: "UNCLEAR", question: { text: "Which part?", by: expect.any(String) } });
+    expect(items[1]).toMatchObject({ comment: "Shorter.", status: "RESOLVED" });
+
+    const now = await read();
+    for (const row of now.subjects.filter((subject) => !subject.done)) expect((await done(row.subject_id === art ? artTeacher : homeroom, row.subject_id)).status).toBe(200);
+    if (now.summary && !now.summary.done) expect((await summaryDone(homeroom)).status).toBe(200);
+    expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 
   it("cannot be written for one student while the editor holds the narrative", async () => {

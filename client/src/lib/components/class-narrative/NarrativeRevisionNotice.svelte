@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+  import { NarrativeRevisionStatus, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { Trash2 } from "@lucide/svelte";
   import { Button, Dialog, IconButton, Textarea } from "#lib/components/ui/index.ts";
   import { ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -14,11 +14,11 @@
   const notices = $derived.by(() => {
     if (narrativeState.narrative?.status === undefined || narrativeState.narrative?.status === null || narrativeState.narrative.status === NarrativeStatus.APPROVED) return [];
     const review = narrativeState.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
-    const items = !review ? [] : review.items?.map((item) => ({ ...item, reviewId: review.id, draft: false, index: -1 })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target, index) => ({ id: `${review.id}:${index}`, target, comment: review.comment, status: "OPEN" as const, reviewId: review.id, draft: false, index: -1 }));
+    const items = !review ? [] : review.items?.map((item) => ({ ...item, reviewId: review.id, draft: false, index: -1 })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target, index) => ({ id: `${review.id}:${index}`, target, comment: review.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, reviewId: review.id, draft: false, index: -1 }));
     const drafts = narrativeState.narrative?.can_decide === true
-      ? narrativeState.revisionItems.map((item, index) => ({ id: `draft:${index}`, target: item.target, comment: item.comment, status: "OPEN" as const, reviewId: "", draft: true, index }))
+      ? narrativeState.revisionItems.map((item, index) => ({ id: `draft:${index}`, target: item.target, comment: item.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, reviewId: "", draft: true, index }))
       : [];
-    return [...items, ...drafts].filter(({ target, status }) => (narrativeState.narrative?.can_decide === true || status !== "RESOLVED") && (target.scope === "GENERAL" || target.scope === "SUMMARY" ? level === null && subjectId === null : target.scope === "SUMMARY_PART" ? subjectId === null && target.level === level && (part === null || target.part === part) : (target.scope === "SUBJECT" || target.scope === "SUBJECT_PART") && target.subject_id === subjectId && (target.scope !== "SUBJECT_PART" || part === null || target.part === part)));
+    return [...items, ...drafts].filter(({ target, status }) => (narrativeState.narrative?.can_decide === true || status !== NarrativeRevisionStatus.RESOLVED) && (target.scope === "GENERAL" || target.scope === "SUMMARY" ? level === null && subjectId === null : target.scope === "SUMMARY_PART" ? subjectId === null && target.level === level && (part === null || target.part === part) : (target.scope === "SUBJECT" || target.scope === "SUBJECT_PART") && target.subject_id === subjectId && (target.scope !== "SUBJECT_PART" || part === null || target.part === part)));
   });
   const locate = (quote: string) => {
     if (!textAreaId) {
@@ -58,7 +58,7 @@
           <div class="notice">
             {#if notice.target.selected_text}<button type="button" class="revision-block quote" aria-label="Locate this text in the textarea" onclick={() => locate(notice.target.selected_text!)}><span class="quote-header"><span class="block-label">Text to review</span>{#if notice.draft}<span class="new-label">New</span>{/if}</span><span>{notice.target.selected_text}</span></button>{/if}
             <div class="revision-block feedback-block">
-              <span class="feedback-header"><span class="block-label">What should be changed?</span>{#if notice.draft}<IconButton label={ClassNarrativeText.REMOVE_REVISION_POINT} icon={Trash2} size={IconButtonSize.COMPACT} onclick={() => narrativeState.removeRevision(notice.index)} />{/if}</span>
+              <span class="feedback-header"><span class="block-label">{ClassNarrativeText.EDITOR_ASKED} · {ClassNarrativeText.REVISION_COMMENT}</span>{#if notice.draft}<IconButton label={ClassNarrativeText.REMOVE_REVISION_POINT} icon={Trash2} size={IconButtonSize.COMPACT} onclick={() => narrativeState.removeRevision(notice.index)} />{/if}</span>
               <p>{notice.comment}</p>
             </div>
             {#if narrativeState.narrative?.can_decide && !notice.draft && text.trim()}
@@ -67,10 +67,15 @@
                 <div class="comparison-block" class:changed={!(notice.target.source_text ?? notice.target.selected_text) || text !== (notice.target.source_text ?? notice.target.selected_text)} class:unchanged={!!(notice.target.source_text ?? notice.target.selected_text) && text === (notice.target.source_text ?? notice.target.selected_text)}><span class="block-label">{!!(notice.target.source_text ?? notice.target.selected_text) && text === (notice.target.source_text ?? notice.target.selected_text) ? "Perbaikan belum terlihat" : "Perbaikan dari guru"}</span><p>{text}</p></div>
               </div>
             {/if}
-            {#if notice.status === "UNCLEAR"}<small class="unclear">This revision was marked unclear.</small>{/if}
-            {#if canResolve && notice.id && !notice.draft}
+            {#if notice.status === NarrativeRevisionStatus.UNCLEAR}
+              <div class="revision-block question-block">
+                <span class="block-label">{ClassNarrativeText.WRITER_ASKED}{notice.question?.by ? ` · ${notice.question.by}` : ""}</span>
+                <p>{notice.question?.text ?? ""}</p>
+              </div>
+            {/if}
+            {#if canResolve && notice.id && !notice.draft && notice.status === NarrativeRevisionStatus.OPEN}
               <div class="actions">
-                <button type="button" class="action" onclick={() => narrativeState.resolveRevision(notice.id, "RESOLVED")}>Mark addressed</button>
+                <button type="button" class="action" onclick={() => narrativeState.resolveRevision(notice.id, NarrativeRevisionStatus.RESOLVED)}>Mark addressed</button>
                 <button type="button" class="action secondary" onclick={() => openUnclear(notice.id)}>Mark unclear</button>
               </div>
             {/if}
@@ -82,7 +87,7 @@
 {/if}
 
 <Dialog id="narrative-unclear-revision" title="Why is this revision unclear?" open={unclearId !== null} onclose={closeUnclear}>
-  <form id="narrative-unclear-revision-fields" class="unclear-form" onsubmit={(event) => { event.preventDefault(); if (unclearId) { void narrativeState.resolveRevision(unclearId, "UNCLEAR", unclearNote); closeUnclear(); } }}>
+  <form id="narrative-unclear-revision-fields" class="unclear-form" onsubmit={(event) => { event.preventDefault(); if (unclearId) { void narrativeState.resolveRevision(unclearId, NarrativeRevisionStatus.UNCLEAR, unclearNote); closeUnclear(); } }}>
     <Textarea id="narrative-unclear-revision-note" label="Explain what needs clarification" rows={4} maxlength={2000} value={unclearNote} oninput={(value) => (unclearNote = value)} />
   </form>
   {#snippet footer()}
@@ -109,7 +114,8 @@
   .feedback-block { border-left-color: var(--color-warning); background: var(--color-warning-soft); }
   .feedback-block p { margin: 0; }
   .feedback-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-  .unclear { color: var(--color-warning); }
+  .question-block { border-left-color: var(--color-info); background: var(--color-info-soft); }
+  .question-block p { margin: 0; }
   .badge { align-self: flex-start; display: inline-flex; align-items: center; border-radius: 999px; padding: 2px var(--space-2); font-size: var(--text-xs); font-weight: 700; line-height: 1.4; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .action { border: 0; border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); background: var(--color-danger); color: white; font: inherit; font-size: var(--text-xs); cursor: pointer; }

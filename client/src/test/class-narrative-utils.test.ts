@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { narrativeTrail, reviewPanelStart, reviewPanelTabs, revisionLabel, revisionRequestsOf, waitingFor } from "#lib/utils/class-narrative.ts";
-import { NarrativePart } from "#lib/constants/class-narrative.ts";
+import { NarrativePart, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import type { NarrativeReview } from "#lib/validation/class-narrative.ts";
 
 const reviewer = (n: number, approved = false) => ({ id: `1a000000-0000-4000-8000-00000000000${n}`, name: `R${n}`, approved });
@@ -29,7 +29,7 @@ describe("the points of the revision requests", () => {
 
   it("keeps each point with its own words, grouped by round from the newest", () => {
     const rounds = revisionRequestsOf([
-      request("r2", "2026-12-14T03:00:00.000Z", { comment: "WDYM\nWDMY again", items: [{ id: "r2:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: "OPEN" }, { id: "r2:1", target: { scope: "SUMMARY_PART", level: 2, part: NarrativePart.HIGHLIGHTS, selected_text: "A long sentence." }, comment: "WDMY again", status: "OPEN" }] }),
+      request("r2", "2026-12-14T03:00:00.000Z", { comment: "WDYM\nWDMY again", items: [{ id: "r2:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: NarrativeRevisionStatus.OPEN }, { id: "r2:1", target: { scope: "SUMMARY_PART", level: 2, part: NarrativePart.HIGHLIGHTS, selected_text: "A long sentence." }, comment: "WDMY again", status: NarrativeRevisionStatus.OPEN }] }),
       { id: "s", decision: "SUBMITTED", comment: "", phase: null, actor_name: "Rina", created_at: "2026-12-13T03:00:00.000Z" } as NarrativeReview,
       request("r1", "2026-12-12T03:00:00.000Z", { comment: "Older words.", targets: [{ scope: "SUBJECT", subject_id: MATH }] }),
     ], subjects);
@@ -51,6 +51,21 @@ describe("the tabs of the review panel", () => {
     const asked = reviewPanelTabs([{ id: "r", decision: "REVISION_REQUESTED", comment: "a", phase: 0, actor_name: "E", created_at: "2026-12-14T03:00:00.000Z", targets: [{ scope: "SUMMARY" }, { scope: "GENERAL" }] } as NarrativeReview], []);
     expect(asked.map((tab) => [tab.value, "count" in tab ? tab.count : null])).toEqual([["NEXT", null], ["REVISIONS", 2], ["TRAIL", null]]);
     expect([reviewPanelStart("REVISION_REQUESTED", asked), reviewPanelStart("EDITOR_REVIEW", asked), reviewPanelStart("REVISION_REQUESTED", none)]).toEqual(["REVISIONS", "NEXT", "NEXT"]);
+  });
+});
+
+describe("the trail of a revision request", () => {
+  it("lists each point with its own words and the writer's question under it, instead of all the words run together", () => {
+    const [step] = narrativeTrail([{ id: "r", decision: "REVISION_REQUESTED", comment: "WDYM?\nWDYM again?", phase: 0, actor_name: "Super Admin", created_at: "2026-12-14T01:00:00.000Z", items: [
+      { id: "r:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Guru TK Rina", at: "2026-12-14T02:00:00.000Z" } },
+      { id: "r:1", target: { scope: "SUMMARY_PART", level: 3, part: NarrativePart.HIGHLIGHTS }, comment: "WDYM again?", status: NarrativeRevisionStatus.OPEN },
+    ] } as NarrativeReview]);
+
+    expect(step).toMatchObject({ what: "Revision 1 Requested", who: "Super Admin", comment: undefined });
+    expect(step!.points).toEqual([
+      { label: "Learning Focus", text: "WDYM?", reply: { label: "Question · Guru TK Rina", text: "Hah?" } },
+      { label: "Level 3 · Highlights", text: "WDYM again?" },
+    ]);
   });
 });
 

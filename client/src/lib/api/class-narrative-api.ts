@@ -1,6 +1,6 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
-import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import type { NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
@@ -59,7 +59,7 @@ export async function decideNarrative(classId: string, key: string, body: { comm
   });
 }
 
-export async function resolveNarrativeRevision(classId: string, key: string, reviewId: string, itemIndex: number, body: { status: "RESOLVED" | "UNCLEAR"; note?: string }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+export async function resolveNarrativeRevision(classId: string, key: string, reviewId: string, itemIndex: number, body: { status: NarrativeRevisionStatus.RESOLVED | NarrativeRevisionStatus.UNCLEAR; note?: string }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
   return change(await postJsonWithRefresh(classNarrativeRevisionItemPath(classId, key, reviewId, itemIndex, kind), body), [HttpStatus.OK], () => true as const);
 }
 

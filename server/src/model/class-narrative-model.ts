@@ -1,6 +1,6 @@
 import type { ReportObjective } from "./class-report-model";
 import type { ClassNarrativeStatus, ClassReportDeliveryState, ReportScale, ReviewKind } from "../generated/prisma/client";
-import type { NarrativePart } from "../constants/class-narrative";
+import type { NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
 
@@ -31,7 +31,9 @@ export type ClassNarrativeResponse = {
 };
 
 export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART"; subject_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
-export type NarrativeRevisionItem = { target: NarrativeReviewTarget; comment: string; status: "OPEN" | "RESOLVED" | "UNCLEAR" };
+// `question`: what the writer asked when the point was unclear, kept apart from the editor's words.
+export type NarrativeRevisionQuestion = { text: string; by: string; at: string };
+export type NarrativeRevisionItem = { target: NarrativeReviewTarget; comment: string; status: NarrativeRevisionStatus; question?: NarrativeRevisionQuestion };
 export type NarrativeReviewResponse = { id: string; decision: string; comment: string; phase: number | null; actor_name: string; created_at: string; target?: NarrativeReviewTarget; targets?: NarrativeReviewTarget[]; items?: (NarrativeRevisionItem & { id: string })[] };
 
 // What approving did to the reports of the students: the parts written, and the parts left as they were or too long.

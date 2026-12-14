@@ -2,7 +2,7 @@ import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrative
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeStatus, SUMMARY_KEY, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeRevisionStatus, NarrativeStatus, SUMMARY_KEY, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -238,9 +238,10 @@ export class ClassNarrativeState {
   hasOpenRevision(subjectId: string) {
     const review = this.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
     if (!review) return false;
-    const items = review.items ?? (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, status: "OPEN" as const }));
+    const items = review.items ?? (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, status: NarrativeRevisionStatus.OPEN }));
+    // Only an open point holds a section: one fixed or asked about is answered.
     return items.some((item) => {
-      if (item.status === "RESOLVED") return false;
+      if (item.status !== NarrativeRevisionStatus.OPEN) return false;
       return subjectId === SUMMARY_KEY
         ? item.target.scope === "GENERAL" || item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART"
         : (item.target.scope === "SUBJECT" || item.target.scope === "SUBJECT_PART") && item.target.subject_id === subjectId;
@@ -312,10 +313,11 @@ export class ClassNarrativeState {
     return !this.working && this.comment.trim().length > 0;
   }
 
-  openRevision(target: NarrativeRevisionTarget = { scope: "GENERAL" }, sourceText = "") {
+  // `selectedText` names the words to change, as a reply to an unclear point does; otherwise they are what is selected on the page.
+  openRevision(target: NarrativeRevisionTarget = { scope: "GENERAL" }, sourceText = "", selectedText?: string) {
     this.comment = "";
     this.revisionTarget = target;
-    this.revisionSelectedText = typeof window === "undefined" ? "" : window.getSelection()?.toString().trim() ?? "";
+    this.revisionSelectedText = selectedText ?? (typeof window === "undefined" ? "" : window.getSelection()?.toString().trim() ?? "");
     this.revisionSourceText = sourceText;
     this.refusal = null;
     this.asking = this.narrative?.can_decide === true;
@@ -380,14 +382,14 @@ export class ClassNarrativeState {
     this.refusal = "message" in result ? result.message : ClassNarrativeText.FAILED;
   }
 
-  async resolveRevision(itemId: string, status: "RESOLVED" | "UNCLEAR", note = "") {
+  async resolveRevision(itemId: string, status: NarrativeRevisionStatus.RESOLVED | NarrativeRevisionStatus.UNCLEAR, note = "") {
     const separator = itemId.lastIndexOf(":");
     const reviewId = separator < 0 ? "" : itemId.slice(0, separator);
     const itemIndex = separator < 0 ? -1 : Number(itemId.slice(separator + 1));
     if (!reviewId || !Number.isInteger(itemIndex) || itemIndex < 0) return;
     const result = await resolveNarrativeRevision(this.classId, this.month, reviewId, itemIndex, { status, note }, this.kind);
     if (result.status === LoadStatus.OK) {
-      toast.success(status === "RESOLVED" ? "Revision marked as addressed." : "Revision marked as unclear.");
+      toast.success(status === NarrativeRevisionStatus.RESOLVED ? "Revision marked as addressed." : "Revision marked as unclear.");
       await this.load();
     } else toast.error("message" in result ? result.message : result.status === LoadStatus.NOT_FOUND ? "The revision could not be found." : result.status === LoadStatus.FORBIDDEN ? "You cannot update this revision." : "The revision could not be updated.");
   }

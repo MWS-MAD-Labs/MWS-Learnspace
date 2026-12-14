@@ -1,7 +1,9 @@
 <script lang="ts">
   // The steps a report went through, newest first, as lines to read: what was decided, by whom and when, and the reason when there is one. The
   // same lines for every report that is reviewed; the words are the caller's.
-  type Step = { key: string; what: string; who: string; when: string; comment?: string };
+  // `points`: a request with several points lists each with its own words, and the answer to it when there is one.
+  type Point = { label: string; text: string; reply?: { label: string; text: string } };
+  type Step = { key: string; what: string; who: string; when: string; comment?: string; points?: readonly Point[] };
   // `fill`: the trail sits in a panel that scrolls itself, so it keeps its whole length.
   let { steps, empty, fill = false }: { steps: readonly Step[]; empty: string; fill?: boolean } = $props();
 </script>
@@ -17,6 +19,17 @@
           <span>{step.what}</span>
           <span class="muted">{step.who}</span>
           {#if step.comment}<span class="comment">{step.comment}</span>{/if}
+          {#if step.points && step.points.length > 0}
+            <ul class="points">
+              {#each step.points as point, index (index)}
+                <li>
+                  <span class="point-label">{point.label}</span>
+                  <span class="comment">{point.text}</span>
+                  {#if point.reply}<span class="reply"><span class="point-label">{point.reply.label}</span><span class="comment">{point.reply.text}</span></span>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
         </dd>
       </div>
     {/each}
@@ -68,5 +81,37 @@
 
   .comment {
     white-space: pre-line;
+  }
+
+  .points {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: var(--space-2);
+      border-left: 2px solid var(--color-border-subtle);
+    }
+  }
+
+  .point-label {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+
+  .reply {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: var(--space-1);
+    padding-left: var(--space-2);
+    border-left: 2px solid var(--color-info);
   }
 </style>

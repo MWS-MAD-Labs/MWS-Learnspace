@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
+import { NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
@@ -39,8 +40,8 @@ describe("the review panel of a narrative", () => {
   it("opens on the revisions with their count once the narrative was sent back", () => {
     const state = stateOf("REVISION_REQUESTED", []);
     state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM\nWDMY again", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
-      { id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: "OPEN" },
-      { id: "r1:1", target: { scope: "GENERAL" }, comment: "WDMY again", status: "OPEN" },
+      { id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: NarrativeRevisionStatus.OPEN },
+      { id: "r1:1", target: { scope: "GENERAL" }, comment: "WDMY again", status: NarrativeRevisionStatus.OPEN },
     ] }];
     render(NarrativeReviewPanel, { state });
 

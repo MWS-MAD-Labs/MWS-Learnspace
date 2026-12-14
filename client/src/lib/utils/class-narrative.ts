@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NARRATIVE_PART_LABEL, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -240,15 +240,20 @@ const revisionNumbers = (reviews: readonly NarrativeReview[]) => {
 const REVISION_REQUESTED = "REVISION_REQUESTED";
 
 // The phase is named only when the review has more than one.
-export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1) {
+export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = []) {
   const rounds = revisionNumbers(reviews);
-  return reviews.map((entry, index) => ({
-    key: `${entry.created_at}-${index}`,
-    what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
-    who: entry.actor_name,
-    when: formatSchoolDateTime(entry.created_at, SCHOOL_TIME_ZONE),
-    comment: entry.comment,
-  }));
+  return reviews.map((entry, index) => {
+    const points = entry.decision === REVISION_REQUESTED ? pointsOf(entry) : [];
+    return {
+      // A revision request lists its points, each with what the writer asked, instead of all its words run together.
+      points: points.map((point) => ({ label: revisionLabel(point.target, subjects), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}) })),
+      key: `${entry.created_at}-${index}`,
+      what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
+      who: entry.actor_name,
+      when: formatSchoolDateTime(entry.created_at, SCHOOL_TIME_ZONE),
+      comment: points.length > 0 ? undefined : entry.comment,
+    };
+  });
 }
 
 // A short list of names: the first few, then how many more ("English, Mathematics and 3 more").
@@ -414,6 +419,11 @@ export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonl
   return target.scope === "SUBJECT_PART" && target.part ? `${subject} · ${NARRATIVE_PART_LABEL[target.part]}` : subject;
 }
 
+// The points of one revision request with their own words, where they stand, and what the writer asked; an older request kept one comment for all.
+const pointsOf = (review: NarrativeReview) =>
+  review.items?.map((item) => ({ target: item.target, comment: item.comment, status: item.status, question: item.question })) ??
+  (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, comment: review.comment, status: NarrativeRevisionStatus.OPEN, question: undefined }));
+
 // Every point of every revision request, each with its own words, grouped by request from the newest. Older requests kept one comment for all their
 // targets, so that comment stands for each of them.
 export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[]) {
@@ -421,9 +431,9 @@ export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects
   return reviews.flatMap((review, index) => {
     const round = rounds[index];
     if (round === null || round === undefined) return [];
-    const points = review.items?.map((item) => ({ target: item.target, comment: item.comment })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, comment: review.comment }));
+    const points = pointsOf(review);
     if (points.length === 0) return [];
-    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment })) }];
+    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, target: point.target, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
   });
 }
 

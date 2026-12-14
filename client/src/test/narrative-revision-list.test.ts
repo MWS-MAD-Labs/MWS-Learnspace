@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import NarrativeRevisionList from "#lib/components/class-narrative/NarrativeRevisionList.svelte";
-import { NarrativePart } from "#lib/constants/class-narrative.ts";
+import { NarrativePart, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
@@ -22,8 +22,8 @@ describe("the targeted revisions in the review panel", () => {
   it("shows each point with its own words under its request, and opens a long one whole", async () => {
     render(NarrativeRevisionList, { state: stateWith([
       { id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM\nWDMY again", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
-        { id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: "OPEN" },
-        { id: "r1:1", target: { scope: "SUMMARY_PART", level: 2, part: NarrativePart.HIGHLIGHTS, selected_text: LONG }, comment: "WDMY again", status: "OPEN" },
+        { id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: NarrativeRevisionStatus.OPEN },
+        { id: "r1:1", target: { scope: "SUMMARY_PART", level: 2, part: NarrativePart.HIGHLIGHTS, selected_text: LONG }, comment: "WDMY again", status: NarrativeRevisionStatus.OPEN },
       ] },
     ]) });
 
@@ -43,4 +43,35 @@ describe("the targeted revisions in the review panel", () => {
     render(NarrativeRevisionList, { state: stateWith([]) });
     expect(screen.queryByText("Targeted Revisions")).toBeNull();
   });
+
+  it("keeps the editor's words apart from the writer's question, and lets the editor answer an unclear point on the same words", async () => {
+    const state = stateWith([
+      { id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
+        { id: "r1:0", target: { scope: "SUMMARY_PART", level: 3, part: NarrativePart.HIGHLIGHTS, selected_text: "Alesha is becoming." }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Guru TK Rina", at: "2026-12-14T04:00:00.000Z" } },
+        { id: "r1:1", target: { scope: "SUMMARY" }, comment: "Shorter.", status: NarrativeRevisionStatus.RESOLVED },
+      ] },
+    ]);
+    state.narrative = { ...state.narrative!, status: "EDITOR_REVIEW", can_decide: true } as ClassNarrative;
+    render(NarrativeRevisionList, { state });
+
+    const unclear = screen.getByRole("button", { name: /Level 3 · Highlights/ });
+    expect(unclear).toHaveTextContent("Unclear");
+    expect(unclear).toHaveTextContent("Editor");
+    expect(unclear).toHaveTextContent("WDYM?");
+    expect(unclear).toHaveTextContent("Question · Guru TK Rina");
+    expect(unclear).toHaveTextContent("Hah?");
+    expect(screen.getByRole("button", { name: /Learning Focus/ })).toHaveTextContent("Addressed");
+
+    expect(screen.getAllByRole("button", { name: "Reply" })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(state.asking).toBe(true);
+    expect(state.revisionTarget).toEqual({ scope: "SUMMARY_PART", level: 3, part: NarrativePart.HIGHLIGHTS });
+    expect(state.revisionSelectedText).toBe("Alesha is becoming.");
+  });
+
+  it("offers no Reply to the writer", () => {
+    render(NarrativeRevisionList, { state: stateWith([{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Rina", at: "" } }] }]) });
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
 });
+

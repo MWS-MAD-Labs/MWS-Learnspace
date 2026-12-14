@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NarrativeRevisionNotice from "#lib/components/class-narrative/NarrativeRevisionNotice.svelte";
+import { NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
@@ -31,3 +32,22 @@ describe("a saved revision point before any revision was sent", () => {
     expect(state.revisionItems.map((item) => item.comment)).toEqual(["Shorter sentences."]);
   });
 });
+
+describe("a point the writer found unclear", () => {
+  it("shows the writer's question apart from the editor's words, and asks nothing more of the writer", () => {
+    const state = new ClassNarrativeState("class", "2026-12");
+    state.narrative = { status: "REVISION_REQUESTED", version: 3, summary: null, subjects: [], can_decide: false } as unknown as ClassNarrative;
+    state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
+      { id: "r1:0", target: { scope: "SUBJECT", subject_id: SCIENCE }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Guru TK Rina", at: "" } },
+    ] }];
+    render(NarrativeRevisionNotice, { narrativeState: state, subjectId: SCIENCE, canResolve: true });
+
+    expect(screen.getByText("Editor · What Should Change")).toBeInTheDocument();
+    expect(screen.getByText("WDYM?")).toBeInTheDocument();
+    expect(screen.getByText("Question · Guru TK Rina")).toBeInTheDocument();
+    expect(screen.getByText("Hah?")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mark addressed/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark unclear/i })).toBeNull();
+  });
+});
+

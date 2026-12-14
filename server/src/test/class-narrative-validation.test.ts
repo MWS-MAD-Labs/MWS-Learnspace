@@ -101,3 +101,14 @@ describe("narrative validation", () => {
     expect(V.SET_PHASES.safeParse({ phases: many.slice(0, LIMITS.REVIEW_PHASES_MAX) }).success).toBe(true);
   });
 });
+
+describe("a point of a revision marked by the writer", () => {
+  it("needs the question when it is unclear, and nothing when it is fixed", () => {
+    expect(V.REVISION_ITEM.safeParse({ status: "UNCLEAR", note: "  " }).success).toBe(false);
+    expect(V.REVISION_ITEM.safeParse({ status: "UNCLEAR", note: "Which part?" }).success).toBe(true);
+    expect(V.REVISION_ITEM.safeParse({ status: "RESOLVED" }).success).toBe(true);
+    expect(V.REVISION_ITEM.safeParse({ status: "OPEN" }).success).toBe(false);
+    expect(V.REVISION_ITEM.safeParse({ status: "UNCLEAR", note: "x".repeat(LIMITS.REPORT_COMMENT_MAX + 1) }).success).toBe(false);
+  });
+});
+

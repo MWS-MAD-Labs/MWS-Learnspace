@@ -201,6 +201,10 @@ export enum ClassNarrativeText {
   SUBJECT = "Subject",
   REVISION_QUOTE = "Text to Review",
   REVIEW_TABS = "Review",
+  EDITOR_ASKED = "Editor",
+  WRITER_ASKED = "Question",
+  REPLY = "Reply",
+  REPLY_TO = "Reply to",
   REVISION_COMMENT = "What Should Change",
   STUDENTS = "Students",
   SAVE = "Save",
@@ -366,6 +370,19 @@ export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
   [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
   [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
   [ReviewKind.IEP_SEMESTER]: "IEP Semester",
+};
+
+// Where a point of a revision request stands: open until the writer answers it, by fixing it or by asking what it means.
+export enum NarrativeRevisionStatus {
+  OPEN = "OPEN",
+  RESOLVED = "RESOLVED",
+  UNCLEAR = "UNCLEAR",
+}
+
+export const REVISION_STATUS_LABEL: Record<NarrativeRevisionStatus, string> = {
+  [NarrativeRevisionStatus.OPEN]: "Open",
+  [NarrativeRevisionStatus.RESOLVED]: "Addressed",
+  [NarrativeRevisionStatus.UNCLEAR]: "Unclear",
 };
 
 // The tabs of the review panel beside a narrative.
