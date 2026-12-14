@@ -15,7 +15,8 @@
 
   // The homeroom summary, one page at a time: the learning focus of the month for the whole class (level null), or the words for the students at one
   // level. All three levels are permanent pages of the summary.
-  let { state, summary, level, nav }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet } = $props();
+  // `workflow` is off where the review panel of the page sits beside the sheet and already says what happens next.
+  let { state, summary, level, nav, workflow = true }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet; workflow?: boolean } = $props();
 
   const draft = $derived(state.draft(SUMMARY_KEY));
   const revisionParts = $derived(summary.revision_parts ?? []);
@@ -30,7 +31,7 @@
   const waiting = $derived(narrativeWaiting(state.progress.pending ?? []));
 </script>
 
-{#snippet workflow()}
+{#snippet workflowBlock()}
   <div class="workflow">
     <p class="title">{ClassNarrativeText.NEXT_TITLE}</p>
     <p class="progress">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>
@@ -69,7 +70,7 @@
         </div>
       {/if}
     {/if}
-    {@render workflow()}
+    {#if workflow}{@render workflowBlock()}{/if}
   </aside>
 {/snippet}
 
@@ -79,7 +80,7 @@
   title={group ? `${ClassNarrativeText.LEVEL} ${group.level}` : ClassNarrativeText.FOCUS}
   month={monthLabel(state.month)}
   status={unitStatus(summary)}
-  panel={!group ? focusPanel : undefined}
+  panel={!group && (!reading || workflow) ? focusPanel : undefined}
 >
   {#snippet actions()}
     {@render nav?.()}

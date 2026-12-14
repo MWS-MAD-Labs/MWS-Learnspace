@@ -122,6 +122,7 @@
 {#snippet review()}
   {#if state?.narrative}
     <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
+      {#if beside}<p class="progress">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>{/if}
       <section aria-labelledby="narrative-next">
         <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
         <StepList steps={narrativeSteps(state.narrative, state.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
@@ -192,7 +193,7 @@
         {/if}
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
-            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
+            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} workflow={!beside} />
           {:else if active === EDITS_KEY && edits}
             <NarrativeEditsSheet {state} {edits} nav={steps} />
           {:else if activeSubject}
@@ -337,6 +338,13 @@
       padding-top: var(--space-4);
       border-top: 1px solid var(--color-border-subtle);
     }
+  }
+
+  .progress {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
   }
 
   h3 {

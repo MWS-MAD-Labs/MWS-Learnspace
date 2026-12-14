@@ -39,4 +39,14 @@ describe("the workflow beside the learning focus", () => {
     expect(dialog).toHaveTextContent("Science");
     expect(dialog).toHaveTextContent("Rina, Dian");
   });
+
+  it("leaves the workflow, and the panel of a reader, to the review beside the sheet", () => {
+    const state = stateOf([]);
+    const read = { ...summary, can_write: false, done: true };
+    render(NarrativeSummarySheet, { state, summary: read, level: null, workflow: false });
+
+    expect(screen.queryByText(/Required Sections Done/)).toBeNull();
+    expect(screen.queryByText("What Happens Next")).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
 });
