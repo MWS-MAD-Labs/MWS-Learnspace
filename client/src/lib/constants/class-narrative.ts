@@ -213,6 +213,10 @@ export enum ClassNarrativeText {
   CLOSE_POINT_CONFIRM = "Close Point",
   POINT_CLOSED = "Point closed.",
   REPLY_SAVED = "Reply Saved",
+  // The text the editor asked about, next to it as the teacher left it.
+  TEXT_WHEN_ASKED = "Text When Asked",
+  TEACHER_REVISION = "Teacher's Revision",
+  NO_CHANGE_YET = "No Change Yet",
   CLOSED_BY = "Closed",
   REPLIED_IN = "Replied in",
   REVISION_COMMENT = "What Should Change",

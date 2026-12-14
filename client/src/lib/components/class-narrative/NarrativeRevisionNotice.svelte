@@ -63,8 +63,8 @@
             </div>
             {#if narrativeState.narrative?.can_decide && !notice.draft && text.trim()}
               <div class="comparison">
-                {#if notice.target.source_text || notice.target.selected_text}<div class="comparison-block original"><span class="block-label">Revisi untuk Editor</span><p>{notice.target.source_text ?? notice.target.selected_text}</p></div>{/if}
-                <div class="comparison-block" class:changed={!(notice.target.source_text ?? notice.target.selected_text) || text !== (notice.target.source_text ?? notice.target.selected_text)} class:unchanged={!!(notice.target.source_text ?? notice.target.selected_text) && text === (notice.target.source_text ?? notice.target.selected_text)}><span class="block-label">{!!(notice.target.source_text ?? notice.target.selected_text) && text === (notice.target.source_text ?? notice.target.selected_text) ? "Perbaikan belum terlihat" : "Perbaikan dari guru"}</span><p>{text}</p></div>
+                {#if notice.target.source_text || notice.target.selected_text}<div class="comparison-block original"><span class="block-label">{ClassNarrativeText.TEXT_WHEN_ASKED}</span><p>{notice.target.source_text ?? notice.target.selected_text}</p></div>{/if}
+                <div class="comparison-block" class:changed={!(notice.target.source_text ?? notice.target.selected_text) || text !== (notice.target.source_text ?? notice.target.selected_text)} class:unchanged={!!(notice.target.source_text ?? notice.target.selected_text) && text === (notice.target.source_text ?? notice.target.selected_text)}><span class="block-label">{!!(notice.target.source_text ?? notice.target.selected_text) && text === (notice.target.source_text ?? notice.target.selected_text) ? ClassNarrativeText.NO_CHANGE_YET : ClassNarrativeText.TEACHER_REVISION}</span><p>{text}</p></div>
               </div>
             {/if}
             {#if notice.status === NarrativeRevisionStatus.UNCLEAR}
