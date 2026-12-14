@@ -1,6 +1,7 @@
 # Dependencies and build output
 node_modules/
 server/src/generated/
+.svelte-kit/
 
 # Env
 .env
