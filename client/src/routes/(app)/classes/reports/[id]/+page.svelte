@@ -79,7 +79,6 @@
   {/if}
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
-    {#if state.decisionHint}<span class="hint">{state.decisionHint}</span>{/if}
     <Button label={NarrativeReaderText.APPROVE} title={state.decisionHint || undefined} disabled={state.working || state.unclearLeft > 0} loading={state.working} onclick={() => void state.approve()} />
   {/if}
 {/snippet}
@@ -192,10 +191,5 @@
     font-family: var(--font-body);
     font-size: var(--text-sm);
     font-weight: 600;
-  }
-
-  .hint {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 </style>

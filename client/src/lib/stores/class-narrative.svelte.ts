@@ -6,7 +6,7 @@ import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKi
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
@@ -308,6 +308,12 @@ export class ClassNarrativeState {
   // Whether a saved point already answers this unclear one.
   repliedTo(reviewId: string, index: number) {
     return this.revisionItems.some((item) => item.reply_to?.review_id === reviewId && item.reply_to.item_index === index);
+  }
+
+  // Reply to an unclear point: a new point on the same words, kept with the one it answers.
+  replyToUnclear(target: NarrativeRevisionTarget, reviewId: string, index: number) {
+    const reply = unclearReply(target, reviewId, index);
+    this.openRevision(reply.target, "", reply.quote, reply.replyTo);
   }
 
   async closeUnclear(reviewId: string, index: number) {

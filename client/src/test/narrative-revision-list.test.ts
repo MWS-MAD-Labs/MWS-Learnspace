@@ -87,6 +87,8 @@ describe("the targeted revisions in the review panel", () => {
     state.narrative = { ...state.narrative!, status: "EDITOR_REVIEW", can_decide: true } as ClassNarrative;
     expect(state.decisionHint).toBe("1 unclear point needs a Reply or Close");
     render(NarrativeRevisionList, { state });
+    // Why Approve waits is said here, with the points, not beside the button.
+    expect(screen.getByText("1 unclear point needs a Reply or Close")).toBeInTheDocument();
     const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     closeCall.mockResolvedValue({ status: LoadStatus.OK, data: true });
     vi.spyOn(state, "load").mockResolvedValue();

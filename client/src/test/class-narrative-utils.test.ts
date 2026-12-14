@@ -51,6 +51,8 @@ describe("the tabs of the review panel", () => {
     const asked = reviewPanelTabs([{ id: "r", decision: "REVISION_REQUESTED", comment: "a", phase: 0, actor_name: "E", created_at: "2026-12-14T03:00:00.000Z", targets: [{ scope: "SUMMARY" }, { scope: "GENERAL" }] } as NarrativeReview], []);
     expect(asked.map((tab) => [tab.value, "count" in tab ? tab.count : null])).toEqual([["NEXT", null], ["REVISIONS", 2], ["TRAIL", null]]);
     expect([reviewPanelStart("REVISION_REQUESTED", asked), reviewPanelStart("EDITOR_REVIEW", asked), reviewPanelStart("REVISION_REQUESTED", none)]).toEqual(["REVISIONS", "NEXT", "NEXT"]);
+    // The editor with unclear points to answer starts where they are.
+    expect(reviewPanelStart("EDITOR_REVIEW", asked, 2)).toBe("REVISIONS");
   });
 });
 

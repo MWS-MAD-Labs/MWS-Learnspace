@@ -430,6 +430,12 @@ export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly St
 ];
 
 // What a Send of the saved revision points does, with how many there are.
+// What Reply on an unclear point opens: the same place without the words of the page, those words as the ones to change, and the point it answers.
+export const unclearReply = (target: NarrativeRevisionTarget, reviewId: string, index: number) => {
+  const { selected_text: quote, source_text: _source, ...place } = target;
+  return { target: place, quote: quote ?? "", replyTo: { review_id: reviewId, item_index: index } };
+};
+
 export const unclearLeftMessage = (count: number) => `${count} unclear ${count === 1 ? "point needs" : "points need"} a Reply or Close`;
 export const sendRevisionMessage = (count: number) => `${count} revision ${count === 1 ? "point goes" : "points go"} back to the teachers, and the narrative returns to them for changes.`;
 
@@ -472,6 +478,7 @@ export function reviewPanelTabs(reviews: readonly NarrativeReview[], subjects: r
 }
 
 // Sent back for revision, the panel opens on the revisions; otherwise on what happens next.
-export const reviewPanelStart = (status: string | null | undefined, tabs: readonly { value: ReviewPanelTab }[]) =>
-  status === NarrativeStatus.REVISION_REQUESTED && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
+// `unclearLeft`: the editor still has unclear points to answer, which are in Revisions.
+export const reviewPanelStart = (status: string | null | undefined, tabs: readonly { value: ReviewPanelTab }[], unclearLeft = 0) =>
+  (status === NarrativeStatus.REVISION_REQUESTED || unclearLeft > 0) && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
 

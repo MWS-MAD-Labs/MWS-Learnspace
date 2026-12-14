@@ -15,10 +15,6 @@
   const TONE: Record<NarrativeRevisionStatus, BadgeTone> = { [NarrativeRevisionStatus.OPEN]: BadgeTone.WARNING, [NarrativeRevisionStatus.RESOLVED]: BadgeTone.SUCCESS, [NarrativeRevisionStatus.UNCLEAR]: BadgeTone.INFO, [NarrativeRevisionStatus.REPLIED]: BadgeTone.INFO, [NarrativeRevisionStatus.CLOSED]: BadgeTone.NEUTRAL };
   // The editor answers an unclear point: Reply makes a new point on the same words for the next revision, Close keeps the words as they are.
   const canAnswer = (point: Point) => narrativeState.narrative?.can_decide === true && point.status === NarrativeRevisionStatus.UNCLEAR;
-  const reply = (point: Point) => {
-    const { selected_text: _quote, source_text: _source, ...target } = point.target;
-    narrativeState.openRevision(target, "", point.quote, { review_id: point.reviewId, item_index: point.index });
-  };
   const answerOf = (point: Point) =>
     point.closed ? `${ClassNarrativeText.CLOSED_BY}${point.closed.by ? ` · ${point.closed.by}` : ""}` : point.repliedIn !== null ? `${ClassNarrativeText.REPLIED_IN} ${ClassNarrativeText.REVISION_NUMBER} ${point.repliedIn}` : "";
 </script>
@@ -26,6 +22,7 @@
 {#if rounds.length > 0}
   <section class="revisions" class:bare aria-labelledby={bare ? undefined : "narrative-revisions"} aria-label={bare ? ClassNarrativeText.TARGETED_REVISIONS : undefined}>
     {#if !bare}<h3 id="narrative-revisions">{ClassNarrativeText.TARGETED_REVISIONS}</h3>{/if}
+    {#if narrativeState.decisionHint}<p class="hint">{narrativeState.decisionHint}</p>{/if}
     <div class="requests">
     {#each rounds as round (round.key)}
       <div class="round">
@@ -45,11 +42,11 @@
             {#if answerOf(point)}<span class="who">{answerOf(point)}</span>{/if}
             {#if canAnswer(point)}
               {#if narrativeState.repliedTo(point.reviewId, point.index)}
-                <span class="who">{ClassNarrativeText.REPLY_SAVED}</span>
+                <span class="who answer">{ClassNarrativeText.REPLY_SAVED}</span>
               {:else}
                 <div class="answer">
-                  <Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => reply(point)} />
                   <Button label={ClassNarrativeText.CLOSE_POINT} title="{ClassNarrativeText.CLOSE_POINT_TO} {point.label}" variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(point.reviewId, point.index)} />
+                  <Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => narrativeState.replyToUnclear(point.target, point.reviewId, point.index)} />
                 </div>
               {/if}
             {/if}
@@ -156,9 +153,17 @@
     }
   }
 
+  // The answer sits at the right of the card: Close, then Reply.
   .answer {
     display: flex;
+    align-self: flex-end;
     gap: var(--space-2);
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .head {

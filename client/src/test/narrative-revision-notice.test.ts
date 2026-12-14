@@ -51,3 +51,32 @@ describe("a point the writer found unclear", () => {
   });
 });
 
+describe("an unclear point in the card at the text, for the editor", () => {
+  it("is answered there too: Close then Reply at the right, and Reply opens the dialog on the same words", async () => {
+    const state = new ClassNarrativeState("class", "2026-12");
+    state.narrative = { status: "EDITOR_REVIEW", version: 4, summary: null, subjects: [], can_decide: true } as unknown as ClassNarrative;
+    state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
+      { id: "r1:0", target: { scope: "SUBJECT", subject_id: SCIENCE }, comment: "Fine.", status: NarrativeRevisionStatus.RESOLVED },
+      { id: "r1:1", target: { scope: "SUBJECT", subject_id: SCIENCE, selected_text: "In October" }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Rina", at: "" } },
+    ] }];
+    render(NarrativeRevisionNotice, { narrativeState: state, subjectId: SCIENCE });
+
+    const buttons = screen.getAllByRole("button", { name: /^(Close|Reply)$/ });
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["Close", "Reply"]);
+    await userEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(state.asking).toBe(true);
+    expect(state.revisionTarget).toEqual({ scope: "SUBJECT", subject_id: SCIENCE });
+    expect(state.revisionSelectedText).toBe("In October");
+    expect(state.revisionReplyTo).toEqual({ review_id: "r1", item_index: 1 });
+  });
+
+  it("offers the writer no Reply nor Close", () => {
+    const state = new ClassNarrativeState("class", "2026-12");
+    state.narrative = { status: "EDITOR_REVIEW", version: 4, summary: null, subjects: [], can_decide: false } as unknown as ClassNarrative;
+    state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "", items: [{ id: "r1:0", target: { scope: "SUBJECT", subject_id: SCIENCE }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Rina", at: "" } }] }];
+    render(NarrativeRevisionNotice, { narrativeState: state, subjectId: SCIENCE, canResolve: true });
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+});
+

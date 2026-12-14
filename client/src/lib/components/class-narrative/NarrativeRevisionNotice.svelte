@@ -2,7 +2,7 @@
   import { NarrativeRevisionStatus, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { Trash2 } from "@lucide/svelte";
   import { Button, Dialog, IconButton, Textarea } from "#lib/components/ui/index.ts";
-  import { ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { toast } from "#lib/stores/toast.svelte.ts";
   import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
@@ -14,7 +14,7 @@
   const notices = $derived.by(() => {
     if (narrativeState.narrative?.status === undefined || narrativeState.narrative?.status === null || narrativeState.narrative.status === NarrativeStatus.APPROVED) return [];
     const review = narrativeState.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
-    const items = !review ? [] : review.items?.map((item) => ({ ...item, reviewId: review.id, draft: false, index: -1 })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target, index) => ({ id: `${review.id}:${index}`, target, comment: review.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, reviewId: review.id, draft: false, index: -1 }));
+    const items = !review ? [] : review.items?.map((item, index) => ({ ...item, reviewId: review.id, draft: false, index })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target, index) => ({ id: `${review.id}:${index}`, target, comment: review.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, reviewId: review.id, draft: false, index: -1 }));
     const drafts = narrativeState.narrative?.can_decide === true
       ? narrativeState.revisionItems.map((item, index) => ({ id: `draft:${index}`, target: item.target, comment: item.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, reviewId: "", draft: true, index }))
       : [];
@@ -71,6 +71,17 @@
               <div class="revision-block question-block">
                 <span class="block-label">{ClassNarrativeText.WRITER_ASKED}{notice.question?.by ? ` · ${notice.question.by}` : ""}</span>
                 <p>{notice.question?.text ?? ""}</p>
+                <!-- The editor answers the question where it is asked. -->
+                {#if narrativeState.narrative?.can_decide && !notice.draft}
+                  {#if narrativeState.repliedTo(notice.reviewId, notice.index)}
+                    <span class="block-label answer">{ClassNarrativeText.REPLY_SAVED}</span>
+                  {:else}
+                    <div class="answer">
+                      <Button label={ClassNarrativeText.CLOSE_POINT} title={ClassNarrativeText.CLOSE_POINT_TITLE} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(notice.reviewId, notice.index)} />
+                      <Button label={ClassNarrativeText.REPLY} title={ClassNarrativeText.REPLY} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => narrativeState.replyToUnclear(notice.target, notice.reviewId, notice.index)} />
+                    </div>
+                  {/if}
+                {/if}
               </div>
             {/if}
             {#if canResolve && notice.id && !notice.draft && notice.status === NarrativeRevisionStatus.OPEN}
@@ -103,6 +114,7 @@
   summary span { color: var(--color-danger); font-size: var(--text-xs); }
   .details { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
   .notice { display: flex; flex-direction: column; gap: var(--space-2); }
+  .answer { display: flex; align-self: flex-end; gap: var(--space-2); }
   .revision-block { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-border-subtle); border-radius: var(--radius-sm); text-align: left; }
   .block-label { color: var(--color-text-muted); font-size: var(--text-xs); font-weight: 700; }
   .quote { width: 100%; border: 0; border-left: 3px solid var(--color-danger); background: var(--color-danger-soft); color: var(--color-text); font: inherit; cursor: pointer; }
