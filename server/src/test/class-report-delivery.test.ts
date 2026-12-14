@@ -1,5 +1,6 @@
-import { seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
+import { seedHomeroom, seedLevels, seedObjectives, seedPhoto, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import sharp from "sharp";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
@@ -8,6 +9,7 @@ import { GUARDIAN_SESSION_COOKIE } from "../constants/guardian-auth";
 import { TeacherRole } from "../generated/prisma/client";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
+import { env } from "../lib/env";
 import { redis } from "../lib/redis";
 import type { ClassReportPublicationResponse, ClassReportResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
@@ -79,7 +81,7 @@ const decide = async (month: string, stage: "coordinator" | "director", command:
 };
 
 // A month written for both students, sent, and approved by the coordinator; the principal's approval is left to the test.
-async function sentMonth(month: string) {
+async function sentMonth(month: string, photographed: readonly string[] = [ana, budi]) {
   const created = await report(month);
   void created;
   objectives = await seedObjectives(classId, mathId, ["One", "Two"], month);
@@ -87,14 +89,15 @@ async function sentMonth(month: string) {
   for (const student of [ana, budi]) {
     await seedLevels(classId, month, student, mathId, { [objectives[0]!]: 3, [objectives[1]!]: 2 });
     await seedHomeroom(classId, month, student, { highlights: "Highlights", areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
+    if (photographed.includes(student)) await seedPhoto(classId, month, student);
   }
   const ready = await report(month);
   await call("POST", `${base(month)}/submit`, await signIn(homeroom), { expected_version: ready.version });
   expect((await decide(month, "coordinator", "APPROVE")).status).toBe(200);
 }
 
-const approvedMonth = async (month: string) => {
-  await sentMonth(month);
+const approvedMonth = async (month: string, photographed?: readonly string[]) => {
+  await sentMonth(month, photographed);
   const res = await decide(month, "director", "APPROVE");
   expect(res.status).toBe(200);
   return res.body.data!;
@@ -224,6 +227,29 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
     expect(await ClassReportDeliveryService.run(sendOn)).toBe(1);
     expect(await ClassReportDeliveryService.run(sendOn)).toBe(0);
     expect((await report("2026-10")).delivery).toMatchObject({ state: ClassReportDeliveryState.SENT });
+  });
+
+  it("waits in a Final Check until every student has a highlight photo, which may still be added after approval, and then goes", async () => {
+    const approved = await approvedMonth("2026-07", [ana]);
+    const sendOn = approved.delivery!.send_on!;
+    const sendNow = async (version: number) => call<ClassReportResponse>("PUT", `${base("2026-07")}/delivery`, await signIn(homeroom), { action: "SEND_NOW", expected_version: version });
+    const short = await sendNow(approved.version);
+    expect(short.status).toBe(409);
+    expect(short.body.errors).toBe("Every student needs at least one highlight photo before the report is sent");
+    // The day comes, and it is held, still scheduled, not failed.
+    expect(await ClassReportDeliveryService.run(sendOn)).toBe(0);
+    expect((await report("2026-07")).delivery).toMatchObject({ state: ClassReportDeliveryState.SCHEDULED });
+
+    const photo = async () => {
+      const form = new FormData();
+      form.set("file", new File([(await sharp({ create: { width: 1200, height: 900, channels: 3, background: "#c87" } }).jpeg().toBuffer()) as BlobPart], "budi.jpg", { type: "image/jpeg" }));
+      return (await web.request(`${base("2026-07")}/students/${budi}/photos`, { method: "POST", headers: { cookie: await signIn(homeroom), origin: env.APP_BASE_URL }, body: form })).status;
+    };
+    expect(await photo()).toBe(201);
+    expect(await ClassReportDeliveryService.run(sendOn)).toBe(1);
+    expect((await report("2026-07")).delivery).toMatchObject({ state: ClassReportDeliveryState.SENT });
+    // Once sent, the photos are as the guardians got them.
+    expect(await photo()).toBe(409);
   });
 
   it("is marked failed with why when no guardian can read it, and is sent by hand once there is one", async () => {

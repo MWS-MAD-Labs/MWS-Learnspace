@@ -27,7 +27,8 @@ export type ClassNarrativeResponse = {
   // The phases the narrative goes through with the editor, and the one that holds it now (null when it is not with the editor).
   review: { phases: ReviewPhaseResponse[]; phase: number | null };
   // Where the delivery of the reports to the guardians stands once they exist; null before.
-  delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null } | null;
+  // `photos`: for an approved monthly report, how many active students have a highlight photo, all of them needed before it is sent.
+  delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null } | null;
 };
 
 export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART"; subject_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };

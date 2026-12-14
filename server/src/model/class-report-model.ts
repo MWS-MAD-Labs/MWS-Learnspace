@@ -134,6 +134,7 @@ export type StudentReportResponse = {
   // 0 until something is written.
   version: number;
   can_write: boolean;
+  can_add_photos: boolean;
   subjects: StudentReportSubjectResponse[];
   // The photos of the highlights of the month: the main one first, then the oldest.
   photos: ClassReportPhotoItem[];

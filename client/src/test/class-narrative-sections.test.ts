@@ -92,10 +92,10 @@ describe("the pages of the homeroom summary", () => {
 });
 
 describe("who reads a section", () => {
-  it("is who neither writes it nor may reopen it, and sees the review beside a monthly subject, never beside a period subject; beside the summary it stands for everyone", () => {
+  it("is who neither writes it nor may reopen it; the review stands beside every section, but under a semester subject being written, whose Words sit beside it", () => {
     expect([readsOnly({ can_write: false, can_reopen: false }), readsOnly({ can_write: true, can_reopen: false }), readsOnly({ can_write: false, can_reopen: true })]).toEqual([true, false, false]);
     const read = narrative([subject("m", "Math"), subject("b", "Bahasa", { can_write: true })]);
-    expect([reviewBeside(read, SUMMARY_KEY, false), reviewBeside(read, summaryLevelKey(2), false), reviewBeside(read, "m", false), reviewBeside(read, "b", false), reviewBeside(read, "m", true)]).toEqual([true, true, true, false, false]);
+    expect([reviewBeside(read, SUMMARY_KEY, false), reviewBeside(read, summaryLevelKey(2), false), reviewBeside(read, "m", false), reviewBeside(read, "b", false), reviewBeside(read, "m", true), reviewBeside(read, "b", true)]).toEqual([true, true, true, true, true, false]);
     expect(reviewBeside(narrative([], summary({ can_write: true })), SUMMARY_KEY, false)).toBe(true);
     expect(reviewBeside(narrative([], null), SUMMARY_KEY, false)).toBe(false);
   });

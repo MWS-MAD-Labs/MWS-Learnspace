@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import { mediaStorage, newMediaKey } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
 
 // The words of a report come from the narrative, so a test that needs them written puts them straight into the report, as approving the narrative would.
@@ -51,3 +53,14 @@ export const seedHomeroom = async (classId: string, month: string, studentId: st
   const row = await reportRow(classId, month, studentId);
   await prismaClient.studentReport.update({ where: { id: row.id }, data: { ...texts, version: { increment: 1 } } });
 };
+
+// A highlight photo of a student for a month, as the homeroom teacher adds it, so the report may be sent.
+export const seedPhoto = async (classId: string, month: string, studentId: string) => {
+  const row = await reportRow(classId, month, studentId);
+  const user = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+  const bytes = new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: "#888" } }).webp().toBuffer());
+  const key = newMediaKey(studentId);
+  await mediaStorage.put(key, bytes);
+  await prismaClient.classReportPhoto.create({ data: { student_report_id: row.id, uploaded_by_id: user.id, original_name: "photo.webp", size_bytes: bytes.length, checksum_sha256: "0".repeat(64), storage_key: key, is_main: true } });
+};
+

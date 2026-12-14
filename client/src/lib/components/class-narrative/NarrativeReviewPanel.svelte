@@ -2,7 +2,7 @@
   import NarrativeRevisionList from "./NarrativeRevisionList.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { ListPopover, StepList, TabList } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NarrativeReaderText, NarrativeStatus, ReviewPanelTab } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, isPeriodKind, NarrativeReaderText, NarrativeStatus, ReviewPanelTab } from "#lib/constants/class-narrative.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs } from "#lib/utils/class-narrative.ts";
 
@@ -43,7 +43,7 @@
         {/if}
         <section aria-labelledby="narrative-next">
           <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-          <StepList steps={narrativeSteps(narrative.narrative, narrative.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
+          <StepList steps={narrativeSteps(narrative.narrative, narrative.reviews, !isPeriodKind(narrative.kind))} label={ClassNarrativeText.NEXT_CAPTION} />
         </section>
       {:else if tab === ReviewPanelTab.REVISIONS}
         <NarrativeRevisionList state={narrative} bare />

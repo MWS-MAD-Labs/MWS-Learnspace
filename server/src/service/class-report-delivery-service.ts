@@ -6,6 +6,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportDeliveryResponse } from "../model/class-report-model";
 import { formatIsoDate, parseIsoDate } from "../utils/date";
 import type { DeliveryRequest } from "../validation/class-report-validation";
+import { ClassReportPhotoService } from "./class-report-photo-service";
 import { ClassReportPublicationService } from "./class-report-publication-service";
 
 // The last day of a month written YYYY-MM.
@@ -69,10 +70,12 @@ export class ClassReportDeliveryService {
   static async run(today: string): Promise<number> {
     const due = await prismaClient.classReport.findMany({
       where: { status: ClassReportStatus.APPROVED, delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: { lte: parseIsoDate(today) } },
-      select: { id: true, reviews: { where: { decision: ClassReportDecision.DIRECTOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } },
+      select: { id: true, kind: true, reviews: { where: { decision: ClassReportDecision.DIRECTOR_APPROVED }, orderBy: { created_at: "desc" }, take: 1, select: { actor_id: true } } },
     });
     let sent = 0;
     for (const report of due) {
+      // A monthly report still short of photos waits, scheduled, and goes on the first run after the last one is added.
+      if (report.kind === "MONTHLY" && (await ClassReportPhotoService.studentsWithoutPhoto(report.id)).length > 0) continue;
       const approver = report.reviews[0]?.actor_id;
       try {
         if (!approver) throw new ResponseError(409, ClassReportErrorMessage.NOT_APPROVED);

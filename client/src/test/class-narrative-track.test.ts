@@ -23,10 +23,10 @@ describe("where the narrative goes next", () => {
   });
 
   it("goes on to the reports and the guardians once it is approved", () => {
-    const approved = narrativeTrack(narrative(NarrativeStatus.APPROVED, [subject("Math", true)], { state: "SCHEDULED", send_on: "2026-11-30", note: null }), [review("APPROVED")]);
+    const approved = narrativeTrack(narrative(NarrativeStatus.APPROVED, [subject("Math", true)], { state: "SCHEDULED", send_on: "2026-11-30", note: null, photos: null }), [review("APPROVED")]);
     expect(approved.map((step) => step.status)).toEqual(["Done", "Approved", "Done", "Scheduled"]);
     expect(approved[3]!.details[0]).toContain("Goes out on");
-    expect(narrativeTrack(narrative(NarrativeStatus.APPROVED, [subject("Math", true)], { state: "SENT", send_on: null, note: null }), [])[3]!.status).toBe("Sent");
+    expect(narrativeTrack(narrative(NarrativeStatus.APPROVED, [subject("Math", true)], { state: "SENT", send_on: null, note: null, photos: null }), [])[3]!.status).toBe("Sent");
   });
 
   it("shortens the list of subjects still to be done", () => {

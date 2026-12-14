@@ -19,6 +19,7 @@ import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SaveNarrative
 import { ClassReportService } from "./class-report-service";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
+import { ClassReportPhotoService } from "./class-report-photo-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { MidSemesterReportService } from "./mid-semester-report-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
@@ -104,7 +105,9 @@ export class ClassNarrativeService {
     // A writer may pull the narrative back only until a reviewer acted on it: approvals are cleared each time it is sent again, so any is of this round.
     const reviewStarted = holding !== null && (await prismaClient.classNarrativeApproval.count({ where: { narrative_id: narrative!.id } })) > 0;
     const pullable = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && !reviewStarted;
-    const report = await prismaClient.classReport.findUnique({ where: ClassNarrativeService.where(context), select: { delivery_state: true, send_on: true, delivery_note: true } });
+    const report = await prismaClient.classReport.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, delivery_state: true, send_on: true, delivery_note: true } });
+    // The Final Check of an approved monthly report: every active student needs a highlight photo before it goes.
+    const photos = report && !isPeriod(context.kind) && report.status === ClassReportStatus.APPROVED ? await ClassNarrativeService.photosOf(report.id, target.classId) : null;
     const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, version: true, done_at: true } }) : [];
     // A subject added by Central after submission must be written before review can continue. This also repairs narratives made when a pillar incorrectly bypassed Narrative.
     const addedRequired = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && context.sections.some((section) => (context.writers.get(section.subject_id) ?? []).length > 0 && !stored.some((row) => row.subject_id === section.subject_id));
@@ -201,7 +204,7 @@ export class ClassNarrativeService {
       subjects: visibleSections(subjects, context.writers, viewer),
       can_decide: holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions),
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
-      delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note } : null,
+      delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note, photos } : null,
     };
   }
 
@@ -358,6 +361,12 @@ export class ClassNarrativeService {
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
     });
     return ClassNarrativeService.get(target, principal);
+  }
+
+  private static async photosOf(reportId: string, classId: string) {
+    const total = await prismaClient.student.count({ where: { class_id: classId, is_active: true } });
+    const missing = (await ClassReportPhotoService.studentsWithoutPhoto(reportId)).length;
+    return { have: total - missing, total };
   }
 
   static async reopenSummary(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {

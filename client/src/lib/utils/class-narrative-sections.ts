@@ -134,11 +134,11 @@ export const summaryLevelRows = (draft: SubjectDraft, students: readonly Student
     total: parts.length,
   }));
 
-// The review (progress, what happens next, the trail) sits in the panel beside the summary for everyone, and beside a subject of a month its viewer only
-// reads. Elsewhere it stays under the page, where a writer's grid needs the width.
+// The review (progress, what happens next, the trail) sits in the panel beside the summary and the subjects for everyone. It stays under the page only
+// where the card already has a column of its own beside the text: the Words of a semester subject being written.
 export function reviewBeside(narrative: ClassNarrative, key: string, period: boolean): boolean {
   if (isSummaryKey(key)) return narrative.summary !== null;
   if (key === EDITS_KEY) return narrative.summary === null || readsOnly(narrative.summary);
   const subject = narrative.subjects.find((row) => row.subject_id === key);
-  return !period && subject !== undefined && readsOnly(subject);
+  return subject !== undefined && (!period || readsOnly(subject));
 }

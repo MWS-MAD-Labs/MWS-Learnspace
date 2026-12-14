@@ -312,7 +312,10 @@ export function narrativeTrack(narrative: ClassNarrative, reviews: readonly Narr
 }
 
 // The same way to the families as a short list of dots: the teachers writing, each phase of the review, then the families.
-export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[]): { key: string; label: string; meta?: string; state: StepState }[] {
+const photoCount = (photos: { have: number; total: number }) => `${photos.have} ${NarrativeStepText.PHOTOS_OF} ${photos.total} ${NarrativeStepText.PHOTOS_HAVE}`;
+
+// `monthly`: a monthly report has a Final Check after approval, where every student needs a highlight photo before it goes.
+export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[], monthly = false): { key: string; label: string; meta?: string; state: StepState }[] {
   const needed = [...narrative.subjects.filter((subject) => subject.has_writer), ...(narrative.summary?.has_writer ? [narrative.summary] : [])];
   const doneCount = narrative.progress?.done ?? needed.filter((unit) => unit.done).length;
   const totalCount = narrative.progress?.total ?? needed.length;
@@ -332,12 +335,22 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
     return { key: `phase-${phase.position}`, label, meta: names.length > 0 ? namesOf(names) : NarrativeStepText.REPORT_MANAGER, state };
   });
   const delivery = narrative.delivery;
+  const photos = delivery?.photos ?? null;
+  const short = approved && photos !== null && photos.have < photos.total && delivery?.state !== "SENT";
+  const check = delivery?.state === "SENT" || (approved && photos !== null && !short)
+    ? { state: StepState.DONE, meta: photos ? photoCount(photos) : undefined }
+    : short
+      ? { state: StepState.CURRENT, meta: photoCount(photos!) }
+      : { state: StepState.OPEN, meta: NarrativeStepText.PHOTOS_AFTER_APPROVAL };
+  const finalCheck = monthly ? [{ key: "final-check", label: NarrativeStepText.FINAL_CHECK, ...check }] : [];
   const sent = delivery?.state === "SENT"
     ? { state: StepState.DONE, meta: delivery.send_on ? `${NarrativeStepText.SENT_ON} ${shortDateLabel(delivery.send_on)}` : undefined }
     : delivery?.state === "FAILED"
       ? { state: StepState.CURRENT, meta: delivery.note ?? NarrativeStepText.FAILED }
-      : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
-  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
+      : short && delivery?.send_on && delivery.send_on <= todayIn(SCHOOL_TIME_ZONE)
+        ? { state: StepState.OPEN, meta: NarrativeStepText.WAITING_FOR_PHOTOS }
+        : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
+  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps, ...finalCheck, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
 }
 
 const STATUS_WORD: Record<string, string> = { DRAFT: "Draft", EDITOR_REVIEW: "Editor Review", REVISION_REQUESTED: "Revision Requested", APPROVED: "Approved" };

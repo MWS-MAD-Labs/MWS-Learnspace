@@ -22,7 +22,7 @@
 
   // The photos are added by the homeroom teacher who may write the student, and are done as they are asked, with no Save.
   // svelte-ignore state_referenced_locally
-  const photoState = new ClassReportPhotosState(document.classId, document.month, document.studentId, () => document.student?.photos ?? [], () => document.canEditHomeroom, (student) => document.applyStudent(student));
+  const photoState = new ClassReportPhotosState(document.classId, document.month, document.studentId, () => document.student?.photos ?? [], () => document.canEditPhotos, (student) => document.applyStudent(student));
 
   const reviews = $derived(review.report?.reviews ?? []);
 
@@ -88,7 +88,7 @@
 
   {#if active === REPORT_PHOTOS_ID}
   <IepDocSection plain id={REPORT_PHOTOS_ID} number={reportOffset} title={ClassReportText.PHOTOS}>
-    <ClassReportPhotos photos={student.photos} {photoState} editable={document.canEditHomeroom} src={(photo) => classReportPhotoPath(document.classId, document.month, document.studentId, photo.id)} />
+    <ClassReportPhotos photos={student.photos} {photoState} editable={document.canEditPhotos} src={(photo) => classReportPhotoPath(document.classId, document.month, document.studentId, photo.id)} />
   </IepDocSection>
   {/if}
 

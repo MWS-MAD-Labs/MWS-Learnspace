@@ -46,6 +46,7 @@ const student = (canWrite: boolean, photos: ReturnType<typeof photo>[] = []) => 
   closing: "",
   version: 0,
   can_write: canWrite,
+  can_add_photos: canWrite,
   photos,
   subjects: [{ subject: { id: "5a000000-0000-4000-8000-000000000001", name: "Mathematics" }, scale: ReportScale.EXPLORING, objectives: [], highlight: "", levels: {}, version: 0, can_write: false }],
 });

@@ -37,6 +37,10 @@ export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly [string, stri
 // The statuses in which the content of a report may be written: before it is sent, and after it was sent back.
 export const EDITABLE_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED"];
 
+// The photos of a monthly report are added until it is sent: after approval they are its Final Check.
+export const PHOTO_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED", "APPROVED"];
+export const photosOpen = (report: { status: ClassReportStatus; delivery_state: string | null }) => PHOTO_STATUSES.includes(report.status) && report.delivery_state !== "SENT";
+
 // What a person may do with the sending of a report to the guardians.
 export enum ClassReportDeliveryAction {
   SEND_NOW = "SEND_NOW",
@@ -86,6 +90,7 @@ export enum ClassReportErrorMessage {
   SECTION_NOT_FOUND = "The subject is not in this report",
   NOT_WRITER = "Only the teacher of this subject, or the homeroom teacher when it has none, writes it",
   NOT_EDITABLE = "The report is with the reviewers and cannot be changed",
+  PHOTOS_MISSING = "Every student needs at least one highlight photo before the report is sent",
   NOT_READY = "Every student must be done in every subject and the homeroom parts before the report is sent",
   NOT_WAITING = "The report is not waiting for this review",
   NOT_APPROVED = "Only an approved report is sent to the guardians",

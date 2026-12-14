@@ -1,4 +1,4 @@
-import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportProgress } from "../constants/class-report";
+import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, photosOpen, ReportProgress } from "../constants/class-report";
 import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
 import { ClassNarrativeStatus, ClassReportKind, TeacherRole } from "../generated/prisma/client";
@@ -94,7 +94,7 @@ export class StudentReportService {
     return {
       month,
       narrative_approved: approved,
-      can_add_photos: EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
+      can_add_photos: context.photosOpen && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
       status: context.status,
       subjects,
       students: students.map((student) => {
@@ -117,12 +117,12 @@ export class StudentReportService {
   // The report of the month must exist; the writers of each subject and the homeroom teachers are those of now.
   static async open(classId: string, month: string, principal: AuthPrincipal) {
     const subjects = await ClassSubjectService.forClass(classId, principal);
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: monthStart(month) } }, select: { id: true, status: true, delivery_state: true } });
     if (!report) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
     const writers = new Map(subjects.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)]));
     const names = new Map(subjects.map((row) => [row.subject.id, row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))]));
-    return { reportId: report.id, status: report.status, month, homeroom, writers, names };
+    return { reportId: report.id, status: report.status, photosOpen: photosOpen(report), month, homeroom, writers, names };
   }
 
   private static async studentOf(classId: string, studentId: string) {
@@ -185,6 +185,8 @@ export class StudentReportService {
       closing: row?.closing ?? "",
       version: row?.version ?? 0,
       can_write: draft && context.homeroom.includes(principal.claims.sub),
+      // The photos stay open after approval, until the report is sent: they are its Final Check.
+      can_add_photos: context.photosOpen && StudentReportService.mayWrite(principal) && context.homeroom.includes(principal.claims.sub),
       subjects,
       photos: (row?.photos ?? []).map((photo) => ({ id: photo.id, name: photo.original_name, is_main: photo.is_main })),
     };

@@ -60,4 +60,9 @@ export class ReportDocumentState {
     return this.student?.can_write ?? false;
   }
 
+  // Photos stay open after approval until the report is sent, for the Final Check.
+  get canEditPhotos() {
+    return this.student?.can_add_photos ?? false;
+  }
+
 }
