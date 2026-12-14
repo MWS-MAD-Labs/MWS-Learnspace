@@ -8,12 +8,12 @@
   import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
+  import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
-  import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select, StepList } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, EDITS_KEY, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, NarrativeStatus, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, EDITS_KEY, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -22,7 +22,7 @@
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeMonths, narrativeSteps, narrativeTrail, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
+  import { narrativeMonths, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
   import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, showsSections, showsWords, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
@@ -121,16 +121,7 @@
 
 {#snippet review()}
   {#if state?.narrative}
-    <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
-      {#if beside}<p class="progress">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>{/if}
-      <section aria-labelledby="narrative-next">
-        <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-        <StepList steps={narrativeSteps(state.narrative, state.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
-      </section>
-      <section aria-labelledby="narrative-trail">
-        <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
-        <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
-      </section>
+    <NarrativeReviewPanel {state}>
       {#if state.reviews.some((review) => review.target)}
         <section class="revision-notices" aria-labelledby="narrative-revisions">
           <h3 id="narrative-revisions">Targeted revisions</h3>
@@ -145,7 +136,7 @@
           {/each}
         </section>
       {/if}
-    </aside>
+    </NarrativeReviewPanel>
   {/if}
 {/snippet}
 
@@ -166,9 +157,6 @@
     {#if state?.narrative}
       <div class="group">
       <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
-      {#if state.narrative.status === null || state.narrative.status === NarrativeStatus.DRAFT || state.narrative.status === NarrativeStatus.REVISION_REQUESTED}
-        <span class="muted">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</span>
-      {/if}
       {#if waitingFor(state.narrative.review)}<span class="muted">{waitingFor(state.narrative.review)}</span>{/if}
       </div>
     {/if}
@@ -193,7 +181,7 @@
         {/if}
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
-            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} workflow={!beside} />
+            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
           {:else if active === EDITS_KEY && edits}
             <NarrativeEditsSheet {state} {edits} nav={steps} />
           {:else if activeSubject}
@@ -323,28 +311,6 @@
       display: block;
       padding: var(--space-4) var(--space-6) 0;
     }
-  }
-
-  .review {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    padding: var(--space-5);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-card);
-
-    section + section {
-      padding-top: var(--space-4);
-      border-top: 1px solid var(--color-border-subtle);
-    }
-  }
-
-  .progress {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-    font-variant-numeric: tabular-nums;
   }
 
   h3 {
