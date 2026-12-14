@@ -4,20 +4,22 @@
   import { ReportSheetText } from "#lib/constants/class-report.ts";
 
   // The head of a report of the school: the maroon band with the logo, the name of the school and what this report is, and the rainbow under it.
-  // `side` sets something on the left of the band, as the student on the monthly report on screen; the head stays in the middle.
+  // `side` sets something on the left of the band, as the student on the monthly report on screen; the logo then goes to the right, so the words
+  // are in the very middle.
   let { title, side }: { title: string; side?: Snippet } = $props();
 </script>
 
 <div class="banner" class:sided={side !== undefined}>
   {#if side}<div class="side">{@render side()}</div>{/if}
   <div class="head">
-    <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
+    {#if !side}<img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />{/if}
     <div class="words">
       <strong>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
       <span>{ReportSheetText.LEVELS}</span>
       <h1>{title}</h1>
     </div>
   </div>
+  {#if side}<img class="logo-right" src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />{/if}
 </div>
 <div class="rainbow" aria-hidden="true"></div>
 
@@ -43,10 +45,25 @@
     }
   }
 
+  // As large as the ring of the student on the left, so the Kop reads the same each side.
+  .logo-right {
+    justify-self: end;
+    width: 5rem;
+    height: auto;
+
+    // On a phone the band is one column: the logo on top, the words, then the student.
+    @media (max-width: 40rem) {
+      order: -1;
+      justify-self: center;
+      width: 3.5rem;
+    }
+  }
+
   .side {
     justify-self: start;
 
     @media (max-width: 40rem) {
+      order: 1;
       justify-self: center;
     }
   }

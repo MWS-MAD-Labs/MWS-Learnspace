@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, CodeInput, InlineLoader, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, InlineLoader, TextInput } from "#lib/components/ui/index.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
   import { GuardianStep } from "#lib/constants/guardian.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -21,8 +21,7 @@
     class="form"
     onsubmit={(event) => {
       event.preventDefault();
-      if (onEmail) void state.sendCode();
-      else void state.verify();
+      void state.sendLink();
     }}
   >
     {#if onEmail}
@@ -31,35 +30,22 @@
         <p class="intro">{GuardianText.SIGN_IN_INTRO}</p>
       </div>
       <TextInput id="guardian-email" label={GuardianText.EMAIL} value={state.email} maxlength={LIMITS.EMAIL_MAX} showCount error={state.error} oninput={(value) => state.setEmail(value)} />
-      <Button label={GuardianText.SEND_CODE} type={ButtonType.SUBMIT} loading={state.busy} disabled={!state.canSendCode} />
+      <Button label={GuardianText.SEND_LINK} type={ButtonType.SUBMIT} loading={state.busy} disabled={!state.canSendLink} />
     {:else}
       <div class="head">
-        <h1>{GuardianText.CODE_HEADLINE}</h1>
-        <p class="intro">{GuardianText.CODE_INTRO} <strong>{state.maskedEmail}</strong></p>
+        <h1>{GuardianText.SENT_HEADLINE}</h1>
+        <p class="intro">{GuardianText.SENT_INTRO} <strong>{state.maskedEmail}</strong></p>
       </div>
-      <CodeInput
-        id="guardian-code"
-        label={GuardianText.CODE}
-        digitLabel={GuardianText.CODE_DIGIT}
-        of={GuardianText.STEP_OF}
-        length={LIMITS.GUARDIAN_CODE_LENGTH}
-        value={state.code}
-        disabled={state.busy}
-        hideLabel
-        error={state.error}
-        oninput={(value) => state.setCode(value)}
-      />
-      <Button label={GuardianText.SIGN_IN} type={ButtonType.SUBMIT} loading={state.busy} disabled={!state.canVerify} />
       <div class="actions">
         <Button
           label={state.cooldown > 0 ? `${GuardianText.SEND_AGAIN_IN} ${state.cooldown}${GuardianText.SECONDS_SHORT}` : GuardianText.SEND_AGAIN}
           variant={ButtonVariant.GHOST}
           disabled={!state.canResend}
-          onclick={() => state.sendCode()}
+          onclick={() => state.sendLink()}
         />
         <Button label={GuardianText.USE_OTHER_EMAIL} variant={ButtonVariant.GHOST} disabled={state.busy} onclick={() => state.useOtherEmail()} />
       </div>
-      <p class="spam">{GuardianText.CODE_NOTE}</p>
+      <p class="spam">{GuardianText.LINK_NOTE}</p>
     {/if}
   </form>
 {/if}

@@ -3,22 +3,20 @@ import type { Mail } from "../lib/mailer";
 import { GUARDIAN_MAIL_LOGO_PATH } from "../constants/guardian-auth";
 import { env } from "../lib/env";
 import { monthLabel } from "../utils/narrative-tokens";
-import { COLOR, escapeHtml, lead, page, paragraph, schoolPage, small, wideButton } from "./mail-layout";
+import { COLOR, escapeHtml, lead, paragraph, schoolPage, small, wideButton } from "./mail-layout";
 
 export { escapeHtml };
 
-export function codeMail(args: { to: string; subject: string; code: string; minutes: number }): Mail {
-  const { to, subject, code, minutes } = args;
-  const text = `Your Learnspace sign-in code is ${code}. It is valid for ${minutes} minutes. If you did not ask for it, you can ignore this message.`;
-  const html = page(
-    "Your sign-in code",
-    [
-      paragraph("Enter this code on the sign-in page to read your child's reports."),
-      `<p style="margin:0 0 16px;padding:20px 16px;background:${COLOR.box};border:1px solid ${COLOR.border};border-radius:8px;text-align:center;font-size:36px;font-weight:bold;letter-spacing:10px;">${escapeHtml(code)}</p>`,
-      paragraph(`The code is valid for ${minutes} minutes.`),
-      `<p style="margin:0;color:${COLOR.muted};font-size:13px;line-height:1.5;">If you did not ask for it, you can ignore this message. Nobody can sign in without the code.</p>`,
-    ].join("\n"),
-  );
+export function signInLinkMail(args: { to: string; subject: string; link: string; minutes: number }): Mail {
+  const { to, subject, link, minutes } = args;
+  const text = `Sign in to Learnspace: ${link}\n\nThis link is valid for ${minutes} minutes. If you did not ask for it, you can ignore this message.`;
+  const html = schoolPage({
+    logoUrl: logoUrl(),
+    kicker: "Family Portal",
+    title: "Sign in to Learnspace",
+    body: [lead("Use the button below to read your child's reports."), wideButton(link, "Sign In"), small(`This link is valid for ${minutes} minutes.`)].join("\n"),
+    note: "If you did not ask for this sign-in link, you can ignore this email.",
+  });
   return { to, subject, text, html };
 }
 

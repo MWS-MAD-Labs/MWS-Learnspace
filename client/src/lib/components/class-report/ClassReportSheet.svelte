@@ -23,6 +23,7 @@
   // A month written with a general focus reads as one text, then the highlights a subject wrote on its own; the months before keep the table.
   const oneText = $derived(readsAsOneText(sheet.focus_general));
   const focus = $derived(composeLearningFocus(sheet.focus_general ?? "", sheet.subjects.map((entry) => ({ name: entry.subject.name, focus: entry.focus }))));
+  const highlights = $derived((sheet.highlights ?? "").trim());
   const ownHighlights = $derived(sheet.subjects.filter((entry) => entry.highlight.trim() !== ""));
   const photos = $derived(photoPath ? orderedPhotos(sheet.photos) : []);
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
@@ -86,8 +87,9 @@
   <section class="learning">
     <h3>{ClassReportText.LEARNING_FOCUS}</h3>
     {#each focus as block, index (index)}{@render words(block.text)}{/each}
-    {#if ownHighlights.length > 0}
+    {#if highlights !== "" || ownHighlights.length > 0}
       <h3>{ClassReportText.HIGHLIGHT}</h3>
+      {#if highlights !== ""}{@render words(highlights)}{/if}
       {#each ownHighlights as entry (entry.subject.id)}<p class="words"><strong>{entry.subject.name}:</strong> {flowingParagraphs(entry.highlight).join(" ")}</p>{/each}
     {/if}
   </section>
@@ -106,6 +108,12 @@
       {/each}
     </tbody>
   </table>
+  {#if highlights !== ""}
+    <section class="learning">
+      <h3>{ClassReportText.HIGHLIGHT}</h3>
+      {@render words(highlights)}
+    </section>
+  {/if}
   {/if}
 {/snippet}
 

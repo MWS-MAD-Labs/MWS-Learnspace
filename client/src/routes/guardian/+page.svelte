@@ -20,10 +20,11 @@
 <section class="page">
   <header class="head">
     <h1>{GuardianText.REPORTS_TITLE}</h1>
+    <span class="mark" aria-hidden="true"></span>
     <p>{GuardianText.REPORTS_INTRO}</p>
   </header>
   {#if children.length > 0}
-    <GuardianChildPicker {children} selected={state.studentId} onselect={(id) => state.setChild(id)} />
+    <GuardianChildPicker {children} selected={state.studentId} fresh={state.fresh} onselect={(id) => state.setChild(id)} />
   {/if}
   {#if state.status === LoadStatus.OK}
     {#if state.items.length === 0}
@@ -49,6 +50,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+  }
+
+  .mark {
+    width: 2rem;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--sheet-gold);
   }
 
   h1 {

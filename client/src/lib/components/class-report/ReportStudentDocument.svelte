@@ -7,7 +7,7 @@
   import { ClassReportText, SCALE_LEVEL_NAMES, StudentReportText } from "#lib/constants/class-report.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { HOMEROOM_LABEL, REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend } from "#lib/utils/class-report.ts";
+  import { REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend } from "#lib/utils/class-report.ts";
   import { neighbours, type NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
   import ClassReportPhotos from "./ClassReportPhotos.svelte";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
@@ -29,7 +29,7 @@
   const kicker = $derived(subject ? `${ClassNarrativeText.SUBJECTS} · ${SCALE_LEVEL_NAMES[subject.scale][0]} ${StudentReportText.SCALE}` : (section?.group ?? ""));
   const rows = $derived(subject ? objectiveRows(subject) : []);
   const summaryPart = $derived(active.startsWith(`${REPORT_SUMMARY_ID}:`) ? active.slice(REPORT_SUMMARY_ID.length + 1) : SUMMARY_PARTS[0]!);
-  const summaryField = $derived(({ highlights: "highlights", areas_of_growth: "areas_of_growth", goals_next_month: "goals_next_month", classroom_support: "classroom_support", parental_support: "parental_support", closing: "closing" } as const)[summaryPart as keyof typeof NARRATIVE_PART_LABEL] ?? "highlights");
+  const summaryField = $derived(({ highlights: "highlights", accomplishments: "highlights", areas_of_growth: "areas_of_growth", goals_next_month: "goals_next_month", classroom_support: "classroom_support", parental_support: "parental_support", closing: "closing" } as const)[summaryPart as keyof typeof NARRATIVE_PART_LABEL] ?? "highlights");
   const summaryText = $derived(student[summaryField]);
 </script>
 

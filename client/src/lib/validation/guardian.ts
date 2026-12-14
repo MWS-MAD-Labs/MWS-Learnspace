@@ -74,6 +74,3 @@ export const guardianEmailError = (value: string): string | null => {
   const email = value.trim();
   return email.length > 0 && email.length <= LIMITS.EMAIL_MAX && GUARDIAN_EMAIL_PATTERN.test(email) ? null : GuardianText.EMAIL_INVALID;
 };
-
-export const guardianCodeError = (value: string): string | null =>
-  new RegExp(`^\\d{${LIMITS.GUARDIAN_CODE_LENGTH}}$`).test(value.trim()) ? null : GuardianText.CODE_INVALID;

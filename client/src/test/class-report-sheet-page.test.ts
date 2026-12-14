@@ -59,20 +59,34 @@ describe("the sheet of a student for the month", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("has the Kop of the IEP once, the words of the teachers, and what is not written said so", async () => {
+  it("reads as a page: the student in the head, the focus of each subject, the parts with words, and the closing", async () => {
     render(SheetPage);
 
-    expect((await screen.findAllByRole("heading", { name: "Ana Lestari" })).length).toBeGreaterThan(0);
-    // One head, the band of the school, at the top of the first page.
-    expect(screen.getAllByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toHaveLength(1);
-    expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    // The focus and the highlight of a subject are the cells of its row.
-    const math = within(within(screen.getAllByRole("table")[0]!).getByRole("row", { name: /Mathematics/ }));
-    expect(math.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    expect(math.getByText("Good with circles.", { exact: false })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
+    expect(screen.getByText("Preview · This is what the family sees")).toBeInTheDocument();
+    expect(screen.getByText("Mathematics: Circles and volume.", { exact: false })).toBeInTheDocument();
+    // The Kop of the school, with the student on its left.
+    expect(screen.getByRole("heading", { level: 1, name: "Monthly Report | Grade 1 Alpha | November 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: SCHOOL_LETTERHEAD.NAME })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Highlights" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Positive Note" })).toHaveAttribute("href", "#positive-note");
+    expect(screen.getByText("Good with circles.", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Your progress is clear, Ana!")).toBeInTheDocument();
-    // Art has no focus, no highlight, and the goals are empty: each says so.
-    expect(screen.getAllByText("Not written yet.").length).toBe(3);
+    // A part with no words is left out rather than said empty.
+    expect(screen.queryByText("Not written yet.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();
+  });
+
+  it("has the highlights of the student as a part, and lights the tab of the part a link names", async () => {
+    mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok({ ...sheet, highlights: "Ana led the song." })] });
+    window.location.hash = "#learning-objectives";
+    render(SheetPage);
+
+    expect(await screen.findByText("Ana led the song.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Highlights" })).toHaveAttribute("href", "#highlights");
+    expect(screen.getByRole("link", { name: "Learning Objectives" })).toHaveAttribute("aria-current", "location");
+    expect(screen.getByRole("link", { name: "Learning Focus" })).not.toHaveAttribute("aria-current");
+    window.location.hash = "";
   });
 
   it("names the student in the Kop and leaves the profile out of the page, even when the copy has one", async () => {
@@ -84,16 +98,16 @@ describe("the sheet of a student for the month", () => {
     expect(screen.queryByText("Jl. Melati 1")).toBeNull();
   });
 
-  it("has a table for each scale with the level of the student checked", async () => {
+  it("lists the objectives of each subject, numbered, with the level the student reached", async () => {
     render(SheetPage);
-    await screen.findAllByRole("heading", { name: "Ana Lestari" });
-    const first = within(screen.getAllByRole("table")[1]!);
+    await screen.findByRole("heading", { name: "Ana Lestari" });
 
-    // The focus and highlight table, then a table of objectives for each scale.
-    expect(screen.getAllByRole("table")).toHaveLength(3);
-    expect(first.getByRole("columnheader", { name: "Thriving" })).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Identify parts of a circle/ })).getByLabelText("Thriving")).toBeInTheDocument();
-    expect(within(screen.getByRole("row", { name: /Identify surrealism art/ })).queryByLabelText("Achieved")).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getAllByText("3 Thriving").length).toBeGreaterThan(1);
+    const circle = screen.getByText(/Identify parts of a circle/).closest("li")!;
+    expect(within(circle).getByText("3 Thriving")).toBeInTheDocument();
+    const art = screen.getByText(/Identify surrealism art/).closest("li")!;
+    expect(within(art).getByText("Not assessed")).toBeInTheDocument();
   });
 
   it("downloads the PDF of the sheet, with no second way back to the document", async () => {

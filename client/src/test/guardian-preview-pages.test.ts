@@ -77,8 +77,9 @@ describe("the report as the family sees it, for the staff", () => {
     mockApi({ [classReportSheetPath(CLASS_ID, "2026-11", ANA)]: [ok(sheet)] });
     render(MonthlyView);
 
-    expect((await screen.findAllByRole("heading", { name: "Ana Lestari" })).length).toBe(2);
+    expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
     expect(screen.getByText("Well done, Ana!")).toBeInTheDocument();
+    expect(screen.getByText("Preview · This is what the family sees")).toBeInTheDocument();
     expect(screen.queryByText(/Draft/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Back to Report" })).toBeNull();

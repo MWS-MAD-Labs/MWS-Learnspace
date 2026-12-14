@@ -4,7 +4,9 @@ import { monthLabel } from "./class-report.ts";
 import { reportPeriodLabel, reportPeriodShort, reportTitle } from "./iep-report.ts";
 import type { GuardianMidItem, GuardianMonthlyItem, GuardianReportItem } from "#lib/validation/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
-import { GUARDIAN_LINK_PARAM, GuardianSessionStatus } from "#lib/constants/guardian.ts";
+import { GUARDIAN_LINK_PARAM, GUARDIAN_RECENT_MONTHS, GuardianReportKind, GuardianSessionStatus } from "#lib/constants/guardian.ts";
+import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+import { addCalendarMonthsClamped, todayIn } from "./school-date.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
 import type { SelectOption } from "./select.ts";
@@ -43,10 +45,27 @@ export const initialsOf = (name: string) =>
 // The children a guardian can choose between, one entry for each, in the order of the session.
 export const childChoices = (children: GuardianMe["children"]) => [...new Map(children.map((child) => [child.student_id, child.student_name])).entries()].map(([id, name]) => ({ id, name }));
 
-// New reports first, and the ones already read after them. Each keeps the order the server gave, newest first.
-export function splitReports<T extends { acknowledged_at: string | null }>(items: readonly T[]): { fresh: T[]; earlier: T[] } {
-  return { fresh: items.filter((item) => item.acknowledged_at === null), earlier: items.filter((item) => item.acknowledged_at !== null) };
+// How many reports of each child are not read yet, by the id of the child, and "" for all of them.
+export function freshByChild(items: readonly { student: { id: string }; acknowledged_at: string | null }[]): Record<string, number> {
+  const counts: Record<string, number> = { "": 0 };
+  for (const item of items) {
+    if (item.acknowledged_at !== null) continue;
+    counts[""] = (counts[""] ?? 0) + 1;
+    counts[item.student.id] = (counts[item.student.id] ?? 0) + 1;
+  }
+  return counts;
 }
+
+// New reports first, and the ones already read after them. Each keeps the order the server gave, newest first.
+// The reports shared in the last months on top, and the ones shared before under Earlier Reports, each side in its order. `today` is the day at the school.
+export function splitByAge<T extends { published_at: string }>(items: readonly T[], today: string): { latest: T[]; earlier: T[] } {
+  const since = addCalendarMonthsClamped(today, -GUARDIAN_RECENT_MONTHS);
+  const recent = (item: T) => todayIn(SCHOOL_TIME_ZONE, new Date(item.published_at)) >= since;
+  return { latest: items.filter(recent), earlier: items.filter((item) => !recent(item)) };
+}
+
+// The reports of a semester stand out in the list.
+export const isSemesterKind = (kind: GuardianReportKind) => kind === GuardianReportKind.MID_SEMESTER || kind === GuardianReportKind.SEMESTER;
 
 // "Based on 3 of 4 weeks of notes" when the report was made before every week was written, nothing otherwise.
 // The copy made for the guardians, shaped as the report a guardian opens, for the staff to look at before it goes.
@@ -60,14 +79,14 @@ export function incompleteNote(report: { weeks_expected: number | null; weeks_wr
 }
 
 // A report in the list of a guardian, whatever it is: a report of the IEP, or the monthly report of the class of the child. The list reads them alike.
-export type GuardianListItem = { key: string; href: string; title: string; period: string; periodTitle: string; student: { id: string; full_name: string }; published_at: string; acknowledged_at: string | null };
+export type GuardianListItem = { key: string; kind: GuardianReportKind; href: string; title: string; period: string; periodTitle: string; student: { id: string; full_name: string }; published_at: string; acknowledged_at: string | null };
 
 export function guardianListItems(iep: readonly GuardianReportItem[], monthly: readonly GuardianMonthlyItem[], mid: readonly GuardianMidItem[] = [], semester: readonly GuardianMidItem[] = []): GuardianListItem[] {
   const items: GuardianListItem[] = [
-    ...iep.map((item) => ({ key: `iep-${item.id}`, href: guardianReportRoute(item.id), title: reportTitle(item.report_type), period: reportPeriodShort(item.period_start, item.period_end), periodTitle: reportPeriodLabel(item.period_start, item.period_end), student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
-    ...monthly.map((item) => ({ key: `monthly-${item.id}`, href: guardianMonthlyReportRoute(item.id), title: GuardianText.MONTHLY_TITLE, period: monthLabel(item.month), periodTitle: `${item.class_name}, ${monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
-    ...mid.map((item) => ({ key: `mid-${item.id}`, href: guardianMidReportRoute(item.id), title: GuardianText.MID_TITLE, period: item.semester_name ?? monthLabel(item.month), periodTitle: `${item.class_name}, ${item.semester_name ?? monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
-    ...semester.map((item) => ({ key: `semester-${item.id}`, href: guardianMidReportRoute(item.id, PeriodKind.SEMESTER), title: GuardianText.SEMESTER_TITLE, period: item.semester_name ?? monthLabel(item.month), periodTitle: `${item.class_name}, ${item.semester_name ?? monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
+    ...iep.map((item) => ({ key: `iep-${item.id}`, kind: GuardianReportKind.IEP, href: guardianReportRoute(item.id), title: reportTitle(item.report_type), period: reportPeriodShort(item.period_start, item.period_end), periodTitle: reportPeriodLabel(item.period_start, item.period_end), student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
+    ...monthly.map((item) => ({ key: `monthly-${item.id}`, kind: GuardianReportKind.MONTHLY, href: guardianMonthlyReportRoute(item.id), title: GuardianText.MONTHLY_TITLE, period: monthLabel(item.month), periodTitle: `${item.class_name}, ${monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
+    ...mid.map((item) => ({ key: `mid-${item.id}`, kind: GuardianReportKind.MID_SEMESTER, href: guardianMidReportRoute(item.id), title: GuardianText.MID_TITLE, period: item.semester_name ?? monthLabel(item.month), periodTitle: `${item.class_name}, ${item.semester_name ?? monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
+    ...semester.map((item) => ({ key: `semester-${item.id}`, kind: GuardianReportKind.SEMESTER, href: guardianMidReportRoute(item.id, PeriodKind.SEMESTER), title: GuardianText.SEMESTER_TITLE, period: item.semester_name ?? monthLabel(item.month), periodTitle: `${item.class_name}, ${item.semester_name ?? monthLabel(item.month)}`, student: item.student, published_at: item.published_at, acknowledged_at: item.acknowledged_at })),
   ];
   // Newest first, as each list comes from the server.
   return items.sort((a, b) => b.published_at.localeCompare(a.published_at));

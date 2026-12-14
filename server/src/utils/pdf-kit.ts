@@ -49,14 +49,20 @@ export const rainbowFrame = (_page: number, size: { width: number; height: numbe
 };
 
 // The head of a report: the maroon band with the logo, the name of the school and what the report is.
-// `side` sets something on the left of the band, as the student on the monthly report; the logo and the words move right to make room.
+// `side` sets something on the left of the band, as the student on the monthly report; the logo then goes to the right.
+// The logo beside the student is as high as the ring of the initials with its line (63 points; the logo is a little wider than high), its middle as far from the
+// right as the ring's is from the left, so the Kop reads the same each side.
+const SIDE_LOGO = 67;
+const SIDE_MIDDLE = 52;
+
 export function schoolBanner(title: string, side?: Content): Content {
   const white = { color: "#ffffff", alignment: "center" as const };
   const words: Content = { stack: [{ text: SCHOOL_LETTERHEAD.NAME.toUpperCase(), bold: true, fontSize: 17, characterSpacing: 0.6, ...white }, { text: "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH", fontSize: 8, margin: [0, 2, 0, 3], ...white }, { text: title, bold: true, fontSize: 11.5, ...white }], margin: [0, 10, 0, 8] };
   return {
     table: {
-      widths: side ? [96, 62, "*", 34] : [70, "*", 70],
-      body: [side ? [{ stack: [side], margin: [8, 8, 0, 8] }, { svg: LOGO, width: 54, margin: [4, 10, 0, 8] }, words, { text: "" }] : [{ svg: LOGO, width: 54, margin: [8, 8, 0, 8] }, words, { text: "" }]],
+      // With the student on the left the logo is on the right, the same width each side, so the words are in the very middle.
+      widths: side ? [96, "*", 96] : [70, "*", 70],
+      body: [side ? [{ stack: [side], margin: [8, 8, 0, 8] }, words, { svg: LOGO, width: SIDE_LOGO, margin: [96 - SIDE_MIDDLE - SIDE_LOGO / 2, 8, 0, 8] }] : [{ svg: LOGO, width: 54, margin: [8, 8, 0, 8] }, words, { text: "" }]],
     },
     layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => SCHOOL_COLOR, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 },
   } as Content;

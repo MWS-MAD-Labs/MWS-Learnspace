@@ -77,13 +77,21 @@ describe("the monthly report of the class in the portal of a guardian", () => {
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
     expect(screen.getByText("Circles and volume.", { exact: false })).toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: /Millennia/i })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: /^Monthly Report \| / })).toBeInTheDocument();
     expect(screen.queryByText(/Draft/)).toBeNull();
+    expect(screen.queryByText("Preview · This is what the family sees")).toBeNull();
+    // Download PDF above the Kop, Mark as Read once, after the report.
+    const pdf = screen.getByRole("button", { name: "Download PDF" });
+    const mark = screen.getByRole("button", { name: "Mark as Read" });
+    const kop = screen.getByRole("heading", { level: 1 });
+    expect(pdf.compareDocumentPosition(kop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(kop.compareDocumentPosition(mark) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
     expect(download).toHaveBeenCalledWith(guardianMonthlyReportPdfPath(MONTHLY));
-    await userEvent.click(screen.getByRole("button", { name: "Mark as Read" }));
+    await userEvent.click(mark);
     expect(await screen.findByText(/You read this on/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();
     expect((fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([url, init]) => String(url).endsWith(guardianMonthlyAcknowledgePath(MONTHLY)) && init?.method === "POST")).toBe(true);
   });
 

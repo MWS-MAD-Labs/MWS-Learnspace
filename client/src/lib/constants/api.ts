@@ -345,8 +345,7 @@ export const HUB_REQUEST_HEADER = { "X-Requested-With": "mws" } as const;
 
 // The guardian portal has its own session, so it never goes through the Hub token refresh.
 export enum GuardianApiPath {
-  CODE = "/api/guardian-auth/code",
-  VERIFY = "/api/guardian-auth/verify",
+  LINK_REQUEST = "/api/guardian-auth/link/request",
   LINK = "/api/guardian-auth/link",
   LOGOUT = "/api/guardian-auth/logout",
   ME = "/api/guardian-auth/me",

@@ -1,8 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { page } from "$app/state";
-  import ClassReportSheet from "#lib/components/class-report/ClassReportSheet.svelte";
-  import GuardianSheetPage from "#lib/components/guardian/GuardianSheetPage.svelte";
+  import GuardianMonthlyReading from "#lib/components/guardian/GuardianMonthlyReading.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { classReportPhotoPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
@@ -10,7 +9,7 @@
   import { ReportSheetState } from "#lib/stores/class-report-sheet.svelte.ts";
   import { readMonth } from "#lib/utils/class-report.ts";
 
-  // The monthly report of a student as the family sees it: the sheet with the Kop, never marked a draft, shown before the report is shared or after.
+  // The monthly report of a student as the family sees it in the portal, shown before the report is shared or after.
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
@@ -28,12 +27,7 @@
 
 <section class="screen">
   {#if loaded.status === LoadStatus.OK && loaded.sheet}
-    <GuardianSheetPage canPrint={false} pdfPath={classReportSheetPdfPath(classId, month, studentId)} preview replaced={false} acknowledgedAt={null}>
-      {#snippet lead()}
-        <h2 class="lead">{loaded.sheet!.student.full_name}</h2>
-      {/snippet}
-      <ClassReportSheet sheet={loaded.sheet!} forFamily screen photoPath={(photoId) => classReportPhotoPath(classId, month, studentId, photoId)} />
-    </GuardianSheetPage>
+    <GuardianMonthlyReading sheet={loaded.sheet} pdfPath={classReportSheetPdfPath(classId, month, studentId)} photoPath={(photoId) => classReportPhotoPath(classId, month, studentId, photoId)} preview />
   {:else if loaded.status === LoadStatus.FORBIDDEN || loaded.status === LoadStatus.NOT_FOUND}
     <EmptyState title={GuardianPreviewText.FAILED} />
   {:else if loaded.status === LoadStatus.UNAVAILABLE}
@@ -48,11 +42,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-  }
-
-  .lead {
-    margin: 0;
-    font-size: var(--text-lg);
   }
 
 </style>

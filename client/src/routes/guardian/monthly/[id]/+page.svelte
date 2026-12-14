@@ -2,8 +2,7 @@
   import { ArrowLeft } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import ClassReportSheet from "#lib/components/class-report/ClassReportSheet.svelte";
-  import GuardianSheetPage from "#lib/components/guardian/GuardianSheetPage.svelte";
+  import GuardianMonthlyReading from "#lib/components/guardian/GuardianMonthlyReading.svelte";
   import { EmptyState, ErrorState, IconLink, InlineLoader } from "#lib/components/ui/index.ts";
   import { guardianMonthlyPhotoPath, guardianMonthlyReportPdfPath } from "#lib/constants/api.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -11,7 +10,7 @@
   import { GuardianRoute } from "#lib/constants/routes.ts";
   import { GuardianMonthlyReportState } from "#lib/stores/guardian-monthly-report.svelte.ts";
 
-  // The monthly report of the class of a child: the sheet of the school, with the Kop, in the page every report a guardian reads has.
+  // The monthly report of the class of a child, as a page to read on a screen; the PDF keeps the sheet of the school.
   const state = new GuardianMonthlyReportState(page.params.id ?? "");
 
   onMount(() => {
@@ -22,9 +21,15 @@
 <section class="page">
   <div class="back"><IconLink href={GuardianRoute.HOME} label={GuardianText.BACK} icon={ArrowLeft} /></div>
   {#if state.status === LoadStatus.OK && state.report}
-    <GuardianSheetPage canPrint={false} pdfPath={guardianMonthlyReportPdfPath(state.id)} replaced={!state.report.is_current} acknowledgedAt={state.report.acknowledged_at} saving={state.saving} onmark={() => state.markAsRead()}>
-      <ClassReportSheet sheet={state.report.report} forFamily screen photoPath={(photoId) => guardianMonthlyPhotoPath(state.id, photoId)} />
-    </GuardianSheetPage>
+    <GuardianMonthlyReading
+      sheet={state.report.report}
+      pdfPath={guardianMonthlyReportPdfPath(state.id)}
+      photoPath={(photoId) => guardianMonthlyPhotoPath(state.id, photoId)}
+      replaced={!state.report.is_current}
+      acknowledgedAt={state.report.acknowledged_at}
+      saving={state.saving}
+      onmark={() => state.markAsRead()}
+    />
   {:else if state.status === LoadStatus.NOT_FOUND || state.status === LoadStatus.FORBIDDEN}
     <EmptyState title={GuardianText.NOT_FOUND_TITLE} message={GuardianText.NOT_FOUND_MESSAGE} />
   {:else if state.status === LoadStatus.UNAVAILABLE}

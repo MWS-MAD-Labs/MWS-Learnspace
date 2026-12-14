@@ -4,9 +4,10 @@
   import { initialsOf } from "#lib/utils/guardian.ts";
 
   type Child = { id: string; name: string };
-  type Props = { children: readonly Child[]; selected: string; onselect: (studentId: string) => void };
+  // fresh: how many reports are not read yet, by child, and "" for all of them.
+  type Props = { children: readonly Child[]; selected: string; fresh?: Record<string, number>; onselect: (studentId: string) => void };
 
-  let { children, selected, onselect }: Props = $props();
+  let { children, selected, fresh = {}, onselect }: Props = $props();
 </script>
 
 <!-- One child is only named. With more, each child is a card to choose, and one more for all of them. -->
@@ -20,11 +21,13 @@
     <button type="button" class="choice" class:on={selected === ""} role="radio" aria-checked={selected === ""} onclick={() => onselect("")}>
       <Avatar text={String(children.length)} />
       <span class="name">{GuardianText.ALL_CHILDREN}</span>
+      {#if (fresh[""] ?? 0) > 0}<span class="fresh">{fresh[""]} {GuardianText.NEW}</span>{/if}
     </button>
     {#each children as child (child.id)}
       <button type="button" class="choice" class:on={selected === child.id} role="radio" aria-checked={selected === child.id} onclick={() => onselect(child.id)}>
         <Avatar text={initialsOf(child.name)} />
         <span class="name">{child.name}</span>
+        {#if (fresh[child.id] ?? 0) > 0}<span class="fresh">{fresh[child.id]} {GuardianText.NEW}</span>{/if}
       </button>
     {/each}
   </div>
@@ -65,6 +68,25 @@
   }
 
   .name {
+    flex: 1;
     font-weight: 600;
+    text-align: left;
+  }
+
+  .fresh {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-md);
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    line-height: 1.5rem;
+    white-space: nowrap;
+  }
+
+  .choice {
+    flex: 1 1 13rem;
+    max-width: 18rem;
+    padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
   }
 </style>

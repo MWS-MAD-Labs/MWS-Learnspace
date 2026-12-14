@@ -23,7 +23,6 @@ import {
 import type { ApiResult } from "./academic-api.ts";
 import { getJson, postJson, type JsonResponse } from "./http.ts";
 
-const TOO_MANY = 429;
 
 // A 401 means "no guardian session": the page sends the guardian to sign in, never to the Hub.
 function read<T>(response: JsonResponse, schema: { safeParse: (value: unknown) => { success: boolean; data?: { data: T } } }): ApiResult<T> {
@@ -80,26 +79,14 @@ export async function fetchGuardianPortalStatus(): Promise<PortalStatus> {
   return response.status === HttpStatus.OK && parsed.success ? parsed.data.data : { open: true, message: null };
 }
 
-export async function requestGuardianCode(email: string): Promise<GuardianSignInResult> {
-  const response = await postJson(GuardianApiPath.CODE, { email: email.trim() });
+export async function requestGuardianLink(email: string): Promise<GuardianSignInResult> {
+  const response = await postJson(GuardianApiPath.LINK_REQUEST, { email: email.trim() });
   if (response.status === HttpStatus.OK) return GuardianSignInResult.OK;
   if (response.status === HttpStatus.FORBIDDEN) return GuardianSignInResult.CLOSED;
   return response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE;
 }
 
 export type VerifyResult = { result: GuardianSignInResult.OK; me: GuardianMe } | { result: Exclude<GuardianSignInResult, GuardianSignInResult.OK> };
-
-export async function verifyGuardianCode(email: string, code: string): Promise<VerifyResult> {
-  const response = await postJson(GuardianApiPath.VERIFY, { email: email.trim(), code: code.trim() });
-  if (response.status === HttpStatus.OK) {
-    const parsed = guardianMeResponseSchema.safeParse(response.body);
-    return parsed.success ? { result: GuardianSignInResult.OK, me: parsed.data.data } : { result: GuardianSignInResult.UNAVAILABLE };
-  }
-  if (response.status === HttpStatus.UNAUTHORIZED) return { result: GuardianSignInResult.WRONG_CODE };
-  if (response.status === TOO_MANY) return { result: GuardianSignInResult.TOO_MANY };
-  if (response.status === HttpStatus.FORBIDDEN) return { result: GuardianSignInResult.CLOSED };
-  return { result: response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE };
-}
 
 // Signs in with the token of the link in a mail. A link that has run out or is unknown answers 401, as a wrong code does.
 export async function signInWithGuardianLink(token: string): Promise<VerifyResult> {
@@ -108,8 +95,7 @@ export async function signInWithGuardianLink(token: string): Promise<VerifyResul
     const parsed = guardianMeResponseSchema.safeParse(response.body);
     return parsed.success ? { result: GuardianSignInResult.OK, me: parsed.data.data } : { result: GuardianSignInResult.UNAVAILABLE };
   }
-  if (response.status === HttpStatus.UNAUTHORIZED) return { result: GuardianSignInResult.WRONG_CODE };
-  if (response.status === TOO_MANY) return { result: GuardianSignInResult.TOO_MANY };
+  if (response.status === HttpStatus.UNAUTHORIZED) return { result: GuardianSignInResult.INVALID };
   if (response.status === HttpStatus.FORBIDDEN) return { result: GuardianSignInResult.CLOSED };
   return { result: response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE };
 }

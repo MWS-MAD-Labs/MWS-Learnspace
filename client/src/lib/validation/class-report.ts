@@ -240,6 +240,8 @@ export const reportSheetResponseSchema = z.object({
         }),
       )
       .max(LIMITS.REPORT_SUBJECTS_MAX),
+    // The highlights of the month, one text across the subjects; missing from the copies kept before it was.
+    highlights: z.string().max(LIMITS.REPORT_TEXT_MAX).optional(),
     areas_of_growth: z.string().max(LIMITS.REPORT_TEXT_MAX),
     goals_next_month: z.string().max(LIMITS.REPORT_TEXT_MAX),
     classroom_support: z.string().max(LIMITS.REPORT_TEXT_MAX),
