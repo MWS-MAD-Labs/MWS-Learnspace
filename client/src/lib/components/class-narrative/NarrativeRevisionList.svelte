@@ -5,7 +5,8 @@
   import { revisionRequestsOf } from "#lib/utils/class-narrative.ts";
 
   // The points of every revision request, one card each with its own words, grouped by request. Long text is cut short; a click opens it whole.
-  let { state: narrativeState }: { state: ClassNarrativeState } = $props();
+  // `bare`: inside a tab of its own, without the heading and the rule above.
+  let { state: narrativeState, bare = false }: { state: ClassNarrativeState; bare?: boolean } = $props();
 
   const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? []));
   type Point = (typeof rounds)[number]["points"][number];
@@ -13,8 +14,8 @@
 </script>
 
 {#if rounds.length > 0}
-  <section class="revisions" aria-labelledby="narrative-revisions">
-    <h3 id="narrative-revisions">{ClassNarrativeText.TARGETED_REVISIONS}</h3>
+  <section class="revisions" class:bare aria-labelledby={bare ? undefined : "narrative-revisions"} aria-label={bare ? ClassNarrativeText.TARGETED_REVISIONS : undefined}>
+    {#if !bare}<h3 id="narrative-revisions">{ClassNarrativeText.TARGETED_REVISIONS}</h3>{/if}
     <div class="requests">
     {#each rounds as round (round.key)}
       <div class="round">
@@ -50,6 +51,11 @@
     gap: var(--space-3);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
+
+    &.bare {
+      padding-top: 0;
+      border-top: 0;
+    }
   }
 
   h3 {

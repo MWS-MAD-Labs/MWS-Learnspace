@@ -23,7 +23,30 @@ describe("the review panel of a narrative", () => {
     expect(screen.getByText("Waiting for English · Guru Mapel TK Ayu")).toBeInTheDocument();
     expect(screen.getByText("The narrative will be sent automatically when every required section is Done.")).toBeInTheDocument();
     expect(screen.getAllByText("What Happens Next")).toHaveLength(1);
+    expect(screen.queryByText("Review Trail")).toBeNull();
+  });
+
+  it("keeps the trail in a tab of its own, and has no Revisions tab before any was asked", async () => {
+    render(NarrativeReviewPanel, { state: stateOf("EDITOR_REVIEW", []) });
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Next", "Trail"]);
+    await userEvent.click(screen.getByRole("tab", { name: "Trail" }));
     expect(screen.getByText("Review Trail")).toBeInTheDocument();
+    expect(screen.queryByText("What Happens Next")).toBeNull();
+    expect(screen.getByText("5 of 5 Required Sections Done")).toBeInTheDocument();
+  });
+
+  it("opens on the revisions with their count once the narrative was sent back", () => {
+    const state = stateOf("REVISION_REQUESTED", []);
+    state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM\nWDMY again", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
+      { id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: "OPEN" },
+      { id: "r1:1", target: { scope: "GENERAL" }, comment: "WDMY again", status: "OPEN" },
+    ] }];
+    render(NarrativeReviewPanel, { state });
+
+    expect(screen.getByRole("tab", { name: /Revisions/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /Revisions/ })).toHaveTextContent("2");
+    expect(screen.getByText("WDYM")).toBeInTheDocument();
   });
 
   it("drops the auto-send note once the narrative is in review", () => {

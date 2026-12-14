@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { narrativeTrail, revisionLabel, revisionRequestsOf, waitingFor } from "#lib/utils/class-narrative.ts";
+import { narrativeTrail, reviewPanelStart, reviewPanelTabs, revisionLabel, revisionRequestsOf, waitingFor } from "#lib/utils/class-narrative.ts";
 import { NarrativePart } from "#lib/constants/class-narrative.ts";
 import type { NarrativeReview } from "#lib/validation/class-narrative.ts";
 
@@ -43,3 +43,14 @@ describe("the points of the revision requests", () => {
     expect([revisionLabel({ scope: "GENERAL" }, subjects), revisionLabel({ scope: "SUBJECT", subject_id: MATH }, subjects), revisionLabel({ scope: "SUBJECT", subject_id: "x" }, subjects)]).toEqual(["Whole Narrative", "Mathematics", "Subject"]);
   });
 });
+
+describe("the tabs of the review panel", () => {
+  it("adds Revisions once one was asked, counting the latest request, and opens there while the narrative is sent back", () => {
+    const none = reviewPanelTabs([], []);
+    expect(none.map((tab) => tab.value)).toEqual(["NEXT", "TRAIL"]);
+    const asked = reviewPanelTabs([{ id: "r", decision: "REVISION_REQUESTED", comment: "a", phase: 0, actor_name: "E", created_at: "2026-12-14T03:00:00.000Z", targets: [{ scope: "SUMMARY" }, { scope: "GENERAL" }] } as NarrativeReview], []);
+    expect(asked.map((tab) => [tab.value, "count" in tab ? tab.count : null])).toEqual([["NEXT", null], ["REVISIONS", 2], ["TRAIL", null]]);
+    expect([reviewPanelStart("REVISION_REQUESTED", asked), reviewPanelStart("EDITOR_REVIEW", asked), reviewPanelStart("REVISION_REQUESTED", none)]).toEqual(["REVISIONS", "NEXT", "NEXT"]);
+  });
+});
+

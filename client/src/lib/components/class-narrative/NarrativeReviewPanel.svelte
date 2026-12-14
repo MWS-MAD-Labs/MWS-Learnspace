@@ -1,45 +1,59 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import NarrativeRevisionList from "./NarrativeRevisionList.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
-  import { ListPopover, StepList } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NarrativeReaderText, NarrativeStatus } from "#lib/constants/class-narrative.ts";
+  import { ListPopover, StepList, TabList } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NarrativeReaderText, NarrativeStatus, ReviewPanelTab } from "#lib/constants/class-narrative.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
-  import { narrativeSteps, narrativeTrail, narrativeWaiting } from "#lib/utils/class-narrative.ts";
+  import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs } from "#lib/utils/class-narrative.ts";
 
-  // The one review panel of a narrative, the same for who writes and who reviews: how many required sections are done, which still wait and on whom,
-  // what happens next, and the trail. `children` adds what only the page knows, such as the targeted revisions.
-  // `beside`: the panel stands next to the sheet, as tall as it, and scrolls.
-  let { state, beside = false, children }: { state: ClassNarrativeState; beside?: boolean; children?: Snippet } = $props();
+  // The one review panel of a narrative, the same for who writes and who reviews: how many required sections are done above, then a tab each for what
+  // happens next, the revisions asked, and the trail. `beside`: the panel stands next to the sheet, as tall as it, and scrolls.
+  let { state: narrative, beside = false }: { state: ClassNarrativeState; beside?: boolean } = $props();
 
-  const waiting = $derived(narrativeWaiting(state.progress.pending ?? []));
-  const writable = $derived(state.narrative?.status === null || state.narrative?.status === NarrativeStatus.DRAFT || state.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
+  const waiting = $derived(narrativeWaiting(narrative.progress.pending ?? []));
+  const writable = $derived(narrative.narrative?.status === null || narrative.narrative?.status === NarrativeStatus.DRAFT || narrative.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
+  const tabs = $derived(reviewPanelTabs(narrative.reviews, narrative.narrative?.subjects ?? []));
+  // A tab picked holds for the narrative it was picked on; another month or report opens on its own start.
+  let picked = $state<{ for: ClassNarrativeState; tab: ReviewPanelTab } | null>(null);
+  const tab = $derived(picked && picked.for === narrative && tabs.some((row) => row.value === picked!.tab) ? picked.tab : reviewPanelStart(narrative.narrative?.status, tabs));
 </script>
 
-{#if state.narrative}
+{#if narrative.narrative}
   <aside class="review" class:beside aria-label={NarrativeReaderText.REVIEW}>
-    <div class="status">
-      <p class="progress">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>
-      {#if waiting}
-        <div class="waiting">
-          {#if waiting.direct}
-            <span>{waiting.direct}</span>
-          {:else}
-            <span>{ClassNarrativeText.WAITING_FOR_SECTION}</span>
-            <ListPopover id="narrative-review-waiting" label="{waiting.count} {ClassNarrativeText.SECTIONS_WAITING}" dialogLabel={ClassNarrativeText.WAITING_SECTIONS} groups={[{ items: waiting.items }]} />
-          {/if}
-        </div>
+    <p class="progress">{narrative.progress.done} of {narrative.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>
+    {#if tabs.length > 1}
+      <TabList id="narrative-review-tabs" label={ClassNarrativeText.REVIEW_TABS} {tabs} value={tab} onchange={(value) => (picked = { for: narrative, tab: value })} />
+    {/if}
+    <div class="body" role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? `narrative-review-tabs-${tab}` : undefined}>
+      {#if tab === ReviewPanelTab.NEXT}
+        {#if waiting || writable}
+          <div class="status">
+            {#if waiting}
+              <div class="waiting">
+                {#if waiting.direct}
+                  <span>{waiting.direct}</span>
+                {:else}
+                  <span>{ClassNarrativeText.WAITING_FOR_SECTION}</span>
+                  <ListPopover id="narrative-review-waiting" label="{waiting.count} {ClassNarrativeText.SECTIONS_WAITING}" dialogLabel={ClassNarrativeText.WAITING_SECTIONS} groups={[{ items: waiting.items }]} />
+                {/if}
+              </div>
+            {/if}
+            {#if writable}<p class="note">{ClassNarrativeText.AUTO_SEND}</p>{/if}
+          </div>
+        {/if}
+        <section aria-labelledby="narrative-next">
+          <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
+          <StepList steps={narrativeSteps(narrative.narrative, narrative.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
+        </section>
+      {:else if tab === ReviewPanelTab.REVISIONS}
+        <NarrativeRevisionList state={narrative} bare />
+      {:else}
+        <section aria-labelledby="narrative-trail">
+          <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
+          <ReviewTrail steps={narrativeTrail(narrative.reviews, narrative.narrative.review.phases.length)} empty={ClassNarrativeText.TRAIL_NONE} fill={beside} />
+        </section>
       {/if}
-      {#if writable}<p class="note">{ClassNarrativeText.AUTO_SEND}</p>{/if}
     </div>
-    <section aria-labelledby="narrative-next">
-      <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-      <StepList steps={narrativeSteps(state.narrative, state.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
-    </section>
-    <section aria-labelledby="narrative-trail">
-      <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
-      <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative.review.phases.length)} empty={ClassNarrativeText.TRAIL_NONE} fill={beside} />
-    </section>
-    {@render children?.()}
   </aside>
 {/if}
 
@@ -47,20 +61,21 @@
   .review {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-4);
     padding: var(--space-5);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
 
-    > section {
-      padding-top: var(--space-4);
-      border-top: 1px solid var(--color-border-subtle);
-    }
-
     &.beside {
       @include side-fits-main;
     }
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
   }
 
   .status {

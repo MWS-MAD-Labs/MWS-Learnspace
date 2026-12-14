@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NARRATIVE_PART_LABEL, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_PART_LABEL, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -426,4 +426,18 @@ export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects
     return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment })) }];
   });
 }
+
+// The tabs of the review panel: what happens next and the trail always, the revisions once one was asked, counting the points of the latest request.
+export function reviewPanelTabs(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[]) {
+  const latest = revisionRequestsOf(reviews, subjects)[0];
+  return [
+    { value: ReviewPanelTab.NEXT, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.NEXT] },
+    ...(latest ? [{ value: ReviewPanelTab.REVISIONS, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.REVISIONS], count: latest.points.length }] : []),
+    { value: ReviewPanelTab.TRAIL, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.TRAIL] },
+  ];
+}
+
+// Sent back for revision, the panel opens on the revisions; otherwise on what happens next.
+export const reviewPanelStart = (status: string | null | undefined, tabs: readonly { value: ReviewPanelTab }[]) =>
+  status === NarrativeStatus.REVISION_REQUESTED && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
 

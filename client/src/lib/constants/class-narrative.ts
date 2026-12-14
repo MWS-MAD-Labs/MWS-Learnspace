@@ -200,6 +200,7 @@ export enum ClassNarrativeText {
   WHOLE_NARRATIVE = "Whole Narrative",
   SUBJECT = "Subject",
   REVISION_QUOTE = "Text to Review",
+  REVIEW_TABS = "Review",
   REVISION_COMMENT = "What Should Change",
   STUDENTS = "Students",
   SAVE = "Save",
@@ -365,6 +366,19 @@ export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
   [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
   [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
   [ReviewKind.IEP_SEMESTER]: "IEP Semester",
+};
+
+// The tabs of the review panel beside a narrative.
+export enum ReviewPanelTab {
+  NEXT = "NEXT",
+  REVISIONS = "REVISIONS",
+  TRAIL = "TRAIL",
+}
+
+export const REVIEW_PANEL_TAB_LABEL: Record<ReviewPanelTab, string> = {
+  [ReviewPanelTab.NEXT]: "Next",
+  [ReviewPanelTab.REVISIONS]: "Revisions",
+  [ReviewPanelTab.TRAIL]: "Trail",
 };
 
 export enum ReviewChainText {

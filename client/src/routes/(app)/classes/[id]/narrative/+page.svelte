@@ -9,7 +9,6 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
-  import NarrativeRevisionList from "#lib/components/class-narrative/NarrativeRevisionList.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
@@ -115,7 +114,7 @@
 
 {#snippet review()}
   {#if state?.narrative}
-    <NarrativeReviewPanel {state} {beside}><NarrativeRevisionList {state} /></NarrativeReviewPanel>
+    <NarrativeReviewPanel {state} {beside} />
   {/if}
 {/snippet}
 
