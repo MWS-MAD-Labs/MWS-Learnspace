@@ -305,6 +305,15 @@ export class ClassNarrativeState {
     return this.unclearLeft > 0 ? unclearLeftMessage(this.unclearLeft) : "";
   }
 
+  // Something in Revisions waits for this person: an unclear point for the editor, an open point in a section the writer writes.
+  get revisionsNeedYou() {
+    const narrative = this.narrative;
+    if (!narrative) return false;
+    if (narrative.can_decide && this.unclearLeft > 0) return true;
+    const own = [...narrative.subjects.filter((subject) => subject.can_write).map((subject) => subject.subject_id), ...(narrative.summary?.can_write ? [SUMMARY_KEY] : [])];
+    return own.some((key) => this.hasOpenRevision(key));
+  }
+
   // Whether a saved point already answers this unclear one.
   repliedTo(reviewId: string, index: number) {
     return this.revisionItems.some((item) => item.reply_to?.review_id === reviewId && item.reply_to.item_index === index);

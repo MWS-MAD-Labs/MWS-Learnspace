@@ -22,7 +22,6 @@
 {#if rounds.length > 0}
   <section class="revisions" class:bare aria-labelledby={bare ? undefined : "narrative-revisions"} aria-label={bare ? ClassNarrativeText.TARGETED_REVISIONS : undefined}>
     {#if !bare}<h3 id="narrative-revisions">{ClassNarrativeText.TARGETED_REVISIONS}</h3>{/if}
-    {#if narrativeState.decisionHint}<p class="hint">{narrativeState.decisionHint}</p>{/if}
     <div class="requests">
     {#each rounds as round (round.key)}
       <div class="round">
@@ -158,12 +157,6 @@
     display: flex;
     align-self: flex-end;
     gap: var(--space-2);
-  }
-
-  .hint {
-    margin: 0;
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
   }
 
   .head {

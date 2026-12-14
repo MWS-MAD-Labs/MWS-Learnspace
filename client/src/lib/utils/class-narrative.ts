@@ -468,11 +468,12 @@ export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects
 }
 
 // The tabs of the review panel: what happens next and the trail always, the revisions once one was asked, counting the points of the latest request.
-export function reviewPanelTabs(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[]) {
+// `attention`: something in Revisions waits for the viewer, marked with a dot.
+export function reviewPanelTabs(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[], attention = false) {
   const latest = revisionRequestsOf(reviews, subjects)[0];
   return [
     { value: ReviewPanelTab.NEXT, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.NEXT] },
-    ...(latest ? [{ value: ReviewPanelTab.REVISIONS, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.REVISIONS], count: latest.points.length }] : []),
+    ...(latest ? [{ value: ReviewPanelTab.REVISIONS, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.REVISIONS], count: latest.points.length, dot: attention }] : []),
     { value: ReviewPanelTab.TRAIL, label: REVIEW_PANEL_TAB_LABEL[ReviewPanelTab.TRAIL] },
   ];
 }

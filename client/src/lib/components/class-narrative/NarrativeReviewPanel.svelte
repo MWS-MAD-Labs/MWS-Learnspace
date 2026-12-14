@@ -12,7 +12,7 @@
 
   const waiting = $derived(narrativeWaiting(narrative.progress.pending ?? []));
   const writable = $derived(narrative.narrative?.status === null || narrative.narrative?.status === NarrativeStatus.DRAFT || narrative.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
-  const tabs = $derived(reviewPanelTabs(narrative.reviews, narrative.narrative?.subjects ?? []));
+  const tabs = $derived(reviewPanelTabs(narrative.reviews, narrative.narrative?.subjects ?? [], narrative.revisionsNeedYou));
   // A tab picked holds for the narrative it was picked on; another month or report opens on its own start.
   let picked = $state<{ for: ClassNarrativeState; tab: ReviewPanelTab } | null>(null);
   const tab = $derived(picked && picked.for === narrative && tabs.some((row) => row.value === picked!.tab) ? picked.tab : reviewPanelStart(narrative.narrative?.status, tabs, narrative.narrative?.can_decide ? narrative.unclearLeft : 0));

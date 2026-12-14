@@ -53,6 +53,10 @@ describe("the tabs of the review panel", () => {
     expect([reviewPanelStart("REVISION_REQUESTED", asked), reviewPanelStart("EDITOR_REVIEW", asked), reviewPanelStart("REVISION_REQUESTED", none)]).toEqual(["REVISIONS", "NEXT", "NEXT"]);
     // The editor with unclear points to answer starts where they are.
     expect(reviewPanelStart("EDITOR_REVIEW", asked, 2)).toBe("REVISIONS");
+    // A dot on Revisions when something there waits for the viewer.
+    const reviews = [{ id: "r", decision: "REVISION_REQUESTED", comment: "x", phase: 0, actor_name: "E", created_at: "2026-12-14T01:00:00.000Z", items: [{ id: "r:0", target: { scope: "SUMMARY" }, comment: "x", status: NarrativeRevisionStatus.OPEN }] }] as NarrativeReview[];
+    expect(reviewPanelTabs(reviews, [], true).find((tab) => tab.value === "REVISIONS")).toMatchObject({ dot: true });
+    expect(reviewPanelTabs(reviews, []).find((tab) => tab.value === "REVISIONS")).toMatchObject({ dot: false });
   });
 });
 

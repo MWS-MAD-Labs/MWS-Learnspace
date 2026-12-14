@@ -78,6 +78,7 @@ describe("the targeted revisions in the review panel", () => {
     state.saveRevisionDraft();
     expect(state.revisionItems[0]!.reply_to).toEqual({ review_id: "r1", item_index: 0 });
     expect(state.unclearLeft).toBe(0);
+    expect(state.revisionsNeedYou).toBe(false);
     expect(await screen.findByText("Reply Saved")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
   });
@@ -86,9 +87,10 @@ describe("the targeted revisions in the review panel", () => {
     const state = stateWith([{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Rina", at: "" } }] }]);
     state.narrative = { ...state.narrative!, status: "EDITOR_REVIEW", can_decide: true } as ClassNarrative;
     expect(state.decisionHint).toBe("1 unclear point needs a Reply or Close");
+    expect(state.revisionsNeedYou).toBe(true);
     render(NarrativeRevisionList, { state });
-    // Why Approve waits is said here, with the points, not beside the button.
-    expect(screen.getByText("1 unclear point needs a Reply or Close")).toBeInTheDocument();
+    // Only a dot on the tab says it waits; no words here.
+    expect(screen.queryByText("1 unclear point needs a Reply or Close")).toBeNull();
     const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     closeCall.mockResolvedValue({ status: LoadStatus.OK, data: true });
     vi.spyOn(state, "load").mockResolvedValue();
@@ -111,6 +113,17 @@ describe("the targeted revisions in the review panel", () => {
   it("offers no Reply to the writer", () => {
     render(NarrativeRevisionList, { state: stateWith([{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Rina", at: "" } }] }]) });
     expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("marks Revisions for the writer while a point in a section they write is open, and not once it is answered", () => {
+    const state = stateWith([{ id: "r1", decision: "REVISION_REQUESTED", comment: "x", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUBJECT", subject_id: "s1" }, comment: "x", status: NarrativeRevisionStatus.OPEN }] }]);
+    state.narrative = { ...state.narrative!, subjects: [{ subject_id: "s1", subject_name: "Math", can_write: true }] } as unknown as ClassNarrative;
+    expect(state.revisionsNeedYou).toBe(true);
+    state.narrative = { ...state.narrative!, subjects: [{ subject_id: "s1", subject_name: "Math", can_write: false }] } as unknown as ClassNarrative;
+    expect(state.revisionsNeedYou).toBe(false);
+    state.narrative = { ...state.narrative!, subjects: [{ subject_id: "s1", subject_name: "Math", can_write: true }] } as unknown as ClassNarrative;
+    state.reviews = [{ ...state.reviews[0]!, items: [{ ...state.reviews[0]!.items![0]!, status: NarrativeRevisionStatus.UNCLEAR }] }];
+    expect(state.revisionsNeedYou).toBe(false);
   });
 });
 
