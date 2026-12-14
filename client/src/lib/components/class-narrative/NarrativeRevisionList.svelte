@@ -45,8 +45,8 @@
                 <span class="who answer">{ClassNarrativeText.REPLY_SAVED}</span>
               {:else}
                 <div class="answer">
-                  <Button label={ClassNarrativeText.CLOSE_POINT} title="{ClassNarrativeText.CLOSE_POINT_TO} {point.label}" variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(point.reviewId, point.index)} />
-                  <Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => narrativeState.replyToUnclear(point.target, point.reviewId, point.index)} />
+                  <Button label={ClassNarrativeText.CLOSE_POINT} title="{ClassNarrativeText.CLOSE_POINT_TO} {point.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(point.reviewId, point.index)} />
+                  <Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => narrativeState.replyToUnclear(point.target, point.reviewId, point.index)} />
                 </div>
               {/if}
             {/if}

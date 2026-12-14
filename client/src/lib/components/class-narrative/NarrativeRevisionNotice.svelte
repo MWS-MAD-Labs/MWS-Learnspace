@@ -77,8 +77,8 @@
                     <span class="block-label answer">{ClassNarrativeText.REPLY_SAVED}</span>
                   {:else}
                     <div class="answer">
-                      <Button label={ClassNarrativeText.CLOSE_POINT} title={ClassNarrativeText.CLOSE_POINT_TITLE} variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(notice.reviewId, notice.index)} />
-                      <Button label={ClassNarrativeText.REPLY} title={ClassNarrativeText.REPLY} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => narrativeState.replyToUnclear(notice.target, notice.reviewId, notice.index)} />
+                      <Button label={ClassNarrativeText.CLOSE_POINT} title={ClassNarrativeText.CLOSE_POINT_TITLE} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(notice.reviewId, notice.index)} />
+                      <Button label={ClassNarrativeText.REPLY} title={ClassNarrativeText.REPLY} variant={ButtonVariant.LINK} size={ButtonSize.COMPACT} onclick={() => narrativeState.replyToUnclear(notice.target, notice.reviewId, notice.index)} />
                     </div>
                   {/if}
                 {/if}
