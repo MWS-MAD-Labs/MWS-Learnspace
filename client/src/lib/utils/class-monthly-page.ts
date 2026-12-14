@@ -1,5 +1,6 @@
 import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { MonthlyPageText } from "#lib/constants/class-report.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
 import { MONTH_NAMES, notReadyRows } from "#lib/utils/class-report.ts";
 import type { ClassReport, ReportOverview } from "#lib/validation/class-report.ts";
 
@@ -40,5 +41,18 @@ export function sendNowAction(canSend: boolean, overview: ReportOverview, run: (
   if (!canSend) return null;
   const missing = overview.students.filter((student) => student.photos === 0).length;
   return { run, loading, disabled: missing > 0, title: missing > 0 ? MonthlyPageText.PHOTOS_FIRST : undefined };
+}
+
+// The narrative of the class as a badge: its word and its tone.
+const NARRATIVE_TONE: Record<string, BadgeTone> = { done: BadgeTone.SUCCESS, started: BadgeTone.INFO, missing: BadgeTone.DANGER, empty: BadgeTone.NEUTRAL };
+export function narrativeBadge(status: NarrativeStatus | null | undefined): { label: string; tone: BadgeTone } {
+  const cell = narrativeCell(status);
+  return { label: cell.label, tone: status === NarrativeStatus.DRAFT ? BadgeTone.WARNING : NARRATIVE_TONE[cell.dot]! };
+}
+
+// The students before and after one, for the arrows of the page of a student; none at the ends.
+export function studentNeighbours<T extends { id: string }>(students: readonly T[], id: string): { previous: T | null; next: T | null } {
+  const at = students.findIndex((row) => row.id === id);
+  return { previous: at > 0 ? students[at - 1]! : null, next: at >= 0 && at < students.length - 1 ? students[at + 1]! : null };
 }
 

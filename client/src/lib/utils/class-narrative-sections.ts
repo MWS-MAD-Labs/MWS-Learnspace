@@ -7,7 +7,7 @@ import { NARRATIVE_TOKEN_GROUPS, NarrativeToken, fillTokens } from "#lib/utils/i
 
 // One page of the narrative: a page of the homeroom summary or a subject. The page shows one at a time. `group` heads the pages that belong
 // together in the list (the homeroom summary), `count` is how many students a level holds. `plain` has no status (Student Edits).
-export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean; unused?: boolean };
+export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean; unused?: boolean; missing?: string };
 
 // The homeroom summary is written page by page: its learning focus under SUMMARY_KEY, then a page for each level, under "summary:<level>".
 export const summaryLevelKey = (level: number) => `${SUMMARY_KEY}:${level}`;
@@ -47,7 +47,7 @@ export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { fo
 
 // Where a section stands, the same word and dot in the list and in the picker.
 export const sectionStatus = (row: NarrativeSection): { label: string; tone: BadgeTone } =>
-  row.plain ? { label: "", tone: BadgeTone.NEUTRAL } : row.unused ? { label: ClassNarrativeText.NOT_USED, tone: BadgeTone.NEUTRAL } : row.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : row.started ? { label: ClassNarrativeText.IN_PROGRESS, tone: BadgeTone.WARNING } : { label: ClassNarrativeText.NOT_STARTED, tone: BadgeTone.NEUTRAL };
+  row.missing ? { label: row.missing, tone: BadgeTone.DANGER } : row.plain ? { label: "", tone: BadgeTone.NEUTRAL } : row.unused ? { label: ClassNarrativeText.NOT_USED, tone: BadgeTone.NEUTRAL } : row.done ? { label: ClassNarrativeText.DONE, tone: BadgeTone.SUCCESS } : row.started ? { label: ClassNarrativeText.IN_PROGRESS, tone: BadgeTone.WARNING } : { label: ClassNarrativeText.NOT_STARTED, tone: BadgeTone.NEUTRAL };
 
 // The section asked for, else the first one the person still has to write, else the first they write, else the first.
 export function pickSection(sections: readonly NarrativeSection[], wanted: string | null): string {

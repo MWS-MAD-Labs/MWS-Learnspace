@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ReportProgress } from "#lib/constants/class-report.ts";
 import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
-import { monthMeta, monthSteps, narrativeCell, photoCell } from "#lib/utils/class-monthly-page.ts";
+import { monthMeta, monthSteps, narrativeBadge, narrativeCell, photoCell, studentNeighbours } from "#lib/utils/class-monthly-page.ts";
+import { objectiveRows, scaleLegend } from "#lib/utils/class-report.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
 
 const student = (id: string, homeroom: ReportProgress, math: ReportProgress) => ({ id, full_name: id, nick_name: id, homeroom, photos: 0, subjects: { m: math } });
 const overview = { month: "2026-12", status: "DRAFT", subjects: [{ id: "m", name: "Mathematics", pillar: null }], students: [student("a", ReportProgress.DONE, ReportProgress.DONE), student("b", ReportProgress.EMPTY, ReportProgress.DONE)] } as never;
@@ -25,4 +27,17 @@ describe("the class page of a monthly report", () => {
     expect([photoCell(0), photoCell(1), photoCell(3)]).toEqual([{ dot: "missing", label: "No Photo" }, { dot: "done", label: "1 Photo" }, { dot: "done", label: "3 Photos" }]);
   });
 
+  it("moves to the student before or after on the page of a student, none at the ends", () => {
+    const students = [{ id: "a" }, { id: "b" }];
+    expect(studentNeighbours(students, "a")).toEqual({ previous: null, next: { id: "b" } });
+    expect(studentNeighbours(students, "b")).toEqual({ previous: { id: "a" }, next: null });
+  });
+
+  it("gives the narrative a badge, and numbers the objectives with the level reached in the words of the scale", () => {
+    expect(narrativeBadge(NarrativeStatus.DRAFT)).toEqual({ label: "Writing", tone: BadgeTone.WARNING });
+    expect(narrativeBadge(NarrativeStatus.APPROVED)).toEqual({ label: "Approved", tone: BadgeTone.SUCCESS });
+    expect(scaleLegend("EXPLORING" as never)).toBe("1 Exploring · 2 Emerging · 3 Thriving");
+    const rows = objectiveRows({ scale: "EXPLORING" as never, levels: { o2: 2 }, objectives: [{ id: "o1", text: "Counts" }, { id: "o2", text: "Adds" }] });
+    expect(rows).toEqual([{ id: "o1", code: "O1", text: "Counts", level: null }, { id: "o2", code: "O2", text: "Adds", level: { label: "2 Emerging", tone: BadgeTone.INFO } }]);
+  });
 });

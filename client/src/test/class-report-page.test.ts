@@ -172,8 +172,8 @@ describe("the document of a student for the month", () => {
   it("shows only objectives and the student's levels for every subject", async () => {
     mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true, "PASSION"), subjects: [{ ...student(true, "PASSION").subjects[0]!, levels: { [OBJECTIVE]: 3 } }] })] });
     render(StudentPage);
-    const row = within(await screen.findByRole("row", { name: /Identify parts of a circle/ }));
-    expect(row.getByLabelText("Thriving")).toBeInTheDocument();
+    const list = await screen.findByRole("list", { name: "Mathematics: Learning objectives" });
+    expect(within(list).getByRole("listitem").textContent).toMatch(/O1.*Identify parts of a circle.*3 Thriving/);
     expect(screen.queryByText("Circles")).toBeNull();
     expect(screen.queryByText("Highlights")).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
@@ -201,7 +201,7 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("button", { name: "Edit Section: Mathematics" })).toBeNull();
     expect(screen.queryByLabelText("Highlights")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Narrative" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByLabelText("Emerging")).toHaveLength(1);
+    expect(screen.getByText("2 Emerging")).toBeInTheDocument();
   });
 
   it("shows the highlights and the parts of the homeroom teacher as read from the narrative, with no pencil", async () => {
@@ -214,30 +214,33 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("button", { name: "Edit Section: Highlights" })).toBeNull();
   });
 
-  it("shows the objectives as a table and has only the section rail", async () => {
-    mockApi({ ...routes(true), [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok({ ...student(true), subjects: [{ ...student(true).subjects[0], levels: { [OBJECTIVE]: 3 }, version: 1 }] })] });
+  it("has the sections, the photos at the end with a red dot while there is none, and no trail among them", async () => {
+    mockApi(routes(true));
     render(StudentPage);
-
-    const row = within(await screen.findByRole("row", { name: /Identify parts of a circle/ }));
-    expect(row.getByLabelText("Thriving")).toBeInTheDocument();
-    expect(screen.getByRole("navigation", { name: "Sections" })).toBeInTheDocument();
-    expect(screen.queryByRole("complementary", { name: "Months" })).toBeNull();
-    expect(screen.queryByRole("complementary", { name: "Students" })).toBeNull();
+    const sections = await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(sections).getByRole("img", { name: "Required before sending" })).toBeInTheDocument();
+    expect(within(sections).queryByRole("button", { name: /Review Trail/ })).toBeNull();
+    expect(screen.getByText("1 Exploring · 2 Emerging · 3 Thriving")).toBeInTheDocument();
   });
 
-  it("ends with the review trail of the month, newest first, or says the report was not sent", async () => {
-    pageState.url.searchParams.set("section", "report-trail");
-    mockApi({
-      ...routes(true),
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report(true, { status: "REVISION_REQUESTED", reviews: [{ decision: "COORDINATOR_REVISION_REQUESTED", comment: "Add more.", actor_name: "Koordinator SE", created_at: "2026-11-27T04:00:00.000Z" }, { decision: "SUBMITTED", comment: "", actor_name: "Wali Kelas", created_at: "2026-11-26T04:00:00.000Z" }] }))],
-    });
-    const { unmount } = render(StudentPage);
+  it("moves between the sections and to the students around with the arrows", async () => {
+    const BUDI = "a0000000-0000-4000-8000-000000000002";
+    mockApi({ ...routes(true), [classReportOverviewPath(CLASS_ID, MONTH)]: [ok({ ...overview, students: [overview.students[0]!, { ...overview.students[0]!, id: BUDI, full_name: "Budi Santoso" }] })] });
+    render(StudentPage);
+    await userEvent.click(await screen.findByRole("button", { name: "Next Student, Budi Santoso" }));
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}&section=report-subject-${MATH}`);
+    expect(screen.getByRole("button", { name: "Previous Student" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Next Section, Highlights of This Month" }));
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-photos`, { replaceState: true });
+  });
 
-    expect(await screen.findByRole("heading", { name: /Review Trail/ })).toBeInTheDocument();
-    expect(await screen.findByText("Sent back by the coordinator")).toBeInTheDocument();
-    expect(screen.getByText("Add more.")).toBeInTheDocument();
-    expect(screen.getByText("Sent to the coordinator")).toBeInTheDocument();
-    unmount();
+  it("shows the review of the narrative beside the report, the trail in its own tab, and no Revise or Approve", async () => {
+    mockApi(routes(true));
+    render(StudentPage);
+    const panel = await screen.findByRole("complementary", { name: "Review" });
+    expect(within(panel).getByRole("list", { name: "Where the narrative is on its way to the guardians" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Revis/ })).toBeNull();
   });
 
   it("shows the delivery to the guardians on the page of the class: scheduled with its day, the stops, and nothing to send for the one who may not", async () => {
@@ -292,13 +295,6 @@ describe("the document of a student for the month", () => {
     expect(screen.getAllByText(/^Waiting/).length).toBeGreaterThan(0);
   });
 
-  it("says the report has not been sent when the trail is empty", async () => {
-    pageState.url.searchParams.set("section", "report-trail");
-    mockApi(routes(true));
-    render(StudentPage);
-    expect(await screen.findByText("The report has not been sent yet.")).toBeInTheDocument();
-  });
-
   it("says the report is with the reviewers when it cannot be changed, and offers no pencil", async () => {
     mockApi({ ...routes(false), [classReportPath(CLASS_ID, MONTH)]: [ok(report(false, { status: "COORDINATOR_REVIEW" }))] });
     render(StudentPage);
@@ -307,12 +303,10 @@ describe("the document of a student for the month", () => {
     expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
-  it("leads to the report as the family reads it by the eye, the same eye as the report of the IEP, with no second way to look", async () => {
+  it("leads to the report as the family reads it by Guardian View, with no second way to look", async () => {
     mockApi(routes(true));
     render(StudentPage);
-    await userEvent.click(await screen.findByRole("button", { name: "View" }));
-
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
+    expect(await screen.findByRole("link", { name: "Guardian View" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
     expect(screen.queryByRole("button", { name: "View as Guardian" })).toBeNull();
     expect(screen.queryByRole("link", { name: "View Sheet" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Back to Overview" })).toBeNull();

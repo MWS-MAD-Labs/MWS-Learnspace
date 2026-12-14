@@ -23,7 +23,7 @@ vi.mock("$app/state", () => ({
   },
 }));
 
-const { default: Harness } = await import("./harness/ReportBarHarness.svelte");
+const { default: Harness } = await import("../routes/(app)/classes/[id]/monthly-report/+page.svelte");
 
 const MONTH = "2026-11";
 const ANA = "a0000000-0000-4000-8000-000000000001";
@@ -38,10 +38,10 @@ const posted = (fetchMock: ReturnType<typeof mockApi>) => {
   return { url: String(call[0]), body: JSON.parse(String(call[1]!.body)) };
 };
 
-describe("the review of the monthly report on the page of a student", () => {
+describe("the review of the monthly report on the page of the class", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}`);
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -50,7 +50,7 @@ describe("the review of the monthly report on the page of a student", () => {
     render(Harness);
 
     expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Send to Coordinator" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
@@ -58,7 +58,7 @@ describe("the review of the monthly report on the page of a student", () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 3 }))], ...around });
     render(Harness);
 
-    const send = await screen.findByRole("button", { name: "Send to Coordinator" });
+    const send = await screen.findByRole("button", { name: "Send" });
     expect(send).toBeEnabled();
     expect(screen.queryByText(/not done yet/)).toBeNull();
     expect(send).toHaveAttribute("title", "3 students are not done yet. Click to see what is missing.");
@@ -67,13 +67,13 @@ describe("the review of the monthly report on the page of a student", () => {
   it("says the same for one student", async () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))], ...around });
     render(Harness);
-    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).toHaveAttribute("title", "1 student is not done yet. Click to see what is missing.");
+    expect(await screen.findByRole("button", { name: "Send" })).toHaveAttribute("title", "1 student is not done yet. Click to see what is missing.");
   });
 
-  it("has no hover words on a Send that is on", async () => {
+  it("says only where Send goes when it is on", async () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, can_submit: true }))], ...around });
     render(Harness);
-    expect(await screen.findByRole("button", { name: "Send to Coordinator" })).not.toHaveAttribute("title");
+    expect(await screen.findByRole("button", { name: "Send" })).toHaveAttribute("title", "Send to Coordinator");
   });
 
   it("opens the list of what is missing when the report is not ready, with a way to each student, and sends nothing", async () => {
@@ -93,7 +93,7 @@ describe("the review of the monthly report on the page of a student", () => {
     const fetchMock = mockApi({ ...around, [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(notReady)], [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))] });
     render(Harness);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Send to Coordinator" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Send" }));
 
     const dialog = within(await screen.findByRole("dialog", { name: "Not Ready Yet" }));
     expect(dialog.getByRole("link", { name: "Budi Santoso" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
@@ -109,7 +109,7 @@ describe("the review of the monthly report on the page of a student", () => {
       [classReportSubmitPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW", version: 4 }))],
     });
     render(Harness);
-    const send = await screen.findByRole("button", { name: "Send to Coordinator" });
+    const send = await screen.findByRole("button", { name: "Send" });
     expect(send).toBeEnabled();
 
     const clicked = userEvent.click(send);
@@ -128,7 +128,7 @@ describe("the review of the monthly report on the page of a student", () => {
       [classReportDecisionPath(CLASS_ID, MONTH, "coordinator")]: [ok(report({ status: "DIRECTOR_REVIEW", version: 4 }))],
     });
     render(Harness);
-    expect(await screen.findByRole("button", { name: "Request Revision" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Revise" })).toBeInTheDocument();
 
     const clicked = userEvent.click(screen.getByRole("button", { name: "Approve" }));
     await vi.waitFor(() => expect(confirm.request).not.toBeNull());
@@ -146,7 +146,7 @@ describe("the review of the monthly report on the page of a student", () => {
       [classReportDecisionPath(CLASS_ID, MONTH, "director")]: [ok(report({ status: "REVISION_REQUESTED", version: 4 }))],
     });
     render(Harness);
-    await userEvent.click(await screen.findByRole("button", { name: "Request Revision" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Revise" }));
     const send = await screen.findByRole("button", { name: "Send Back" });
     expect(send).toBeDisabled();
 

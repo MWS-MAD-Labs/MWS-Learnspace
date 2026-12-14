@@ -1,4 +1,4 @@
-import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, SCALE_LEVEL_NAMES, STATUS_LABEL, type ReportScale } from "#lib/constants/class-report.ts";
+import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, SCALE_LEVEL_NAMES, STATUS_LABEL, StudentReportText, type ReportScale } from "#lib/constants/class-report.ts";
 import { ClassNarrativeText, NARRATIVE_STATUS_LABEL, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
@@ -199,16 +199,31 @@ export function reportSectionItems(student: StudentReport, reviews = 0): Section
   return [...subjects, ...home, ...closing].map(([id, label, filled], index) => ({ id, number: index + 1, label, filled }));
 }
 
-// One student's report follows the narrative: the shared focus, this student's homeroom level, then the subjects.
-export function reportStudentSections(student: StudentReport, reviews = 0): NarrativeSection[] {
+// One student's report follows the narrative: the shared focus, this student's homeroom level, then the subjects, then the photos, which every student
+// needs before the report is sent (a red dot while there is none). The trail is in the review panel beside it.
+export function reportStudentSections(student: StudentReport): NarrativeSection[] {
   const base = { own: false, done: true, started: true, writer: "", plain: true };
+  const photos = student.photos.length;
   return [
     { ...base, key: REPORT_FOCUS_ID, label: ClassReportText.LEARNING_FOCUS, group: ClassNarrativeText.SUMMARY_TITLE },
     ...(student.summary_level === null ? [] : [{ ...base, key: REPORT_SUMMARY_ID, label: `${ClassNarrativeText.LEVEL} ${student.summary_level}`, group: ClassNarrativeText.SUMMARY_TITLE }]),
-    ...[...student.subjects].sort((a, b) => a.subject.name.localeCompare(b.subject.name)).map((entry) => ({ ...base, key: reportSectionId(entry.subject.id), label: entry.subject.name })),
-    { ...base, key: REPORT_PHOTOS_ID, label: ClassReportText.PHOTOS, group: ClassReportText.REPORT },
-    { ...base, key: REPORT_TRAIL_ID, label: ReportReviewText.TRAIL, group: ClassReportText.REPORT, started: reviews > 0 },
+    ...[...student.subjects].sort((a, b) => a.subject.name.localeCompare(b.subject.name)).map((entry) => ({ ...base, key: reportSectionId(entry.subject.id), label: entry.subject.name, done: Object.keys(entry.levels).length > 0 })),
+    { ...base, key: REPORT_PHOTOS_ID, label: ClassReportText.PHOTOS, group: ClassReportText.REPORT, count: photos, ...(photos === 0 ? { missing: StudentReportText.PHOTO_REQUIRED } : {}) },
   ];
+}
+
+// The tone of each level of a scale, from the first steps to the top.
+const LEVEL_TONE: readonly BadgeTone[] = [BadgeTone.NEUTRAL, BadgeTone.INFO, BadgeTone.SUCCESS];
+
+// The levels of a scale in one line: "1 Exploring · 2 Emerging · 3 Thriving".
+export const scaleLegend = (scale: ReportScale) => SCALE_LEVEL_NAMES[scale].map((name, index) => `${index + 1} ${name}`).join(" · ");
+
+// The objectives of a subject as a numbered list, each with the level the student reached, if one is marked.
+export function objectiveRows(entry: Pick<StudentReportSubject, "objectives" | "levels" | "scale">): { id: string; code: string; text: string; level: { label: string; tone: BadgeTone } | null }[] {
+  return entry.objectives.map((objective, index) => {
+    const level = entry.levels[objective.id];
+    return { id: objective.id, code: `O${index + 1}`, text: objective.text, level: level ? { label: `${level} ${SCALE_LEVEL_NAMES[entry.scale][level - 1]}`, tone: LEVEL_TONE[level - 1]! } : null };
+  });
 }
 
 // The columns of the table of objectives of a subject: the objective, then a column for each level of its scale.

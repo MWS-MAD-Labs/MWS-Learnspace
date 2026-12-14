@@ -713,3 +713,17 @@ export enum MonthlyPageText {
   PHOTO = "Photo",
   PHOTOS_COUNT = "Photos",
 }
+
+// The page of one student for one month.
+export enum StudentReportText {
+  PREVIOUS_STUDENT = "Previous Student",
+  NEXT_STUDENT = "Next Student",
+  PREVIOUS_SECTION = "Previous Section",
+  NEXT_SECTION = "Next Section",
+  SCALE = "Scale",
+  OBJECTIVE = "objective",
+  OBJECTIVES = "objectives",
+  OBJECTIVES_LABEL = "Learning objectives",
+  PHOTO_REQUIRED = "Required before sending",
+  REVIEW = "The review of the narrative",
+}

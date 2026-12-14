@@ -3,7 +3,8 @@
   import { sectionStatus, type NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
 
   // Every section of the narrative with where it stands (the dot) and who writes it: the way to open one.
-  // `plain` is the list of a reader: the names alone, without the dot and the writer, which a reviewer does not act on.
+  // `plain` is the list of a reader: the names alone, without the dot and the writer, which a reviewer does not act on; only a section still missing
+  // what it needs keeps its red dot.
   let { sections, active, onpick, plain = false }: { sections: readonly NarrativeSection[]; active: string; onpick: (key: string) => void; plain?: boolean } = $props();
 </script>
 
@@ -16,7 +17,7 @@
       <li>
         <button type="button" class:active={row.key === active} aria-current={row.key === active ? "true" : undefined} title={row.hint} onclick={() => onpick(row.key)}>
           <span class="line">
-            {#if !plain && status.label}<span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>{:else if !plain}<span class="dot {status.tone}" aria-hidden="true"></span>{/if}
+            {#if (!plain || row.missing) && status.label}<span class="dot {status.tone}" role="img" title={status.label} aria-label={status.label}></span>{:else if !plain}<span class="dot {status.tone}" aria-hidden="true"></span>{/if}
             <span class="name">{row.label}</span>
             {#if row.count !== undefined}<span class="count">{row.count}</span>{/if}
           </span>
@@ -105,6 +106,10 @@
 
     &.warning {
       background: var(--color-warning);
+    }
+
+    &.danger {
+      background: var(--color-danger);
     }
   }
 
