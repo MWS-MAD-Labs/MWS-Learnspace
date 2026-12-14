@@ -101,6 +101,9 @@ export class ClassNarrativeService {
     const holding = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative.review_phase) : null;
     const approvals = narrative && holding !== null ? await prismaClient.classNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase: holding }, select: { user_id: true } }) : [];
     const approved = new Set(approvals.map((row) => row.user_id));
+    // A writer may pull the narrative back only until a reviewer acted on it: approvals are cleared each time it is sent again, so any is of this round.
+    const reviewStarted = holding !== null && (await prismaClient.classNarrativeApproval.count({ where: { narrative_id: narrative!.id } })) > 0;
+    const pullable = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && !reviewStarted;
     const report = await prismaClient.classReport.findUnique({ where: ClassNarrativeService.where(context), select: { delivery_state: true, send_on: true, delivery_note: true } });
     const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, version: true, done_at: true } }) : [];
     // A subject added by Central after submission must be written before review can continue. This also repairs narratives made when a pillar incorrectly bypassed Narrative.
@@ -155,7 +158,7 @@ export class ClassNarrativeService {
         objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>,
         version: own?.version ?? 0,
         done: own?.done_at != null,
-        can_reopen: own?.done_at != null && (status === ClassNarrativeStatus.EDITOR_REVIEW || (writable && subjectNeedsRevision(section.subject_id))) && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
+        can_reopen: own?.done_at != null && (pullable || (writable && subjectNeedsRevision(section.subject_id))) && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         has_writer: (context.writers.get(section.subject_id) ?? []).length > 0,
         writers: context.names.get(section.subject_id) ?? [],
         can_write: writable && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
@@ -174,7 +177,7 @@ export class ClassNarrativeService {
           done: summaryDone && revisionSummaryParts.length === 0,
           revision_parts: revisionSummaryParts,
           revision_levels: revisionSummaryLevels,
-          can_reopen: summaryDone && (status === ClassNarrativeStatus.EDITOR_REVIEW || (writable && summaryNeedsRevision)) && homeroomWrites,
+          can_reopen: summaryDone && (pullable || (writable && summaryNeedsRevision)) && homeroomWrites,
           has_writer: context.homeroom.length > 0,
           writers: context.homeroomNames,
           can_write: writable && homeroomWrites,
@@ -373,6 +376,7 @@ export class ClassNarrativeService {
     const pulling = narrative.status === ClassNarrativeStatus.EDITOR_REVIEW;
     if (!pulling && !WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
     if (!pulling) return;
+    if ((await tx.classNarrativeApproval.count({ where: { narrative_id: narrative.id } })) > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.REVIEW_STARTED);
     await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 } } });
     await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
     await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.WITHDRAWN, narrative_version: narrative.version + 1, actor_id: userId } });

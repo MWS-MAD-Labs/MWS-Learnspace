@@ -376,7 +376,7 @@ describe("the revision points an editor saved", () => {
     expect(third.revisionItems.map((item) => item.comment)).toEqual(["Shorter sentences."]);
   });
 
-  it("is dropped once the narrative moved to another version", async () => {
+  it("is dropped, with a word to the editor, once the narrative moved to another version", async () => {
     localStorage.clear();
     mockApi(routes(inReview(2), inReview(3)));
     const first = new ClassNarrativeState(CLASS, MONTH);
@@ -386,6 +386,7 @@ describe("the revision points an editor saved", () => {
     const later = new ClassNarrativeState(CLASS, MONTH);
     await later.load();
     expect(later.revisionItems).toEqual([]);
+    expect(toast.items.map((item) => item.message)).toContain("The narrative changed since you wrote your revision points, so they were cleared.");
   });
 
   it("asks before Send, keeps the points when cancelled, and sends them once confirmed", async () => {

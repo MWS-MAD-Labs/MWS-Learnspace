@@ -5,18 +5,21 @@ import { revisionDraftsSchema, type RevisionDrafts } from "#lib/validation/class
 const keyOf = (classId: string, kind: NarrativeKind, period: string) => `narrative-revision:${classId}:${kind}:${period}`;
 const storage = () => (typeof localStorage === "undefined" ? null : localStorage);
 
-export function readRevisionDrafts(classId: string, kind: NarrativeKind, period: string, version: number): RevisionDrafts["items"] {
+// `dropped`: points were kept for another version of the narrative, one that changed since, so they are cleared and the editor is told.
+export function readRevisionDrafts(classId: string, kind: NarrativeKind, period: string, version: number): { items: RevisionDrafts["items"]; dropped: boolean } {
   const store = storage();
   const raw = store?.getItem(keyOf(classId, kind, period));
-  if (!store || !raw) return [];
+  if (!store || !raw) return { items: [], dropped: false };
+  let dropped = false;
   try {
     const parsed = revisionDraftsSchema.safeParse(JSON.parse(raw));
-    if (parsed.success && parsed.data.version === version) return parsed.data.items;
+    if (parsed.success && parsed.data.version === version) return { items: parsed.data.items, dropped: false };
+    dropped = parsed.success && parsed.data.items.length > 0;
   } catch {
-    // Unreadable data is dropped below.
+    // Unreadable data is dropped below, without a word.
   }
   store.removeItem(keyOf(classId, kind, period));
-  return [];
+  return { items: [], dropped };
 }
 
 export function writeRevisionDrafts(classId: string, kind: NarrativeKind, period: string, version: number, items: RevisionDrafts["items"]) {

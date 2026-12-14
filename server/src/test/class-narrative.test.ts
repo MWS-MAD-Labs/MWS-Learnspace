@@ -319,6 +319,11 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // The phase passes only when both reviewers approved, and nobody approves twice.
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(200);
     expect(await read()).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 0 } });
+    // Once a reviewer acted, the writer can no longer pull it back: a change goes through a revision.
+    const held = await read();
+    expect(held.summary?.can_reopen).toBe(false);
+    expect(held.subjects.every((row) => !row.can_reopen)).toBe(true);
+    expect((await call("POST", `${base()}/summary/reopen`, homeroom)).status).toBe(409);
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(false);
     expect((await call<ClassNarrativeResponse>("GET", base(), vice, undefined, VICE)).body.data!.can_decide).toBe(true);
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(409);

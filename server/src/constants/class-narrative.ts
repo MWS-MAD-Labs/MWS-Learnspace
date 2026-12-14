@@ -51,6 +51,7 @@ export enum ClassNarrativeErrorMessage {
   SUMMARY_DONE = "The homeroom summary is marked as done: reopen it to change it",
   REVISION_PENDING = "Resolve all requested revisions before marking this section as done",
   QUESTION_REQUIRED = "Say what is unclear so the editor can answer",
+  REVIEW_STARTED = "A reviewer already approved this narrative: ask the editor for a revision to change it",
   NOT_HOMEROOM_WRITER = "Only the homeroom teacher writes the homeroom summary",
   SUMMARY_ONLY_MONTHLY = "Only a monthly narrative has a homeroom summary",
   UNKNOWN_STUDENT = "A student named is not in this class",

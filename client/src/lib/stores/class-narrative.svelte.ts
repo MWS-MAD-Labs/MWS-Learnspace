@@ -69,7 +69,9 @@ export class ClassNarrativeState {
 
   private take(narrative: ClassNarrative) {
     this.narrative = narrative;
-    this.revisionItems = narrative.can_decide ? readRevisionDrafts(this.classId, this.kind, this.month, narrative.version) : [];
+    const drafts = narrative.can_decide ? readRevisionDrafts(this.classId, this.kind, this.month, narrative.version) : { items: [], dropped: false };
+    this.revisionItems = drafts.items;
+    if (drafts.dropped) toast.info(ClassNarrativeText.REVISION_DRAFTS_DROPPED);
     this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary)] as const] : [])]);
     this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
   }

@@ -201,6 +201,7 @@ export enum ClassNarrativeText {
   SUBJECT = "Subject",
   REVISION_QUOTE = "Text to Review",
   REVIEW_TABS = "Review",
+  REVISION_DRAFTS_DROPPED = "The narrative changed since you wrote your revision points, so they were cleared.",
   EDITOR_ASKED = "Editor",
   WRITER_ASKED = "Question",
   REPLY = "Reply",
