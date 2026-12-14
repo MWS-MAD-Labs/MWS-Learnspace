@@ -56,3 +56,7 @@ export function fillTokens(text: string, values: TokenValues): string {
   const plain = Object.values(NarrativeToken).reduce((out, token) => (values[token] ? out.replaceAll(token, values[token]) : out), named);
   return plain.replace(SUBJECT_TEACHER_PATTERN, (whole, subject: string) => values.subjects[subject.trim().toLowerCase()] ?? whole);
 }
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// The month of a monthly report as its texts name it, "December 2026", from "2026-12".
+export const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;

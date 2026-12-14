@@ -49,16 +49,14 @@ export const rainbowFrame = (_page: number, size: { width: number; height: numbe
 };
 
 // The head of a report: the maroon band with the logo, the name of the school and what the report is.
-export function schoolBanner(title: string): Content {
+// `side` sets something on the left of the band, as the student on the monthly report; the logo and the words move right to make room.
+export function schoolBanner(title: string, side?: Content): Content {
   const white = { color: "#ffffff", alignment: "center" as const };
+  const words: Content = { stack: [{ text: SCHOOL_LETTERHEAD.NAME.toUpperCase(), bold: true, fontSize: 17, characterSpacing: 0.6, ...white }, { text: "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH", fontSize: 8, margin: [0, 2, 0, 3], ...white }, { text: title, bold: true, fontSize: 11.5, ...white }], margin: [0, 10, 0, 8] };
   return {
     table: {
-      widths: [70, "*", 70],
-      body: [[
-        { svg: LOGO, width: 54, margin: [8, 8, 0, 8] },
-        { stack: [{ text: SCHOOL_LETTERHEAD.NAME.toUpperCase(), bold: true, fontSize: 17, characterSpacing: 0.6, ...white }, { text: "KINDERGARTEN | ELEMENTARY | JUNIOR HIGH", fontSize: 8, margin: [0, 2, 0, 3], ...white }, { text: title, bold: true, fontSize: 11.5, ...white }], margin: [0, 10, 0, 8] },
-        { text: "" },
-      ]],
+      widths: side ? [96, 62, "*", 34] : [70, "*", 70],
+      body: [side ? [{ stack: [side], margin: [8, 8, 0, 8] }, { svg: LOGO, width: 54, margin: [4, 10, 0, 8] }, words, { text: "" }] : [{ svg: LOGO, width: 54, margin: [8, 8, 0, 8] }, words, { text: "" }]],
     },
     layout: { hLineWidth: () => 0, vLineWidth: () => 0, fillColor: () => SCHOOL_COLOR, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 },
   } as Content;

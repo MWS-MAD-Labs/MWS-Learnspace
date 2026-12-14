@@ -1,6 +1,7 @@
 import { deleteClassReportPhoto, makeMainClassReportPhoto, uploadClassReportPhoto } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ClassReportText } from "#lib/constants/class-report.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { IepEvidenceText, ToastMessage } from "#lib/constants/copy.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { PhotoCropState } from "#lib/stores/photo-crop.svelte.ts";
@@ -14,6 +15,7 @@ import type { ReportPhoto, StudentReport } from "#lib/validation/class-report.ts
 export class ClassReportPhotosState {
   readonly crop = new PhotoCropState();
   chosen = $state<File | null>(null);
+  queue = $state<File[]>([]);
   error = $state<string | null>(null);
   busy = $state(false);
   // Rises when the picker is to be emptied, so the same file can be chosen again.
@@ -32,13 +34,18 @@ export class ClassReportPhotosState {
     return this.allowed() && !this.busy;
   }
 
-  choose(file: File | null) {
+  choose(input: File | readonly File[] | null) {
     this.crop.close();
-    this.chosen = file;
-    this.error = file ? reportPhotoIssue(file, this.photos().length) : null;
+    const files = input === null ? [] : input instanceof File ? [input] : [...input];
+    const room = Math.max(0, LIMITS.REPORT_PHOTOS_MAX - this.photos().length);
+    const selected = files.slice(0, room);
+    const invalid = selected.find((file, index) => reportPhotoIssue(file, this.photos().length + index));
+    this.queue = selected.slice(1);
+    this.chosen = selected[0] ?? null;
+    this.error = invalid ? reportPhotoIssue(invalid, this.photos().length + selected.indexOf(invalid)) : null;
     this.crop.attachError = this.error;
     this.pickerKey += 1;
-    if (file && this.error === null) void this.#look(file);
+    if (this.chosen && this.error === null) void this.#look(this.chosen);
   }
 
   // A photo under the least size is told before it is sent; the server holds the same rule. Where the browser cannot read it, it is sent as it is.
@@ -71,7 +78,15 @@ export class ClassReportPhotosState {
     this.busy = true;
     const result = await uploadClassReportPhoto(this.classId, this.month, this.studentId, file);
     this.busy = false;
-    if (await this.#settle(result, ClassReportText.PHOTO_ADDED)) this.choose(null);
+    if (await this.#settle(result, ClassReportText.PHOTO_ADDED)) {
+      const next = this.queue.shift() ?? null;
+      if (next) {
+        this.chosen = next;
+        this.crop.close();
+        this.pickerKey += 1;
+        void this.#look(next);
+      } else this.choose(null);
+    }
   }
 
   async makeMain(photo: ReportPhoto) {

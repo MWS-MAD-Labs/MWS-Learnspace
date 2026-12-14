@@ -4,7 +4,7 @@
   import { classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant, PanelHeading } from "#lib/constants/ui.ts";
   import type { NarrativeStatus } from "#lib/constants/class-narrative.ts";
-  import { STUDENTS_SHOWN, narrativeCell, photoCell } from "#lib/utils/class-monthly-page.ts";
+  import { STUDENTS_SHOWN, narrativeCell, photoCell, studentStatus } from "#lib/utils/class-monthly-page.ts";
   import type { ReportOverview } from "#lib/validation/class-report.ts";
 
   // Every student with where the narrative of the class stands and their highlight photos, a dot and a word in each cell; the first few students until
@@ -25,18 +25,23 @@
         <caption>{MonthlyPageText.STUDENTS_CAPTION}</caption>
         <thead>
           <tr>
+            <th scope="col">{MonthlyPageText.NIS}</th>
             <th scope="col">{ClassReportText.STUDENT}</th>
             <th scope="col">{MonthlyPageText.NARRATIVE}</th>
             <th scope="col">{MonthlyPageText.HIGHLIGHTS}</th>
+            <th scope="col">{MonthlyPageText.STATUS}</th>
           </tr>
         </thead>
         <tbody>
           {#each shown as row (row.id)}
+            {@const status = studentStatus(row, narrativeStatus)}
             <tr>
+              <td>{row.nis ?? "—"}</td>
               <th scope="row"><a href={classMonthlyReportStudentRoute(classId, row.id, overview.month)}>{row.full_name}</a></th>
               {#each [narrative, photoCell(row.photos)] as cell, index (index)}
                 <td><span class="cell" class:muted={cell.dot === "empty"}><span class="dot {cell.dot}" aria-hidden="true"></span>{cell.label}</span></td>
               {/each}
+              <td><span class="cell"><span class="dot {status.dot}" aria-hidden="true"></span>{status.label}</span></td>
             </tr>
           {/each}
         </tbody>

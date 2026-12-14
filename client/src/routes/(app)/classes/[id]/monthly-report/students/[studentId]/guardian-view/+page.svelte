@@ -30,10 +30,7 @@
   {#if loaded.status === LoadStatus.OK && loaded.sheet}
     <GuardianSheetPage canPrint={false} pdfPath={classReportSheetPdfPath(classId, month, studentId)} preview replaced={false} acknowledgedAt={null}>
       {#snippet lead()}
-        <div class="lead">
-          <h2>{loaded.sheet!.student.full_name}</h2>
-          <span class="state">{GuardianPreviewText.NOTE}</span>
-        </div>
+        <h2 class="lead">{loaded.sheet!.student.full_name}</h2>
       {/snippet}
       <ClassReportSheet sheet={loaded.sheet!} forFamily screen photoPath={(photoId) => classReportPhotoPath(classId, month, studentId, photoId)} />
     </GuardianSheetPage>
@@ -54,20 +51,8 @@
   }
 
   .lead {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-
-    h2 {
-      margin: 0;
-      font-size: var(--text-lg);
-    }
-  }
-
-  .state {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
+    margin: 0;
+    font-size: var(--text-lg);
   }
 
 </style>

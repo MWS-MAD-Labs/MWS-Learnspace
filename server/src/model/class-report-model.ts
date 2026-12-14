@@ -149,7 +149,7 @@ export type ReportOverviewResponse = {
   status: ClassReportStatus;
   subjects: { id: string; name: string; pillar: ReportPillar | null }[];
   // `photos` is how many photos of the highlights the student has: the homeroom teacher adds them.
-  students: { id: string; full_name: string; nick_name: string; homeroom: ReportProgress; photos: number; subjects: Record<string, ReportProgress> }[];
+  students: { id: string; nis: string | null; full_name: string; nick_name: string; homeroom: ReportProgress; photos: number; subjects: Record<string, ReportProgress> }[];
 };
 
 export type ReportProgressSubject = {

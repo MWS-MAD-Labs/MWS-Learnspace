@@ -2,11 +2,12 @@
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { ClassNarrativeText, NARRATIVE_PART_LABEL, SUMMARY_PARTS } from "#lib/constants/class-narrative.ts";
   import NarrativeLockNote from "#lib/components/class-report/NarrativeLockNote.svelte";
+  import NarrativeTokenText from "#lib/components/class-narrative/NarrativeTokenText.svelte";
   import { Badge, IconButton } from "#lib/components/ui/index.ts";
   import { ClassReportText, SCALE_LEVEL_NAMES, StudentReportText } from "#lib/constants/class-report.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend } from "#lib/utils/class-report.ts";
+  import { HOMEROOM_LABEL, REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend } from "#lib/utils/class-report.ts";
   import { neighbours, type NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
   import ClassReportPhotos from "./ClassReportPhotos.svelte";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
@@ -27,14 +28,9 @@
   const labelOf = (key: string | null) => sections.find((row) => row.key === key)?.label ?? "";
   const kicker = $derived(subject ? `${ClassNarrativeText.SUBJECTS} · ${SCALE_LEVEL_NAMES[subject.scale][0]} ${StudentReportText.SCALE}` : (section?.group ?? ""));
   const rows = $derived(subject ? objectiveRows(subject) : []);
-  const summaryValues = $derived<Record<string, string>>({
-    highlights: student.highlights,
-    areas_of_growth: student.areas_of_growth,
-    goals_next_month: student.goals_next_month,
-    classroom_support: student.classroom_support,
-    parental_support: student.parental_support,
-    closing: student.closing,
-  });
+  const summaryPart = $derived(active.startsWith(`${REPORT_SUMMARY_ID}:`) ? active.slice(REPORT_SUMMARY_ID.length + 1) : SUMMARY_PARTS[0]!);
+  const summaryField = $derived(({ highlights: "highlights", areas_of_growth: "areas_of_growth", goals_next_month: "goals_next_month", classroom_support: "classroom_support", parental_support: "parental_support", closing: "closing" } as const)[summaryPart as keyof typeof NARRATIVE_PART_LABEL] ?? "highlights");
+  const summaryText = $derived(student[summaryField]);
 </script>
 
 <section class="document" aria-labelledby="report-section-title">
@@ -51,16 +47,14 @@
 
   <div class="body">
     {#if active === REPORT_FOCUS_ID}
-      {#if student.focus_general.trim() !== ""}<p class="text">{student.focus_general}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
+      {#if student.focus_general.trim() !== ""}<NarrativeTokenText text={student.focus_general} />{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
     {:else if active === REPORT_SUMMARY_ID && student.summary_level !== null}
-      <dl class="read">
-        {#each SUMMARY_PARTS as field (field)}
-          <div>
-            <dt>{NARRATIVE_PART_LABEL[field]}</dt>
-            <dd>{summaryValues[field]?.trim() !== "" ? summaryValues[field] : ClassNarrativeText.WAITING}</dd>
-          </div>
-        {/each}
-      </dl>
+      <p class="muted">{ClassNarrativeText.LEVEL} {student.summary_level}</p>
+    {:else if active.startsWith(`${REPORT_SUMMARY_ID}:`) && student.summary_level !== null}
+      <div class="summary-panel">
+        <h4>{NARRATIVE_PART_LABEL[summaryPart as keyof typeof NARRATIVE_PART_LABEL]}</h4>
+        {#if summaryText?.trim() !== ""}<NarrativeTokenText text={summaryText} />{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
+      </div>
       {#if document.narrativeApproved}<NarrativeLockNote classId={document.classId} view={{ month: document.month }} />{/if}
     {:else if subject}
       {#if rows.length === 0}
@@ -91,7 +85,9 @@
   .document {
     display: flex;
     flex-direction: column;
+    width: 100%;
     min-width: 0;
+    container-type: inline-size;
   }
 
   // Where the section belongs, its name and the month, and the arrows to the sections around it.
@@ -101,11 +97,14 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-3) var(--space-4);
+    min-width: 0;
     padding: var(--space-5) var(--space-6) var(--space-4);
     border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .title {
+    flex: 1 1 16rem;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -130,6 +129,7 @@
 
   .steps {
     display: flex;
+    flex: none;
     gap: var(--space-2);
   }
 
@@ -137,7 +137,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    width: 100%;
     padding: var(--space-4) var(--space-6) var(--space-6);
+    min-width: 0;
+    align-items: stretch;
   }
 
   .legend {
@@ -146,6 +149,16 @@
     justify-content: space-between;
     gap: var(--space-3);
     font-size: var(--text-sm);
+  }
+
+  @container (max-width: 44rem) {
+    .head {
+      align-items: flex-start;
+    }
+
+    .legend {
+      align-items: flex-start;
+    }
   }
 
   .count {
@@ -188,14 +201,17 @@
     line-height: 1.6;
   }
 
-  .read {
-    @include iep-detail-list(12rem);
+  .summary-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-3) 0;
 
-    dd {
-      color: var(--color-text);
-      font-size: var(--text-sm);
-      white-space: pre-line;
-      overflow-wrap: anywhere;
+    h4 {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: 600;
     }
   }
 
@@ -205,10 +221,4 @@
     font-size: var(--text-sm);
   }
 
-  .text {
-    margin: 0;
-    font-size: var(--text-sm);
-    white-space: pre-line;
-    overflow-wrap: anywhere;
-  }
 </style>

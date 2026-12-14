@@ -126,7 +126,11 @@ describe("the sheet and the PDF of a student for the month", () => {
     const tables = JSON.stringify(document.content).match(/"headerRows":1/g) ?? [];
     // The focus and the highlight of the subjects in one table, then a table of objectives for each scale.
     expect(tables).toHaveLength(3);
-    expect(text).toContain("STUDENT PROFILE");
+    // The profile is left out, as on the page: the student is in the Kop, and no note of the family is at the foot.
+    expect(text).not.toContain("STUDENT PROFILE");
+    expect(text).not.toContain("Confidential");
+    // The objectives follow the words on the same page when there is room; only the photos start a page of their own.
+    expect(JSON.stringify(document.content)).not.toContain('"pageBreak":"before"');
     expect(text).toContain('"text":"Learning Focus"');
     // The names of the levels of both scales head their tables, and the level reached is marked with a cross.
     for (const name of ["Exploring", "Emerging", "Thriving", "Beginner", "Developing", "Achieved"]) expect(text).toContain(name);

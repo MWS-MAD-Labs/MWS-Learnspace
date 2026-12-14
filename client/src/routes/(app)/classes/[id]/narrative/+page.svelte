@@ -222,9 +222,10 @@
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: var(--space-6);
+    container-type: inline-size;
 
     &.beside {
-      grid-template-columns: minmax(0, 1fr) 17.5rem;
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 17.5rem);
     }
 
     @include below-desktop {
@@ -236,8 +237,9 @@
 
   .workspace {
     display: grid;
-    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
     align-items: stretch;
+    min-width: 0;
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
@@ -258,6 +260,12 @@
 
   .editor {
     min-width: 0;
+  }
+
+  @container (max-width: 60rem) {
+    .layout.beside {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @include below-desktop {

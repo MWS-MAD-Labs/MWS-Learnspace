@@ -185,7 +185,6 @@ export enum ReportSheetText {
   STATUS = "Status",
   LOADING = "Loading the sheet...",
   FAILED = "The sheet could not be loaded.",
-  FOOTER = "Confidential: written for the family of",
   DRAFT = "Draft",
 }
 
@@ -201,7 +200,6 @@ export const DECISION_LABEL: Record<ClassReportDecision, string> = {
 export enum GuardianPreviewText {
   TITLE = "Guardian View",
   ABOUT = "About this view",
-  NOTE = "This is how the family sees the report once it is shared.",
   BACK = "Back to Report",
   ACTIONS = "Actions on the view",
   LOADING = "Loading the view...",
@@ -685,6 +683,8 @@ export enum ReportTrackerText {
 
 // The words of the class page of a monthly report: the row of controls, the tables, and the cards beside them.
 export enum MonthlyPageText {
+  NIS = "NIS",
+  STATUS = "Status",
   MONTH = "Month",
   PREVIOUS_MONTH = "Previous Month",
   NEXT_MONTH = "Next Month",
@@ -712,6 +712,8 @@ export enum MonthlyPageText {
   PHOTOS_FIRST = "Every student needs a highlight photo before it is sent",
   PHOTO = "Photo",
   PHOTOS_COUNT = "Photos",
+  STATUS_COMPLETED = "Completed",
+  STATUS_NOT_COMPLETED = "Not Completed",
 }
 
 // The page of one student for one month.

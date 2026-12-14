@@ -16,7 +16,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 42.5rem;
+    width: 100%;
     font-size: var(--text-sm);
     line-height: 1.7;
 

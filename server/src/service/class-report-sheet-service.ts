@@ -4,7 +4,9 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportSheetResponse, ReportObjective } from "../model/class-report-model";
 import { classReportFileName, renderClassReportPdf } from "../utils/class-report-pdf";
+import { fillTokens, monthLabel, tokenValues } from "../utils/narrative-tokens";
 import { pdfHeaders } from "../utils/pdf-kit";
+import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { ClassReportPhotoService } from "./class-report-photo-service";
 import { StudentProfileService } from "./student-profile-service";
 import { StudentReportService } from "./student-report-service";
@@ -37,13 +39,16 @@ export class ClassReportSheetService {
       })
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
     const found = await StudentProfileService.of(report.class.id, studentId);
+    const month = report.month.toISOString().slice(0, 7);
+    // The learning focus is one text for the class; the words in it that change for each student are put in for this one.
+    const focus = report.focus_general.includes("{") ? fillTokens(report.focus_general, tokenValues({ full_name: student.full_name, class_label: (await reportSheetMeta(prismaClient, studentId)).class_label }, await reportPeople(prismaClient, studentId), monthLabel(month))) : report.focus_general;
     return {
       student,
       class: report.class,
       ...(found ? { profile: found.profile } : {}),
-      month: report.month.toISOString().slice(0, 7),
+      month,
       status: report.status,
-      focus_general: report.focus_general,
+      focus_general: focus,
       subjects,
       highlights: row?.highlights ?? "",
       areas_of_growth: row?.areas_of_growth ?? "",

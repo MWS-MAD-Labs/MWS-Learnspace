@@ -36,6 +36,12 @@ export const narrativeCell = (status: NarrativeStatus | null | undefined) => (st
 export const photoCell = (count: number) =>
   count === 0 ? { dot: "missing", label: MonthlyPageText.NO_PHOTO } : { dot: "done", label: `${count} ${count === 1 ? MonthlyPageText.PHOTO : MonthlyPageText.PHOTOS_COUNT}` };
 
+export function studentStatus(row: ReportOverview["students"][number], narrativeStatus: NarrativeStatus | null | undefined) {
+  return narrativeStatus === NarrativeStatus.APPROVED && row.photos > 0
+    ? { label: MonthlyPageText.STATUS_COMPLETED, dot: "done" }
+    : { label: MonthlyPageText.STATUS_NOT_COMPLETED, dot: "missing" };
+}
+
 // Send Now for the one who may send: it waits until every student has a highlight photo, as the server does.
 export function sendNowAction(canSend: boolean, overview: ReportOverview, run: () => void, loading: boolean) {
   if (!canSend) return null;

@@ -1,15 +1,18 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { Braces } from "@lucide/svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeSummaryLevel from "./NarrativeSummaryLevel.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
-  import { Textarea } from "#lib/components/ui/index.ts";
+  import NarrativeTokenText from "./NarrativeTokenText.svelte";
+  import { ActionsMenu, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_DONE_TEXT, SUMMARY_KEY, SUMMARY_PARTS } from "#lib/constants/class-narrative.ts";
+  import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
-  import { paragraphsOf, readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
+  import { readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
   import type { NarrativeSummary } from "#lib/validation/class-narrative.ts";
 
   // The homeroom summary, one page at a time: the learning focus of the month for the whole class (level null), or the words for the students at one
@@ -23,6 +26,9 @@
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
   const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? state.doneProblems(SUMMARY_KEY) : []);
   const reader = $derived(readsOnly(summary));
+  // The words that change for each student, as the parts of a level have them: each report puts in its own student's.
+  const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
+  const insert = (token: string) => state.setFocus(SUMMARY_KEY, `${draft.focus}${token}`);
   const reading = $derived((summary.done && revisionParts.length === 0) || reader || (level === null && revisionLevels.length > 0 && revisionParts.length < SUMMARY_PARTS.length));
 </script>
 
@@ -46,13 +52,17 @@
         {#if draft.focus.trim() === ""}
           <p class="muted">{ClassNarrativeText.FOCUS_NONE}</p>
         {:else}
-          <div class="document">{#each paragraphsOf(draft.focus) as paragraph, index (index)}<p>{paragraph}</p>{/each}</div>
+          <NarrativeTokenText text={draft.focus} />
         {/if}
       </div>
     {:else}
       <div class="main">
         {#if level === null}<NarrativeRevisionNotice narrativeState={state} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
-        <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} oninput={(value) => state.setFocus(SUMMARY_KEY, value)} />
+        <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} oninput={(value) => state.setFocus(SUMMARY_KEY, value)}>
+          {#snippet action()}
+            {#if !disabled}<ActionsMenu id="narrative-focus-general-words" label="{ClassNarrativeText.INSERT_WORD} {ClassNarrativeText.FOCUS}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />{/if}
+          {/snippet}
+        </Textarea>
         {#if draft.groups.length === 0 && !disabled}<p class="muted">{ClassNarrativeText.SUMMARY_NO_GROUPS}</p>{/if}
         {#if missing.length > 0}
           <div class="before" role="status">
@@ -70,20 +80,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    width: 100%;
     padding: var(--space-5) var(--space-6) var(--space-6);
-  }
-
-  .document {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    font-size: var(--text-sm);
-    line-height: 1.7;
-
-    p {
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
   }
 
   .before {

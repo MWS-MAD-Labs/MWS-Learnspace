@@ -13,7 +13,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeRevisionQuestion, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
-import { fillTokens, tokenValues, type TokenValues } from "../utils/narrative-tokens";
+import { fillTokens, monthLabel, tokenValues, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
 import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SaveNarrativeSummaryRequest } from "../validation/class-narrative-validation";
 import { ClassReportService } from "./class-report-service";
@@ -60,8 +60,6 @@ export const HOMEROOM_PARTS = [NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOAL
 export const SUMMARY_PARTS = [NarrativePart.HIGHLIGHTS, ...HOMEROOM_PARTS] as const;
 const PERIOD_PARTS = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING] as const;
 const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX);
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 
 type Texts = Partial<Record<NarrativePart, string>>;
 

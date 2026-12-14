@@ -2,14 +2,14 @@
   import type { Snippet } from "svelte";
 
   // A report in the page, the whole width of it, on the rainbow of the school in a panel; what is inside is set in `.leaf` boxes by the sheet.
-  let { note, children }: { note: string; children: Snippet } = $props();
+  let { note, children }: { note?: string; children: Snippet } = $props();
 </script>
 
 <article class="screen">
   <div class="ground" aria-hidden="true"></div>
   <div class="panel">
     {@render children()}
-    <p class="note">{note}</p>
+    {#if note}<p class="note">{note}</p>{/if}
   </div>
 </article>
 

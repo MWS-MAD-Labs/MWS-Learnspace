@@ -33,8 +33,13 @@ export enum NarrativeKind {
   SEMESTER = "SEMESTER",
 }
 
-export const NARRATIVE_KIND_LABEL: Record<NarrativeKind, string> = { [NarrativeKind.MONTHLY]: "Monthly", [NarrativeKind.MID_SEMESTER]: "Mid Semester", [NarrativeKind.SEMESTER]: "Semester" };
-export const isPeriodKind = (kind: NarrativeKind) => kind !== NarrativeKind.MONTHLY;
+export const NARRATIVE_KIND_LABEL: Record<NarrativeKind, string> = {
+  [NarrativeKind.MONTHLY]: "Monthly",
+  [NarrativeKind.MID_SEMESTER]: "Mid Semester",
+  [NarrativeKind.SEMESTER]: "Semester",
+};
+export const isPeriodKind = (kind: NarrativeKind) =>
+  kind !== NarrativeKind.MONTHLY;
 
 export enum NarrativeStatus {
   DRAFT = "DRAFT",
@@ -55,14 +60,27 @@ export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
 
 // The homeroom summary of a monthly narrative: the highlights across the subjects and the parts of the homeroom teacher, one text for each student.
 // A monthly subject writes no words, only its focus, its objectives and the level of each student at each.
-export const SUMMARY_PARTS: readonly NarrativePart[] = [NarrativePart.HIGHLIGHTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
+export const SUMMARY_PARTS: readonly NarrativePart[] = [
+  NarrativePart.HIGHLIGHTS,
+  NarrativePart.AREAS_OF_GROWTH,
+  NarrativePart.GOALS_NEXT_MONTH,
+  NarrativePart.CLASSROOM_SUPPORT,
+  NarrativePart.PARENTAL_SUPPORT,
+  NarrativePart.CLOSING,
+];
 // The key the drafts keep the homeroom summary under, next to the subjects.
 export const SUMMARY_KEY = "summary";
 // The page of the parts written for one student, after the subjects.
 export const EDITS_KEY = "edits";
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
-export const PERIOD_PARTS: readonly NarrativePart[] = [NarrativePart.ACCOMPLISHMENTS, NarrativePart.AREAS_OF_GROWTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING];
+export const PERIOD_PARTS: readonly NarrativePart[] = [
+  NarrativePart.ACCOMPLISHMENTS,
+  NarrativePart.AREAS_OF_GROWTH,
+  NarrativePart.CLASSROOM_SUPPORT,
+  NarrativePart.PARENTAL_SUPPORT,
+  NarrativePart.CLOSING,
+];
 
 export const NARRATIVE_LEVELS = [1, 2, 3] as const;
 
@@ -72,8 +90,16 @@ export enum ObjectiveView {
   LEVELS = "levels",
 }
 // What the level stands for, to read after "Level n".
-export const NARRATIVE_LEVEL_HINT: Record<number, string> = { 1: "Exploring or Beginner", 2: "Emerging or Developing", 3: "Thriving or Achieved" };
-export const NARRATIVE_LEVEL_NAME: Record<number, string> = { 1: "Level 1 (Exploring or Beginner)", 2: "Level 2 (Emerging or Developing)", 3: "Level 3 (Thriving or Achieved)" };
+export const NARRATIVE_LEVEL_HINT: Record<number, string> = {
+  1: "Exploring or Beginner",
+  2: "Emerging or Developing",
+  3: "Thriving or Achieved",
+};
+export const NARRATIVE_LEVEL_NAME: Record<number, string> = {
+  1: "Level 1 (Exploring or Beginner)",
+  2: "Level 2 (Emerging or Developing)",
+  3: "Level 3 (Thriving or Achieved)",
+};
 
 // Why a subject cannot be saved yet.
 export enum NarrativeProblem {
@@ -97,16 +123,19 @@ export enum NarrativeDoneProblem {
 export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.NO_FOCUS]: "Write the Learning Focus",
   [NarrativeDoneProblem.NO_OBJECTIVES]: "Add at least one objective",
-  [NarrativeDoneProblem.STUDENTS_LEFT_OUT]: "Put every student in a level, or add The Rest",
+  [NarrativeDoneProblem.STUDENTS_LEFT_OUT]:
+    "Put every student in a level, or add The Rest",
   [NarrativeDoneProblem.TEXT_MISSING]: "Fill every text of every level",
-  [NarrativeDoneProblem.LEVELS_MISSING]: "Give every student a level at every objective",
+  [NarrativeDoneProblem.LEVELS_MISSING]:
+    "Give every student a level at every objective",
   [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING]: "Complete Levels 1, 2, and 3",
 };
 
 export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
   [NarrativeProblem.LEVEL_REPEATED]: "Two groups have the same level",
   [NarrativeProblem.REST_REPEATED]: "Only one group can be The Rest",
-  [NarrativeProblem.GROUP_WITHOUT_STUDENTS]: "A group needs at least one student, or is The Rest",
+  [NarrativeProblem.GROUP_WITHOUT_STUDENTS]:
+    "A group needs at least one student, or is The Rest",
   [NarrativeProblem.STUDENT_REPEATED]: "A student is in two groups",
   [NarrativeProblem.TOO_LONG]: "A text is longer than it can be",
 };
@@ -462,7 +491,7 @@ export enum NarrativeStepText {
   WRITTEN = "Written by the Teachers",
   EDITOR = "Editor Review",
   PHASE = "Review, Phase",
-  SENT = "Sent to Families",
+  SENT = "Sent to Parents",
   DONE_OF = "of",
   SUBJECTS_DONE = "sections done",
   REVISION = "Revision requested",

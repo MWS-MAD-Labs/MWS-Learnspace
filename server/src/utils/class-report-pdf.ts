@@ -7,6 +7,7 @@ import { MARGIN, checkMark, grid, label, pdfmake, rainbowFrame, rainbowStrip, sc
 const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const monthName = (month: string) => `${MONTHS_LONG[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
 const NOT_WRITTEN = "Not written yet.";
+const SUBJECT_FILL = "#f7f1ec";
 
 export const classReportTitle = (sheet: Pick<ClassReportSheetResponse, "student" | "month">) => `Monthly Report, ${sheet.student.full_name}, ${monthName(sheet.month)}`;
 
@@ -14,67 +15,56 @@ export const classReportTitle = (sheet: Pick<ClassReportSheetResponse, "student"
 export const classReportFileName = (sheet: Pick<ClassReportSheetResponse, "student" | "month">) =>
   `${sheet.student.full_name} - Monthly Report ${sheet.month}.pdf`.replace(/[^A-Za-z0-9 ._-]/g, "").replace(/\s+/g, " ").trim();
 
-const paragraph = (text: string): Content => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777", margin: [0, 0, 0, 6] } : { text, alignment: "justify", margin: [0, 0, 0, 6] });
-const heading = (text: string): Content => ({ text: text.toUpperCase(), bold: true, fontSize: 10.5, color: SCHOOL_COLOR, characterSpacing: 0.8, margin: [0, 8, 0, 3], headlineLevel: 1 });
+// A text pasted from a document breaks at the end of each of its lines: those breaks are dropped so the words fill the width, and a blank line still starts
+// a new paragraph, as on the page.
+const flowing = (text: string) => text.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean).map((part) => part.replace(/\s*\n\s*/g, " "));
+const paragraph = (text: string): Content[] =>
+  text.trim() === "" ? [{ text: NOT_WRITTEN, italics: true, color: "#777777", margin: [0, 0, 0, 6] }] : flowing(text).map((part): Content => ({ text: part, alignment: "justify", margin: [0, 0, 0, 6] }));
+// The title of a part of the words (Learning Focus, Areas of Growth and the rest), larger than the words as on the page.
+const partTitle = (text: string): Content => ({ text, bold: true, fontSize: 12.5, color: SCHOOL_COLOR, margin: [0, 10, 0, 3], headlineLevel: 1 });
 
-// The ring of the initials is 108 points high; the initials are lifted into it so the middle of the letters is the middle of the ring.
-const INITIALS_LIFT = 63;
+const GOLD = "#c9a24a";
+// The ring of the initials is 60 points high; the initials are lifted into it so the middle of the letters is the middle of the ring.
+const RING = 30;
+const INITIALS_LIFT = 38;
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((word) => word.slice(0, 1).toUpperCase()).join("");
-const birthLabel = (value: string | null) => (value ? `${Number(value.slice(8, 10))} ${MONTHS_LONG[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : "");
 
-// The profile of the student, as on the cover of the Mid Semester report: the facts in rows with the label in a dark red box, and the initials in a gold ring.
-function profile(sheet: ClassReportSheetResponse): Content {
-  const p = sheet.profile;
-  if (!p) return { text: "", margin: [0, 0, 0, 4] };
-  const rows: [string, string][] = [
-    ["Name:", sheet.student.full_name],
-    ["Date of Birth", birthLabel(p.birth_date)],
-    ["Father's Name:", p.father ?? ""],
-    ["Mother's Name:", p.mother ?? ""],
-    ["Father's Contact:", p.father_phone ?? ""],
-    ["Mother's Contact:", p.mother_phone ?? ""],
-    ["Address:", p.address ?? ""],
-  ];
-  return {
-    margin: [0, 10, 0, 6],
-    columns: [
-      {
-        width: "*",
-        stack: [
-          { text: "STUDENT PROFILE", bold: true, fontSize: 13, color: SCHOOL_COLOR, decoration: "underline", margin: [0, 0, 0, 6] },
-          { table: { widths: [96, "*"], body: rows.map(([name, value]) => [{ text: name, color: "#ffffff", fillColor: "#8b0000", fontSize: 9.5, margin: [2, 3, 0, 3] }, { text: value, bold: true, color: SCHOOL_COLOR, fontSize: 10.5, margin: [6, 3, 0, 3] }]) }, layout: { hLineWidth: () => 1, vLineWidth: () => 0, hLineColor: () => "#ffffff", paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 } },
-        ],
-      },
-      { width: 120, stack: [{ canvas: [{ type: "ellipse", x: 60, y: 56, r1: 52, r2: 52, color: "#ffffff", lineColor: "#c9a24a", lineWidth: 4 }] }, { text: initials(sheet.student.full_name), alignment: "center", fontSize: 32, bold: true, color: "#d9d9d9", margin: [0, -INITIALS_LIFT, 0, 0] }] },
-    ],
-  } as Content;
-}
+// The student in the Kop on the left, as on the page: the initials in a gold ring, the name in gold under it.
+const student = (sheet: ClassReportSheetResponse): Content => ({
+  stack: [
+    { canvas: [{ type: "ellipse", x: 44, y: RING + 2, r1: RING, r2: RING, color: "#ffffff", lineColor: GOLD, lineWidth: 3 }] },
+    { text: initials(sheet.student.full_name), alignment: "center", fontSize: 18, bold: true, color: SCHOOL_COLOR, margin: [0, -INITIALS_LIFT, 0, 0] },
+    { text: sheet.student.full_name, alignment: "center", fontSize: 10, bold: true, color: GOLD, margin: [0, 21, 0, 0] },
+  ],
+});
 
 // What the class did (one text when the month has a general focus, else a row for each subject), and under it the highlights of the student: one text across the subjects (the copies kept before that, and the
 // Passion activities, have one for each subject, which are set down under the subject name).
 function focusTable(sheet: ClassReportSheetResponse): Content {
-  const said = (text: string): TableCell => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777" } : { text, alignment: "justify" });
+  const said = (text: string): TableCell => (text.trim() === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777" } : { text: flowing(text).join(" "), alignment: "justify" });
   const own = sheet.subjects.filter((entry) => entry.highlight.trim() !== "");
   const highlights: Content[] = [
-    { text: "Highlights", bold: true, color: SCHOOL_COLOR, margin: [0, 10, 0, 2] },
-    paragraph(sheet.highlights ?? ""),
-    ...own.map((entry): Content => ({ text: [{ text: `${entry.subject.name}: `, bold: true }, entry.highlight], alignment: "justify", margin: [0, 2, 0, 0] })),
+    partTitle("Highlights"),
+    ...paragraph(sheet.highlights ?? ""),
+    ...own.map((entry): Content => ({ text: [{ text: `${entry.subject.name}: `, bold: true }, flowing(entry.highlight).join(" ")], alignment: "justify", margin: [0, 2, 0, 0] })),
   ];
   // A month written with a general focus reads as one text, as the school writes it: the general paragraph, then a paragraph for each subject.
   if ((sheet.focus_general ?? "").trim() !== "") {
-    const subjects = sheet.subjects.filter((entry) => entry.focus.trim() !== "").map((entry) => paragraph(entry.focus.trim()));
-    return { stack: [{ text: "Learning Focus", bold: true, color: SCHOOL_COLOR, margin: [0, 10, 0, 2] }, paragraph(sheet.focus_general!.trim()), ...subjects, ...highlights] } as Content;
+    const subjects = sheet.subjects.filter((entry) => entry.focus.trim() !== "").flatMap((entry) => paragraph(entry.focus.trim()));
+    return { stack: [partTitle("Learning Focus"), ...paragraph(sheet.focus_general!.trim()), ...subjects, ...highlights] } as Content;
   }
-  return { stack: [grid([[label("Subject"), label("Learning Focus")], ...sheet.subjects.map((entry): TableCell[] => [{ text: entry.subject.name, bold: true, color: SCHOOL_COLOR }, said(entry.focus)])], [84, "*"], { headerRows: 1 }), ...highlights] } as Content;
+  return { stack: [partTitle("Learning Focus"), grid([[label("Subject"), label("Learning Focus")], ...sheet.subjects.map((entry): TableCell[] => [{ text: entry.subject.name, bold: true, color: SCHOOL_COLOR }, said(entry.focus)])], [84, "*"], { headerRows: 1 }), ...highlights] } as Content;
 }
 
-// The four words about the student, two by two in boxes with a heading each, and the closing under them.
-function homeBoxes(sheet: ClassReportSheetResponse): Content {
-  const box = (title: string, text: string): TableCell => ({ stack: [{ text: title, bold: true, color: SCHOOL_COLOR, margin: [0, 0, 0, 2] }, paragraph(text)] });
+// The four words about the student, a titled paragraph each as the learning focus reads, and the closing under them.
+function homeParts(sheet: ClassReportSheetResponse): Content {
+  const part = (title: string, text: string): Content[] => [partTitle(title), ...paragraph(text)];
   return {
-    unbreakable: true,
     stack: [
-      { table: { widths: ["*", "*"], dontBreakRows: true, body: [[box("Areas of Growth", sheet.areas_of_growth), box("Goals for Next Month", sheet.goals_next_month)], [box("Classroom Support", sheet.classroom_support), box("Parental Support", sheet.parental_support)]] }, layout: { hLineWidth: () => 0.5, vLineWidth: () => 0.5, hLineColor: () => SCHOOL_COLOR, vLineColor: () => SCHOOL_COLOR, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 6, paddingBottom: () => 2 } },
+      ...part("Areas of Growth", sheet.areas_of_growth),
+      ...part("Goals for Next Month", sheet.goals_next_month),
+      ...part("Classroom Support", sheet.classroom_support),
+      ...part("Parental Support", sheet.parental_support),
       ...(sheet.closing.trim() !== "" ? [{ text: sheet.closing, bold: true, alignment: "center", margin: [0, 10, 0, 0] } as Content] : []),
     ],
   } as Content;
@@ -83,16 +73,28 @@ function homeBoxes(sheet: ClassReportSheetResponse): Content {
 // The tables of objectives, one for each scale: a heading row with the names of its three levels, then each subject in a row of its own and under it
 // its objectives with the level of the student marked. The scale of the first levels comes first, as the school has it.
 function objectiveTables(sheet: ClassReportSheetResponse): Content[] {
+  const widths = ["*", 62, 62, 62];
+  const lines = (heavyTop: boolean) => ({ hLineWidth: (line: number) => (line === 0 && heavyTop ? 2 : 0.5), vLineWidth: () => 0.5, hLineColor: (line: number) => (line === 0 && heavyTop ? SCHOOL_COLOR : "#000000"), vLineColor: () => "#000000", paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 3 });
+  const bare = { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 };
   return [ReportScale.EXPLORING, ReportScale.BEGINNER].flatMap((scale): Content[] => {
     const subjects = sheet.subjects.filter((entry) => entry.scale === scale && entry.objectives.length > 0);
     if (subjects.length === 0) return [];
     const names = SCALE_LEVEL_NAMES[scale];
-    const body: TableCell[][] = [[label("Learning Objectives"), ...names.map((name) => label(name, { alignment: "center" }))]];
-    for (const entry of subjects) {
-      body.push([{ text: entry.subject.name, bold: true, colSpan: 4, color: SCHOOL_COLOR }, {}, {}, {}]);
-      for (const objective of entry.objectives) body.push([objective.text, ...names.map((_, index): TableCell => (entry.levels[objective.id] === index + 1 ? checkMark(62) : ""))]);
-    }
-    return [grid(body, ["*", 62, 62, 62], { headerRows: 1 })];
+    const head: TableCell = { table: { widths, body: [[label("Learning Objectives"), ...names.map((name) => label(name, { alignment: "center" }))]] }, layout: lines(false) } as TableCell;
+    // Each subject is one block that is never split, so its name stays with its objectives; it opens on a shaded row under a heavy line, so its objectives
+    // are not read as those of the one before. The heading row comes again at the top of each page the table goes on to.
+    const block = (entry: ClassReportSheetResponse["subjects"][number], index: number): TableCell =>
+      ({
+        table: {
+          widths,
+          body: [
+            [{ text: entry.subject.name, bold: true, colSpan: 4, color: SCHOOL_COLOR, fillColor: SUBJECT_FILL }, {}, {}, {}],
+            ...entry.objectives.map((objective): TableCell[] => [objective.text, ...names.map((_, level): TableCell => (entry.levels[objective.id] === level + 1 ? checkMark(62) : ""))]),
+          ],
+        },
+        layout: lines(index > 0),
+      }) as TableCell;
+    return [{ table: { widths: ["*"], body: [[head], ...subjects.map((entry, index) => [block(entry, index)])], headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: true }, layout: bare, margin: [0, 0, 0, 8] } as Content];
   });
 }
 
@@ -109,7 +111,7 @@ function highlightPhotos(sheet: ClassReportSheetResponse, photos: ReadonlyMap<st
   for (let at = 0; at < rest.length; at += 2) {
     rows.push({ columns: rest.slice(at, at + 2).map((photo) => image(photo.id, 230)), columnGap: 14, unbreakable: true, margin: [0, 0, 0, 10] });
   }
-  return [{ stack: [heading("Highlights of This Month"), image(main.id, 474, [0, 2, 0, 10]), ...rows], pageBreak: "before" }];
+  return [{ stack: [partTitle("Highlights of This Month"), image(main.id, 474, [0, 2, 0, 10]), ...rows], pageBreak: "before" }];
 }
 
 export function classReportDocument(sheet: ClassReportSheetResponse, photos: ReadonlyMap<string, Uint8Array> = new Map()): TDocumentDefinitions {
@@ -123,14 +125,14 @@ export function classReportDocument(sheet: ClassReportSheetResponse, photos: Rea
     background: rainbowFrame,
     // A heading is not left alone at the foot of a page.
     pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
-    footer: schoolFooter(`Confidential: written for the family of ${sheet.student.full_name}.`),
+    footer: schoolFooter(""),
     content: [
-      schoolBanner(`Monthly Report | ${sheet.class.name} | ${monthName(sheet.month)}${draft ? " | Draft" : ""}`),
+      schoolBanner(`Monthly Report | ${sheet.class.name} | ${monthName(sheet.month)}${draft ? " | Draft" : ""}`, student(sheet)),
       rainbowStrip(),
-      profile(sheet),
       focusTable(sheet),
-      homeBoxes(sheet),
-      ...tables.map((table, index): Content => (index === 0 ? { stack: [table], pageBreak: "before" } : table)),
+      homeParts(sheet),
+      // The objectives follow the words on the same page when there is room, so no page is left with a few lines only.
+      ...tables.map((table, index): Content => (index === 0 ? { stack: [table], margin: [0, 12, 0, 0] } : table)),
       ...highlightPhotos(sheet, photos),
     ],
   };

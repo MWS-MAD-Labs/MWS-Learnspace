@@ -1,26 +1,23 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import ReportStudentDocument from "#lib/components/class-report/ReportStudentDocument.svelte";
-  import { Badge, EmptyState, ErrorState, IconButton, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassReportText, MonthlyPageText, ReportReviewText, StudentReportText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportGuardianRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
-  import { narrativeBadge, studentNeighbours } from "#lib/utils/class-monthly-page.ts";
-  import { isLocked, monthLabel, readMonth, reportStudentSections } from "#lib/utils/class-report.ts";
+  import { narrativeBadge } from "#lib/utils/class-monthly-page.ts";
+  import { monthLabel, readMonth, reportStudentSections } from "#lib/utils/class-report.ts";
   import { pickSection, sectionOptions } from "#lib/utils/class-narrative-sections.ts";
 
-  // The report of one student for one month: the student with the arrows to the others and the view of the family on top, then one card with the
-  // sections on the left and the one open beside them, and at the right the review of the narrative, the same panel as on the page of the class.
+  // The report of one student for one month: identity and status, the family view, then the sections and narrative review.
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
   const month = $derived(readMonth(page.url.searchParams.get("month")));
@@ -29,11 +26,8 @@
   const narrative = $derived(new ClassNarrativeState(classId, month));
   const sections = $derived(document.student ? reportStudentSections(document.student) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
-  const around = $derived(studentNeighbours(narrative.students, studentId));
   const badge = $derived(narrativeBadge(narrative.narrative?.status));
   const open = (section: string) => goto(classMonthlyReportStudentRoute(classId, studentId, month, section), { replaceState: true });
-  // Another student opens on the same section, when they have it.
-  const toStudent = (id: string) => goto(classMonthlyReportStudentRoute(classId, id, month, active));
 
   $effect(() => {
     void review.point(classId, month);
@@ -55,18 +49,11 @@
     <header class="head">
       <div class="who">
         <span class="month">{monthLabel(month)}</span>
-        <h2>{document.student.student.full_name}</h2>
-      </div>
-      <div class="actions">
-        {#if narrative.narrative}<Badge label={badge.label} tone={badge.tone} />{/if}
-        {#if narrative.students.length > 1}
-          <IconButton label={around.previous ? `${StudentReportText.PREVIOUS_STUDENT}, ${around.previous.full_name}` : StudentReportText.PREVIOUS_STUDENT} icon={ChevronLeft} variant={ButtonVariant.OUTLINE} disabled={!around.previous} onclick={() => around.previous && toStudent(around.previous.id)} />
-          <IconButton label={around.next ? `${StudentReportText.NEXT_STUDENT}, ${around.next.full_name}` : StudentReportText.NEXT_STUDENT} icon={ChevronRight} variant={ButtonVariant.OUTLINE} disabled={!around.next} onclick={() => around.next && toStudent(around.next.id)} />
-        {/if}
-        <a class="link-button" href={classMonthlyReportGuardianRoute(classId, studentId, month)} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a>
+        <div class="student-name"><h2>{document.student.student.full_name}</h2>{#if narrative.narrative}<Badge label={badge.label} tone={badge.tone} />{/if}</div>
       </div>
     </header>
-    {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
+
+    <div class="guardian-row"><a class="link-button" href={classMonthlyReportGuardianRoute(classId, studentId, month)} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a></div>
 
     <SplitPane panelLabel={StudentReportText.REVIEW}>
       <div class="sheet">
@@ -100,9 +87,8 @@
   .head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--space-4);
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .who {
@@ -117,27 +103,36 @@
     font-weight: 600;
   }
 
-  .month,
-  .locked {
+  .month {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
   }
 
-  .actions {
+  .student-name {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
-  .locked {
-    margin: 0;
-    font-size: var(--text-sm);
+  .guardian-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: calc(-1 * var(--space-4));
+  }
+
+  .link-button {
+    @include button-base;
+    @include button-outline;
+    display: inline-flex;
+    padding: 0 var(--space-4);
+    text-decoration: none;
   }
 
   // The sections and the one open, in one card.
   .sheet {
     display: flex;
+    width: 100%;
     align-items: stretch;
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-lg);
@@ -154,6 +149,7 @@
 
   .content {
     flex: 1;
+    width: 0;
     min-width: 0;
   }
 

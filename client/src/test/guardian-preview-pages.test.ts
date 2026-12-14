@@ -62,7 +62,7 @@ describe("the report as the family sees it, for the staff", () => {
 
     expect(await screen.findByRole("region", { name: "Student Profile" })).toBeInTheDocument();
     expect(screen.queryByText("Draft")).toBeNull();
-    expect(screen.getByText(/how the family sees the report/i)).toBeInTheDocument();
+    expect(screen.queryByText(/how the family sees the report/i)).toBeNull();
     // The family reads and marks nothing here, and the frame is printed by its own viewer.
     expect(screen.queryByRole("button", { name: "Mark as Read" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Print" })).toBeNull();

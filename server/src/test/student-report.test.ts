@@ -1,3 +1,4 @@
+import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
@@ -112,6 +113,16 @@ describe("what is said of each student in the monthly report of a class", () => 
 
     expect((await student(ana, await signIn(homeroom))).body.data).toMatchObject({ focus_general: "Shared focus.", summary_level: 3 });
     expect((await student(budi, await signIn(homeroom))).body.data).toMatchObject({ focus_general: "Shared focus.", summary_level: 1 });
+  });
+
+  it("puts each student's own words into the shared learning focus", async () => {
+    await prismaClient.classReport.updateMany({ where: { class_id: classId, kind: "MONTHLY" }, data: { focus_general: "This month {student_name} explored festivals." } });
+    const cookie = await signIn(homeroom);
+    expect((await student(ana, cookie)).body.data!.focus_general).toBe("This month Ana Lestari explored festivals.");
+    expect((await student(budi, cookie)).body.data!.focus_general).toBe("This month Budi Santoso explored festivals.");
+    const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
+    expect((await ClassReportSheetService.build(report.id, ana)).focus_general).toBe("This month Ana Lestari explored festivals.");
+    await prismaClient.classReport.updateMany({ where: { class_id: classId, kind: "MONTHLY" }, data: { focus_general: "Shared focus." } });
   });
 
   it("has no direct subject writer because levels come from Narrative", async () => {

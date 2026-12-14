@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
 import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
+import { IepTokenLabel } from "#lib/constants/copy.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
@@ -26,6 +28,20 @@ describe("the learning focus sheet", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.queryByText(/Required Sections Done/)).toBeNull();
     expect(screen.queryByText("What Happens Next")).toBeNull();
+  });
+
+  it("offers Insert Word on the learning focus, as on the parts of a level, and adds the word chosen at the end", async () => {
+    const state = stateOf([]);
+    render(NarrativeSummarySheet, { state, summary, level: null });
+
+    await userEvent.click(screen.getByRole("button", { name: /Insert Word/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: IepTokenLabel.STUDENT_NAME }));
+    expect(state.draft(SUMMARY_KEY).focus).toBe("This month.{student_name}");
+  });
+
+  it("has no Insert Word for a reader", () => {
+    render(NarrativeSummarySheet, { state: stateOf([]), summary: { ...summary, can_write: false, done: true }, level: null });
+    expect(screen.queryByRole("button", { name: /Insert Word/ })).toBeNull();
   });
 
   it("gives a reader the paragraph alone, with no panel beside it", () => {

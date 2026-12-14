@@ -70,7 +70,7 @@
           <Upload size={22} aria-hidden="true" />
           <span>{over ? IepEvidenceText.ATTACH_DROP_ACTIVE : IepEvidenceText.ATTACH_DROP}</span>
           <span class="pick">{IepEvidenceText.ATTACH_CHOOSE}</span>
-          <input class="input" type="file" accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} disabled={!photoState.canAdd} onchange={(event) => photoState.choose(event.currentTarget.files?.[0] ?? null)} />
+          <input class="input" type="file" multiple accept={ATTACHMENT_ACCEPT} aria-label={IepEvidenceText.ATTACH_CHOOSE} disabled={!photoState.canAdd} onchange={(event) => photoState.choose(event.currentTarget.files ? [...event.currentTarget.files] : null)} />
           <span class="muted">{IepEvidenceText.ATTACH_RULES}</span>
           <span class="muted">{IepEvidenceText.ATTACH_SAVED_AS}</span>
         </label>

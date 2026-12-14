@@ -133,13 +133,16 @@
     flex-direction: column;
     gap: var(--space-4);
     min-width: 0;
+    width: 100%;
     padding: var(--space-5) var(--space-6) var(--space-6);
   }
 
   .main :global([role="tablist"]) {
     flex-wrap: wrap;
     row-gap: 0;
-    overflow: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
   }
 
   .who {
@@ -171,6 +174,7 @@
 
   .panel-body {
     min-width: 0;
+    width: 100%;
   }
 
   .not-used {
@@ -195,6 +199,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    width: 100%;
     padding-top: var(--space-2);
   }
 
@@ -212,6 +217,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    width: 100%;
     font-size: var(--text-sm);
     line-height: 1.75;
 

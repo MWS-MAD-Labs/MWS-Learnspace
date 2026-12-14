@@ -8,14 +8,15 @@
   import { nameInitials, sheetDate } from "#lib/utils/mid-sheet.ts";
   import { orderedPhotos } from "#lib/utils/class-report-photos.ts";
   import { sheetTables } from "#lib/utils/class-report-sheet.ts";
-  import { composeLearningFocus, readsAsOneText } from "#lib/utils/learning-focus.ts";
+  import { composeLearningFocus, flowingParagraphs, readsAsOneText } from "#lib/utils/learning-focus.ts";
   import type { ReportSheet } from "#lib/validation/class-report.ts";
 
   // The report of the month for one student as the school keeps it on paper: the words of the teachers on the first page, and on the next the
   // objectives of each scale in a table with the level of the student checked. The Kop is on each page; a text not yet written says so.
   // For the family the confidential line names the child, and a report that is not yet approved is not marked a draft: only an approved one is shared.
   // `photoPath` is where a photo is read: the staff and the family have their own. Without it the photos are not shown.
-  // `screen` sets it in the page, the whole width of it, on the rainbow of the school in a panel, as the Mid Semester report is; the words are laid out the same.
+  // `screen` sets it in the page, the whole width of it, on the rainbow of the school in a panel, as the Mid Semester report is. There the profile is left
+  // out: the student is in the Kop on the left, and the words are the same.
   let { sheet, forFamily = false, screen = false, photoPath }: { sheet: ReportSheet; forFamily?: boolean; screen?: boolean; photoPath?: (photoId: string) => string } = $props();
 
   const tables = $derived(sheetTables(sheet));
@@ -25,6 +26,7 @@
   const ownHighlights = $derived(sheet.subjects.filter((entry) => entry.highlight.trim() !== ""));
   const photos = $derived(photoPath ? orderedPhotos(sheet.photos) : []);
   const draft = $derived(!forFamily && sheet.status !== ClassReportStatus.APPROVED);
+  const heading = $derived(`${ReportSheetText.TITLE} | ${sheet.class.name} | ${monthLabel(sheet.month)}${draft ? ` | ${ReportSheetText.DRAFT}` : ""}`);
   // The profile of the student as on the cover of the Mid Semester report; a copy kept before it was on the sheet has none.
   const profile = $derived(
     sheet.profile
@@ -48,11 +50,20 @@
 </script>
 
 {#snippet words(text: string)}
-  {#if text.trim() !== ""}<p class="words">{text}</p>{:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
+  {#if text.trim() !== ""}
+    {#each flowingParagraphs(text) as part, index (index)}<p class="words">{part}</p>{/each}
+  {:else}<p class="words empty">{ClassReportText.NOT_WRITTEN}</p>{/if}
+{/snippet}
+
+{#snippet who()}
+  <div class="who">
+    <div class="circle small" aria-hidden="true"><span>{nameInitials(sheet.student.full_name)}</span></div>
+    <h2 class="name">{sheet.student.full_name}</h2>
+  </div>
 {/snippet}
 
 {#snippet banner()}
-  <ReportBanner title="{ReportSheetText.TITLE} | {sheet.class.name} | {monthLabel(sheet.month)}{draft ? ` | ${ReportSheetText.DRAFT}` : ''}" />
+  <ReportBanner title={heading} />
   {#if profile}
     <div class="profile">
       <div class="facts">
@@ -70,14 +81,14 @@
   {/if}
 {/snippet}
 
-{#snippet written()}
+{#snippet learning()}
   {#if oneText}
   <section class="learning">
     <h3>{ClassReportText.LEARNING_FOCUS}</h3>
-    {#each focus as block, index (index)}<p class="words">{block.text}</p>{/each}
+    {#each focus as block, index (index)}{@render words(block.text)}{/each}
     {#if ownHighlights.length > 0}
       <h3>{ClassReportText.HIGHLIGHT}</h3>
-      {#each ownHighlights as entry (entry.subject.id)}<p class="words"><strong>{entry.subject.name}:</strong> {entry.highlight}</p>{/each}
+      {#each ownHighlights as entry (entry.subject.id)}<p class="words"><strong>{entry.subject.name}:</strong> {flowingParagraphs(entry.highlight).join(" ")}</p>{/each}
     {/if}
   </section>
   {:else}
@@ -96,7 +107,9 @@
     </tbody>
   </table>
   {/if}
+{/snippet}
 
+{#snippet homeParts()}
   <div class="home">
     {#each home as part (part.title)}
       <section>
@@ -106,6 +119,11 @@
     {/each}
   </div>
   {#if sheet.closing.trim() !== ""}<p class="closing">{sheet.closing}</p>{/if}
+{/snippet}
+
+{#snippet written()}
+  {@render learning()}
+  {@render homeParts()}
 {/snippet}
 
 {#snippet objectives()}
@@ -135,7 +153,7 @@
 {/snippet}
 
 {#snippet documentation()}
-  <h2>{ClassReportText.PHOTOS}</h2>
+  <h3 class="photos-title">{ClassReportText.PHOTOS}</h3>
   <ul class="photos">
     {#each photos as photo (photo.id)}
       <li class:main={photo.is_main}><img src={photoPath!(photo.id)} alt={photo.name} /></li>
@@ -144,9 +162,12 @@
 {/snippet}
 
 {#if screen}
-  <ReportPanel note="{ReportSheetText.FOOTER} {sheet.student.full_name}.">
-    {@render banner()}
-    <section class="leaf">{@render written()}</section>
+  <ReportPanel>
+    <ReportBanner title={heading} side={who} />
+    <section class="leaf">
+      {@render learning()}
+      {@render homeParts()}
+    </section>
     {#if tables.length > 0}<section class="leaf">{@render objectives()}</section>{/if}
     {#if photoPath && photos.length > 0}<section class="leaf documentation">{@render documentation()}</section>{/if}
   </ReportPanel>
@@ -162,7 +183,7 @@
     {#if photoPath && photos.length > 0}
       <section class="page next documentation">{@render documentation()}</section>
     {/if}
-    <SchoolFooter note="{ReportSheetText.FOOTER} {sheet.student.full_name}." />
+    <SchoolFooter />
   </article>
 {/if}
 
@@ -207,10 +228,11 @@
     break-after: avoid;
   }
 
+  // The titles of the parts (Learning Focus, Areas of Growth and the rest) read above the words.
   h3 {
     margin: 2.5mm 0 0.5mm;
     font-family: var(--font-body);
-    font-size: 10pt;
+    font-size: 12.5pt;
     font-weight: 700;
     break-after: avoid;
   }
@@ -258,9 +280,21 @@
     text-align: center;
   }
 
+  // Each subject of the objectives opens on a shaded row under a heavy line, so its objectives are not read as those of the one before.
   .subject {
+    background: var(--color-surface-sunken);
     color: var(--color-primary);
     font-weight: 700;
+  }
+
+  tbody + tbody .subject {
+    border-top: 0.8mm solid var(--color-primary);
+  }
+
+  // The title of the photos the same size and colour as the titles of the other parts.
+  .photos-title {
+    margin: 0 0 2mm;
+    color: var(--color-primary);
   }
 
   // The photos as the documentation of the IEP lays them: two to a row, none split by a page; the main one across both.
@@ -399,20 +433,16 @@
     }
   }
 
+  // What comes next for the student, a titled paragraph each, as the learning focus reads.
   .home {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
     margin: 4mm 0;
-    border: 0.3mm solid var(--color-primary);
-    break-inside: avoid;
 
-    section {
-      padding: 2mm 3mm;
-      border: 0.15mm solid var(--color-primary);
+    section + section {
+      margin-top: 3mm;
     }
 
     h3 {
-      margin: 0 0 0.5mm;
+      margin: 0 0 1mm;
       color: var(--color-primary);
     }
 
@@ -420,8 +450,33 @@
       margin: 0;
     }
 
-    @media (max-width: 40rem) {
-      grid-template-columns: 1fr;
+    .words + .words {
+      margin-top: 2mm;
     }
+  }
+
+  // On screen the student is in the Kop on the left, the name under the photo; the learning focus opens the report below across the whole width.
+  .who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    max-width: 10rem;
+  }
+
+  .small {
+    width: 5rem;
+    height: 5rem;
+    border-width: 3px;
+    font-size: var(--text-xl);
+  }
+
+  // Gold as the ring of the photo, so the name reads apart from the white of the Kop.
+  .name {
+    margin: 0;
+    color: var(--sheet-gold);
+    font-size: var(--text-base);
+    text-align: center;
+    overflow-wrap: anywhere;
   }
 </style>

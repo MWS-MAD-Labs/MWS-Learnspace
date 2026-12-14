@@ -1,5 +1,5 @@
 import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, SCALE_LEVEL_NAMES, STATUS_LABEL, StudentReportText, type ReportScale } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NARRATIVE_STATUS_LABEL, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, SUMMARY_PARTS, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
@@ -206,7 +206,13 @@ export function reportStudentSections(student: StudentReport): NarrativeSection[
   const photos = student.photos.length;
   return [
     { ...base, key: REPORT_FOCUS_ID, label: ClassReportText.LEARNING_FOCUS, group: ClassNarrativeText.SUMMARY_TITLE },
-    ...(student.summary_level === null ? [] : [{ ...base, key: REPORT_SUMMARY_ID, label: `${ClassNarrativeText.LEVEL} ${student.summary_level}`, group: ClassNarrativeText.SUMMARY_TITLE }]),
+    ...(student.summary_level === null ? [] : [
+      { ...base, key: REPORT_SUMMARY_ID, label: `${ClassNarrativeText.LEVEL} ${student.summary_level}`, group: ClassNarrativeText.SUMMARY_TITLE },
+      ...SUMMARY_PARTS.map((part) => {
+        const field = ({ highlights: ReportHomeroomField.HIGHLIGHTS, accomplishments: ReportHomeroomField.HIGHLIGHTS, areas_of_growth: ReportHomeroomField.AREAS_OF_GROWTH, goals_next_month: ReportHomeroomField.GOALS_NEXT_MONTH, classroom_support: ReportHomeroomField.CLASSROOM_SUPPORT, parental_support: ReportHomeroomField.PARENTAL_SUPPORT, closing: ReportHomeroomField.CLOSING } as Record<string, ReportHomeroomField>)[part]!;
+        return { ...base, key: `${REPORT_SUMMARY_ID}:${part}`, label: NARRATIVE_PART_LABEL[part], group: `${ClassNarrativeText.LEVEL} ${student.summary_level}`, done: student[field].trim().length > 0 };
+      }),
+    ]),
     ...[...student.subjects].sort((a, b) => a.subject.name.localeCompare(b.subject.name)).map((entry) => ({ ...base, key: reportSectionId(entry.subject.id), label: entry.subject.name, done: Object.keys(entry.levels).length > 0 })),
     { ...base, key: REPORT_PHOTOS_ID, label: ClassReportText.PHOTOS, group: ClassReportText.REPORT, count: photos, ...(photos === 0 ? { missing: StudentReportText.PHOTO_REQUIRED } : {}) },
   ];

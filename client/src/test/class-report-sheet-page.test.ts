@@ -75,18 +75,13 @@ describe("the sheet of a student for the month", () => {
     expect(screen.getAllByText("Not written yet.").length).toBe(3);
   });
 
-  it("has the profile of the student as the Mid Semester report has it, and none when the copy has none", async () => {
-    const { unmount } = render(SheetPage);
-    expect((await screen.findAllByRole("heading", { name: "Ana Lestari" })).length).toBeGreaterThan(0);
-    expect(screen.queryByText("STUDENT PROFILE")).toBeNull();
-    unmount();
-
+  it("names the student in the Kop and leaves the profile out of the page, even when the copy has one", async () => {
     mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok({ ...sheet, profile: { birth_date: "2014-03-12", father: "Budi Lestari", mother: "Sari Lestari", father_phone: "0811", mother_phone: null, address: "Jl. Melati 1" } })] });
     render(SheetPage);
-    expect(await screen.findByText("STUDENT PROFILE")).toBeInTheDocument();
-    expect(screen.getByText("12 March 2014")).toBeInTheDocument();
-    expect(screen.getByText("Budi Lestari")).toBeInTheDocument();
-    expect(screen.getByText("Jl. Melati 1")).toBeInTheDocument();
+    expect((await screen.findAllByRole("heading", { name: "Ana Lestari" })).length).toBeGreaterThan(0);
+    expect(screen.queryByText("STUDENT PROFILE")).toBeNull();
+    expect(screen.queryByText("Budi Lestari")).toBeNull();
+    expect(screen.queryByText("Jl. Melati 1")).toBeNull();
   });
 
   it("has a table for each scale with the level of the student checked", async () => {

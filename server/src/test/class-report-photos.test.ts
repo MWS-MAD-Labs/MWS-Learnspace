@@ -200,9 +200,9 @@ describe("the photos of the highlights of the month in the report of a student",
     expect(sheet.photos).toHaveLength(LIMITS.REPORT_PHOTOS_MAX);
 
     const withPhotos = new Map(sheet.photos.map((photo) => [photo.id, new Uint8Array(0)]));
-    expect(JSON.stringify(classReportDocument(sheet, withPhotos).content)).toContain("HIGHLIGHTS OF THIS MONTH");
-    expect(JSON.stringify(classReportDocument(sheet).content)).not.toContain("HIGHLIGHTS OF THIS MONTH");
-    expect(JSON.stringify(classReportDocument({ ...sheet, photos: [] }, withPhotos).content)).not.toContain("HIGHLIGHTS OF THIS MONTH");
+    expect(JSON.stringify(classReportDocument(sheet, withPhotos).content)).toContain("Highlights of This Month");
+    expect(JSON.stringify(classReportDocument(sheet).content)).not.toContain("Highlights of This Month");
+    expect(JSON.stringify(classReportDocument({ ...sheet, photos: [] }, withPhotos).content)).not.toContain("Highlights of This Month");
 
     const pdf = await send("GET", `${base(ana)}/sheet/pdf`, cookie);
     expect(pdf.status).toBe(200);

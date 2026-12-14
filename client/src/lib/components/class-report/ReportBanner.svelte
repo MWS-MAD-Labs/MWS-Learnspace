@@ -1,27 +1,28 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
   import { ReportSheetText } from "#lib/constants/class-report.ts";
 
   // The head of a report of the school: the maroon band with the logo, the name of the school and what this report is, and the rainbow under it.
-  let { title }: { title: string } = $props();
+  // `side` sets something on the left of the band, as the student on the monthly report on screen; the head stays in the middle.
+  let { title, side }: { title: string; side?: Snippet } = $props();
 </script>
 
-<div class="banner">
-  <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
-  <div>
-    <strong>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
-    <span>{ReportSheetText.LEVELS}</span>
-    <h1>{title}</h1>
+<div class="banner" class:sided={side !== undefined}>
+  {#if side}<div class="side">{@render side()}</div>{/if}
+  <div class="head">
+    <img src={SCHOOL_LOGO_PATH} alt={SCHOOL_LETTERHEAD.NAME} />
+    <div class="words">
+      <strong>{SCHOOL_LETTERHEAD.NAME.toUpperCase()}</strong>
+      <span>{ReportSheetText.LEVELS}</span>
+      <h1>{title}</h1>
+    </div>
   </div>
 </div>
 <div class="rainbow" aria-hidden="true"></div>
 
 <style lang="scss">
   .banner {
-    display: flex;
-    gap: var(--space-5);
-    align-items: center;
-    justify-content: center;
     padding: var(--space-4);
     background: var(--color-primary);
     color: var(--color-surface);
@@ -29,16 +30,43 @@
     text-align: center;
     print-color-adjust: exact;
 
+    &.sided {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: var(--space-4);
+      align-items: center;
+
+      @media (max-width: 40rem) {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+    }
+  }
+
+  .side {
+    justify-self: start;
+
+    @media (max-width: 40rem) {
+      justify-self: center;
+    }
+  }
+
+  .head {
+    display: flex;
+    gap: var(--space-5);
+    align-items: center;
+    justify-content: center;
+
     img {
       width: 4.5rem;
       height: auto;
     }
+  }
 
-    div {
-      display: flex;
-      flex-direction: column;
-      gap: 0.5mm;
-    }
+  .words {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5mm;
 
     strong {
       font-size: 16pt;

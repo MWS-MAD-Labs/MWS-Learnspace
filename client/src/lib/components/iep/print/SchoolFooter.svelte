@@ -2,12 +2,12 @@
   import { SCHOOL_LETTERHEAD } from "#lib/constants/school.ts";
 
   // The foot of a sheet: the school and its site on the left, and what the sheet is said to be on the right.
-  let { note }: { note: string } = $props();
+  let { note }: { note?: string } = $props();
 </script>
 
 <footer class="footer">
   <span>{SCHOOL_LETTERHEAD.NAME} | {SCHOOL_LETTERHEAD.WEBSITE}</span>
-  <span>{note}</span>
+  {#if note}<span>{note}</span>{/if}
 </footer>
 
 <style lang="scss">

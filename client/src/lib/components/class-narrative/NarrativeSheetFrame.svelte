@@ -38,12 +38,14 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--space-3) var(--space-4);
+    min-width: 0;
     padding: var(--space-5) var(--space-6) var(--space-4);
     border-bottom: 1px solid var(--color-border-subtle);
   }
 
   .tab-row {
     flex: 1 1 100%;
+    min-width: 0;
     margin-bottom: calc(-1 * var(--space-4) - 1px);
 
     :global([role="tablist"]) {
@@ -103,7 +105,8 @@
 
   .body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 20rem;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+    min-width: 0;
 
     &.single {
       grid-template-columns: minmax(0, 1fr);
@@ -112,7 +115,13 @@
     @include below-desktop {
       grid-template-columns: minmax(0, 1fr);
     }
+
+    @container (max-width: 52rem) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
+
+  .sheet { container-type: inline-size; }
 
   .main {
     min-width: 0;

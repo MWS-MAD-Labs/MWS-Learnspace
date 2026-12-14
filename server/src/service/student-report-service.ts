@@ -9,6 +9,7 @@ import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveStudentReportRequest, SaveStudentSubjectRequest } from "../validation/class-report-validation";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
+import { fillTokens, monthLabel, tokenValues } from "../utils/narrative-tokens";
 import { ClassSubjectService } from "./class-subject-service";
 import { ClassAccessService } from "./class-access-service";
 
@@ -81,7 +82,7 @@ export class StudentReportService {
   static async overview(classId: string, month: string, principal: AuthPrincipal): Promise<ReportOverviewResponse> {
     const context = await StudentReportService.open(classId, month, principal);
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, objectives: true, subject: { select: { pillar: true } } } });
-    const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
+    const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, nis: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
     const rows = await prismaClient.studentReport.findMany({ where: { report_id: context.reportId }, select: { student_id: true, highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, subjects: { select: { subject_id: true, highlight: true, levels: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
     const photoRows = await prismaClient.classReportPhoto.findMany({ where: { student_report: { report_id: context.reportId } }, select: { student_report: { select: { student_id: true } } } });
@@ -105,7 +106,7 @@ export class StudentReportService {
           // Every subject is supplied by the narrative. A student an objective does not assess has no level there.
           progress[section.subject_id] = approved ? ReportProgress.DONE : ReportProgress.EMPTY;
         }
-        return { id: student.id, full_name: student.full_name, nick_name: student.nick_name, photos: photoCount.get(student.id) ?? 0, homeroom: filled === 0 ? ReportProgress.EMPTY : filled === HOMEROOM_TEXTS.length ? ReportProgress.DONE : ReportProgress.PARTIAL, subjects: progress };
+        return { id: student.id, nis: student.nis, full_name: student.full_name, nick_name: student.nick_name, photos: photoCount.get(student.id) ?? 0, homeroom: filled === 0 ? ReportProgress.EMPTY : filled === HOMEROOM_TEXTS.length ? ReportProgress.DONE : ReportProgress.PARTIAL, subjects: progress };
       }),
     };
   }
@@ -175,7 +176,8 @@ export class StudentReportService {
       student_words,
       month: context.month,
       status: context.status,
-      focus_general: report.focus_general,
+      // One text for the class, with the words that change for each student put in for this one.
+      focus_general: fillTokens(report.focus_general, tokenValues({ full_name: student.full_name, class_label: meta.class_label }, student_words, monthLabel(context.month))),
       summary_level: summaryLevel,
       highlights: row?.highlights ?? "",
       areas_of_growth: row?.areas_of_growth ?? "",
