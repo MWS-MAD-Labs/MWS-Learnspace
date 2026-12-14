@@ -25,4 +25,7 @@ export enum GuardianGoalStatus {
   ACHIEVED = "ACHIEVED",
 }
 
+// The query parameter of the sign-in link in the mails, as the server writes it.
+export const GUARDIAN_LINK_PARAM = "link";
+
 export const GUARDIAN_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

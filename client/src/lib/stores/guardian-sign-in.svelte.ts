@@ -1,4 +1,4 @@
-import { fetchGuardianPortalStatus, requestGuardianCode, verifyGuardianCode } from "#lib/api/guardian-api.ts";
+import { fetchGuardianPortalStatus, requestGuardianCode, signInWithGuardianLink, verifyGuardianCode } from "#lib/api/guardian-api.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { GuardianSignInResult, GuardianStep } from "#lib/constants/guardian.ts";
@@ -14,6 +14,8 @@ export class GuardianSignInState {
   code = $state("");
   error = $state("");
   busy = $state(false);
+  // A link from a mail is being checked: the form waits.
+  linking = $state(false);
   // Whether families can use the portal now, and when not, what the hours are.
   portalOpen = $state(true);
   portalMessage = $state("");
@@ -30,6 +32,17 @@ export class GuardianSignInState {
     const portal = await fetchGuardianPortalStatus();
     this.portalOpen = portal.open;
     this.portalMessage = portal.message ?? "";
+  }
+
+  // Signs in with the link from a mail. When it has run out the code form shows, saying so.
+  async useLink(token: string) {
+    this.linking = true;
+    const outcome = await signInWithGuardianLink(token);
+    if (outcome.result === GuardianSignInResult.OK) return guardianSession.signedIn(outcome.me);
+    this.linking = false;
+    if (outcome.result === GuardianSignInResult.CLOSED) return this.#closed();
+    this.error = outcome.result === GuardianSignInResult.WRONG_CODE || outcome.result === GuardianSignInResult.INVALID ? GuardianText.LINK_EXPIRED : GuardianText.SIGN_IN_FAILED;
+    await this.loadPortal();
   }
 
   setEmail(value: string) {

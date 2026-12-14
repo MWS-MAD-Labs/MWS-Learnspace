@@ -1622,9 +1622,16 @@ model SchoolHour {
 
 // How long guardians can read and stay signed in, and whether the portal is on at all. One row, id "default". The days it can
 // be opened are the access periods.
+// Whether the portal is open whenever it is switched on, or only in its periods.
+enum GuardianAccessMode {
+  ALWAYS
+  PERIODS
+}
+
 model GuardianPortalSetting {
-  id            String   @id
-  is_open       Boolean  @default(true)
+  id            String             @id
+  is_open       Boolean            @default(true)
+  access_mode   GuardianAccessMode @default(ALWAYS)
   // How many days after it was shared a guardian can read a report. Null for no limit.
   report_days   Int?
   session_hours Int      @default(168)

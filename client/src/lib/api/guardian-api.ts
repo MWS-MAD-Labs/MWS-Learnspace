@@ -101,4 +101,17 @@ export async function verifyGuardianCode(email: string, code: string): Promise<V
   return { result: response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE };
 }
 
+// Signs in with the token of the link in a mail. A link that has run out or is unknown answers 401, as a wrong code does.
+export async function signInWithGuardianLink(token: string): Promise<VerifyResult> {
+  const response = await postJson(GuardianApiPath.LINK, { token });
+  if (response.status === HttpStatus.OK) {
+    const parsed = guardianMeResponseSchema.safeParse(response.body);
+    return parsed.success ? { result: GuardianSignInResult.OK, me: parsed.data.data } : { result: GuardianSignInResult.UNAVAILABLE };
+  }
+  if (response.status === HttpStatus.UNAUTHORIZED) return { result: GuardianSignInResult.WRONG_CODE };
+  if (response.status === TOO_MANY) return { result: GuardianSignInResult.TOO_MANY };
+  if (response.status === HttpStatus.FORBIDDEN) return { result: GuardianSignInResult.CLOSED };
+  return { result: response.status === HttpStatus.BAD_REQUEST ? GuardianSignInResult.INVALID : GuardianSignInResult.UNAVAILABLE };
+}
+
 export const signOutGuardian = async () => void (await postJson(GuardianApiPath.LOGOUT, {}));

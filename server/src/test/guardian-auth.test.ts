@@ -9,6 +9,7 @@ import { testOutbox } from "../lib/mailer";
 import { redis } from "../lib/redis";
 import type { GuardianPrincipal } from "../model/guardian-auth-model";
 import { ClassSyncService } from "../service/class-sync-service";
+import { GuardianAuthService } from "../service/guardian-auth-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
@@ -40,6 +41,23 @@ async function signIn(email = MOM) {
   const token = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
   if (token) sessionKeys.add(cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")));
   return { res, cookie: `${GUARDIAN_SESSION_COOKIE}=${token}` };
+}
+
+const hashKey = (prefix: CacheKey, token: string) => cacheKey(prefix, createHash("sha256").update(token).digest("hex"));
+
+// A link made for the address, its token, and the key it is kept under so the test can clear it.
+async function linkFor(email: string, seconds?: number) {
+  const url = new URL(await GuardianAuthService.issueLink(email, seconds));
+  const token = url.searchParams.get("link")!;
+  sessionKeys.add(hashKey(CacheKey.GUARDIAN_LINK, token));
+  return { url, token };
+}
+
+async function useLink(token: string) {
+  const res = await post("/link", { token });
+  const session = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
+  if (session) sessionKeys.add(hashKey(CacheKey.GUARDIAN_SESSION, session));
+  return { res, cookie: `${GUARDIAN_SESSION_COOKIE}=${session}` };
 }
 
 const clearKeys = async () => {
@@ -185,5 +203,53 @@ describe("guardian sign-in with an email code", () => {
     await prismaClient.guardian.updateMany({ where: { email: DAD }, data: { is_active: false } });
 
     expect((await me(cookie)).status).toBe(401);
+  });
+
+  describe("with a link from a mail", () => {
+    it("signs in the address the link was made for, keeps only a hash of it, and may be opened again", async () => {
+      const { url, token } = await linkFor(MOM);
+
+      expect(url.pathname).toBe("/guardian/sign-in");
+      expect(await redis.get(hashKey(CacheKey.GUARDIAN_LINK, token))).toBe(MOM);
+      expect(await redis.get(cacheKey(CacheKey.GUARDIAN_LINK, token))).toBeNull();
+      expect(await redis.ttl(hashKey(CacheKey.GUARDIAN_LINK, token))).toBeLessThanOrEqual(LIMITS.GUARDIAN_LINK_TTL_SECONDS);
+      const first = await useLink(token);
+      expect(first.res.status).toBe(200);
+      expect(first.res.headers.get("set-cookie")).toContain("HttpOnly");
+      expect((await json<GuardianPrincipal>(first.res)).data!.email).toBe(MOM);
+      expect((await me(first.cookie)).status).toBe(200);
+      expect((await useLink(token)).res.status).toBe(200);
+    });
+
+    it("refuses a link that has run out, was never made, or is for a guardian Central no longer lists", async () => {
+      const short = await linkFor(MOM, 1);
+      await redis.del(hashKey(CacheKey.GUARDIAN_LINK, short.token));
+      const never = "a".repeat(LIMITS.GUARDIAN_LINK_TOKEN_LENGTH);
+      const { token } = await linkFor(DAD);
+      await prismaClient.guardian.updateMany({ where: { email: DAD }, data: { is_active: false } });
+
+      for (const tried of [short.token, never, token]) {
+        const { res } = await useLink(tried);
+        expect(res.status).toBe(401);
+        expect((await json(res)).errors).toBe(GuardianAuthMessage.LINK_INVALID);
+      }
+    });
+
+    it("refuses a link while the portal is closed, and keeps it for when it opens", async () => {
+      const { token } = await linkFor(MOM);
+      await closePortalFixture();
+      try {
+        expect((await useLink(token)).res.status).toBe(403);
+      } finally {
+        await openPortalToday();
+      }
+      expect((await useLink(token)).res.status).toBe(200);
+    });
+
+    it("rejects a token of the wrong shape or with more fields", async () => {
+      expect((await post("/link", { token: "short" })).status).toBe(400);
+      expect((await post("/link", { token: "!".repeat(LIMITS.GUARDIAN_LINK_TOKEN_LENGTH) })).status).toBe(400);
+      expect((await post("/link", { token: "a".repeat(LIMITS.GUARDIAN_LINK_TOKEN_LENGTH), email: MOM })).status).toBe(400);
+    });
   });
 });

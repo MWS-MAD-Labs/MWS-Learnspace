@@ -2,13 +2,13 @@
   import { onMount } from "svelte";
   import PortalPeriodDialog from "#lib/components/family-portal/PortalPeriodDialog.svelte";
   import PortalPeriodTable from "#lib/components/family-portal/PortalPeriodTable.svelte";
-  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader, Section, Select, Switch } from "#lib/components/ui/index.ts";
+  import { EmptyState, ErrorState, InlineLoader, Page, PageHeader, Section, SegmentedControl, Select, Switch } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassText, FamilyPortalText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { GuardianPortalState } from "#lib/stores/guardian-portal.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { portalEyebrow, readingChoice, readingOptionsFor, sessionChoice, sessionOptionsFor } from "#lib/utils/guardian-portal.ts";
+  import { accessModeAbout, accessModeOptions, portalEyebrow, readingChoice, readingOptionsFor, sessionChoice, sessionOptionsFor, showsPeriods } from "#lib/utils/guardian-portal.ts";
 
   const permissions = $derived(session.user?.permissions ?? []);
   const allowed = $derived(permissions.includes(Permission.GUARDIAN_READ));
@@ -21,7 +21,7 @@
 </script>
 
 <Page>
-  <PageHeader title={FamilyPortalText.TITLE} eyebrow={state.status === LoadStatus.OK && state.portal ? portalEyebrow(state.portal.is_open, state.periods) : undefined} />
+  <PageHeader title={FamilyPortalText.TITLE} eyebrow={state.status === LoadStatus.OK && state.portal ? portalEyebrow(state.portal.is_open, state.portal.access_mode, state.periods) : undefined} />
 
   {#if !allowed || state.status === LoadStatus.FORBIDDEN}
     <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
@@ -34,6 +34,13 @@
       <Switch id="portal-open" label={FamilyPortalText.PORTAL_LABEL} stateLabel={state.portal.is_open ? FamilyPortalText.ON : FamilyPortalText.OFF} stateFirst checked={state.portal.is_open} disabled={!canManage || state.saving} onchange={(open) => state.setOpen(open)} />
     </div>
 
+    <Section title={FamilyPortalText.OPENING_HEADING}>
+      <div class="card mode">
+        <SegmentedControl id="portal-mode" legend={FamilyPortalText.MODE_LEGEND} options={accessModeOptions(canManage && !state.saving)} value={state.portal.access_mode} onchange={(mode) => state.setMode(mode)} />
+        <span class="muted">{accessModeAbout(state.portal.access_mode)}</span>
+      </div>
+    </Section>
+
     <Section title={FamilyPortalText.SIGN_IN_HEADING}>
       <div class="card selects">
         <Select id="portal-session" label={FamilyPortalText.SESSION_LABEL} options={sessionOptionsFor(state.portal.session_hours)} value={sessionChoice(state.portal.session_hours)} disabled={!canManage || state.saving} onchange={(value) => state.setSession(value)} />
@@ -41,10 +48,12 @@
       </div>
     </Section>
 
-    <Section title={FamilyPortalText.PERIODS_HEADING} add={canManage && state.periods.length > 0 ? { label: FamilyPortalText.ADD_PERIOD, onclick: () => state.openAdd() } : undefined}>
-      <PortalPeriodTable {state} {canManage} />
-    </Section>
-    <PortalPeriodDialog {state} />
+    {#if showsPeriods(state.portal.access_mode)}
+      <Section title={FamilyPortalText.PERIODS_HEADING} add={canManage && state.periods.length > 0 ? { label: FamilyPortalText.ADD_PERIOD, onclick: () => state.openAdd() } : undefined}>
+        <PortalPeriodTable {state} {canManage} />
+      </Section>
+      <PortalPeriodDialog {state} />
+    {/if}
   {:else if state.status === LoadStatus.UNAVAILABLE || state.status === LoadStatus.NOT_FOUND}
     <ErrorState title={FamilyPortalText.FAILED_TITLE} onretry={() => state.load()} />
   {:else}
@@ -82,6 +91,10 @@
 
   .muted {
     color: var(--color-text-muted);
+  }
+
+  .mode {
+    justify-content: flex-start;
   }
 
   .selects {

@@ -4,3 +4,9 @@ export enum PortalPeriodState {
   OPEN = "OPEN",
   CLOSED = "CLOSED",
 }
+
+// Same values as GuardianAccessMode on the server: open whenever it is switched on, or only in its periods.
+export enum GuardianAccessMode {
+  ALWAYS = "ALWAYS",
+  PERIODS = "PERIODS",
+}

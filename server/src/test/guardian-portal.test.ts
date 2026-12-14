@@ -4,12 +4,14 @@ import { web } from "../application/web";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { GUARDIAN_SESSION_COOKIE, GuardianAuthMessage, GuardianPortalMessage } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
+import { GuardianAccessMode } from "../generated/prisma/client";
+import { env } from "../lib/env";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { codeMail, escapeHtml, noticeMail } from "../service/guardian-mail";
+import { codeMail, escapeHtml, monthlyNotice, noticeMail, progressNotice } from "../service/guardian-mail";
 import type { GuardianPeriodResponse, GuardianPortalResponse } from "../service/guardian-portal-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -31,7 +33,7 @@ const ORIGIN = (process.env.CORS_ORIGINS ?? "http://localhost:5181").split(",")[
 const MOM = `${TEST_RUN_ID}-portal-mom@parents.example.com`;
 const READ = [Permission.USE, Permission.GUARDIAN_READ];
 const MANAGE = [Permission.USE, Permission.GUARDIAN_READ, Permission.GUARDIAN_MANAGE];
-const DEFAULT_SETTING = { id: "default", is_open: true, report_days: null, session_hours: 168 };
+const DEFAULT_SETTING = { id: "default", is_open: true, access_mode: GuardianAccessMode.ALWAYS, report_days: null, session_hours: 168 };
 const TODAY = todayIn(SCHOOL_TIME_ZONE);
 
 const sessionKeys = new Set<string>();
@@ -67,7 +69,7 @@ async function guardianSignIn() {
 
 const setting = (data: Record<string, unknown>) => prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data });
 
-const body = (overrides: Record<string, unknown> = {}) => ({ is_open: true, report_days: 30, session_hours: 12, ...overrides });
+const body = (overrides: Record<string, unknown> = {}) => ({ is_open: true, access_mode: GuardianAccessMode.ALWAYS, report_days: 30, session_hours: 12, ...overrides });
 const put = async (overrides: Record<string, unknown> = {}, permissions = MANAGE) => call<GuardianPortalResponse>("PUT", "/api/guardian-portal", await staff(manager, permissions), body(overrides));
 
 const period = (overrides: Record<string, unknown> = {}) => ({
@@ -83,9 +85,9 @@ const addPeriod = async (overrides: Record<string, unknown> = {}, permissions = 
 const periodRows = () => prismaClient.guardianAccessPeriod.findMany({ where: { name: { startsWith: TEST_RUN_ID } } });
 
 const reset = async () => {
+  await closePortalFixture();
   await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { ...DEFAULT_SETTING, updated_by_id: null } });
   await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
-  await closePortalFixture();
   await prismaClient.guardianPortalChange.deleteMany({ where: { actor: { central_person_id: { in: [manager.sub, reader.sub] } } } });
   await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
   await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
@@ -98,6 +100,7 @@ const status = () => call<Status>("GET", "/api/guardian-auth/portal-status");
 
 describe("when families can open the portal", () => {
   beforeAll(async () => {
+    await reset();
     await deleteTestClassData();
     await syncTestYear();
     FakeCentral.classes([centralClass("a")]);
@@ -123,10 +126,10 @@ describe("when families can open the portal", () => {
   });
 
   describe("the setting", () => {
-    it("starts with the portal on, no limit on reading, and a week of sign in", async () => {
+    it("starts with the portal on and always open, no limit on reading, and a week of sign in", async () => {
       const res = await call<GuardianPortalResponse>("GET", "/api/guardian-portal", await staff(reader, READ));
 
-      expect(res.body.data).toMatchObject({ is_open: true, report_days: null, session_hours: 168, updated_by: null });
+      expect(res.body.data).toMatchObject({ is_open: true, access_mode: GuardianAccessMode.ALWAYS, report_days: null, session_hours: 168, updated_by: null });
     });
 
     it("is read with the right to read it, and changed only with the right to manage it", async () => {
@@ -137,13 +140,13 @@ describe("when families can open the portal", () => {
     });
 
     it("saves what was sent, says who changed it, and keeps the change as it was and as it became", async () => {
-      const res = await put({ report_days: 30, session_hours: 12 });
+      const res = await put({ access_mode: GuardianAccessMode.PERIODS, report_days: 30, session_hours: 12 });
 
       expect(res.status).toBe(200);
-      expect(res.body.data).toMatchObject({ report_days: 30, session_hours: 12, updated_by: manager.email });
+      expect(res.body.data).toMatchObject({ access_mode: GuardianAccessMode.PERIODS, report_days: 30, session_hours: 12, updated_by: manager.email });
       const change = await prismaClient.guardianPortalChange.findFirstOrThrow({ where: { actor: { central_person_id: manager.sub } } });
-      expect(change.before).toMatchObject({ session_hours: 168, report_days: null });
-      expect(change.after).toMatchObject({ session_hours: 12, report_days: 30 });
+      expect(change.before).toMatchObject({ access_mode: GuardianAccessMode.ALWAYS, session_hours: 168, report_days: null });
+      expect(change.after).toMatchObject({ access_mode: GuardianAccessMode.PERIODS, session_hours: 12, report_days: 30 });
     });
 
     it("refuses what cannot work", async () => {
@@ -154,6 +157,8 @@ describe("when families can open the portal", () => {
       expect(await refused({ report_days: 0 })).toBe(400);
       expect(await refused({ report_days: LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MAX + 1 })).toBe(400);
       expect(await refused({ days: ["MONDAY"] })).toBe(400);
+      expect(await refused({ access_mode: "SOMETIMES" })).toBe(400);
+      expect(await refused({ access_mode: undefined })).toBe(400);
       expect(await prismaClient.guardianPortalChange.count({ where: { actor: { central_person_id: manager.sub } } })).toBe(0);
     });
 
@@ -238,7 +243,26 @@ describe("when families can open the portal", () => {
     });
   });
 
+  describe("always open", () => {
+    it("is open with no period, and sends a code", async () => {
+      expect((await status()).body.data).toEqual({ open: true, message: null });
+      expect((await post("/code", { email: MOM })).status).toBe(200);
+      expect(testOutbox.filter((item) => item.to === MOM)).toHaveLength(1);
+    });
+
+    it("is closed when switched off, and says to try again later", async () => {
+      await setting({ is_open: false });
+      expect((await status()).body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
+      expect((await post("/code", { email: MOM })).status).toBe(403);
+    });
+  });
+
+  // The rest is for a school that chose periods: the portal opens only in them.
   describe("opening and closing", () => {
+    beforeEach(async () => {
+      await setting({ access_mode: GuardianAccessMode.PERIODS });
+    });
+
     it("is closed with no period, and says to try again later", async () => {
       expect((await status()).body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
     });
@@ -354,17 +378,23 @@ describe("when families can open the portal", () => {
       expect(mail.html).toContain(`${LIMITS.GUARDIAN_CODE_TTL_SECONDS / 60} minutes`);
     });
 
-    it("has no band of colour at the top of the code mail, and a coloured button only in the notice", () => {
+    it("has no band of colour at the top of the code mail; the notice has the letterhead, the button, and the address of the school", () => {
       const code = codeMail({ to: "a@b.c", subject: "s", code: "123456", minutes: 10 });
-      const notice = noticeMail({ to: "a@b.c", subject: "s", studentName: "Ana", signInUrl: "https://app.test/guardian/sign-in" });
+      const notice = noticeMail({ to: "a@b.c", subject: "s", notice: monthlyNotice({ full: "Ana Putri", first: "Ana" }, "KG 2 Sunflower", "2026-12"), link: "https://app.test/guardian/sign-in?link=abc" });
 
       expect(code.html!).not.toContain("background:#7e1518");
-      expect(notice.html!.match(/background:#7e1518/g)).toHaveLength(1);
-      expect(notice.html!).toContain("Sign In</a>");
+      expect(notice.html!).toContain("MILLENNIA WORLD SCHOOL");
+      expect(notice.html!).toContain(`${env.APP_BASE_URL}/brand/millennia-logo-mail.png`);
+      expect(notice.html!).toContain("Monthly Report · December 2026");
+      expect(notice.html!).toContain("Ana Putri&#39;s report is ready");
+      expect(notice.html!).toContain("Dear Parents, the teachers of KG 2 Sunflower have finished the December report for Ana.");
+      expect(notice.html!).toContain("Read the Report</a>");
+      expect(notice.html!).toContain("You receive this because you are a guardian of Ana Putri.");
+      expect(notice.text).toContain("https://app.test/guardian/sign-in?link=abc");
     });
 
     it("puts nothing from outside into a mail unescaped", () => {
-      const mail = noticeMail({ to: "a@b.c", subject: "s", studentName: `<script>alert("x")</script> & Co`, signInUrl: `https://app.test/guardian/sign-in?a="1"&b=2` });
+      const mail = noticeMail({ to: "a@b.c", subject: "s", notice: progressNotice({ full: `<script>alert("x")</script> & Co`, first: "Ana" }), link: `https://app.test/guardian/sign-in?a="1"&b=2` });
 
       expect(mail.html).not.toContain("<script>");
       expect(mail.html).toContain("&lt;script&gt;");

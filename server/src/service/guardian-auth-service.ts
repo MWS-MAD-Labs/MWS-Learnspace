@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { CacheKey, cacheKey } from "../constants/cache";
-import { GUARDIAN_MAIL_SUBJECT, GuardianAuthMessage } from "../constants/guardian-auth";
+import { GUARDIAN_LINK_PARAM, GUARDIAN_MAIL_SUBJECT, GUARDIAN_SIGN_IN_PATH, GuardianAuthMessage } from "../constants/guardian-auth";
+import { env } from "../lib/env";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { logger } from "../lib/logger";
@@ -10,7 +11,7 @@ import { redis } from "../lib/redis";
 import type { GuardianPrincipal } from "../model/guardian-auth-model";
 import { codeMail } from "./guardian-mail";
 import { GuardianPortalService } from "./guardian-portal-service";
-import type { GuardianRequestCodeRequest, GuardianVerifyRequest } from "../validation/guardian-auth-validation";
+import type { GuardianLinkRequest, GuardianRequestCodeRequest, GuardianVerifyRequest } from "../validation/guardian-auth-validation";
 
 const SECONDS_PER_HOUR = 3600;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -66,8 +67,28 @@ export class GuardianAuthService {
     }
 
     await redis.del(key);
+    return GuardianAuthService.startSession(email, portal.session_hours);
+  }
+
+  // The address of a sign-in link for one guardian address, put in the mails that tell of a report. Only a hash is kept. The link may be used
+  // more than once while it lasts, as mail programs open links to check them before the guardian does.
+  static async issueLink(email: string, seconds: number = LIMITS.GUARDIAN_LINK_TTL_SECONDS): Promise<string> {
     const token = randomBytes(32).toString("base64url");
-    const maxAge = portal.session_hours * SECONDS_PER_HOUR;
+    await redis.set(cacheKey(CacheKey.GUARDIAN_LINK, sha256(token)), email, "EX", Math.max(1, Math.round(seconds)));
+    return `${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}?${GUARDIAN_LINK_PARAM}=${token}`;
+  }
+
+  // Signs in the guardian the link was made for, if it still lasts and the address is still a guardian.
+  static async signInWithLink(request: GuardianLinkRequest): Promise<{ token: string; maxAge: number }> {
+    const portal = await GuardianPortalService.assertOpen();
+    const email = await redis.get(cacheKey(CacheKey.GUARDIAN_LINK, sha256(request.token)));
+    if (!email || (await prismaClient.guardian.count({ where: { email, is_active: true } })) === 0) throw new ResponseError(401, GuardianAuthMessage.LINK_INVALID);
+    return GuardianAuthService.startSession(email, portal.session_hours);
+  }
+
+  private static async startSession(email: string, hours: number): Promise<{ token: string; maxAge: number }> {
+    const token = randomBytes(32).toString("base64url");
+    const maxAge = hours * SECONDS_PER_HOUR;
     await redis.set(cacheKey(CacheKey.GUARDIAN_SESSION, sha256(token)), email, "EX", maxAge);
     return { token, maxAge };
   }

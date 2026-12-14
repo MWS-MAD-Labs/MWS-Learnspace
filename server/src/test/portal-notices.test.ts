@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_PERIOD_CLOSING_SUBJECT, GUARDIAN_PERIOD_OPEN_SUBJECT, STAFF_DEADLINE_SUBJECT } from "../constants/guardian-auth";
-import { IepPublicationStatus, IepReadiness, IepReportStatus, IepReportType, SupportRole, WorkforceMemberType } from "../generated/prisma/client";
+import { GuardianAccessMode, IepPublicationStatus, IepReadiness, IepReportStatus, IepReportType, SupportRole, WorkforceMemberType } from "../generated/prisma/client";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -58,7 +58,7 @@ async function readyStudent(student: string, readiness: IepReadiness = IepReadin
 
 const cleanData = async () => {
   await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
-  await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { is_open: true, report_days: null } });
+  await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { is_open: true, access_mode: GuardianAccessMode.ALWAYS, report_days: null } });
   const ids = Object.values(studentIds);
   await prismaClient.iepReportAcknowledgment.deleteMany({ where: { guardian: { student_id: { in: ids } } } });
   await prismaClient.iepReportPublication.deleteMany({ where: { report: { student_id: { in: ids } } } });
@@ -80,9 +80,11 @@ describe("what the portal tells people on its own", () => {
     userId = (await prismaClient.user.create({ data: { central_person_id: `${TEST_RUN_ID}-pn-owner`, email: `${TEST_RUN_ID}-pn-owner@school.test`, role: "t", permissions: [], entitlement_version: 1, last_login_at: new Date() } })).id;
   });
 
+  // The mails of the opening and the closing are for a school that chose periods.
   beforeEach(async () => {
     FakeCentral.guardians([centralGuardian("ana", "mom", { email: MOM }), centralGuardian("budi", "dad", { email: DAD, type: "FATHER" })]);
     await GuardianSyncService.syncGuardians({ dryRun: false });
+    await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { access_mode: GuardianAccessMode.PERIODS } });
     testOutbox.length = 0;
   });
 
@@ -98,6 +100,15 @@ describe("what the portal tells people on its own", () => {
   });
 
   describe("the families, on the day the portal opens", () => {
+    it("tells no family of an opening while the portal is always open", async () => {
+      await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { access_mode: GuardianAccessMode.ALWAYS } });
+      await publication("ana");
+      await period("october", TODAY, addDays(TODAY, 4), addDays(TODAY, -2));
+
+      expect((await PortalNoticeService.run(noon(TODAY))).opened).toBe(0);
+      expect(mailsTo(MOM)).toHaveLength(0);
+    });
+
     it("tells each family with a report that it can be read, and when, once", async () => {
       await publication("ana");
       await publication("budi");
@@ -113,7 +124,9 @@ describe("what the portal tells people on its own", () => {
       expect(mail.subject).toBe(GUARDIAN_PERIOD_OPEN_SUBJECT);
       expect(mail.text).toContain("Student ana");
       expect(mail.text).not.toContain("Student budi");
-      expect(mail.html).toContain("Your child&#39;s report is ready");
+      expect(mail.html).toContain("ana&#39;s report is ready");
+      expect(mail.html).toContain("Family Portal · Open");
+      expect(mail.text).toMatch(/\/guardian\/sign-in\?link=[\w-]{43}/);
       expect(mailsTo(DAD)).toHaveLength(1);
       expect((await prismaClient.guardianAccessPeriod.findUniqueOrThrow({ where: { id: opened.id } })).opened_notice_sent_at).not.toBeNull();
     });

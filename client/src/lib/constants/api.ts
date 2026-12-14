@@ -347,6 +347,7 @@ export const HUB_REQUEST_HEADER = { "X-Requested-With": "mws" } as const;
 export enum GuardianApiPath {
   CODE = "/api/guardian-auth/code",
   VERIFY = "/api/guardian-auth/verify",
+  LINK = "/api/guardian-auth/link",
   LOGOUT = "/api/guardian-auth/logout",
   ME = "/api/guardian-auth/me",
   PORTAL_STATUS = "/api/guardian-auth/portal-status",

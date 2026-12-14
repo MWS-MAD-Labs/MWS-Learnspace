@@ -1,7 +1,7 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { GUARDIAN_PORTAL_ID, GuardianAuthMessage, GuardianPortalMessage } from "../constants/guardian-auth";
 import { ResponseError } from "../error/response-error";
-import type { GuardianAccessPeriod, GuardianPortalSetting, Prisma } from "../generated/prisma/client";
+import { GuardianAccessMode, type GuardianAccessPeriod, type GuardianPortalSetting, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
@@ -21,6 +21,7 @@ export type GuardianPeriodResponse = {
 
 export type GuardianPortalResponse = {
   is_open: boolean;
+  access_mode: GuardianAccessMode;
   report_days: number | null;
   session_hours: number;
   updated_at: string;
@@ -39,13 +40,14 @@ export const toPeriodResponse = (row: GuardianAccessPeriod, today: string): Guar
 
 const toResponse = (row: GuardianPortalSetting, updatedBy: string | null): GuardianPortalResponse => ({
   is_open: row.is_open,
+  access_mode: row.access_mode,
   report_days: row.report_days,
   session_hours: row.session_hours,
   updated_at: row.updated_at.toISOString(),
   updated_by: updatedBy,
 });
 
-const snapshot = (row: GuardianPortalSetting): Prisma.InputJsonValue => ({ is_open: row.is_open, report_days: row.report_days, session_hours: row.session_hours });
+const snapshot = (row: GuardianPortalSetting): Prisma.InputJsonValue => ({ is_open: row.is_open, access_mode: row.access_mode, report_days: row.report_days, session_hours: row.session_hours });
 const periodSnapshot = (row: GuardianAccessPeriod): Prisma.InputJsonValue => ({
   name: row.name,
   opens_on: day(row.opens_on),
@@ -80,7 +82,7 @@ export class GuardianPortalService {
     const before = await GuardianPortalService.current();
     const after = await prismaClient.guardianPortalSetting.update({
       where: { id: GUARDIAN_PORTAL_ID },
-      data: { is_open: body.is_open, report_days: body.report_days, session_hours: body.session_hours, updated_by_id: principal.user.id },
+      data: { is_open: body.is_open, access_mode: body.access_mode, report_days: body.report_days, session_hours: body.session_hours, updated_by_id: principal.user.id },
     });
     await prismaClient.guardianPortalChange.create({ data: { actor_id: principal.user.id, before: snapshot(before), after: snapshot(after) } });
     return toResponse(after, principal.user.email);
@@ -152,6 +154,8 @@ export class GuardianPortalService {
   private static async closedMessageAt(now: Date, setting?: GuardianPortalSetting): Promise<string | null> {
     const row = setting ?? (await GuardianPortalService.current());
     if (!row.is_open) return `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.`;
+    // Open whenever it is switched on, unless the school chose periods.
+    if (row.access_mode === GuardianAccessMode.ALWAYS) return null;
     const today = todayIn(SCHOOL_TIME_ZONE, now);
     const periods = (await prismaClient.guardianAccessPeriod.findMany({ select: { opens_on: true, closes_on: true } })).map((period) => ({ opens_on: day(period.opens_on), closes_on: day(period.closes_on) }));
     if (openPeriodOn(periods, today)) return null;

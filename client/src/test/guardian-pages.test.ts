@@ -9,9 +9,9 @@ import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-const { goto, pageState } = vi.hoisted(() => ({ goto: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/guardian") } }));
+const { goto, replaceState, pageState } = vi.hoisted(() => ({ goto: vi.fn(), replaceState: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/guardian"), state: {} } }));
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
-vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/navigation", () => ({ goto, replaceState }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
 const { default: SignInPage } = await import("../routes/guardian/sign-in/+page.svelte");
@@ -76,6 +76,7 @@ const reachCodeStep = async () => {
 
 beforeEach(() => {
   goto.mockReset();
+  replaceState.mockReset();
   pageState.params = {};
   pageState.url = new URL("http://app.test/guardian");
   guardianSession.signedIn(me());
@@ -87,6 +88,46 @@ afterEach(() => {
 });
 
 describe("guardian sign in", () => {
+  const TOKEN = "A".repeat(43);
+
+  it("signs in with the link from a mail, and takes the token out of the address", async () => {
+    pageState.url = new URL(`http://app.test/guardian/sign-in?link=${TOKEN}`);
+    guardianSession.status = GuardianSessionStatus.SIGNED_OUT;
+    const fetch = mockApi({ [GuardianApiPath.LINK]: [ok(me())] });
+    render(SignInPage);
+
+    await waitFor(() => expect(guardianSession.status).toBe(GuardianSessionStatus.SIGNED_IN));
+    expect(sent(fetch, "POST")).toEqual({ token: TOKEN });
+    expect(String(replaceState.mock.calls[0]![0])).toBe("http://app.test/guardian/sign-in");
+    expect(screen.getByText(GuardianText.LINK_SIGNING_IN)).toBeTruthy();
+  });
+
+  it("shows the code form, saying the link has run out, when the server refuses it", async () => {
+    pageState.url = new URL(`http://app.test/guardian/sign-in?link=${TOKEN}`);
+    mockApi({ [GuardianApiPath.LINK]: [{ status: 401, body: { errors: "This link has expired or is not valid" } }] });
+    render(SignInPage);
+
+    expect(await screen.findByText(GuardianText.LINK_EXPIRED)).toBeTruthy();
+    expect(screen.getByLabelText(GuardianText.EMAIL)).toBeTruthy();
+    expect(replaceState).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends nothing for a link of the wrong shape, and still takes it out of the address", async () => {
+    pageState.url = new URL("http://app.test/guardian/sign-in?link=short");
+    const fetch = mockApi({});
+    render(SignInPage);
+
+    expect(screen.getByLabelText(GuardianText.EMAIL)).toBeTruthy();
+    expect(calls(fetch, "POST")).toHaveLength(0);
+    expect(String(replaceState.mock.calls[0]![0])).toBe("http://app.test/guardian/sign-in");
+  });
+
+  it("leaves the address alone without a link", async () => {
+    mockApi({});
+    render(SignInPage);
+    expect(replaceState).not.toHaveBeenCalled();
+  });
+
   it("checks the email before asking for a code, and shows how many characters are left", async () => {
     const fetch = mockApi({});
     render(SignInPage);

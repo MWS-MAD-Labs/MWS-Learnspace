@@ -314,19 +314,28 @@ export enum AttendanceCorrectionStatusLabel {
 }
 
 export const attendanceProgressCopy = {
-  complete: (total: number) => `All ${total} available students have been submitted.`,
+  complete: (total: number) =>
+    `All ${total} available students have been submitted.`,
   notStarted: (unsubmitted: number, ready: number) => {
-    const readyText = ready > 0 ? `${ready} ${ready === 1 ? "student is" : "students are"} ready to submit. ` : "";
+    const readyText =
+      ready > 0
+        ? `${ready} ${ready === 1 ? "student is" : "students are"} ready to submit. `
+        : "";
     return `${readyText}${unsubmitted} ${unsubmitted === 1 ? "student remains" : "students remain"} unsubmitted.`;
   },
   incomplete: (submitted: number, total: number, unsubmitted: number) =>
     `${submitted} of ${total} students have been submitted. You can view this day but cannot record the remaining ${unsubmitted}.`,
-  inProgress: (submitted: number, total: number, unsubmitted: number, editable: number) => {
-    const editableText = editable === unsubmitted ? "" : ` You can edit ${editable} of them.`;
+  inProgress: (
+    submitted: number,
+    total: number,
+    unsubmitted: number,
+    editable: number,
+  ) => {
+    const editableText =
+      editable === unsubmitted ? "" : ` You can edit ${editable} of them.`;
     return `${submitted} of ${total} students have been submitted. ${unsubmitted} remain unsubmitted.${editableText}`;
   },
 } as const;
-
 
 export enum AttendanceColumnLabel {
   NUMBER = "No.",
@@ -1575,6 +1584,8 @@ export enum GuardianText {
   SIGN_IN_HEADLINE = "Welcome",
   CODE_HEADLINE = "Check your email",
   SIGN_IN_INTRO = "Enter your email and we will send you a code.",
+  LINK_SIGNING_IN = "Signing you in...",
+  LINK_EXPIRED = "This link has expired. Enter your email to get a code.",
   CODE_INTRO = "We sent a code to",
   CODE_NOTE = "The code works for 10 minutes. Not there? Check spam.",
   EMAIL = "Email",
@@ -1706,7 +1717,7 @@ export enum IepDeliveryText {
   TRACK_NOT_SENT = "Not sent for review yet",
   TRACK_PORTAL = "Sent to Portal",
   TRACK_EMAIL = "Email Notice",
-  TRACK_READ = "Read by Guardians",
+  TRACK_READ = "Read by Parents",
   TRACK_DONE = "Done",
   TRACK_WAITING = "Waiting",
   TRACK_SUCCESS = "Success",
@@ -1998,6 +2009,15 @@ export enum FamilyPortalText {
   CLOSE_MESSAGE = "No family can sign in or read a report until it is open again.",
   CLOSE_CONFIRM = "Close Portal",
   SIGN_IN_HEADING = "Sign-in",
+  OPENING_HEADING = "Opening",
+  MODE_LEGEND = "When Families Can Read",
+  MODE_ALWAYS = "Always Open",
+  MODE_PERIODS = "Scheduled Periods",
+  MODE_ALWAYS_ABOUT = "Families can read a report as soon as it is sent.",
+  MODE_PERIODS_ABOUT = "Families can read the reports only during the periods below.",
+  PERIODS_TITLE = "Use Scheduled Periods?",
+  PERIODS_MESSAGE = "Families can then sign in only during an access period. With no period set, the portal stays closed.",
+  PERIODS_CONFIRM = "Use Periods",
   SESSION_LABEL = "Stay Signed In For",
   READING_LABEL = "Reports Can Be Read For",
   SAVED = "Saved.",

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, guardianPortalPeriodPath } from "#lib/constants/api.ts";
 import { ClassText, FamilyPortalText } from "#lib/constants/copy.ts";
-import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
+import { GuardianAccessMode, PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -32,7 +32,7 @@ const open = async (permissions: string[] = MANAGE, routes: Record<string, Retur
   const fetch = mockApi({ [PORTAL]: [ok(portalFixture())], [PERIODS]: [ok([november, october])], ...routes });
   session.user = validMe({ permissions });
   render(FamilyPortalPage);
-  await screen.findByRole("heading", { name: FamilyPortalText.PERIODS_HEADING });
+  await screen.findByRole("heading", { name: FamilyPortalText.OPENING_HEADING });
   return fetch;
 };
 
@@ -50,7 +50,7 @@ describe("/family-portal", () => {
     expect(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL })).toBeChecked();
     expect(screen.getByText(FamilyPortalText.ON)).toBeInTheDocument();
     expect(screen.getByText(FamilyPortalText.PORTAL_ABOUT)).toBeInTheDocument();
-    expect(screen.getByText(/^Open · Reports for November opens Thu, 26 Nov 2026$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Closed · Reports for November opens Thu, 26 Nov 2026$/)).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Reports for October/ })).toHaveClass("past");
     expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.SESSION_LABEL}`) })).toHaveTextContent("12 hours");
     expect(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.READING_LABEL}`) })).toHaveTextContent("30 days");
@@ -72,9 +72,36 @@ describe("/family-portal", () => {
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
     expect(ask).toHaveBeenCalledTimes(2);
-    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: false, report_days: 30, session_hours: 12 });
+    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: false, access_mode: GuardianAccessMode.PERIODS, report_days: 30, session_hours: 12 });
     await vi.waitFor(() => expect(screen.getByRole("switch", { name: FamilyPortalText.PORTAL_LABEL })).not.toBeChecked());
     expect(toast.items.map((item) => item.message)).toContain(FamilyPortalText.SAVED);
+  });
+
+  it("hides the periods of a portal that is always open, and says families read a report as soon as it is sent", async () => {
+    await open(MANAGE, { [PORTAL]: [ok(portalFixture({ access_mode: GuardianAccessMode.ALWAYS }))] });
+
+    expect(screen.getByRole("radio", { name: FamilyPortalText.MODE_ALWAYS })).toBeChecked();
+    expect(screen.getByText(FamilyPortalText.MODE_ALWAYS_ABOUT)).toBeInTheDocument();
+    expect(screen.getByText(/^Open$/)).toBeInTheDocument();
+    expect(screen.queryByText(FamilyPortalText.PERIODS_HEADING)).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("asks before choosing periods, and goes back to always open without asking", async () => {
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const fetch = await open(MANAGE, { [PORTAL]: [ok(portalFixture({ access_mode: GuardianAccessMode.ALWAYS })), ok(portalFixture()), ok(portalFixture({ access_mode: GuardianAccessMode.ALWAYS }))] });
+
+    await userEvent.click(screen.getByRole("radio", { name: FamilyPortalText.MODE_PERIODS }));
+    expect(calls(fetch, "PUT")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("radio", { name: FamilyPortalText.MODE_PERIODS }));
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(bodyOf(calls(fetch, "PUT")[0]!).access_mode).toBe(GuardianAccessMode.PERIODS);
+    expect(await screen.findByText(FamilyPortalText.PERIODS_HEADING)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: FamilyPortalText.MODE_ALWAYS }));
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(2));
+    expect(bodyOf(calls(fetch, "PUT")[1]!).access_mode).toBe(GuardianAccessMode.ALWAYS);
+    expect(ask).toHaveBeenCalledTimes(2);
   });
 
   it("opens the portal without asking", async () => {
@@ -94,12 +121,12 @@ describe("/family-portal", () => {
     await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${FamilyPortalText.SESSION_LABEL}`) }));
     await userEvent.click(screen.getByRole("option", { name: "1 day" }));
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
-    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: true, report_days: 30, session_hours: 24 });
+    expect(bodyOf(calls(fetch, "PUT")[0]!)).toEqual({ is_open: true, access_mode: GuardianAccessMode.PERIODS, report_days: 30, session_hours: 24 });
 
     await userEvent.click(await screen.findByRole("button", { name: new RegExp(`^${FamilyPortalText.READING_LABEL}`) }));
     await userEvent.click(screen.getByRole("option", { name: "No limit" }));
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(2));
-    expect(bodyOf(calls(fetch, "PUT")[1]!)).toEqual({ is_open: true, report_days: null, session_hours: 24 });
+    expect(bodyOf(calls(fetch, "PUT")[1]!)).toEqual({ is_open: true, access_mode: GuardianAccessMode.PERIODS, report_days: null, session_hours: 24 });
   });
 
   it("adds a period with Save off until it works, and sends the days as typed", async () => {

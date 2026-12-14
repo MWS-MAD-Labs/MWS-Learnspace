@@ -1,5 +1,5 @@
 import { FamilyPortalChoice, FamilyPortalText, PeriodStateLabel } from "#lib/constants/copy.ts";
-import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
+import { GuardianAccessMode, PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { PortalPeriod, PortalPeriodBody } from "#lib/validation/guardian-portal.ts";
@@ -66,13 +66,24 @@ export const PERIOD_STATE_TONE: Record<PortalPeriodState, BadgeTone> = {
 };
 
 // Above the title: "Open · Reports for November until Fri, 18 Dec 2026", the period that is open, else the next one.
-export function portalEyebrow(isOpen: boolean, periods: readonly Pick<PortalPeriod, "name" | "state" | "opens_on" | "closes_on">[]): string {
+export function portalEyebrow(isOpen: boolean, mode: GuardianAccessMode, periods: readonly Pick<PortalPeriod, "name" | "state" | "opens_on" | "closes_on">[]): string {
   if (!isOpen) return FamilyPortalText.STATUS_CLOSED;
+  if (mode === GuardianAccessMode.ALWAYS) return FamilyPortalText.STATUS_OPEN;
   const open = periods.find((period) => period.state === PortalPeriodState.OPEN);
   if (open) return `${FamilyPortalText.STATUS_OPEN} · ${open.name} ${FamilyPortalText.UNTIL} ${weekdayDateLabel(open.closes_on)}`;
   const next = periods.filter((period) => period.state === PortalPeriodState.UPCOMING).sort((a, b) => a.opens_on.localeCompare(b.opens_on))[0];
-  return next ? `${FamilyPortalText.STATUS_OPEN} · ${next.name} ${FamilyPortalText.OPENS_ON} ${weekdayDateLabel(next.opens_on)}` : FamilyPortalText.STATUS_OPEN;
+  return next ? `${FamilyPortalText.STATUS_CLOSED} · ${next.name} ${FamilyPortalText.OPENS_ON} ${weekdayDateLabel(next.opens_on)}` : FamilyPortalText.STATUS_CLOSED;
 }
+
+// The periods are shown only to a school that chose them; an always open portal does not use them.
+export const showsPeriods = (mode: GuardianAccessMode) => mode === GuardianAccessMode.PERIODS;
+
+export const accessModeOptions = (canManage: boolean) => [
+  { value: GuardianAccessMode.ALWAYS, label: FamilyPortalText.MODE_ALWAYS, disabled: !canManage },
+  { value: GuardianAccessMode.PERIODS, label: FamilyPortalText.MODE_PERIODS, disabled: !canManage },
+];
+
+export const accessModeAbout = (mode: GuardianAccessMode) => (mode === GuardianAccessMode.ALWAYS ? FamilyPortalText.MODE_ALWAYS_ABOUT : FamilyPortalText.MODE_PERIODS_ABOUT);
 
 // A period that is over is quiet in the list.
 export const periodRowClass = (period: Pick<PortalPeriod, "state">) => (period.state === PortalPeriodState.CLOSED ? "past" : undefined);

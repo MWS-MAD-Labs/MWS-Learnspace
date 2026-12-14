@@ -9,5 +9,6 @@ export const guardianAuthRouter = new Hono<{ Variables: GuardianVariables }>();
 guardianAuthRouter.get("/portal-status", readLimiterMiddleware, (c) => GuardianAuthController.portalStatus(c));
 guardianAuthRouter.post("/code", authLimiterMiddleware, (c) => GuardianAuthController.requestCode(c));
 guardianAuthRouter.post("/verify", writeLimiterMiddleware, (c) => GuardianAuthController.verify(c));
+guardianAuthRouter.post("/link", authLimiterMiddleware, (c) => GuardianAuthController.signInWithLink(c));
 guardianAuthRouter.post("/logout", writeLimiterMiddleware, (c) => GuardianAuthController.logout(c));
 guardianAuthRouter.get("/me", readLimiterMiddleware, guardianAuthMiddleware, (c) => GuardianAuthController.me(c));

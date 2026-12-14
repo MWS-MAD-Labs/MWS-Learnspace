@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Button, CodeInput, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, CodeInput, InlineLoader, TextInput } from "#lib/components/ui/index.ts";
   import { GuardianText } from "#lib/constants/copy.ts";
   import { GuardianStep } from "#lib/constants/guardian.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -12,7 +12,9 @@
   const onEmail = $derived(state.step === GuardianStep.EMAIL);
 </script>
 
-{#if !state.portalOpen}
+{#if state.linking}
+  <InlineLoader label={GuardianText.LINK_SIGNING_IN} />
+{:else if !state.portalOpen}
   <GuardianClosedNotice message={state.portalMessage} onretry={() => state.loadPortal()} />
 {:else}
   <form

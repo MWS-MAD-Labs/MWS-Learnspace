@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FamilyPortalText, PeriodStateLabel } from "#lib/constants/copy.ts";
-import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
+import { GuardianAccessMode, PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import {
   NO_LIMIT,
   PERIOD_STATE_LABEL,
@@ -9,6 +9,7 @@ import {
   hasPeriodErrors,
   periodCell,
   portalEyebrow,
+  showsPeriods,
   periodRowClass,
   periodErrors,
   periodFormOf,
@@ -45,10 +46,15 @@ describe("the portal above its title", () => {
   it("says it is closed, or open with the period open now, else the next one", () => {
     const open = periodFixture({ state: PortalPeriodState.OPEN });
     const next = periodFixture({ name: "Semester 1 Report", state: PortalPeriodState.UPCOMING, opens_on: "2027-01-11" });
-    expect(portalEyebrow(false, [open])).toBe(FamilyPortalText.STATUS_CLOSED);
-    expect(portalEyebrow(true, [next, open])).toBe("Open · Reports for October until Fri, 30 Oct 2026");
-    expect(portalEyebrow(true, [next])).toBe("Open · Semester 1 Report opens Mon, 11 Jan 2027");
-    expect(portalEyebrow(true, [])).toBe(FamilyPortalText.STATUS_OPEN);
+    const periods = GuardianAccessMode.PERIODS;
+    expect(portalEyebrow(false, periods, [open])).toBe(FamilyPortalText.STATUS_CLOSED);
+    expect(portalEyebrow(true, periods, [next, open])).toBe("Open · Reports for October until Fri, 30 Oct 2026");
+    expect(portalEyebrow(true, periods, [next])).toBe("Closed · Semester 1 Report opens Mon, 11 Jan 2027");
+    expect(portalEyebrow(true, periods, [])).toBe(FamilyPortalText.STATUS_CLOSED);
+    expect(portalEyebrow(true, GuardianAccessMode.ALWAYS, [])).toBe(FamilyPortalText.STATUS_OPEN);
+    expect(portalEyebrow(false, GuardianAccessMode.ALWAYS, [])).toBe(FamilyPortalText.STATUS_CLOSED);
+    expect(showsPeriods(GuardianAccessMode.ALWAYS)).toBe(false);
+    expect(showsPeriods(GuardianAccessMode.PERIODS)).toBe(true);
     expect(periodRowClass(periodFixture({ state: PortalPeriodState.CLOSED }))).toBe("past");
     expect(periodRowClass(open)).toBeUndefined();
   });

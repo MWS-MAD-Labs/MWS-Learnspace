@@ -908,7 +908,7 @@ describe("publishing to guardians", () => {
     expect(testOutbox.map((mail) => mail.to).sort()).toEqual(["budi.wali@parents.example.com", "siti.ibu@parents.example.com"]);
     const mail = testOutbox[0]!;
     expect(mail.subject).toBe(GUARDIAN_NOTICE_SUBJECT);
-    expect(mail.text).toContain(`${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`);
+    expect(mail.text).toMatch(new RegExp(`${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}\\?link=[\\w-]{43}`));
     for (const hidden of ["Greeted two classmates", "Warm", "score", teacher.email]) expect(mail.text).not.toContain(hidden);
 
     await world.reset();

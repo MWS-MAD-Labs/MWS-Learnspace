@@ -15,9 +15,16 @@
   };
 
   let { id, legend, options, value, onchange, hideLegend = true, error, required = false }: Props = $props();
+
+  // The radios show the value given, not the last click: a choice the parent does not take (a cancelled confirmation) springs back.
+  let group: HTMLFieldSetElement | undefined = $state();
+  const pick = (chosen: T) => {
+    onchange?.(chosen);
+    for (const input of group?.querySelectorAll<HTMLInputElement>("input[type=radio]") ?? []) input.checked = input.value === value;
+  };
 </script>
 
-<fieldset class="control" aria-describedby={error ? `${id}-error` : undefined}>
+<fieldset class="control" bind:this={group} aria-describedby={error ? `${id}-error` : undefined}>
   <legend class="legend" class:hidden={hideLegend} class:required>{legend}</legend>
   <div class="segments">
     {#each options as option (option.value)}
@@ -29,7 +36,7 @@
           value={option.value}
           checked={value === option.value}
           disabled={option.disabled}
-          onchange={() => onchange?.(option.value)}
+          onchange={() => pick(option.value)}
         />
         <span class="text">{option.label}</span>
       </label>

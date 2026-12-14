@@ -8,6 +8,7 @@ export enum GuardianAuthMessage {
   INVALID_ID = "Invalid id",
   CODE_TOO_MANY_ATTEMPTS = "Too many wrong codes. Request a new code",
   PORTAL_CLOSED = "The family portal is closed right now",
+  LINK_INVALID = "This link has expired or is not valid",
 }
 
 export enum GuardianPortalMessage {
@@ -28,6 +29,10 @@ export const GUARDIAN_PORTAL_ID = "default";
 export const GUARDIAN_MAIL_SUBJECT = "Your Learnspace sign-in code";
 export const GUARDIAN_NOTICE_SUBJECT = "A new report is ready on Learnspace";
 export const GUARDIAN_SIGN_IN_PATH = "/guardian/sign-in";
+// The sign-in page reads the token of a link in the mail from this query parameter.
+export const GUARDIAN_LINK_PARAM = "link";
+// A PNG, as mail programs do not show SVG. Served by the client from static/brand.
+export const GUARDIAN_MAIL_LOGO_PATH = "/brand/millennia-logo-mail.png";
 export const GUARDIAN_PERIOD_OPEN_SUBJECT = "Your child's report is ready on Learnspace";
 export const GUARDIAN_PERIOD_CLOSING_SUBJECT = "The Learnspace report portal closes soon";
 export const STAFF_DEADLINE_SUBJECT = "Notes for the reports are due soon";

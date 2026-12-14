@@ -2,6 +2,8 @@ import { ClassReportErrorMessage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { IepNoticeState } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
+import { formatIsoDate } from "../utils/date";
+import { midSemesterNotice, monthlyNotice, type MailChild, type ReportNotice } from "./guardian-mail";
 import { GuardianNoticeService } from "./guardian-notice-service";
 import { GuardianPortalService } from "./guardian-portal-service";
 
@@ -15,8 +17,14 @@ export class ClassReportNoticeService {
       await prismaClient.classReportNotice.createMany({ data: target.emails.map((email) => ({ publication_id: publicationId, email, state: IepNoticeState.SKIPPED })), skipDuplicates: true });
       return;
     }
-    const rows = await GuardianNoticeService.mail(target.studentName, target.emails);
+    const rows = await GuardianNoticeService.mail(await ClassReportNoticeService.notice(publicationId, target.child), target.emails);
     await prismaClient.classReportNotice.createMany({ data: rows.map((row) => ({ publication_id: publicationId, ...row })), skipDuplicates: true });
+  }
+
+  // What the mail says of the report: its kind, the class and, for a monthly one, the month.
+  private static async notice(publicationId: string, child: MailChild): Promise<ReportNotice> {
+    const { report } = await prismaClient.classReportPublication.findUniqueOrThrow({ where: { id: publicationId }, select: { report: { select: { kind: true, month: true, class: { select: { name: true } } } } } });
+    return report.kind === "MONTHLY" ? monthlyNotice(child, report.class.name, formatIsoDate(report.month).slice(0, 7)) : midSemesterNotice(child, report.class.name);
   }
 
   // The addresses of the student that did not get the notice: failed, or left while the portal was closed.
@@ -34,7 +42,7 @@ export class ClassReportNoticeService {
     const emails = await ClassReportNoticeService.waiting(studentId, publicationId);
     if (!target || emails.length === 0) throw new ResponseError(409, ClassReportErrorMessage.NOTHING_TO_RESEND);
     if (!(await GuardianPortalService.status()).open) throw new ResponseError(409, ClassReportErrorMessage.PORTAL_CLOSED);
-    for (const row of await GuardianNoticeService.mail(target.studentName, emails)) {
+    for (const row of await GuardianNoticeService.mail(await ClassReportNoticeService.notice(publicationId, target.child), emails)) {
       await prismaClient.classReportNotice.upsert({
         where: { publication_id_email: { publication_id: publicationId, email: row.email } },
         create: { publication_id: publicationId, ...row },

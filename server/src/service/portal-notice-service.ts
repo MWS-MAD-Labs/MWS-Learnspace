@@ -1,12 +1,13 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { GUARDIAN_PERIOD_CLOSING_SUBJECT, GUARDIAN_PERIOD_OPEN_SUBJECT, GUARDIAN_SIGN_IN_PATH, STAFF_DEADLINE_SUBJECT } from "../constants/guardian-auth";
-import { IepPublicationStatus, IepReadiness, type GuardianAccessPeriod } from "../generated/prisma/client";
+import { GUARDIAN_PERIOD_CLOSING_SUBJECT, GUARDIAN_PERIOD_OPEN_SUBJECT, STAFF_DEADLINE_SUBJECT } from "../constants/guardian-auth";
+import { GuardianAccessMode, IepPublicationStatus, IepReadiness, type GuardianAccessPeriod } from "../generated/prisma/client";
 import { env } from "../lib/env";
 import { logger } from "../lib/logger";
 import { sendMail, type Mail } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
-import { addDays, formatIsoDate, todayIn } from "../utils/date";
+import { addDays, daysBetween, formatIsoDate, todayIn } from "../utils/date";
 import { describePeriod, periodState, PeriodState, shortDate } from "../utils/guardian-portal";
+import { GuardianAuthService } from "./guardian-auth-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { periodClosingMail, periodOpenMail } from "./guardian-mail";
 import { GuardianPortalService } from "./guardian-portal-service";
@@ -16,7 +17,7 @@ const MS_PER_DAY = 86_400_000;
 const CLOSING_NOTICE_DAYS = 2;
 const DEADLINE_SOON_DAYS = 3;
 
-type Family = { email: string; children: { studentId: string; name: string; unread: boolean }[] };
+type Family = { email: string; children: { studentId: string; name: string; first: string; unread: boolean }[] };
 
 async function deliver(mails: Mail[], what: string) {
   const results = await Promise.allSettled(mails.map((mail) => sendMail(mail)));
@@ -36,8 +37,9 @@ export class PortalNoticeService {
       const opens = formatIsoDate(period.opens_on);
       const closes = formatIsoDate(period.closes_on);
       const deadline = formatIsoDate(period.fill_deadline);
-      // A portal that is switched off says nothing; it tells the families when it is switched on again.
-      if (setting.is_open && periodState({ opens_on: opens, closes_on: closes }, today) === PeriodState.OPEN) {
+      // A portal that is switched off says nothing; it tells the families when it is switched on again. One that is always open has no
+      // opening to tell: each report is told when it is shared.
+      if (setting.is_open && setting.access_mode === GuardianAccessMode.PERIODS && periodState({ opens_on: opens, closes_on: closes }, today) === PeriodState.OPEN) {
         if (!period.opened_notice_sent_at) {
           sent.opened += await PortalNoticeService.tellFamilies(period, false, now);
           await prismaClient.guardianAccessPeriod.update({ where: { id: period.id }, data: { opened_notice_sent_at: now } });
@@ -67,34 +69,40 @@ export class PortalNoticeService {
     const since = days === null ? null : new Date(now.getTime() - days * MS_PER_DAY);
     const publications = await prismaClient.iepReportPublication.findMany({
       where: { status: IepPublicationStatus.PUBLISHED, ...(since ? { published_at: { gte: since } } : {}), report: { student: { is_active: true } } },
-      select: { report: { select: { student_id: true, student: { select: { full_name: true } } } }, acknowledgments: { select: { guardian_id: true } } },
+      select: { report: { select: { student_id: true, student: { select: { full_name: true, nick_name: true } } } }, acknowledgments: { select: { guardian_id: true } } },
     });
     const studentIds = [...new Set(publications.map((publication) => publication.report.student_id))];
     const guardians = await prismaClient.guardian.findMany({ where: { is_active: true, student_id: { in: studentIds } }, select: { id: true, email: true, student_id: true }, orderBy: { id: "asc" } });
-    const families = new Map<string, Map<string, { name: string; unread: boolean }>>();
+    const families = new Map<string, Map<string, { name: string; first: string; unread: boolean }>>();
     for (const guardian of guardians) {
       const own = publications.filter((publication) => publication.report.student_id === guardian.student_id);
-      const family = families.get(guardian.email) ?? new Map<string, { name: string; unread: boolean }>();
+      const family = families.get(guardian.email) ?? new Map<string, { name: string; first: string; unread: boolean }>();
       const seen = family.get(guardian.student_id);
       const guardianIds = new Set(guardians.filter((other) => other.email === guardian.email && other.student_id === guardian.student_id).map((other) => other.id));
       const unread = own.some((publication) => !publication.acknowledgments.some((ack) => guardianIds.has(ack.guardian_id)));
-      family.set(guardian.student_id, { name: own[0]!.report.student.full_name, unread: (seen?.unread ?? false) || unread });
+      const student = own[0]!.report.student;
+      family.set(guardian.student_id, { name: student.full_name, first: student.nick_name || student.full_name.split(" ")[0]!, unread: (seen?.unread ?? false) || unread });
       families.set(guardian.email, family);
     }
     return [...families].map(([email, family]) => ({ email, children: [...family].map(([studentId, child]) => ({ studentId, ...child })) }));
   }
 
   private static async tellFamilies(period: GuardianAccessPeriod, reminder: boolean, now: Date): Promise<number> {
-    const signInUrl = `${env.APP_BASE_URL}${GUARDIAN_SIGN_IN_PATH}`;
     const range = { opens_on: formatIsoDate(period.opens_on), closes_on: formatIsoDate(period.closes_on) };
-    const mails = (await PortalNoticeService.families(now))
-      .map((family) => ({ email: family.email, names: family.children.filter((child) => !reminder || child.unread).map((child) => child.name) }))
-      .filter((family) => family.names.length > 0)
-      .map((family) =>
+    // The link of each mail lasts through the last day of the period; the portal refuses it after that anyway.
+    const daysLeft = daysBetween(todayIn(SCHOOL_TIME_ZONE, now), range.closes_on);
+    const families = (await PortalNoticeService.families(now))
+      .map((family) => ({ email: family.email, children: family.children.filter((child) => !reminder || child.unread).map((child) => ({ full: child.name, first: child.first })) }))
+      .filter((family) => family.children.length > 0);
+    const mails: Mail[] = [];
+    for (const family of families) {
+      const link = await GuardianAuthService.issueLink(family.email, (daysLeft + 1) * (MS_PER_DAY / 1000));
+      mails.push(
         reminder
-          ? periodClosingMail({ to: family.email, subject: GUARDIAN_PERIOD_CLOSING_SUBJECT, names: family.names, closesOn: shortDate(range.closes_on), signInUrl })
-          : periodOpenMail({ to: family.email, subject: GUARDIAN_PERIOD_OPEN_SUBJECT, names: family.names, when: describePeriod(range), signInUrl }),
+          ? periodClosingMail({ to: family.email, subject: GUARDIAN_PERIOD_CLOSING_SUBJECT, children: family.children, closesOn: range.closes_on, daysLeft, link })
+          : periodOpenMail({ to: family.email, subject: GUARDIAN_PERIOD_OPEN_SUBJECT, children: family.children, when: describePeriod(range), closesOn: range.closes_on, link }),
       );
+    }
     return deliver(mails, reminder ? "Portal closing reminder" : "Portal opening notice");
   }
 

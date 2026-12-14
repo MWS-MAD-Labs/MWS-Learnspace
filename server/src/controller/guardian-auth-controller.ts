@@ -22,6 +22,12 @@ export class GuardianAuthController {
     return c.json({ data: await GuardianAuthService.authenticate(token) });
   }
 
+  static async signInWithLink(c: Context) {
+    const { token, maxAge } = await GuardianAuthService.signInWithLink(Validation.validate(GuardianAuthValidation.LINK, await c.req.json()));
+    setCookie(c, GUARDIAN_SESSION_COOKIE, token, { ...cookieOptions(), maxAge });
+    return c.json({ data: await GuardianAuthService.authenticate(token) });
+  }
+
   static async portalStatus(c: Context) {
     return c.json({ data: await GuardianPortalService.status() });
   }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PortalPeriodState } from "#lib/constants/guardian-portal.ts";
+import { GuardianAccessMode, PortalPeriodState } from "#lib/constants/guardian-portal.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 // Shapes from docs/server/api-guardian-auth.md.
@@ -7,6 +7,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const guardianPortalSchema = z.object({
   is_open: z.boolean(),
+  access_mode: z.enum(GuardianAccessMode),
   report_days: z.number().int().min(LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MIN).max(LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MAX).nullable(),
   session_hours: z.number().int().min(LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MIN).max(LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MAX),
   updated_at: z.string(),
@@ -30,5 +31,5 @@ export const portalPeriodRemovedResponseSchema = z.object({ data: z.object({ id:
 
 export type GuardianPortal = z.infer<typeof guardianPortalSchema>;
 export type PortalPeriod = z.infer<typeof portalPeriodSchema>;
-export type GuardianPortalBody = Pick<GuardianPortal, "is_open" | "report_days" | "session_hours">;
+export type GuardianPortalBody = Pick<GuardianPortal, "is_open" | "access_mode" | "report_days" | "session_hours">;
 export type PortalPeriodBody = Omit<PortalPeriod, "id" | "state">;

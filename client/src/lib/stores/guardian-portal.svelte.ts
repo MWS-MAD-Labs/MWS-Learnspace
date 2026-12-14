@@ -1,5 +1,6 @@
 import { addPortalPeriod, changePortalPeriod, fetchGuardianPortal, fetchPortalPeriods, removePortalPeriod, saveGuardianPortal } from "#lib/api/guardian-portal-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
+import { GuardianAccessMode } from "#lib/constants/guardian-portal.ts";
 import { FamilyPortalText, ToastMessage } from "#lib/constants/copy.ts";
 import { emptyPeriodForm, hasPeriodErrors, periodErrors, periodFormOf, readingDaysOf, toPeriodBody, type PeriodForm } from "#lib/utils/guardian-portal.ts";
 import type { GuardianPortal, GuardianPortalBody, PortalPeriod } from "#lib/validation/guardian-portal.ts";
@@ -54,7 +55,7 @@ export class GuardianPortalState {
   async #apply(change: Partial<GuardianPortalBody>) {
     if (!this.portal || this.saving) return;
     this.saving = true;
-    const body: GuardianPortalBody = { is_open: this.portal.is_open, report_days: this.portal.report_days, session_hours: this.portal.session_hours, ...change };
+    const body: GuardianPortalBody = { is_open: this.portal.is_open, access_mode: this.portal.access_mode, report_days: this.portal.report_days, session_hours: this.portal.session_hours, ...change };
     const result = await saveGuardianPortal(body);
     this.saving = false;
     switch (result.status) {
@@ -83,6 +84,16 @@ export class GuardianPortalState {
       if (!sure) return;
     }
     await this.#apply({ is_open: open });
+  }
+
+  // Choosing periods can close the portal for every family until one is open, so it asks first. Always open does not.
+  async setMode(mode: GuardianAccessMode) {
+    if (!this.portal || mode === this.portal.access_mode) return;
+    if (mode === GuardianAccessMode.PERIODS) {
+      const sure = await confirm.ask({ title: FamilyPortalText.PERIODS_TITLE, message: FamilyPortalText.PERIODS_MESSAGE, confirmLabel: FamilyPortalText.PERIODS_CONFIRM });
+      if (!sure) return;
+    }
+    await this.#apply({ access_mode: mode });
   }
 
   setSession(value: string) {

@@ -7,6 +7,7 @@ export enum CacheKey {
   ACADEMIC_STUDENTS = "academic:students",
   GUARDIAN_CODE = "guardian:code",
   GUARDIAN_COOLDOWN = "guardian:cooldown",
+  GUARDIAN_LINK = "guardian:link",
   GUARDIAN_SESSION = "guardian:session",
   SYNC_LOCK = "sync:lock",
 }

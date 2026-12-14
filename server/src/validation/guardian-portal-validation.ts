@@ -1,13 +1,15 @@
 import { z } from "zod";
+import { GuardianAccessMode } from "../generated/prisma/client";
 import { GuardianPortalMessage } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
 import { daysBetween } from "../utils/date";
 import { isoDate } from "./date-validation";
 
-// The setting that stays when the days are periods: whether the portal is on, how long a reader can go back, how long a sign in lasts.
+// The setting of the portal: whether it is on, whether it is open whenever it is on or only in its periods, how long a reader can go back, how long a sign in lasts.
 const settings = z
   .object({
     is_open: z.boolean(),
+    access_mode: z.enum(GuardianAccessMode),
     report_days: z.number().int().min(LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MIN).max(LIMITS.GUARDIAN_PORTAL_REPORT_DAYS_MAX).nullable(),
     session_hours: z.number().int().min(LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MIN).max(LIMITS.GUARDIAN_PORTAL_SESSION_HOURS_MAX),
   })

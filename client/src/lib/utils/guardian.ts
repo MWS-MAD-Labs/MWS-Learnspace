@@ -4,7 +4,8 @@ import { monthLabel } from "./class-report.ts";
 import { reportPeriodLabel, reportPeriodShort, reportTitle } from "./iep-report.ts";
 import type { GuardianMidItem, GuardianMonthlyItem, GuardianReportItem } from "#lib/validation/guardian.ts";
 import { GuardianRoute } from "#lib/constants/routes.ts";
-import { GuardianSessionStatus } from "#lib/constants/guardian.ts";
+import { GUARDIAN_LINK_PARAM, GuardianSessionStatus } from "#lib/constants/guardian.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { GuardianText } from "#lib/constants/copy.ts";
 import type { SelectOption } from "./select.ts";
 import type { GuardianMe, GuardianReport } from "#lib/validation/guardian.ts";
@@ -70,4 +71,18 @@ export function guardianListItems(iep: readonly GuardianReportItem[], monthly: r
   ];
   // Newest first, as each list comes from the server.
   return items.sort((a, b) => b.published_at.localeCompare(a.published_at));
+}
+
+// The token of a sign-in link in the address, if it has the shape the server makes; anything else is left to the code form.
+export function linkTokenOf(href: string): string | null {
+  const token = new URL(href).searchParams.get(GUARDIAN_LINK_PARAM);
+  return token !== null && new RegExp(`^[A-Za-z0-9_-]{${LIMITS.GUARDIAN_LINK_TOKEN_LENGTH}}$`).test(token) ? token : null;
+}
+
+// The address without the token, so it does not stay in the history or get copied on; null when it has none.
+export function withoutLinkToken(href: string): URL | null {
+  const clean = new URL(href);
+  if (!clean.searchParams.has(GUARDIAN_LINK_PARAM)) return null;
+  clean.searchParams.delete(GUARDIAN_LINK_PARAM);
+  return clean;
 }
