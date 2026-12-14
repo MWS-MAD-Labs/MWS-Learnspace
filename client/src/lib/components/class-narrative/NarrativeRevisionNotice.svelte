@@ -108,7 +108,7 @@
 </Dialog>
 
 <style lang="scss">
-  .notices { width: 100%; box-sizing: border-box; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-danger); border-radius: var(--radius-md); background: var(--color-danger-soft); color: var(--color-text); font-size: var(--text-sm); }
+  .notices { width: 100%; box-sizing: border-box; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--color-border-subtle); border-left: 3px solid var(--color-danger); border-radius: var(--radius-md); background: var(--color-surface-card); color: var(--color-text); font-size: var(--text-sm); }
   summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
   summary span { color: var(--color-danger); font-size: var(--text-xs); }
@@ -117,16 +117,16 @@
   .answer { display: flex; align-self: flex-end; gap: var(--space-2); }
   .revision-block { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-border-subtle); border-radius: var(--radius-sm); text-align: left; }
   .block-label { color: var(--color-text-muted); font-size: var(--text-xs); font-weight: 700; }
-  .quote { width: 100%; border: 0; border-left: 3px solid var(--color-danger); background: var(--color-danger-soft); color: var(--color-text); font: inherit; cursor: pointer; }
-  .quote:hover { background: color-mix(in srgb, var(--color-danger) 16%, transparent); }
+  .quote { width: 100%; border: 0; border-left: 3px solid var(--color-danger); background: none; color: var(--color-text); font: inherit; cursor: pointer; }
+  .quote:hover { background: var(--color-surface-subtle); }
   .quote .block-label { color: var(--color-danger); }
   .quote-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .new-label { color: var(--color-danger); font-size: var(--text-xs); font-weight: 800; text-transform: uppercase; }
   .quote span:last-child { color: var(--color-danger); font-weight: 600; }
-  .feedback-block { border-left-color: var(--color-warning); background: var(--color-warning-soft); }
+  .feedback-block { border-left-color: var(--color-warning); }
   .feedback-block p { margin: 0; }
   .feedback-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-  .question-block { border-left-color: var(--color-info); background: var(--color-info-soft); }
+  .question-block { border-left-color: var(--color-info); }
   .question-block p { margin: 0; }
   .badge { align-self: flex-start; display: inline-flex; align-items: center; border-radius: 999px; padding: 2px var(--space-2); font-size: var(--text-xs); font-weight: 700; line-height: 1.4; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -134,9 +134,9 @@
   .action.secondary { background: transparent; color: var(--color-danger); border: 1px solid var(--color-danger); }
   .unclear-form { display: flex; flex-direction: column; gap: var(--space-4); }
   .comparison { display: flex; flex-direction: column; gap: var(--space-2); }
-  .comparison-block { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-surface-subtle); }
-  .comparison-block.original { border-left-color: var(--color-danger); background: var(--color-danger-soft); }
-  .comparison-block.changed { border-left-color: var(--color-success); background: var(--color-success-soft); }
-  .comparison-block.unchanged { border-left-color: var(--color-danger); background: var(--color-danger-soft); }
+  .comparison-block { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-left: 3px solid var(--color-border-subtle); border-radius: var(--radius-sm); }
+  .comparison-block.original { border-left-color: var(--color-danger); }
+  .comparison-block.changed { border-left-color: var(--color-success); }
+  .comparison-block.unchanged { border-left-color: var(--color-danger); }
   .comparison p { margin: 0; white-space: pre-wrap; }
 </style>
