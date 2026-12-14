@@ -5,6 +5,7 @@ import { NarrativeKind, NarrativePart, SUMMARY_KEY } from "#lib/constants/class-
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import { sendRevisionMessage } from "#lib/utils/class-narrative.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -385,6 +386,48 @@ describe("the revision points an editor saved", () => {
     const later = new ClassNarrativeState(CLASS, MONTH);
     await later.load();
     expect(later.revisionItems).toEqual([]);
+  });
+
+  it("asks before Send, keeps the points when cancelled, and sends them once confirmed", async () => {
+    localStorage.clear();
+    const fetchMock = mockApi(routes(inReview(2)));
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    await savePoint(state, "Name the plants.");
+    const decided = () => (fetchMock.mock.calls as unknown as [string, RequestInit?][]).filter(([url]) => url.endsWith("/decision"));
+
+    const cancelled = state.approve();
+    expect(confirm.request?.title).toBe("Send Revision Request?");
+    expect(confirm.request?.message).toBe("1 revision point goes back to the teachers, and the narrative returns to them for changes.");
+    expect(confirm.request?.confirmLabel).toBe("Send");
+    confirm.answer(false);
+    await cancelled;
+    expect(decided()).toHaveLength(0);
+    expect(state.revisionItems).toHaveLength(1);
+
+    const confirmed = state.approve();
+    confirm.answer(true);
+    await confirmed;
+    expect(decided()).toHaveLength(1);
+    expect(JSON.parse(String(decided()[0]![1]?.body)).command).toBe("REQUEST_REVISION");
+  });
+
+  it("asks before Approve and sends nothing when cancelled", async () => {
+    localStorage.clear();
+    const fetchMock = mockApi(routes(inReview(2)));
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+
+    const cancelled = state.approve();
+    expect(confirm.request?.title).toBe("Approve Narrative?");
+    expect(confirm.request?.confirmLabel).toBe("Approve");
+    confirm.answer(false);
+    await cancelled;
+    expect((fetchMock.mock.calls as unknown as [string][]).some(([url]) => url.endsWith("/decision"))).toBe(false);
+  });
+
+  it("counts the points in the Send question", () => {
+    expect([sendRevisionMessage(1), sendRevisionMessage(3)]).toEqual(["1 revision point goes back to the teachers, and the narrative returns to them for changes.", "3 revision points go back to the teachers, and the narrative returns to them for changes."]);
   });
 
   it("is cleared once the revision is sent", async () => {

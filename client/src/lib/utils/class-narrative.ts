@@ -392,3 +392,6 @@ export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly St
   ...(!NARRATIVE_LEVELS.every((level) => draft.groups.some((group) => group.level === level)) ? [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING] : []),
   ...groupProblems(draft, SUMMARY_PARTS, students),
 ];
+
+// What a Send of the saved revision points does, with how many there are.
+export const sendRevisionMessage = (count: number) => `${count} revision ${count === 1 ? "point goes" : "points go"} back to the teachers, and the narrative returns to them for changes.`;

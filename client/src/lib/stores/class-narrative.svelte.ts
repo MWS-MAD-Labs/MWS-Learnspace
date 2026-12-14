@@ -6,7 +6,7 @@ import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKi
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, setEveryone, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
@@ -293,11 +293,11 @@ export class ClassNarrativeState {
     const narrative = this.narrative;
     if (!narrative?.can_decide) return;
     if (this.revisionItems.length > 0) {
+      if (!(await confirm.ask({ title: ClassNarrativeText.SEND_REVISION_TITLE, message: sendRevisionMessage(this.revisionItems.length), confirmLabel: ClassNarrativeText.SEND_REVISION_CONFIRM }))) return;
       await this.requestRevision();
       return;
     }
-    const action = this.decisionAction;
-    if (!(await confirm.ask({ title: action, message: ClassNarrativeText.APPLIED, confirmLabel: action }))) return;
+    if (!(await confirm.ask({ title: ClassNarrativeText.APPROVE_TITLE, message: ClassNarrativeText.APPROVE_MESSAGE, confirmLabel: ClassNarrativeText.APPROVE_CONFIRM }))) return;
     await this.settle(async () => {
       const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.APPROVE, comment: "", expected_version: narrative.version }, this.kind);
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
