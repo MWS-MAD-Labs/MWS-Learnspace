@@ -48,7 +48,10 @@ export const STATUSES_NEEDING_NOTES: readonly AttendanceStatus[] = [
 ];
 
 // Present and late both count as attending in the recap rate.
-export const ATTENDING_STATUSES: readonly AttendanceStatus[] = [AttendanceStatus.PRESENT, AttendanceStatus.LATE];
+export const ATTENDING_STATUSES: readonly AttendanceStatus[] = [
+  AttendanceStatus.PRESENT,
+  AttendanceStatus.LATE,
+];
 
 // Which list of correction requests: the ones I made, or the ones waiting for me to decide.
 export enum CorrectionScope {

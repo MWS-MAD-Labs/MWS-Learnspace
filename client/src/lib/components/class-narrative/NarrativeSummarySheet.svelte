@@ -17,18 +17,34 @@
 
   // The homeroom summary, one page at a time: the learning focus of the month for the whole class (level null), or the words for the students at one
   // level. All three levels are permanent pages of the summary.
-  let { state, summary, level, nav }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet } = $props();
+  let { state: narrativeState, summary, level, nav }: { state: ClassNarrativeState; summary: NarrativeSummary; level: number | null; nav?: Snippet } = $props();
 
-  const draft = $derived(state.draft(SUMMARY_KEY));
+  const draft = $derived(narrativeState.draft(SUMMARY_KEY));
   const revisionParts = $derived(summary.revision_parts ?? []);
   const revisionLevels = $derived(summary.revision_levels ?? []);
   const disabled = $derived(!summary.can_write || (summary.done && revisionParts.length === 0));
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
-  const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? state.doneProblems(SUMMARY_KEY) : []);
+  const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? narrativeState.doneProblems(SUMMARY_KEY) : []);
   const reader = $derived(readsOnly(summary));
   // The words that change for each student, as the parts of a level have them: each report puts in its own student's.
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
-  const insert = (token: string) => state.setFocus(SUMMARY_KEY, `${draft.focus}${token}`);
+  let selection = $state<{ start: number; end: number } | null>(null);
+  const rememberSelection = (event: FocusEvent) => {
+    const target = event.currentTarget as HTMLTextAreaElement;
+    selection = { start: target.selectionStart, end: target.selectionEnd };
+  };
+  const insert = (token: string) => {
+    const range = selection ?? { start: draft.focus.length, end: draft.focus.length };
+    const next = `${draft.focus.slice(0, range.start)}${token}${draft.focus.slice(range.end)}`;
+    narrativeState.setFocus(SUMMARY_KEY, next);
+    const caret = range.start + token.length;
+    selection = { start: caret, end: caret };
+    requestAnimationFrame(() => {
+      const textarea = document.getElementById("narrative-focus-general") as HTMLTextAreaElement | null;
+      textarea?.focus();
+      textarea?.setSelectionRange(caret, caret);
+    });
+  };
   const reading = $derived((summary.done && revisionParts.length === 0) || reader || (level === null && revisionLevels.length > 0 && revisionParts.length < SUMMARY_PARTS.length));
 </script>
 
@@ -36,19 +52,19 @@
   id="narrative-summary"
   kicker={group ? ClassNarrativeText.SUMMARY_TITLE : ClassNarrativeText.SUMMARY_FOCUS_KICKER}
   title={group ? `${ClassNarrativeText.LEVEL} ${group.level}` : ClassNarrativeText.FOCUS}
-  month={monthLabel(state.month)}
+  month={monthLabel(narrativeState.month)}
   status={unitStatus(summary)}
 >
   {#snippet actions()}
     {@render nav?.()}
-    <NarrativeUnitActions {state} unitKey={SUMMARY_KEY} unit={summary} doneLabel={revisionParts.length > 0 ? ClassNarrativeText.MARK_REVISION_DONE : ClassNarrativeText.MARK_SUMMARY_DONE} saveLevel={level} />
+    <NarrativeUnitActions state={narrativeState} unitKey={SUMMARY_KEY} unit={summary} doneLabel={revisionParts.length > 0 ? ClassNarrativeText.MARK_REVISION_DONE : ClassNarrativeText.MARK_SUMMARY_DONE} saveLevel={level} />
   {/snippet}
   {#snippet main()}
     {#if group}
-      {#key group.level}<NarrativeSummaryLevel {state} {group} {disabled} {reader} done={summary.done && revisionParts.length === 0} revisionMode={revisionLevels.length > 0} revisionParts={revisionLevels.find((row) => row.level === group.level)?.parts ?? []} {missing} />{/key}
+      {#key group.level}<NarrativeSummaryLevel state={narrativeState} {group} {disabled} {reader} done={summary.done && revisionParts.length === 0} revisionMode={revisionLevels.length > 0} revisionParts={revisionLevels.find((row) => row.level === group.level)?.parts ?? []} {missing} />{/key}
     {:else if reading}
       <div class="main">
-        {#if level === null}<NarrativeRevisionNotice narrativeState={state} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
+        {#if level === null}<NarrativeRevisionNotice narrativeState={narrativeState} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
         {#if draft.focus.trim() === ""}
           <p class="muted">{ClassNarrativeText.FOCUS_NONE}</p>
         {:else}
@@ -57,8 +73,8 @@
       </div>
     {:else}
       <div class="main">
-        {#if level === null}<NarrativeRevisionNotice narrativeState={state} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
-        <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} oninput={(value) => state.setFocus(SUMMARY_KEY, value)}>
+        {#if level === null}<NarrativeRevisionNotice narrativeState={narrativeState} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
+        <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} onblur={rememberSelection} oninput={(value) => narrativeState.setFocus(SUMMARY_KEY, value)}>
           {#snippet action()}
             {#if !disabled}<ActionsMenu id="narrative-focus-general-words" label="{ClassNarrativeText.INSERT_WORD} {ClassNarrativeText.FOCUS}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />{/if}
           {/snippet}

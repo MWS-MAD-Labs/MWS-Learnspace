@@ -35,7 +35,12 @@
   const canMark = $derived(!preview && !replaced && acknowledgedAt === null);
   const readOn = $derived(acknowledgedAt ? `${GuardianText.READ_ON} ${formatSchoolDateTime(acknowledgedAt, SCHOOL_TIME_ZONE)}` : "");
   const heading = $derived(`${ReportSheetText.TITLE} | ${sheet.class.name} | ${monthLabel(sheet.month)}`);
-  const count = (total: number) => `${total} ${total === 1 ? GuardianReadingText.OBJECTIVES_ONE : GuardianReadingText.OBJECTIVES_MANY}`;
+  const levelLabel = (label: string) => label.replace(/^\d+\s+/, "");
+  const subjectLevel = (subject: (typeof reading.scales)[number]["subjects"][number]) => {
+    const levels = subject.objectives.map((objective) => objective.level).filter((level): level is NonNullable<typeof level> => level !== null);
+    const first = levels[0];
+    return first && levels.every((level) => level.label === first.label) ? { label: levelLabel(first.label), tone: first.tone } : { label: "Mixed levels", tone: "mixed" };
+  };
 
   // The tab of the part being read: the one a link names first, then the one the window is at.
   let active = $state<GuardianReadingSection | null>(null);
@@ -89,21 +94,16 @@
               {#each scale.levels as level (level.label)}<li class="chip {level.tone}">{level.label}</li>{/each}
             </ul>
             {#each scale.subjects as subject (subject.name)}
-              <div class="subject">
+              {@const level = subjectLevel(subject)}
+              <div class="subject {level.tone}">
                 <div class="subject-head">
                   <h3>{subject.name}</h3>
-                  <span class="count">{count(subject.objectives.length)}</span>
                 </div>
                 <ol>
                   {#each subject.objectives as objective (objective.id)}
                     <li>
-                      <span class="number">{objective.number}</span>
                       <span class="objective">{objective.text}</span>
-                      {#if objective.level}
-                        <span class="chip {objective.level.tone}">{objective.level.label}</span>
-                      {:else}
-                        <span class="chip none">{GuardianReadingText.NO_LEVEL}</span>
-                      {/if}
+                      {#if objective.level}<span class="objective-level {objective.level.tone}" title={objective.level.label}>{levelLabel(objective.level.label)}</span>{/if}
                     </li>
                   {/each}
                 </ol>
@@ -367,6 +367,11 @@
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
 
+    &.first { background: var(--color-surface-sunken); }
+    &.second { background: var(--color-info-soft); }
+    &.third { background: var(--color-success-soft); }
+    &.mixed { background: var(--color-surface-card); }
+
     ol {
       margin: 0;
       padding: 0;
@@ -400,23 +405,33 @@
     background: var(--color-surface-sunken);
   }
 
-  .count {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-  }
-
-  .number {
-    flex: none;
-    width: 1.5rem;
-    color: var(--color-primary);
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
   .objective {
     flex: 1;
     min-width: 0;
     line-height: 1.6;
+  }
+
+  .objective-level {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+
+    &.second { color: var(--color-info); }
+    &.third { color: var(--color-success); }
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   .photos {

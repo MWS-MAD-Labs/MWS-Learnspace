@@ -26,7 +26,24 @@
   const partDisabled = $derived(disabled || (revisionMode && !revisionParts.includes(part)));
   const tabs = $derived(SUMMARY_PARTS.map((value) => ({ value, label: NARRATIVE_PART_LABEL[value], dot: !partDisabled && group.texts[value].trim() === "" })));
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
-  const insert = (token: string) => store.setText(SUMMARY_KEY, group.level, part, `${group.texts[part]}${token}`);
+  let selection = $state<{ start: number; end: number } | null>(null);
+  const rememberSelection = (event: FocusEvent) => {
+    const target = event.currentTarget as HTMLTextAreaElement;
+    selection = { start: target.selectionStart, end: target.selectionEnd };
+  };
+  const insert = (token: string) => {
+    const current = group.texts[part];
+    const range = selection ?? { start: current.length, end: current.length };
+    const next = `${current.slice(0, range.start)}${token}${current.slice(range.end)}`;
+    store.setText(SUMMARY_KEY, group.level, part, next);
+    const caret = range.start + token.length;
+    selection = { start: caret, end: caret };
+    requestAnimationFrame(() => {
+      const textarea = document.getElementById(id(part)) as HTMLTextAreaElement | null;
+      textarea?.focus();
+      textarea?.setSelectionRange(caret, caret);
+    });
+  };
   const text = $derived(group.texts[part]);
   const marked = $derived(tokenPieces(text).some((piece) => piece.token));
   const preview = $derived(shown ? previewText(text, shown.full_name, shown.full_name.split(" ")[0]!) : "");
@@ -90,7 +107,7 @@
             {/if}
           </div>
         {:else}
-          <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} disabled={partDisabled} autoGrow normalizeParagraphPaste rows={4} maxlength={partMax(part)} value={text} oninput={(value) => store.setText(SUMMARY_KEY, group.level, part, value)}>
+          <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} disabled={partDisabled} autoGrow normalizeParagraphPaste rows={4} maxlength={partMax(part)} value={text} onblur={rememberSelection} oninput={(value) => store.setText(SUMMARY_KEY, group.level, part, value)}>
             {#snippet action()}
               {#if !partDisabled}<ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />{/if}
             {/snippet}

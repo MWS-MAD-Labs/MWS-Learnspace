@@ -255,6 +255,7 @@ export class ClassNarrativeService {
   // The writer says the subject is finished. When every subject that has a writer is, the narrative goes to the editor by itself.
   static async markDone(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.writerContext(target, subjectId, principal);
+    if (formatIsoDate(context.monthKey) > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_STARTED);
     await serializable(async (tx) => {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
@@ -343,6 +344,7 @@ export class ClassNarrativeService {
 
   static async markSummaryDone(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.homeroomContext(target, principal);
+    if (formatIsoDate(context.monthKey) > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_STARTED);
     await serializable(async (tx) => {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true, focus_general: true } });
       if (!narrative || narrative.summary_version === 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
@@ -411,6 +413,7 @@ export class ClassNarrativeService {
   // The editor approves it or sends it back with the reason. Approving puts the words into every student's report and schedules the report for the guardians.
   static async decide(target: NarrativeTarget, request: DecideNarrativeRequest, principal: AuthPrincipal): Promise<NarrativeApplyResponse | null> {
     const context = await ClassNarrativeService.context(target, principal);
+    if (request.command === ClassReportCommand.APPROVE && formatIsoDate(context.monthKey) > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_STARTED);
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true } });
     if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);

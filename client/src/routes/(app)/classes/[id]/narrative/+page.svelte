@@ -36,7 +36,7 @@
   const state = $derived(key === "" ? null : new ClassNarrativeState(classId, key, kind));
   const edits = $derived(state ? new ClassNarrativeEditsState(classId, key, state) : null);
   const loaded = $derived(state?.narrative != null);
-  const months = $derived(narrativeMonths(month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
+  const months = $derived(narrativeMonths(month).filter((value) => value <= month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
   const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));

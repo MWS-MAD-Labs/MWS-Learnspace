@@ -44,6 +44,7 @@ export enum ClassNarrativeErrorMessage {
   CLOSING_TOO_LONG = "The closing is too long",
   INVALID_SEMESTER_ID = "Invalid semester id",
   NARRATIVE_NOT_FOUND = "The narrative has not been started",
+  NOT_STARTED = "This narrative cannot be marked as done before its month or semester starts",
   NOT_EDITABLE = "The narrative is with the editor or approved and cannot be changed",
   NOT_WAITING = "The narrative is not waiting for the editor",
   SUBJECT_DONE = "This subject is marked as done: reopen it to change it",

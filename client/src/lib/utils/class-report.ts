@@ -15,7 +15,10 @@ export const MONTH_NAMES = ["January", "February", "March", "April", "May", "Jun
 export const monthOf = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 
 // A month from the address, or this month when it is missing or wrong.
-export const readMonth = (value: string | null, now: Date = new Date()) => (value !== null && MONTH_PATTERN.test(value) ? value : monthOf(now));
+export const readMonth = (value: string | null, now: Date = new Date()) => {
+  const current = monthOf(now);
+  return value !== null && MONTH_PATTERN.test(value) && value <= current ? value : current;
+};
 
 export function shiftMonth(month: string, by: number) {
   const [year, number] = month.split("-").map(Number) as [number, number];

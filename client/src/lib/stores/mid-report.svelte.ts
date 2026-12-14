@@ -29,7 +29,8 @@ export class MidReportState {
     if (!klass) return void (this.status = LoadStatus.NOT_FOUND);
     const years = await fetchAcademicYears();
     if (years.status !== LoadStatus.OK) return void (this.status = years.status);
-    this.semesters = midSemesters(years.data, klass.academic_year_id, this.kind);
+    // Future semesters are not available until their first day, just like future monthly reports.
+    this.semesters = midSemesters(years.data, klass.academic_year_id, this.kind).filter((semester) => semester.start_date <= this.today);
     this.semesterId = readSemester(asked, this.semesters, this.today);
     if (this.semesterId === "") {
       this.report = null;

@@ -7,7 +7,7 @@
 
 <div class="document">
   {#each paragraphsOf(text) as paragraph, index (index)}
-    <p>{#each tokenPieces(paragraph) as piece, at (at)}{#if piece.token}<span class="token" title={piece.token}>{piece.text}</span>{:else}{piece.text}{/if}{/each}</p>
+    <p>{#each tokenPieces(paragraph) as piece, at (at)}{#if piece.token}<span class="token" title={piece.text}>{piece.token}</span>{:else}{piece.text}{/if}{/each}</p>
   {/each}
 </div>
 

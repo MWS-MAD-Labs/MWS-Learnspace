@@ -11,6 +11,7 @@
     required?: boolean;
     error?: string;
     oninput?: (value: string) => void;
+    onblur?: (event: FocusEvent) => void;
     // Hides the label from sight when a code or heading beside the field already names it.
     hideLabel?: boolean;
     placeholder?: string;
@@ -22,7 +23,7 @@
     normalizeParagraphPaste?: boolean;
   };
 
-  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, action, hideLabel = false, placeholder, autoGrow = false, normalizeParagraphPaste = false }: Props = $props();
+  let { id, label, value = $bindable(""), maxlength, rows = 3, disabled = false, required = false, error, oninput, onblur, action, hideLabel = false, placeholder, autoGrow = false, normalizeParagraphPaste = false }: Props = $props();
   let element = $state<HTMLTextAreaElement>();
   const resize = () => {
     if (!autoGrow || !element) return;
@@ -68,6 +69,7 @@
     class:autogrow={autoGrow}
     bind:this={element}
     onpaste={paste}
+    {onblur}
     aria-required={required ? true : undefined}
     aria-invalid={error ? true : undefined}
     aria-describedby="{id}-count{error ? ` ${id}-error` : ''}"

@@ -16,7 +16,24 @@
   const names = $derived(state.students.filter((student) => group.student_ids.includes(student.id)).map((student) => student.full_name));
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
   const shown = $derived(names.slice(0, 4).join(", "));
-  const insert = (part: NarrativePart, token: string) => state.setText(subjectId, group.level, part, `${group.texts[part]}${token}`);
+  let selection = $state<{ start: number; end: number } | null>(null);
+  const rememberSelection = (event: FocusEvent) => {
+    const target = event.currentTarget as HTMLTextAreaElement;
+    selection = { start: target.selectionStart, end: target.selectionEnd };
+  };
+  const insert = (part: NarrativePart, token: string) => {
+    const current = group.texts[part];
+    const range = selection ?? { start: current.length, end: current.length };
+    const next = `${current.slice(0, range.start)}${token}${current.slice(range.end)}`;
+    state.setText(subjectId, group.level, part, next);
+    const caret = range.start + token.length;
+    selection = { start: caret, end: caret };
+    requestAnimationFrame(() => {
+      const textarea = document.getElementById(id(part)) as HTMLTextAreaElement | null;
+      textarea?.focus();
+      textarea?.setSelectionRange(caret, caret);
+    });
+  };
 </script>
 
 <section class="group" aria-label={NARRATIVE_LEVEL_NAME[group.level]}>
@@ -47,7 +64,7 @@
   {/if}
   </div>
   {#each parts as part (part)}
-        <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} autoGrow normalizeParagraphPaste rows={3} maxlength={partMax(part)} value={group.texts[part]} oninput={(value) => state.setText(subjectId, group.level, part, value)}>
+        <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} {disabled} autoGrow normalizeParagraphPaste rows={3} maxlength={partMax(part)} value={group.texts[part]} onblur={rememberSelection} oninput={(value) => state.setText(subjectId, group.level, part, value)}>
       {#snippet action()}
         {#if !disabled}<ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(part, item.token) }))} />{/if}
       {/snippet}
