@@ -427,6 +427,9 @@ export class ClassNarrativeService {
     // The phase passes when every reviewer in it approved; the last phase approves the narrative.
     const complete = approve && ReviewChainService.pending(chain, phase, new Set([...before, principal.user.id])) === 0;
     const last = phase === ReviewChainService.count(chain) - 1;
+    // Every unclear point needs an answer first: closed, or replied to by a point of this request.
+    const replying = new Set(approve ? [] : (request.revision_items ?? []).flatMap((item) => (item.reply_to ? [`${item.reply_to.review_id}:${item.reply_to.item_index}`] : [])));
+    if ((await ClassNarrativeService.unclearLeft(narrative.id, replying)) > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.UNCLEAR_PENDING);
     let applied: NarrativeApplyResponse | null = null;
     if (complete && last) {
       if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -453,9 +456,18 @@ export class ClassNarrativeService {
       }
       const targets = request.targets ?? (request.target ? [request.target] : undefined);
       const items = request.revision_items?.map((item) => ({ target: item.target, comment: item.comment, status: NarrativeRevisionStatus.OPEN }));
-      await tx.classNarrativeReview.create({
+      const made = await tx.classNarrativeReview.create({
+        select: { id: true },
         data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: encodeRevisionComment(request.comment, approve ? undefined : targets, approve ? undefined : items), narrative_version: narrative.version + 1, actor_id: principal.user.id, phase },
       });
+      // The unclear points this request answers are marked replied, each in its own request.
+      for (const reviewId of new Set([...replying].map((key) => key.split(":")[0]!))) {
+        const asked = await tx.classNarrativeReview.findFirst({ where: { id: reviewId, narrative_id: narrative.id }, select: { comment: true } });
+        const decoded = asked ? decodeRevisionComment(asked.comment) : null;
+        if (!decoded?.items) continue;
+        const items = decoded.items.map((item, index) => (item.status === NarrativeRevisionStatus.UNCLEAR && replying.has(`${reviewId}:${index}`) ? { ...item, status: NarrativeRevisionStatus.REPLIED, replied_in: made.id } : item));
+        await tx.classNarrativeReview.update({ where: { id: reviewId }, data: { comment: encodeRevisionComment(decoded.comment, decoded.targets, items) } });
+      }
       if (complete && last) {
         // The parts written for single students were read with the narrative.
         await tx.classReportCustomEdit.updateMany({ where: { reviewed_at: null, student_report: { report_id: context.reportId } }, data: { reviewed_at: new Date(), reviewed_by_id: principal.user.id } });
@@ -513,6 +525,34 @@ export class ClassNarrativeService {
       await tx.classNarrativeReview.update({ where: { id: review.id }, data: { comment: encodeRevisionComment(freshDecoded.comment, freshDecoded.targets ?? freshItems.map((entry) => entry.target), freshEncodedItems) } });
       // A point fixed or asked about is answered: once none is open, the narrative goes back to the editor when every section is done.
       if (freshUpdatedItems.every((entry) => entry.status !== NarrativeRevisionStatus.OPEN)) await ClassNarrativeService.submitWhenDone(tx, fresh, context, principal.user.id);
+    });
+    return true;
+  }
+
+  // The unclear points of a narrative still waiting for the editor, leaving out those `replying` answers ("reviewId:index").
+  private static async unclearLeft(narrativeId: string, replying: ReadonlySet<string>): Promise<number> {
+    const rows = await prismaClient.classNarrativeReview.findMany({ where: { narrative_id: narrativeId, decision: ClassNarrativeDecision.REVISION_REQUESTED }, select: { id: true, comment: true } });
+    return rows.reduce((sum, row) => sum + (decodeRevisionComment(row.comment).items ?? []).filter((item, index) => item.status === NarrativeRevisionStatus.UNCLEAR && !replying.has(`${row.id}:${index}`)).length, 0);
+  }
+
+  // The editor keeps the words as they are and closes an unclear point, so it is not sent again.
+  static async closeRevision(target: NarrativeTarget, reviewId: string, itemIndex: number, principal: AuthPrincipal) {
+    const context = await ClassNarrativeService.context(target, principal);
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, review_phase: true } });
+    if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+    if (narrative.status !== ClassNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_WAITING);
+    const chain = await ReviewChainService.forClass(target.classId);
+    const phase = ReviewChainService.current(chain, narrative.review_phase);
+    if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const review = await tx.classNarrativeReview.findFirst({ where: { id: reviewId, narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, select: { comment: true } });
+      const decoded = review ? decodeRevisionComment(review.comment) : null;
+      const item = decoded?.items?.[itemIndex];
+      if (!decoded?.items || !item) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+      if (item.status !== NarrativeRevisionStatus.UNCLEAR) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_UNCLEAR);
+      const closed = { by: principal.user.full_name ?? principal.user.email, at: new Date().toISOString() };
+      const items = decoded.items.map((entry, index) => (index === itemIndex ? { ...entry, status: NarrativeRevisionStatus.CLOSED, closed } : entry));
+      await tx.classNarrativeReview.update({ where: { id: reviewId }, data: { comment: encodeRevisionComment(decoded.comment, decoded.targets, items) } });
     });
     return true;
   }

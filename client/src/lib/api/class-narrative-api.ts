@@ -52,7 +52,7 @@ export async function reopenSummary(classId: string, key: string, kind: Narrativ
 
 export type NarrativeApplied = { written: number; kept: number; too_long: number } | null;
 
-export async function decideNarrative(classId: string, key: string, body: { command: string; comment: string; expected_version: number; target?: NarrativeRevisionTarget; targets?: NarrativeRevisionTarget[]; revision_items?: { target: NarrativeRevisionTarget; comment: string }[] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<{ applied: NarrativeApplied }>> {
+export async function decideNarrative(classId: string, key: string, body: { command: string; comment: string; expected_version: number; target?: NarrativeRevisionTarget; targets?: NarrativeRevisionTarget[]; revision_items?: { target: NarrativeRevisionTarget; comment: string; reply_to?: { review_id: string; item_index: number } }[] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<{ applied: NarrativeApplied }>> {
   return change(await postJsonWithRefresh(classNarrativeDecisionPath(classId, key, kind), body), [HttpStatus.OK], (parsed) => {
     const result = narrativeApplyResponseSchema.safeParse(parsed);
     return result.success ? { applied: result.data.data } : null;
@@ -61,6 +61,11 @@ export async function decideNarrative(classId: string, key: string, body: { comm
 
 export async function resolveNarrativeRevision(classId: string, key: string, reviewId: string, itemIndex: number, body: { status: NarrativeRevisionStatus.RESOLVED | NarrativeRevisionStatus.UNCLEAR; note?: string }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
   return change(await postJsonWithRefresh(classNarrativeRevisionItemPath(classId, key, reviewId, itemIndex, kind), body), [HttpStatus.OK], () => true as const);
+}
+
+// The editor keeps the words and closes an unclear point.
+export async function closeNarrativeRevision(classId: string, key: string, reviewId: string, itemIndex: number, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(`${classNarrativeRevisionItemPath(classId, key, reviewId, itemIndex, kind)}/close`, {}), [HttpStatus.OK], () => true as const);
 }
 
 // The parts written for one student on its own in this narrative.

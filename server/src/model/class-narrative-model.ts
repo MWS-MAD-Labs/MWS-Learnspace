@@ -34,7 +34,8 @@ export type ClassNarrativeResponse = {
 export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART"; subject_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
 // `question`: what the writer asked when the point was unclear, kept apart from the editor's words.
 export type NarrativeRevisionQuestion = { text: string; by: string; at: string };
-export type NarrativeRevisionItem = { target: NarrativeReviewTarget; comment: string; status: NarrativeRevisionStatus; question?: NarrativeRevisionQuestion };
+// `closed`: who closed an unclear point; `replied_in`: the revision request that answered it.
+export type NarrativeRevisionItem = { target: NarrativeReviewTarget; comment: string; status: NarrativeRevisionStatus; question?: NarrativeRevisionQuestion; closed?: { by: string; at: string }; replied_in?: string };
 export type NarrativeReviewResponse = { id: string; decision: string; comment: string; phase: number | null; actor_name: string; created_at: string; target?: NarrativeReviewTarget; targets?: NarrativeReviewTarget[]; items?: (NarrativeRevisionItem & { id: string })[] };
 
 // What approving did to the reports of the students: the parts written, and the parts left as they were or too long.

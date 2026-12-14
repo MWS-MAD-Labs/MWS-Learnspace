@@ -1,4 +1,4 @@
-import { decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
+import { closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -6,11 +6,11 @@ import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKi
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
-import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
+import type { ClassNarrative, NarrativeReview, RevisionReplyTo } from "#lib/validation/class-narrative.ts";
 
 // The narrative of one class and month: what each subject wrote, kept as drafts until saved, and what the person may do with it as a whole.
 export class ClassNarrativeState {
@@ -26,7 +26,9 @@ export class ClassNarrativeState {
   revisionTarget = $state<NarrativeRevisionTarget>({ scope: "GENERAL" });
   revisionSelectedText = $state("");
   revisionSourceText = $state("");
-  revisionItems = $state<{ target: NarrativeRevisionTarget; comment: string }[]>([]);
+  revisionItems = $state<{ target: NarrativeRevisionTarget; comment: string; reply_to?: RevisionReplyTo }[]>([]);
+  // The unclear point the open revision dialog answers, when it was opened by Reply.
+  revisionReplyTo = $state<RevisionReplyTo | null>(null);
   refusal = $state<string | null>(null);
   readonly maxComment = LIMITS.REPORT_COMMENT_MAX;
   // What each draft was when it was loaded or saved, to tell what changed.
@@ -292,9 +294,34 @@ export class ClassNarrativeState {
     }, ClassNarrativeText.REOPENED);
   }
 
+  // The unclear points the editor has not yet answered: neither closed nor replied to by a saved point.
+  get unclearLeft() {
+    const replied = new Set(this.revisionItems.flatMap((item) => (item.reply_to ? [`${item.reply_to.review_id}:${item.reply_to.item_index}`] : [])));
+    return this.reviews.reduce((sum, review) => sum + (review.items ?? []).filter((item, index) => item.status === NarrativeRevisionStatus.UNCLEAR && !replied.has(`${review.id}:${index}`)).length, 0);
+  }
+
+  // Why Approve or Send waits: an unclear point still needs the editor's answer.
+  get decisionHint() {
+    return this.unclearLeft > 0 ? unclearLeftMessage(this.unclearLeft) : "";
+  }
+
+  // Whether a saved point already answers this unclear one.
+  repliedTo(reviewId: string, index: number) {
+    return this.revisionItems.some((item) => item.reply_to?.review_id === reviewId && item.reply_to.item_index === index);
+  }
+
+  async closeUnclear(reviewId: string, index: number) {
+    if (!this.narrative?.can_decide) return;
+    if (!(await confirm.ask({ title: ClassNarrativeText.CLOSE_POINT_TITLE, message: ClassNarrativeText.CLOSE_POINT_MESSAGE, confirmLabel: ClassNarrativeText.CLOSE_POINT_CONFIRM }))) return;
+    await this.settle(async () => {
+      const result = await closeNarrativeRevision(this.classId, this.month, reviewId, index, this.kind);
+      return result.status === LoadStatus.OK ? { ok: true as const } : result;
+    }, ClassNarrativeText.POINT_CLOSED);
+  }
+
   async approve() {
     const narrative = this.narrative;
-    if (!narrative?.can_decide) return;
+    if (!narrative?.can_decide || this.unclearLeft > 0) return;
     if (this.revisionItems.length > 0) {
       if (!(await confirm.ask({ title: ClassNarrativeText.SEND_REVISION_TITLE, message: sendRevisionMessage(this.revisionItems.length), confirmLabel: ClassNarrativeText.SEND_REVISION_CONFIRM }))) return;
       await this.requestRevision();
@@ -316,8 +343,9 @@ export class ClassNarrativeState {
   }
 
   // `selectedText` names the words to change, as a reply to an unclear point does; otherwise they are what is selected on the page.
-  openRevision(target: NarrativeRevisionTarget = { scope: "GENERAL" }, sourceText = "", selectedText?: string) {
+  openRevision(target: NarrativeRevisionTarget = { scope: "GENERAL" }, sourceText = "", selectedText?: string, replyTo: RevisionReplyTo | null = null) {
     this.comment = "";
+    this.revisionReplyTo = replyTo;
     this.revisionTarget = target;
     this.revisionSelectedText = selectedText ?? (typeof window === "undefined" ? "" : window.getSelection()?.toString().trim() ?? "");
     this.revisionSourceText = sourceText;
@@ -346,8 +374,9 @@ export class ClassNarrativeState {
     if (!this.canRequestRevision) return;
     const sourceCandidate = this.revisionSourceText.trim();
     const sourceText = sourceCandidate.length <= 600 ? sourceCandidate : "";
-    this.revisionItems = [...this.revisionItems, { target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}), ...(sourceText ? { source_text: sourceText } : {}) }, comment: this.comment.trim() }];
+    this.revisionItems = [...this.revisionItems, { target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}), ...(sourceText ? { source_text: sourceText } : {}) }, comment: this.comment.trim(), ...(this.revisionReplyTo ? { reply_to: this.revisionReplyTo } : {}) }];
     this.comment = "";
+    this.revisionReplyTo = null;
     this.revisionSelectedText = "";
     this.keepRevisions();
   }
@@ -369,10 +398,10 @@ export class ClassNarrativeState {
   async requestRevision() {
     const narrative = this.narrative;
     if (!narrative?.can_decide || (!this.canRequestRevision && this.revisionItems.length === 0)) return;
-    const targets = [...this.revisionItems, ...(this.canRequestRevision ? [{ target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}) }, comment: this.comment.trim() }] : [])];
+    const targets: { target: NarrativeRevisionTarget; comment: string; reply_to?: RevisionReplyTo }[] = [...this.revisionItems, ...(this.canRequestRevision ? [{ target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}) }, comment: this.comment.trim(), ...(this.revisionReplyTo ? { reply_to: this.revisionReplyTo } : {}) }] : [])];
     const comment = targets.map((item) => item.comment).join("\n");
     this.working = true;
-    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment, targets: targets.map((item) => item.target), revision_items: targets.map((item) => ({ target: item.target, comment: item.comment })), expected_version: narrative.version }, this.kind);
+    const result = await decideNarrative(this.classId, this.month, { command: NarrativeCommand.REQUEST_REVISION, comment, targets: targets.map((item) => item.target), revision_items: targets.map((item) => ({ target: item.target, comment: item.comment, ...(item.reply_to ? { reply_to: item.reply_to } : {}) })), expected_version: narrative.version }, this.kind);
     this.working = false;
     if (result.status === LoadStatus.OK) {
       this.asking = false;

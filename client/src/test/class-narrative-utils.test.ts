@@ -69,3 +69,14 @@ describe("the trail of a revision request", () => {
   });
 });
 
+describe("the trail of an answered unclear point", () => {
+  it("says whether the editor closed it or replied in a later revision", () => {
+    const steps = narrativeTrail([
+      { id: "r2", decision: "REVISION_REQUESTED", comment: "", phase: 0, actor_name: "Editor", created_at: "2026-12-15T01:00:00.000Z", items: [{ id: "r2:0", target: { scope: "SUMMARY" }, comment: "Still?", status: NarrativeRevisionStatus.CLOSED, closed: { by: "Super Admin", at: "" } }] },
+      { id: "r1", decision: "REVISION_REQUESTED", comment: "", phase: 0, actor_name: "Editor", created_at: "2026-12-14T01:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.REPLIED, replied_in: "r2" }] },
+    ] as NarrativeReview[]);
+    expect(steps[0]!.points[0]).toMatchObject({ answer: "Closed · Super Admin" });
+    expect(steps[1]!.points[0]).toMatchObject({ answer: "Replied in Revision 2" });
+  });
+});
+

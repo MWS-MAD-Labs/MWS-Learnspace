@@ -20,6 +20,10 @@ export enum NarrativeRevisionStatus {
   OPEN = "OPEN",
   RESOLVED = "RESOLVED",
   UNCLEAR = "UNCLEAR",
+  // The editor answered an unclear point with a new point in the next revision.
+  REPLIED = "REPLIED",
+  // The editor kept the words as they are and closed an unclear point.
+  CLOSED = "CLOSED",
 }
 
 export enum ClassNarrativeErrorMessage {
@@ -51,6 +55,8 @@ export enum ClassNarrativeErrorMessage {
   SUMMARY_DONE = "The homeroom summary is marked as done: reopen it to change it",
   REVISION_PENDING = "Resolve all requested revisions before marking this section as done",
   QUESTION_REQUIRED = "Say what is unclear so the editor can answer",
+  UNCLEAR_PENDING = "Reply to or close every unclear point first",
+  NOT_UNCLEAR = "This point is not waiting for an answer",
   REVIEW_STARTED = "A reviewer already approved this narrative: ask the editor for a revision to change it",
   NOT_HOMEROOM_WRITER = "Only the homeroom teacher writes the homeroom summary",
   SUMMARY_ONLY_MONTHLY = "Only a monthly narrative has a homeroom summary",

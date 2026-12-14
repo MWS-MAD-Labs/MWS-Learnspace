@@ -51,13 +51,16 @@ export type NarrativeGroup = NarrativeSubject["groups"][number];
 
 const revisionTarget = z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.string().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().max(800).optional(), source_text: z.string().max(600).optional() });
 const revisionQuestion = z.object({ text: z.string().max(LIMITS.REPORT_COMMENT_MAX), by: z.string().max(200), at: z.string().max(40) });
-const revisionItem = z.object({ id: z.string(), target: revisionTarget, comment: z.string(), status: z.enum(NarrativeRevisionStatus), question: revisionQuestion.optional() });
+const revisionItem = z.object({ id: z.string(), target: revisionTarget, comment: z.string(), status: z.enum(NarrativeRevisionStatus), question: revisionQuestion.optional(), closed: z.object({ by: z.string().max(200), at: z.string().max(40) }).optional(), replied_in: z.string().max(40).optional() });
 export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ id: z.string(), decision: z.string(), comment: z.string(), phase: z.number().int().min(0).nullable().default(null), actor_name: z.string(), created_at: z.string(), target: revisionTarget.optional(), targets: z.array(revisionTarget).optional(), items: z.array(revisionItem).optional() })) });
 export type NarrativeReview = z.infer<typeof narrativeReviewsResponseSchema>["data"][number];
 export type NarrativeRevision = NarrativeRevisionTarget;
 
 // The revision points an editor saved and has not sent yet, kept in the browser for the version of the narrative they were written on.
-export const revisionDraftsSchema = z.object({ version: z.number().int().min(0), items: z.array(z.object({ target: revisionTarget.strict(), comment: z.string().min(1).max(LIMITS.REPORT_COMMENT_MAX) }).strict()).max(20) }).strict();
+// `reply_to`: the unclear point a draft answers.
+export const revisionReplyTo = z.object({ review_id: z.string().max(40), item_index: z.number().int().min(0).max(19) }).strict();
+export const revisionDraftsSchema = z.object({ version: z.number().int().min(0), items: z.array(z.object({ target: revisionTarget.strict(), comment: z.string().min(1).max(LIMITS.REPORT_COMMENT_MAX), reply_to: revisionReplyTo.optional() }).strict()).max(20) }).strict();
+export type RevisionReplyTo = z.infer<typeof revisionReplyTo>;
 export type RevisionDrafts = z.infer<typeof revisionDraftsSchema>;
 
 export const customEditsResponseSchema = z.object({

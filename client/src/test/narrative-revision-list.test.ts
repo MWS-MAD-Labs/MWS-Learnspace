@@ -4,10 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import NarrativeRevisionList from "#lib/components/class-narrative/NarrativeRevisionList.svelte";
 import { NarrativePart, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { LoadStatus } from "#lib/constants/academic.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
+const closeCall = vi.hoisted(() => vi.fn());
+vi.mock("#lib/api/class-narrative-api.ts", async (actual) => ({ ...(await actual<object>()), closeNarrativeRevision: closeCall }));
 
 const LONG = "Students explored shapes around the school and compared them with the shapes they drew at home, then sorted them by sides and corners. ".repeat(4).trim();
 
@@ -67,6 +71,39 @@ describe("the targeted revisions in the review panel", () => {
     expect(state.asking).toBe(true);
     expect(state.revisionTarget).toEqual({ scope: "SUMMARY_PART", level: 3, part: NarrativePart.HIGHLIGHTS });
     expect(state.revisionSelectedText).toBe("Alesha is becoming.");
+    expect(state.unclearLeft).toBe(1);
+
+    // Saved, the reply names the point it answers, which then waits for nothing more.
+    state.setComment("The first sentence.");
+    state.saveRevisionDraft();
+    expect(state.revisionItems[0]!.reply_to).toEqual({ review_id: "r1", item_index: 0 });
+    expect(state.unclearLeft).toBe(0);
+    expect(await screen.findByText("Reply Saved")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
+  });
+
+  it("lets the editor close an unclear point after asking, and holds Approve until then", async () => {
+    const state = stateWith([{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.UNCLEAR, question: { text: "Hah?", by: "Rina", at: "" } }] }]);
+    state.narrative = { ...state.narrative!, status: "EDITOR_REVIEW", can_decide: true } as ClassNarrative;
+    expect(state.decisionHint).toBe("1 unclear point needs a Reply or Close");
+    render(NarrativeRevisionList, { state });
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    closeCall.mockResolvedValue({ status: LoadStatus.OK, data: true });
+    vi.spyOn(state, "load").mockResolvedValue();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(closeCall).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Close This Point?" }));
+    expect(closeCall).toHaveBeenCalledWith("class", expect.any(String), "r1", 0, expect.anything());
+  });
+
+  it("says how each unclear point was answered", () => {
+    render(NarrativeRevisionList, { state: stateWith([
+      { id: "r2", decision: "REVISION_REQUESTED", comment: "Clearer.", phase: 0, actor_name: "Editor", created_at: "2026-12-15T03:00:00.000Z", items: [{ id: "r2:0", target: { scope: "SUMMARY" }, comment: "Clearer.", status: NarrativeRevisionStatus.CLOSED, closed: { by: "Super Admin", at: "" } }] },
+      { id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [{ id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM?", status: NarrativeRevisionStatus.REPLIED, replied_in: "r2" }] },
+    ]) });
+    expect(screen.getByText("Closed · Super Admin")).toBeInTheDocument();
+    expect(screen.getByText("Replied in Revision 2")).toBeInTheDocument();
   });
 
   it("offers no Reply to the writer", () => {

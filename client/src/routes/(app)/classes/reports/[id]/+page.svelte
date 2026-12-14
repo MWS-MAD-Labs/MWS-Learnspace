@@ -3,6 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import NarrativeObjectiveReader from "#lib/components/class-narrative/NarrativeObjectiveReader.svelte";
+  import NarrativeRevisionList from "#lib/components/class-narrative/NarrativeRevisionList.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
@@ -78,7 +79,8 @@
   {/if}
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
-    <Button label={NarrativeReaderText.APPROVE} disabled={state.working} loading={state.working} onclick={() => void state.approve()} />
+    {#if state.decisionHint}<span class="hint">{state.decisionHint}</span>{/if}
+    <Button label={NarrativeReaderText.APPROVE} title={state.decisionHint || undefined} disabled={state.working || state.unclearLeft > 0} loading={state.working} onclick={() => void state.approve()} />
   {/if}
 {/snippet}
 
@@ -113,6 +115,8 @@
             <h3 id="reader-next">{ClassNarrativeText.NEXT_TITLE}</h3>
             <StepList steps={narrativeSteps(state.narrative, state.reviews, !period)} label={ClassNarrativeText.NEXT_CAPTION} />
           </section>
+          <!-- The points asked for, so the editor answers an unclear one here too. -->
+          <NarrativeRevisionList {state} />
           <section aria-labelledby="reader-trail">
             <h3 id="reader-trail">{ClassNarrativeText.TRAIL}</h3>
             <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative?.review.phases.length ?? 1, state.narrative?.subjects ?? [])} empty={ClassNarrativeText.TRAIL_NONE} fill />
@@ -188,5 +192,10 @@
     font-family: var(--font-body);
     font-size: var(--text-sm);
     font-weight: 600;
+  }
+
+  .hint {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 </style>

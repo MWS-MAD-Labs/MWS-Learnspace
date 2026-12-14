@@ -240,13 +240,22 @@ const revisionNumbers = (reviews: readonly NarrativeReview[]) => {
 const REVISION_REQUESTED = "REVISION_REQUESTED";
 
 // The phase is named only when the review has more than one.
+// How the editor answered an unclear point: closed, or replied to in a later revision.
+const answerOf = (point: { closed?: { by: string } | undefined; replied_in?: string | undefined }, roundOf: ReadonlyMap<string, number | null>) =>
+  point.closed
+    ? { answer: point.closed.by ? `${ClassNarrativeText.CLOSED_BY} · ${point.closed.by}` : ClassNarrativeText.CLOSED_BY }
+    : point.replied_in
+      ? { answer: `${ClassNarrativeText.REPLIED_IN} ${ClassNarrativeText.REVISION_NUMBER} ${roundOf.get(point.replied_in) ?? ""}`.trim() }
+      : {};
+
 export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = []) {
   const rounds = revisionNumbers(reviews);
+  const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.map((entry, index) => {
     const points = entry.decision === REVISION_REQUESTED ? pointsOf(entry) : [];
     return {
       // A revision request lists its points, each with what the writer asked, instead of all its words run together.
-      points: points.map((point) => ({ label: revisionLabel(point.target, subjects), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}) })),
+      points: points.map((point) => ({ label: revisionLabel(point.target, subjects), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}), ...answerOf(point, roundOf) })),
       key: `${entry.created_at}-${index}`,
       what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
       who: entry.actor_name,
@@ -421,6 +430,7 @@ export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly St
 ];
 
 // What a Send of the saved revision points does, with how many there are.
+export const unclearLeftMessage = (count: number) => `${count} unclear ${count === 1 ? "point needs" : "points need"} a Reply or Close`;
 export const sendRevisionMessage = (count: number) => `${count} revision ${count === 1 ? "point goes" : "points go"} back to the teachers, and the narrative returns to them for changes.`;
 
 // What a revision point is about, in words: the summary, one part of a level, or a subject and its part.
@@ -434,19 +444,20 @@ export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonl
 
 // The points of one revision request with their own words, where they stand, and what the writer asked; an older request kept one comment for all.
 const pointsOf = (review: NarrativeReview) =>
-  review.items?.map((item) => ({ target: item.target, comment: item.comment, status: item.status, question: item.question })) ??
-  (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, comment: review.comment, status: NarrativeRevisionStatus.OPEN, question: undefined }));
+  review.items?.map((item) => ({ target: item.target, comment: item.comment, status: item.status, question: item.question, closed: item.closed, replied_in: item.replied_in })) ??
+  (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, comment: review.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, closed: undefined, replied_in: undefined }));
 
 // Every point of every revision request, each with its own words, grouped by request from the newest. Older requests kept one comment for all their
 // targets, so that comment stands for each of them.
 export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[]) {
   const rounds = revisionNumbers(reviews);
+  const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.flatMap((review, index) => {
     const round = rounds[index];
     if (round === null || round === undefined) return [];
     const points = pointsOf(review);
     if (points.length === 0) return [];
-    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, target: point.target, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
+    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
   });
 }
 

@@ -253,10 +253,36 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(items[0]).toMatchObject({ comment: "WDYM?", status: "UNCLEAR", question: { text: "Which part?", by: expect.any(String) } });
     expect(items[1]).toMatchObject({ comment: "Shorter.", status: "RESOLVED" });
 
-    const now = await read();
-    for (const row of now.subjects.filter((subject) => !subject.done)) expect((await done(row.subject_id === art ? artTeacher : homeroom, row.subject_id)).status).toBe(200);
-    if (now.summary && !now.summary.done) expect((await summaryDone(homeroom)).status).toBe(200);
-    expect((await read()).status).toBe("EDITOR_REVIEW");
+    const finish = async () => {
+      const now = await read();
+      for (const row of now.subjects.filter((subject) => !subject.done)) expect((await done(row.subject_id === art ? artTeacher : homeroom, row.subject_id)).status).toBe(200);
+      if (now.summary && !now.summary.done) expect((await summaryDone(homeroom)).status).toBe(200);
+      expect((await read()).status).toBe("EDITOR_REVIEW");
+    };
+    await finish();
+
+    // The editor answers the unclear point before deciding: neither Approve nor a revision that leaves it out goes.
+    const decision = async (body: object) => call("POST", `${base()}/decision`, editor, { expected_version: (await read()).version, ...body }, EDITOR);
+    const blocked = await decision({ command: "APPROVE", comment: "" });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.errors).toBe("Reply to or close every unclear point first");
+    const other = { target: { scope: "SUBJECT", subject_id: math }, comment: "Else." };
+    expect((await decision({ command: "REQUEST_REVISION", comment: "Else.", targets: [other.target], revision_items: [other] })).status).toBe(409);
+    // A reply is a point of the next request, on the same words; the point it answers is marked replied.
+    const reply = { target: { scope: "SUMMARY" }, comment: "The first sentence.", reply_to: { review_id: request.id, item_index: 0 } };
+    expect((await decision({ command: "REQUEST_REVISION", comment: "The first sentence.", targets: [reply.target], revision_items: [reply] })).status).toBe(200);
+    const after = (await call<NarrativeReviewResponse[]>("GET", `${base()}/reviews`, homeroom)).body.data!;
+    expect(after.find((row) => row.id === request.id)!.items![0]).toMatchObject({ status: "REPLIED", replied_in: after[0]!.id });
+
+    // Asked again, the editor may instead keep the words and close the point.
+    expect((await call("POST", `${base()}/revision-items/${after[0]!.id}/0`, homeroom, { status: "UNCLEAR", note: "Still unsure." })).status).toBe(200);
+    await finish();
+    const close = (person: TestPerson, permissions?: Permission[]) => call("POST", `${base()}/revision-items/${after[0]!.id}/0/close`, person, undefined, permissions);
+    expect((await close(homeroom)).status).toBe(403);
+    expect((await close(editor, EDITOR)).status).toBe(200);
+    expect((await close(editor, EDITOR)).status).toBe(409);
+    const closed = (await call<NarrativeReviewResponse[]>("GET", `${base()}/reviews`, homeroom)).body.data!.find((row) => row.id === after[0]!.id)!.items![0]!;
+    expect(closed).toMatchObject({ status: "CLOSED", closed: { by: expect.any(String) } });
   });
 
   it("cannot be written for one student while the editor holds the narrative", async () => {

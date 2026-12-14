@@ -206,6 +206,15 @@ export enum ClassNarrativeText {
   WRITER_ASKED = "Question",
   REPLY = "Reply",
   REPLY_TO = "Reply to",
+  CLOSE_POINT = "Close",
+  CLOSE_POINT_TO = "Close",
+  CLOSE_POINT_TITLE = "Close This Point?",
+  CLOSE_POINT_MESSAGE = "The text stays as it is and this point is not sent again.",
+  CLOSE_POINT_CONFIRM = "Close Point",
+  POINT_CLOSED = "Point closed.",
+  REPLY_SAVED = "Reply Saved",
+  CLOSED_BY = "Closed",
+  REPLIED_IN = "Replied in",
   REVISION_COMMENT = "What Should Change",
   STUDENTS = "Students",
   SAVE = "Save",
@@ -378,12 +387,16 @@ export enum NarrativeRevisionStatus {
   OPEN = "OPEN",
   RESOLVED = "RESOLVED",
   UNCLEAR = "UNCLEAR",
+  REPLIED = "REPLIED",
+  CLOSED = "CLOSED",
 }
 
 export const REVISION_STATUS_LABEL: Record<NarrativeRevisionStatus, string> = {
   [NarrativeRevisionStatus.OPEN]: "Open",
   [NarrativeRevisionStatus.RESOLVED]: "Addressed",
   [NarrativeRevisionStatus.UNCLEAR]: "Unclear",
+  [NarrativeRevisionStatus.REPLIED]: "Replied",
+  [NarrativeRevisionStatus.CLOSED]: "Closed",
 };
 
 // The tabs of the review panel beside a narrative.

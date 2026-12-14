@@ -12,13 +12,15 @@
   const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? []));
   type Point = (typeof rounds)[number]["points"][number];
   let opened = $state<Point | null>(null);
-  const TONE: Record<NarrativeRevisionStatus, BadgeTone> = { [NarrativeRevisionStatus.OPEN]: BadgeTone.WARNING, [NarrativeRevisionStatus.RESOLVED]: BadgeTone.SUCCESS, [NarrativeRevisionStatus.UNCLEAR]: BadgeTone.INFO };
-  // The editor answers an unclear point with a new point on the same words, sent with the next revision.
-  const canReply = (point: Point) => narrativeState.narrative?.can_decide === true && point.status === NarrativeRevisionStatus.UNCLEAR;
+  const TONE: Record<NarrativeRevisionStatus, BadgeTone> = { [NarrativeRevisionStatus.OPEN]: BadgeTone.WARNING, [NarrativeRevisionStatus.RESOLVED]: BadgeTone.SUCCESS, [NarrativeRevisionStatus.UNCLEAR]: BadgeTone.INFO, [NarrativeRevisionStatus.REPLIED]: BadgeTone.INFO, [NarrativeRevisionStatus.CLOSED]: BadgeTone.NEUTRAL };
+  // The editor answers an unclear point: Reply makes a new point on the same words for the next revision, Close keeps the words as they are.
+  const canAnswer = (point: Point) => narrativeState.narrative?.can_decide === true && point.status === NarrativeRevisionStatus.UNCLEAR;
   const reply = (point: Point) => {
     const { selected_text: _quote, source_text: _source, ...target } = point.target;
-    narrativeState.openRevision(target, "", point.quote);
+    narrativeState.openRevision(target, "", point.quote, { review_id: point.reviewId, item_index: point.index });
   };
+  const answerOf = (point: Point) =>
+    point.closed ? `${ClassNarrativeText.CLOSED_BY}${point.closed.by ? ` · ${point.closed.by}` : ""}` : point.repliedIn !== null ? `${ClassNarrativeText.REPLIED_IN} ${ClassNarrativeText.REVISION_NUMBER} ${point.repliedIn}` : "";
 </script>
 
 {#if rounds.length > 0}
@@ -40,7 +42,17 @@
                 <span class="comment asked">{point.question.text}</span>
               {/if}
             </button>
-            {#if canReply(point)}<Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => reply(point)} />{/if}
+            {#if answerOf(point)}<span class="who">{answerOf(point)}</span>{/if}
+            {#if canAnswer(point)}
+              {#if narrativeState.repliedTo(point.reviewId, point.index)}
+                <span class="who">{ClassNarrativeText.REPLY_SAVED}</span>
+              {:else}
+                <div class="answer">
+                  <Button label={ClassNarrativeText.REPLY} title="{ClassNarrativeText.REPLY_TO} {point.label}" variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => reply(point)} />
+                  <Button label={ClassNarrativeText.CLOSE_POINT} title="{ClassNarrativeText.CLOSE_POINT_TO} {point.label}" variant={ButtonVariant.GHOST} size={ButtonSize.COMPACT} disabled={narrativeState.working} onclick={() => void narrativeState.closeUnclear(point.reviewId, point.index)} />
+                </div>
+              {/if}
+            {/if}
           </div>
         {/each}
       </div>
@@ -59,6 +71,7 @@
       {#if opened.question}
         <div><p class="label">{ClassNarrativeText.WRITER_ASKED}{opened.question.by ? ` · ${opened.question.by}` : ""}</p><p class="text">{opened.question.text}</p></div>
       {/if}
+      {#if answerOf(opened)}<p class="label">{answerOf(opened)}</p>{/if}
     </div>
   {/if}
 </Dialog>
@@ -141,6 +154,11 @@
     &:focus-visible {
       @include focus-ring;
     }
+  }
+
+  .answer {
+    display: flex;
+    gap: var(--space-2);
   }
 
   .head {

@@ -112,3 +112,16 @@ describe("a point of a revision marked by the writer", () => {
   });
 });
 
+describe("a reply of the editor to an unclear point", () => {
+  it("names the point it answers, and nothing more", () => {
+    const item = (reply_to: unknown) => ({ command: "REQUEST_REVISION", comment: "Clearer.", expected_version: 1, targets: [{ scope: "SUMMARY" }], revision_items: [{ target: { scope: "SUMMARY" }, comment: "Clearer.", reply_to }] });
+    const id = "5a000000-0000-4000-8000-000000000001";
+    expect(V.DECIDE.safeParse(item({ review_id: id, item_index: 0 })).success).toBe(true);
+    expect(V.DECIDE.safeParse(item({ review_id: "nope", item_index: 0 })).success).toBe(false);
+    expect(V.DECIDE.safeParse(item({ review_id: id, item_index: 20 })).success).toBe(false);
+    expect(V.DECIDE.safeParse(item({ review_id: id, item_index: 0, extra: 1 })).success).toBe(false);
+    // The writer marks a point; only the editor closes one.
+    expect(V.REVISION_ITEM.safeParse({ status: "CLOSED" }).success).toBe(false);
+  });
+});
+

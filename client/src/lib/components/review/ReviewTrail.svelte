@@ -2,7 +2,7 @@
   // The steps a report went through, newest first, as lines to read: what was decided, by whom and when, and the reason when there is one. The
   // same lines for every report that is reviewed; the words are the caller's.
   // `points`: a request with several points lists each with its own words, and the answer to it when there is one.
-  type Point = { label: string; text: string; reply?: { label: string; text: string } };
+  type Point = { label: string; text: string; reply?: { label: string; text: string }; answer?: string };
   type Step = { key: string; what: string; who: string; when: string; comment?: string; points?: readonly Point[] };
   // `fill`: the trail sits in a panel that scrolls itself, so it keeps its whole length.
   let { steps, empty, fill = false }: { steps: readonly Step[]; empty: string; fill?: boolean } = $props();
@@ -26,6 +26,7 @@
                   <span class="point-label">{point.label}</span>
                   <span class="comment">{point.text}</span>
                   {#if point.reply}<span class="reply"><span class="point-label">{point.reply.label}</span><span class="comment">{point.reply.text}</span></span>{/if}
+                  {#if point.answer}<span class="point-label">{point.answer}</span>{/if}
                 </li>
               {/each}
             </ul>
