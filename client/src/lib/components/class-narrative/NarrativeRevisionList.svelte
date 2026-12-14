@@ -4,7 +4,7 @@
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { revisionRequestsOf } from "#lib/utils/class-narrative.ts";
 
-  // The points of every revision request, one card each with its own words, grouped by request, scrolling once there are many. Long text is cut short; a click opens it whole.
+  // The points of every revision request, one card each with its own words, grouped by request. Long text is cut short; a click opens it whole.
   let { state: narrativeState }: { state: ClassNarrativeState } = $props();
 
   const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? []));
@@ -15,7 +15,7 @@
 {#if rounds.length > 0}
   <section class="revisions" aria-labelledby="narrative-revisions">
     <h3 id="narrative-revisions">{ClassNarrativeText.TARGETED_REVISIONS}</h3>
-    <div class="scroll">
+    <div class="requests">
     {#each rounds as round (round.key)}
       <div class="round">
         <p class="round-title">{ClassNarrativeText.REVISION_NUMBER} {round.round} · <span class="when">{round.when}</span></p>
@@ -59,14 +59,10 @@
     font-weight: 600;
   }
 
-  .scroll {
+  .requests {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    max-height: 28rem;
-    overflow-y: auto;
-    padding-right: var(--space-1);
-    overscroll-behavior: contain;
   }
 
   .round {

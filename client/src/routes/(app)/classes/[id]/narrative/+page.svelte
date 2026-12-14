@@ -115,7 +115,7 @@
 
 {#snippet review()}
   {#if state?.narrative}
-    <NarrativeReviewPanel {state}><NarrativeRevisionList {state} /></NarrativeReviewPanel>
+    <NarrativeReviewPanel {state} {beside}><NarrativeRevisionList {state} /></NarrativeReviewPanel>
   {/if}
 {/snippet}
 

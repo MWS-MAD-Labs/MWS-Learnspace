@@ -116,8 +116,7 @@
 
     @media (min-width: 96rem) {
       order: 0;
-      position: sticky;
-      top: var(--space-4);
+      @include side-fits-main-at;
     }
   }
 

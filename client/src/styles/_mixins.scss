@@ -225,3 +225,25 @@
     font-weight: 700;
   }
 }
+
+// A side card as tall as the main card beside it in a grid row: the row takes its height from the main card only, so the side follows it as it grows or
+// shrinks, and scrolls inside. `side-fits-main-at` for a page with its own width; `side-fits-main` from the desktop width.
+@mixin side-fits-main-at($min: 20rem) {
+  align-self: stretch;
+  box-sizing: border-box;
+  height: 0;
+  min-height: max(100%, #{$min});
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  // A flex column keeps its parts whole and scrolls, rather than squeezing them.
+  > :global(*) {
+    flex-shrink: 0;
+  }
+}
+
+@mixin side-fits-main($min: 20rem) {
+  @include desktop-up {
+    @include side-fits-main-at($min);
+  }
+}

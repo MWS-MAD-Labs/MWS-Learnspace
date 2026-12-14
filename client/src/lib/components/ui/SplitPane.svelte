@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  // The work on the left and a 320px panel on the right that follows the scroll. Below desktop the panel stacks under the work, or above it with panelFirst.
+  // The work on the left and a 320px panel on the right, as tall as the work and scrolling inside. Below desktop the panel stacks under the work, or above it with panelFirst.
   type Props = { panel?: Snippet; panelLabel?: string; panelFirst?: boolean; children: Snippet };
 
   let { panel, panelLabel, panelFirst = false, children }: Props = $props();
@@ -25,8 +25,7 @@
         align-items: start;
 
         > .panel {
-          position: sticky;
-          top: var(--space-4);
+          @include side-fits-main-at;
         }
       }
     }

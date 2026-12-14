@@ -115,7 +115,7 @@
           </section>
           <section aria-labelledby="reader-trail">
             <h3 id="reader-trail">{ClassNarrativeText.TRAIL}</h3>
-            <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative?.review.phases.length ?? 1)} empty={ClassNarrativeText.TRAIL_NONE} />
+            <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative?.review.phases.length ?? 1)} empty={ClassNarrativeText.TRAIL_NONE} fill />
           </section>
         </aside>
       </div>
@@ -179,6 +179,8 @@
       padding-top: var(--space-4);
       border-top: 1px solid var(--color-border-subtle);
     }
+
+    @include side-fits-main;
   }
 
   h3 {

@@ -8,14 +8,15 @@
 
   // The one review panel of a narrative, the same for who writes and who reviews: how many required sections are done, which still wait and on whom,
   // what happens next, and the trail. `children` adds what only the page knows, such as the targeted revisions.
-  let { state, children }: { state: ClassNarrativeState; children?: Snippet } = $props();
+  // `beside`: the panel stands next to the sheet, as tall as it, and scrolls.
+  let { state, beside = false, children }: { state: ClassNarrativeState; beside?: boolean; children?: Snippet } = $props();
 
   const waiting = $derived(narrativeWaiting(state.progress.pending ?? []));
   const writable = $derived(state.narrative?.status === null || state.narrative?.status === NarrativeStatus.DRAFT || state.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
 </script>
 
 {#if state.narrative}
-  <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
+  <aside class="review" class:beside aria-label={NarrativeReaderText.REVIEW}>
     <div class="status">
       <p class="progress">{state.progress.done} of {state.progress.total} {ClassNarrativeText.REQUIRED_PROGRESS}</p>
       {#if waiting}
@@ -36,7 +37,7 @@
     </section>
     <section aria-labelledby="narrative-trail">
       <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
-      <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative.review.phases.length)} empty={ClassNarrativeText.TRAIL_NONE} />
+      <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative.review.phases.length)} empty={ClassNarrativeText.TRAIL_NONE} fill={beside} />
     </section>
     {@render children?.()}
   </aside>
@@ -55,6 +56,10 @@
     > section {
       padding-top: var(--space-4);
       border-top: 1px solid var(--color-border-subtle);
+    }
+
+    &.beside {
+      @include side-fits-main;
     }
   }
 
