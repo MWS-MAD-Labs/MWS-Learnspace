@@ -115,7 +115,7 @@
           </section>
           <section aria-labelledby="reader-trail">
             <h3 id="reader-trail">{ClassNarrativeText.TRAIL}</h3>
-            <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
+            <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative?.review.phases.length ?? 1)} empty={ClassNarrativeText.TRAIL_NONE} />
           </section>
         </aside>
       </div>

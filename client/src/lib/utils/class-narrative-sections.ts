@@ -90,8 +90,6 @@ export const summaryPagesOf = (draft: SubjectDraft, students: readonly StudentRo
   })),
 });
 
-// The month's learning focus names a subject when a paragraph starts with it ("In Mathematics, ..."), or the name is anywhere in the text.
-export const mentionedSubjects = (text: string, names: readonly string[]) => names.map((name) => ({ name, mentioned: text.toLowerCase().includes(name.toLowerCase()) }));
 
 // A text of a level as it reads for one student: #N (the short name) and the name tokens are put in.
 export const previewText = (text: string, name: string, nick = name) => fillTokens(text.replace(/#N/g, nick), { [NarrativeToken.STUDENT_NAME]: name, [NarrativeToken.NICK_NAME]: nick });

@@ -205,17 +205,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    width: min(100%, 48rem);
-    box-sizing: border-box;
     padding-top: var(--space-2);
-    padding-right: var(--space-6);
-    border-right: 1px solid var(--color-border-subtle);
-
-    @include below-desktop {
-      width: 100%;
-      padding-right: 0;
-      border-right: 0;
-    }
   }
 
   .read-as {

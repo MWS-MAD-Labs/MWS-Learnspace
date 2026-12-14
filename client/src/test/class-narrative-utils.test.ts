@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { narrativeTrail, waitingFor } from "#lib/utils/class-narrative.ts";
+import { narrativeTrail, revisionLabel, revisionRequestsOf, waitingFor } from "#lib/utils/class-narrative.ts";
+import { NarrativePart } from "#lib/constants/class-narrative.ts";
 import type { NarrativeReview } from "#lib/validation/class-narrative.ts";
 
 const reviewer = (n: number, approved = false) => ({ id: `1a000000-0000-4000-8000-00000000000${n}`, name: `R${n}`, approved });
@@ -12,8 +13,33 @@ describe("who a narrative waits for", () => {
     expect(waitingFor({ phases: [{ position: 0, reviewers: [reviewer(1, true), reviewer(2)] }], phase: 0 })).toBe("Waiting for Phase 1 (1 of 2 approved)");
   });
 
-  it("says in the trail at which phase a decision was made", () => {
+  it("numbers each revision request in the trail, and names the phase only when the review has more than one", () => {
     const entry = (decision: string, phase: number | null) => ({ decision, comment: "", phase, actor_name: "E", created_at: "2026-11-05T03:00:00.000Z" }) as NarrativeReview;
-    expect(narrativeTrail([entry("APPROVED", 0), entry("SUBMITTED", null)]).map((row) => row.what)).toEqual(["Approved (Phase 1)", "Sent to Editor"]);
+    const trail = [entry("REVISION_REQUESTED", 0), entry("SUBMITTED", null), entry("REVISION_REQUESTED", 0), entry("SUBMITTED", null)];
+    expect(narrativeTrail(trail).map((row) => row.what)).toEqual(["Revision 2 Requested", "Sent to Editor", "Revision 1 Requested", "Sent to Editor"]);
+    expect(narrativeTrail([entry("APPROVED", 0), entry("SUBMITTED", null)], 2).map((row) => row.what)).toEqual(["Approved (Phase 1)", "Sent to Editor"]);
+    expect(narrativeTrail([entry("APPROVED", 0)]).map((row) => row.what)).toEqual(["Approved"]);
+  });
+});
+
+describe("the points of the revision requests", () => {
+  const MATH = "5a000000-0000-4000-8000-000000000001";
+  const subjects = [{ subject_id: MATH, subject_name: "Mathematics" }];
+  const request = (id: string, created_at: string, extra: Partial<NarrativeReview>) => ({ id, decision: "REVISION_REQUESTED", comment: "", phase: 0, actor_name: "Editor", created_at, ...extra }) as NarrativeReview;
+
+  it("keeps each point with its own words, grouped by round from the newest", () => {
+    const rounds = revisionRequestsOf([
+      request("r2", "2026-12-14T03:00:00.000Z", { comment: "WDYM\nWDMY again", items: [{ id: "r2:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: "OPEN" }, { id: "r2:1", target: { scope: "SUMMARY_PART", level: 2, part: NarrativePart.HIGHLIGHTS, selected_text: "A long sentence." }, comment: "WDMY again", status: "OPEN" }] }),
+      { id: "s", decision: "SUBMITTED", comment: "", phase: null, actor_name: "Rina", created_at: "2026-12-13T03:00:00.000Z" } as NarrativeReview,
+      request("r1", "2026-12-12T03:00:00.000Z", { comment: "Older words.", targets: [{ scope: "SUBJECT", subject_id: MATH }] }),
+    ], subjects);
+
+    expect(rounds.map((round) => round.round)).toEqual([2, 1]);
+    expect(rounds[0]!.points.map((point) => [point.label, point.comment, point.quote])).toEqual([["Learning Focus", "WDYM", ""], ["Level 2 · Highlights", "WDMY again", "A long sentence."]]);
+    expect(rounds[1]!.points.map((point) => [point.label, point.comment])).toEqual([["Mathematics", "Older words."]]);
+  });
+
+  it("names a target in words", () => {
+    expect([revisionLabel({ scope: "GENERAL" }, subjects), revisionLabel({ scope: "SUBJECT", subject_id: MATH }, subjects), revisionLabel({ scope: "SUBJECT", subject_id: "x" }, subjects)]).toEqual(["Whole Narrative", "Mathematics", "Subject"]);
   });
 });

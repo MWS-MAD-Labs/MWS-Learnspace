@@ -36,7 +36,7 @@
     </section>
     <section aria-labelledby="narrative-trail">
       <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
-      <ReviewTrail steps={narrativeTrail(state.reviews)} empty={ClassNarrativeText.TRAIL_NONE} />
+      <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative.review.phases.length)} empty={ClassNarrativeText.TRAIL_NONE} />
     </section>
     {@render children?.()}
   </aside>

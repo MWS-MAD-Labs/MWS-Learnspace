@@ -9,6 +9,7 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
+  import NarrativeRevisionList from "#lib/components/class-narrative/NarrativeRevisionList.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
@@ -22,7 +23,7 @@
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeMonths, readKind, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
+  import { narrativeMonths, readKind, revisionLabel, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
   import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, showsSections, showsWords, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
@@ -80,13 +81,6 @@
     }
     return activeSubject ? state.draft(activeSubject.subject_id).focus : "";
   });
-  const revisionLabel = (target: NarrativeRevisionTarget) => {
-    if (target.scope === "SUMMARY") return "Homeroom Summary";
-    if (target.scope === "SUMMARY_PART") return `Summary · Level ${target.level ?? ""} · ${target.part ? NARRATIVE_PART_LABEL[target.part] : "Point"}`;
-    const subject = state.narrative?.subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? "Subject";
-    return target.scope === "SUBJECT_PART" && target.part ? `${subject} · ${NARRATIVE_PART_LABEL[target.part]}` : subject;
-  };
-  const reviewTargets = (review: (typeof state.reviews)[number]) => review.targets ?? (review.target ? [review.target] : []);
   const decisionLabel = $derived(state?.revisionItems.length ? ClassNarrativeText.SEND : state?.decisionAction ?? ClassNarrativeText.APPROVE);
   const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: semesters?.semesterId ?? "" } : { month }), section }), { replaceState: true });
   const kinds = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
@@ -121,22 +115,7 @@
 
 {#snippet review()}
   {#if state?.narrative}
-    <NarrativeReviewPanel {state}>
-      {#if state.reviews.some((review) => review.target)}
-        <section class="revision-notices" aria-labelledby="narrative-revisions">
-          <h3 id="narrative-revisions">Targeted revisions</h3>
-          {#each state.reviews.filter((review) => reviewTargets(review).length > 0) as review (review.created_at)}
-            {#each reviewTargets(review) as target, targetIndex (review.created_at + targetIndex)}
-              <div class="revision-notice">
-                <strong>{revisionLabel(target)}</strong>
-                {#if target.selected_text}<q>{target.selected_text}</q>{/if}
-                <span>{review.comment}</span>
-              </div>
-            {/each}
-          {/each}
-        </section>
-      {/if}
-    </NarrativeReviewPanel>
+    <NarrativeReviewPanel {state}><NarrativeRevisionList {state} /></NarrativeReviewPanel>
   {/if}
 {/snippet}
 
@@ -202,7 +181,7 @@
   target={state.revisionTarget}
   comment={state.comment}
   selectedText={state.revisionSelectedText}
-  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target), comment: item.comment }))}
+  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target, state.narrative?.subjects ?? []), comment: item.comment }))}
   maxLength={state.maxComment}
   refusal={state.refusal}
   saving={state.working}
@@ -238,22 +217,6 @@
     align-items: center;
     gap: var(--space-3);
   }
-
-  .revision-notices {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-4);
-    border: 1px solid var(--color-danger);
-    border-radius: var(--radius-md);
-    background: var(--color-danger-soft);
-    max-height: 24rem;
-    overflow-y: auto;
-  }
-
-  .revision-notices h3 { margin: 0; font-size: var(--text-sm); }
-  .revision-notice { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
-  .revision-notice q { color: var(--color-danger); }
 
   .layout {
     display: grid;
@@ -311,12 +274,5 @@
       display: block;
       padding: var(--space-4) var(--space-6) 0;
     }
-  }
-
-  h3 {
-    margin: 0 0 var(--space-3);
-    font-family: var(--font-body);
-    font-size: var(--text-sm);
-    font-weight: 600;
   }
 </style>

@@ -9,7 +9,7 @@
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
-  import { mentionedSubjects, paragraphsOf, readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
+  import { paragraphsOf, readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
   import type { NarrativeSummary } from "#lib/validation/class-narrative.ts";
 
   // The homeroom summary, one page at a time: the learning focus of the month for the whole class (level null), or the words for the students at one
@@ -22,32 +22,9 @@
   const disabled = $derived(!summary.can_write || (summary.done && revisionParts.length === 0));
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
   const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? state.doneProblems(SUMMARY_KEY) : []);
-  const subjects = $derived(mentionedSubjects(draft.focus, (state.narrative?.subjects ?? []).map((subject) => subject.subject_name)));
   const reader = $derived(readsOnly(summary));
   const reading = $derived((summary.done && revisionParts.length === 0) || reader || (level === null && revisionLevels.length > 0 && revisionParts.length < SUMMARY_PARTS.length));
 </script>
-
-{#snippet focusPanel()}
-  <aside class="panel" aria-label={ClassNarrativeText.SUBJECTS_NAMED}>
-    <div class="block">
-      <p class="title">{ClassNarrativeText.SUBJECTS_NAMED}</p>
-      <p class="note">{ClassNarrativeText.SUBJECTS_NAMED_NOTE}</p>
-      <ul class="subjects">
-        {#each subjects as subject (subject.name)}
-          <li><span class="dot" class:done={subject.mentioned} aria-hidden="true"></span><span class="name">{subject.name}</span><span class:done={subject.mentioned} class="state">{subject.mentioned ? ClassNarrativeText.MENTIONED : ClassNarrativeText.NOT_MENTIONED}</span></li>
-        {/each}
-      </ul>
-      <p class="note">{ClassNarrativeText.SUBJECTS_NAMED_FOOT}</p>
-    </div>
-    {#if draft.groups.length === 0 && !disabled}<p class="muted">{ClassNarrativeText.SUMMARY_NO_GROUPS}</p>{/if}
-    {#if missing.length > 0}
-      <div class="block before" role="status">
-        <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
-        <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
-      </div>
-    {/if}
-  </aside>
-{/snippet}
 
 <NarrativeSheetFrame
   id="narrative-summary"
@@ -55,7 +32,6 @@
   title={group ? `${ClassNarrativeText.LEVEL} ${group.level}` : ClassNarrativeText.FOCUS}
   month={monthLabel(state.month)}
   status={unitStatus(summary)}
-  panel={!group && !reading ? focusPanel : undefined}
 >
   {#snippet actions()}
     {@render nav?.()}
@@ -77,6 +53,13 @@
       <div class="main">
         {#if level === null}<NarrativeRevisionNotice narrativeState={state} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}
         <Textarea id="narrative-focus-general" label={ClassNarrativeText.FOCUS_LABEL} {disabled} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_GENERAL_MAX} value={draft.focus} oninput={(value) => state.setFocus(SUMMARY_KEY, value)} />
+        {#if draft.groups.length === 0 && !disabled}<p class="muted">{ClassNarrativeText.SUMMARY_NO_GROUPS}</p>{/if}
+        {#if missing.length > 0}
+          <div class="before" role="status">
+            <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
+            <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+          </div>
+        {/if}
       </div>
     {/if}
   {/snippet}
@@ -103,25 +86,11 @@
     }
   }
 
-  .panel {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    min-height: 100%;
-    box-sizing: border-box;
-    padding: var(--space-5);
-  }
-
-  .block {
+  .before {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
     font-size: var(--text-sm);
-  }
-
-  .before {
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
 
     ul {
       margin: 0;
@@ -143,51 +112,4 @@
     font-size: var(--text-sm);
   }
 
-  .note {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-    line-height: 1.5;
-  }
-
-  .subjects {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: var(--space-1) 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2);
-    }
-  }
-
-  .dot {
-    flex: none;
-    width: 0.5rem;
-    height: 0.5rem;
-    box-sizing: border-box;
-    border: 1.5px solid var(--color-text-placeholder);
-    border-radius: 50%;
-
-    &.done {
-      border: 0;
-      background: var(--color-success);
-    }
-  }
-
-  .name {
-    flex: 1;
-  }
-
-  .state {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
-
-    &.done {
-      color: var(--color-success);
-    }
-  }
 </style>

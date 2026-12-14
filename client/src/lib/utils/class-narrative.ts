@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_PART_LABEL, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -232,10 +232,19 @@ export function waitingFor(review: ClassNarrative["review"]): string | null {
   return `${ReviewChainText.WAITING_FOR} ${ReviewChainText.PHASE} ${review.phase + 1}${progress}`;
 }
 
-export function narrativeTrail(reviews: readonly NarrativeReview[]) {
+// The number of each revision request (Revision 1, Revision 2), counted from the oldest: the reviews come newest first.
+const revisionNumbers = (reviews: readonly NarrativeReview[]) => {
+  let round = reviews.filter((entry) => entry.decision === REVISION_REQUESTED).length + 1;
+  return reviews.map((entry) => (entry.decision === REVISION_REQUESTED ? --round : null));
+};
+const REVISION_REQUESTED = "REVISION_REQUESTED";
+
+// The phase is named only when the review has more than one.
+export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1) {
+  const rounds = revisionNumbers(reviews);
   return reviews.map((entry, index) => ({
     key: `${entry.created_at}-${index}`,
-    what: `${DECISION_LABEL[entry.decision] ?? entry.decision}${entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
+    what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
     who: entry.actor_name,
     when: formatSchoolDateTime(entry.created_at, SCHOOL_TIME_ZONE),
     comment: entry.comment,
@@ -395,3 +404,26 @@ export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly St
 
 // What a Send of the saved revision points does, with how many there are.
 export const sendRevisionMessage = (count: number) => `${count} revision ${count === 1 ? "point goes" : "points go"} back to the teachers, and the narrative returns to them for changes.`;
+
+// What a revision point is about, in words: the summary, one part of a level, or a subject and its part.
+export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[]): string {
+  if (target.scope === "GENERAL") return ClassNarrativeText.WHOLE_NARRATIVE;
+  if (target.scope === "SUMMARY") return ClassNarrativeText.FOCUS;
+  if (target.scope === "SUMMARY_PART") return target.part ? `${ClassNarrativeText.LEVEL} ${target.level ?? ""} · ${NARRATIVE_PART_LABEL[target.part]}` : `${ClassNarrativeText.LEVEL} ${target.level ?? ""}`;
+  const subject = subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? ClassNarrativeText.SUBJECT;
+  return target.scope === "SUBJECT_PART" && target.part ? `${subject} · ${NARRATIVE_PART_LABEL[target.part]}` : subject;
+}
+
+// Every point of every revision request, each with its own words, grouped by request from the newest. Older requests kept one comment for all their
+// targets, so that comment stands for each of them.
+export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[]) {
+  const rounds = revisionNumbers(reviews);
+  return reviews.flatMap((review, index) => {
+    const round = rounds[index];
+    if (round === null || round === undefined) return [];
+    const points = review.items?.map((item) => ({ target: item.target, comment: item.comment })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target) => ({ target, comment: review.comment }));
+    if (points.length === 0) return [];
+    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment })) }];
+  });
+}
+

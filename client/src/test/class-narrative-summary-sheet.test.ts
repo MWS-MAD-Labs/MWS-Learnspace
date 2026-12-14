@@ -18,10 +18,12 @@ const stateOf = (pending: { key: string; name: string; writers: string[] }[]) =>
 };
 
 describe("the learning focus sheet", () => {
-  it("keeps only the writing tools beside the text, and leaves the progress and what happens next to the review panel", () => {
+  it("gives the text the whole width while writing, and leaves the progress and what happens next to the review panel", () => {
     render(NarrativeSummarySheet, { state: stateOf([{ key: "english", name: "English", writers: ["Ayu"] }]), summary, level: null });
 
-    expect(screen.getByRole("complementary", { name: "Subjects Named in the Text" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/What the class learned this month/)).toBeInTheDocument();
+    expect(screen.queryByText("Subjects Named in the Text")).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.queryByText(/Required Sections Done/)).toBeNull();
     expect(screen.queryByText("What Happens Next")).toBeNull();
   });

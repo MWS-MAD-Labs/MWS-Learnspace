@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
-import { isSummaryKey, levelOfSummaryKey, mentionedSubjects, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsSections, showsWords, summaryLevelKey, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+import { isSummaryKey, levelOfSummaryKey, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsSections, showsWords, summaryLevelKey, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 import { draftOfSummary, levelName, summaryDoneProblemsOf, summaryRequestOf } from "#lib/utils/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -85,8 +85,7 @@ describe("the pages of the homeroom summary", () => {
     expect(sectionsOf(narrative([subject("m", "Mathematics")], null), pages).map((row) => row.key)).toEqual(["m"]);
   });
 
-  it("says which subjects the focus already names, reads a text for one student, and steps through the parts", () => {
-    expect(mentionedSubjects("In mathematics, we counted.", ["Mathematics", "Science"])).toEqual([{ name: "Mathematics", mentioned: true }, { name: "Science", mentioned: false }]);
+  it("reads a text for one student, and steps through the parts", () => {
     expect(previewText("#N led the plan. #N smiled.", "Ana")).toBe("Ana led the plan. Ana smiled.");
     expect([nextPart(["a", "b"], "a"), nextPart(["a", "b"], "b")]).toEqual(["b", null]);
   });
