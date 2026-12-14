@@ -471,10 +471,9 @@ export enum NarrativeStepText {
   GOES_OUT = "Goes out",
   FAILED = "Failed to send",
   NOBODY = "No reviewer set",
-  REPORT_MANAGER = "Report Manager",
   FINAL_CHECK = "Final Check",
-  PHOTOS_AFTER_APPROVAL = "Photos after approval",
   PHOTOS_OF = "of",
-  PHOTOS_HAVE = "students have a photo",
+  CHECK_PHOTOS = "Photos",
+  CHECKED = "All checked",
   WAITING_FOR_PHOTOS = "Waiting for photos",
 }

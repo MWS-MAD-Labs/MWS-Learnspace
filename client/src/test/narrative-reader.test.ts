@@ -84,9 +84,9 @@ describe("the way of a narrative to the families as a short list", async () => {
   it("has a Final Check for a monthly report after approval, where every student needs a photo before it goes", () => {
     const steps = (status: Parameters<typeof narrativeSteps>[0]["status"], delivery: { state: string; send_on: string; note: null; photos: { have: number; total: number } } | null) =>
       narrativeSteps({ ...base, status, delivery } as Parameters<typeof narrativeSteps>[0], [], true).find((step) => step.key === "final-check");
-    expect(steps(NarrativeStatus.DRAFT, null)).toMatchObject({ label: "Final Check", state: StepState.OPEN, meta: "Photos after approval" });
-    expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 1, total: 2 } })).toMatchObject({ state: StepState.CURRENT, meta: "1 of 2 students have a photo" });
-    expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 2, total: 2 } })).toMatchObject({ state: StepState.DONE });
+    expect(steps(NarrativeStatus.DRAFT, null)).toMatchObject({ label: "Final Check", state: StepState.OPEN, meta: "After approval" });
+    expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 1, total: 2 } })).toMatchObject({ state: StepState.CURRENT, meta: "Photos 1 of 2" });
+    expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 2, total: 2 } })).toMatchObject({ state: StepState.DONE, meta: "All checked" });
     // Its day came while photos are missing: it waits, and says so.
     const held = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SCHEDULED", send_on: "2020-01-31", note: null, photos: { have: 1, total: 2 } } }, [], true);
     expect(held.at(-1)).toMatchObject({ label: "Sent to Families", state: StepState.OPEN, meta: "Waiting for photos" });
