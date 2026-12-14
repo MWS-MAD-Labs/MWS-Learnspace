@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { classNarrativesPath, classNarrativePath, classNarrativeReopenPath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath } from "#lib/constants/api.ts";
+import { classNarrativeDecisionPath, classNarrativesPath, classNarrativePath, classNarrativeReopenPath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { NarrativeKind, NarrativePart, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -339,3 +339,64 @@ describe("the narrative of a class in a month", () => {
   });
 
 });
+
+describe("the revision points an editor saved", () => {
+  const inReview = (version: number) => ok(narrative({ status: "EDITOR_REVIEW", version, can_decide: true }));
+  const routes = (...narratives: ReturnType<typeof ok>[]) => ({
+    [classNarrativePath(CLASS, MONTH)]: narratives,
+    [classReportOverviewPath(CLASS, MONTH)]: [overview],
+    [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
+    [classNarrativesPath(CLASS)]: [ok([])],
+    [classNarrativeDecisionPath(CLASS, MONTH)]: [ok(null)],
+  });
+  const savePoint = async (state: ClassNarrativeState, comment: string) => {
+    state.openRevision({ scope: "SUBJECT", subject_id: SCIENCE });
+    state.setComment(comment);
+    state.saveRevisionDraft();
+  };
+
+  afterEach(() => localStorage.clear());
+
+  it("stays after a reload of the same version, and can be removed one by one", async () => {
+    localStorage.clear();
+    mockApi(routes(inReview(2)));
+    const first = new ClassNarrativeState(CLASS, MONTH);
+    await first.load();
+    await savePoint(first, "Name the plants.");
+    await savePoint(first, "Shorter sentences.");
+
+    const again = new ClassNarrativeState(CLASS, MONTH);
+    await again.load();
+    expect(again.revisionItems.map((item) => item.comment)).toEqual(["Name the plants.", "Shorter sentences."]);
+
+    again.removeRevision(0);
+    const third = new ClassNarrativeState(CLASS, MONTH);
+    await third.load();
+    expect(third.revisionItems.map((item) => item.comment)).toEqual(["Shorter sentences."]);
+  });
+
+  it("is dropped once the narrative moved to another version", async () => {
+    localStorage.clear();
+    mockApi(routes(inReview(2), inReview(3)));
+    const first = new ClassNarrativeState(CLASS, MONTH);
+    await first.load();
+    await savePoint(first, "Name the plants.");
+
+    const later = new ClassNarrativeState(CLASS, MONTH);
+    await later.load();
+    expect(later.revisionItems).toEqual([]);
+  });
+
+  it("is cleared once the revision is sent", async () => {
+    localStorage.clear();
+    mockApi(routes(inReview(2)));
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    await savePoint(state, "Name the plants.");
+    await state.requestRevision();
+
+    expect(state.revisionItems).toEqual([]);
+    expect(localStorage.length).toBe(0);
+  });
+});
+

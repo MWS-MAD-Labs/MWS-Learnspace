@@ -55,6 +55,10 @@ export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object(
 export type NarrativeReview = z.infer<typeof narrativeReviewsResponseSchema>["data"][number];
 export type NarrativeRevision = NarrativeRevisionTarget;
 
+// The revision points an editor saved and has not sent yet, kept in the browser for the version of the narrative they were written on.
+export const revisionDraftsSchema = z.object({ version: z.number().int().min(0), items: z.array(z.object({ target: revisionTarget.strict(), comment: z.string().min(1).max(LIMITS.REPORT_COMMENT_MAX) }).strict()).max(20) }).strict();
+export type RevisionDrafts = z.infer<typeof revisionDraftsSchema>;
+
 export const customEditsResponseSchema = z.object({
   data: z
     .array(z.object({ id: z.uuid(), student: z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX) }), text: z.string().max(LIMITS.REPORT_TEXT_MAX).default(""), subject_name: z.string().max(LIMITS.SUBJECT_NAME_MAX).nullable(), field: z.string().max(40), reason: z.string().max(LIMITS.NARRATIVE_CUSTOM_REASON_MAX), edited_by_name: z.string().max(200), created_at: z.string() }))

@@ -191,6 +191,7 @@ export enum ClassNarrativeText {
   NO_GROUPS = "No group yet. Add a level to write for the students who are at it.",
   FALL_HERE = "students fall into this group",
   REMOVE_GROUP = "Remove Group",
+  REMOVE_REVISION_POINT = "Remove Revision Point",
   THE_REST = "The Rest",
   LEVEL = "Level",
   STUDENTS = "Students",

@@ -9,6 +9,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, setEveryone, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
+import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
 // The narrative of one class and month: what each subject wrote, kept as drafts until saved, and what the person may do with it as a whole.
@@ -68,6 +69,7 @@ export class ClassNarrativeState {
 
   private take(narrative: ClassNarrative) {
     this.narrative = narrative;
+    this.revisionItems = narrative.can_decide ? readRevisionDrafts(this.classId, this.kind, this.month, narrative.version) : [];
     this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary)] as const] : [])]);
     this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
   }
@@ -343,6 +345,16 @@ export class ClassNarrativeState {
     this.revisionItems = [...this.revisionItems, { target: { ...this.revisionTarget, ...(this.revisionSelectedText.trim() ? { selected_text: this.revisionSelectedText.trim() } : {}), ...(sourceText ? { source_text: sourceText } : {}) }, comment: this.comment.trim() }];
     this.comment = "";
     this.revisionSelectedText = "";
+    this.keepRevisions();
+  }
+
+  removeRevision(index: number) {
+    this.revisionItems = this.revisionItems.filter((_, at) => at !== index);
+    this.keepRevisions();
+  }
+
+  private keepRevisions() {
+    if (this.narrative) writeRevisionDrafts(this.classId, this.kind, this.month, this.narrative.version, this.revisionItems);
   }
 
   saveRevisionDraft() {
@@ -361,6 +373,7 @@ export class ClassNarrativeState {
     if (result.status === LoadStatus.OK) {
       this.asking = false;
       this.revisionItems = [];
+      this.keepRevisions();
       await this.load();
       return;
     }

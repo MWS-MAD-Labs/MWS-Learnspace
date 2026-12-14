@@ -1,7 +1,8 @@
 <script lang="ts">
   import { NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
-  import { Button, Dialog, Textarea } from "#lib/components/ui/index.ts";
-  import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
+  import { Trash2 } from "@lucide/svelte";
+  import { Button, Dialog, IconButton, Textarea } from "#lib/components/ui/index.ts";
+  import { ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { toast } from "#lib/stores/toast.svelte.ts";
   import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
@@ -13,10 +14,9 @@
   const notices = $derived.by(() => {
     if (narrativeState.narrative?.status === undefined || narrativeState.narrative?.status === null || narrativeState.narrative.status === NarrativeStatus.APPROVED) return [];
     const review = narrativeState.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
-    if (!review) return [];
-    const items = review.items?.map((item) => ({ ...item, reviewId: review.id, draft: false })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target, index) => ({ id: `${review.id}:${index}`, target, comment: review.comment, status: "OPEN" as const, reviewId: review.id, draft: false }));
+    const items = !review ? [] : review.items?.map((item) => ({ ...item, reviewId: review.id, draft: false, index: -1 })) ?? (review.targets ?? (review.target ? [review.target] : [])).map((target, index) => ({ id: `${review.id}:${index}`, target, comment: review.comment, status: "OPEN" as const, reviewId: review.id, draft: false, index: -1 }));
     const drafts = narrativeState.narrative?.can_decide === true
-      ? narrativeState.revisionItems.map((item, index) => ({ id: `draft:${index}`, target: item.target, comment: item.comment, status: "OPEN" as const, reviewId: "", draft: true }))
+      ? narrativeState.revisionItems.map((item, index) => ({ id: `draft:${index}`, target: item.target, comment: item.comment, status: "OPEN" as const, reviewId: "", draft: true, index }))
       : [];
     return [...items, ...drafts].filter(({ target, status }) => (narrativeState.narrative?.can_decide === true || status !== "RESOLVED") && (target.scope === "GENERAL" || target.scope === "SUMMARY" ? level === null && subjectId === null : target.scope === "SUMMARY_PART" ? subjectId === null && target.level === level && (part === null || target.part === part) : (target.scope === "SUBJECT" || target.scope === "SUBJECT_PART") && target.subject_id === subjectId && (target.scope !== "SUBJECT_PART" || part === null || target.part === part)));
   });
@@ -58,7 +58,7 @@
           <div class="notice">
             {#if notice.target.selected_text}<button type="button" class="revision-block quote" aria-label="Locate this text in the textarea" onclick={() => locate(notice.target.selected_text!)}><span class="quote-header"><span class="block-label">Text to review</span>{#if notice.draft}<span class="new-label">New</span>{/if}</span><span>{notice.target.selected_text}</span></button>{/if}
             <div class="revision-block feedback-block">
-              <span class="block-label">What should be changed?</span>
+              <span class="feedback-header"><span class="block-label">What should be changed?</span>{#if notice.draft}<IconButton label={ClassNarrativeText.REMOVE_REVISION_POINT} icon={Trash2} size={IconButtonSize.COMPACT} onclick={() => narrativeState.removeRevision(notice.index)} />{/if}</span>
               <p>{notice.comment}</p>
             </div>
             {#if narrativeState.narrative?.can_decide && !notice.draft && text.trim()}
@@ -108,6 +108,7 @@
   .quote span:last-child { color: var(--color-danger); font-weight: 600; }
   .feedback-block { border-left-color: var(--color-warning); background: var(--color-warning-soft); }
   .feedback-block p { margin: 0; }
+  .feedback-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .unclear { color: var(--color-warning); }
   .badge { align-self: flex-start; display: inline-flex; align-items: center; border-radius: 999px; padding: 2px var(--space-2); font-size: var(--text-xs); font-weight: 700; line-height: 1.4; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
