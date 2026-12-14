@@ -30,7 +30,6 @@
   const text = $derived(group.texts[part]);
   const marked = $derived(tokenPieces(text).some((piece) => piece.token));
   const preview = $derived(shown ? previewText(text, shown.full_name, shown.full_name.split(" ")[0]!) : "");
-  const showAside = $derived(!reader && !done && (left.length > 0 || missing.length > 0 || !disabled));
   const scope = $derived(group.is_rest ? "everyone" : "selected");
   const scopes = [
     { value: "everyone", label: ClassNarrativeText.EVERYONE },
@@ -42,7 +41,7 @@
   const used = $derived(group.is_rest || group.student_ids.length > 0);
 </script>
 
-<div class="level" class:single={!showAside}>
+<div class="level">
   <div class="main">
     {#if reader || !done}
       <div class="who">
@@ -105,38 +104,29 @@
         <p>{ClassNarrativeText.ASSIGN_STUDENTS}</p>
       </div>
     {/if}
+    {#if !reader && !done && (left.length > 0 || missing.length > 0)}
+      <div class="notes">
+        {#if left.length > 0}
+          <div class="block">
+            <p class="title">{ClassNarrativeText.NOT_IN_LEVEL}</p>
+            <p><ListPopover id={id("left")} label={String(left.length)} dialogLabel={ClassNarrativeText.NOT_IN_LEVEL} groups={[{ items: left.map((student) => ({ label: student.full_name })) }]} /></p>
+          </div>
+        {/if}
+        {#if missing.length > 0}
+          <div class="block before" role="status">
+            <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
+            <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
+          </div>
+        {/if}
+      </div>
+    {/if}
   </div>
-
-  {#if showAside}
-    <aside class="aside" aria-label={ClassNarrativeText.PREVIEW}>
-      {#if left.length > 0}
-        <div class="block">
-          <p class="title">{ClassNarrativeText.NOT_IN_LEVEL}</p>
-          <p><ListPopover id={id("left")} label={String(left.length)} dialogLabel={ClassNarrativeText.NOT_IN_LEVEL} groups={[{ items: left.map((student) => ({ label: student.full_name })) }]} /></p>
-        </div>
-      {/if}
-      {#if missing.length > 0}
-        <div class="block before" role="status">
-          <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
-          <ul>{#each missing as problem (problem)}<li>{NARRATIVE_DONE_TEXT[problem]}</li>{/each}</ul>
-        </div>
-      {/if}
-    </aside>
-  {/if}
 </div>
 
 <style lang="scss">
   .level {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 18.75rem;
-
-    &.single {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
-    @include below-desktop {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    grid-template-columns: minmax(0, 1fr);
   }
   .main {
     display: flex;
@@ -231,20 +221,11 @@
     }
   }
 
-  .aside {
+  .notes {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    min-width: 0;
-    padding: var(--space-5);
-    border-left: 1px solid var(--color-border-subtle);
     font-size: var(--text-sm);
-
-    @include below-desktop {
-      border-top: 1px solid var(--color-border-subtle);
-      border-left: 0;
-    }
-
   }
 
   .block {

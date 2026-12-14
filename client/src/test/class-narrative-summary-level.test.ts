@@ -45,7 +45,7 @@ describe("a level of the homeroom summary", () => {
     expect(screen.getByText("Selected Students")).toBeTruthy();
   });
 
-  it("switches between Everyone and Selected Students, and only the selected mode shows the chooser", async () => {
+  it("gives the writer the whole width, switches between Everyone and Selected Students, and only the selected mode shows the chooser", async () => {
     const state = new ClassNarrativeState("class", "2026-12");
     state.narrative = { status: "DRAFT", version: 1, summary: { version: 1, focus_general: "", done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [] }, subjects: [], can_decide: false, review: { phases: [], phase: null }, delivery: null } as unknown as ClassNarrative;
     state.students = [{ id: "a", full_name: "Ana Lestari" }];
@@ -53,6 +53,7 @@ describe("a level of the homeroom summary", () => {
     render(NarrativeSummaryLevel, { state, group: state.draft(SUMMARY_KEY).groups[2]!, disabled: false, reader: false, missing: [] });
     const user = userEvent.setup();
 
+    expect(screen.queryByRole("complementary")).toBeNull();
     expect(screen.getByRole("radio", { name: "Selected Students" })).toBeChecked();
     expect(screen.getByRole("button", { name: /Choose students/ })).toBeTruthy();
     expect(screen.getByText("Choose at least one student for this level before saving.")).toBeTruthy();
