@@ -10,7 +10,8 @@ import { MidSemesterSheetService } from "../service/mid-semester-sheet-service";
 import { MidSemesterReviewService } from "../service/mid-semester-review-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ClassReportValidation } from "../validation/class-report-validation";
-import { MidSemesterReportValidation } from "../validation/mid-semester-report-validation";
+import { MidSemesterReportValidation, SAVE_MID_HEALTH } from "../validation/mid-semester-report-validation";
+import { StudentHealthRecordService } from "../service/student-health-record-service";
 import { Validation } from "../validation/validation";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
@@ -141,6 +142,20 @@ export class MidSemesterReportController {
     const p = Validation.validate(MidSemesterReportValidation.EVENT_PHOTO_PARAMS, c.req.param());
     const file = await MidSemesterPhotoService.downloadEvent(kindOf(c), p.id, p.semester_id, p.student_id, p.event_id, p.photo_id, c.get("principal"));
     return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
+  }
+
+  // The health the report keeps for the student, changed by the homeroom teacher or taken again from Central.
+  static async saveHealth(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
+    const request = Validation.validate(SAVE_MID_HEALTH, await c.req.json().catch(() => null));
+    await StudentHealthRecordService.save(kindOf(c), p.id, p.semester_id, p.student_id, request, c.get("principal"));
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) });
+  }
+
+  static async refreshHealth(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.STUDENT_PARAMS, c.req.param());
+    await StudentHealthRecordService.refresh(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal"));
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) });
   }
 
   static async submit(c: Ctx) {

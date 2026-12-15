@@ -155,6 +155,8 @@ export enum MidSemesterErrorMessage {
   PHOTO_MAIN_NOT_FOUND = "The student has no main photo yet",
   GALLERY_FULL = "The activity has the most photos already",
   NOT_READY = "Every student must be done in every activity before the report is sent",
+  HEALTH_UNAVAILABLE = "The health of the student could not be read from Central; try again later",
+  NOT_HEALTH_WRITER = "Only the homeroom teacher changes the health of the report",
 }
 
 // The vaccines the school asks for, in the order of the checklist, as Central names them, with what the report calls each.

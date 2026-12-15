@@ -61,7 +61,7 @@ describe("the events of a Mid Semester narrative", () => {
     await StudentSyncService.syncStudents();
     semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
     art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") } })).id;
-    ana = (await prismaClient.student.findFirstOrThrow({ where: { full_name: "Ana Lestari" } })).id;
+    ana = (await prismaClient.student.findFirstOrThrow({ where: { full_name: "Ana Lestari", class_id: classId } })).id;
     await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, homeroom);
   });
 

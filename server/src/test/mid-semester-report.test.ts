@@ -216,8 +216,39 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(known).toMatchObject({ measures_known: true, height_cm: 153.5, weight_kg: 57, bmi: 24.2, health_info: "Wears glasses.\nAsthma plan", dietary_habits: "Brings snacks only." });
     expect(known.vaccines.map((entry) => [entry.vaccine_type, entry.received]).slice(0, 3)).toEqual([["POLIO", true], ["DPT", false], ["MEASLES", false]]);
 
-    // The texts are not written here any more.
-    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { health_info: "x", dietary_habits: "y" })).status).toBe(404);
+    // The report keeps what it read: Central changing later does not change it.
+    FakeCentral.health(row.central_id, { status: 200, body: { data: { height_cm: 160, weight_kg: 60, vaccines: [], notes: [] } } });
+    await Cache.del(cacheKey(CacheKey.STUDENT_HEALTH, row.central_id));
+    expect((await student(ana)).health).toMatchObject({ height_cm: 153.5, version: 1, can_write: true });
+  });
+
+  it("keeps the health in the report, changed by the homeroom teacher or taken again from Central while it can be written, beside the other reports of the year", async () => {
+    const row = await prismaClient.student.findUniqueOrThrow({ where: { id: ana }, select: { central_id: true } });
+    const before = (await student(ana)).health;
+    const body = { expected_version: before.version, height_cm: 155, weight_kg: 50, vaccines: [{ vaccine_type: "BCG", received: true }], health_info: "Glasses.", dietary_habits: "" };
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(danceTeacher), body)).status).toBe(403);
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { ...body, height_cm: LIMITS.HEALTH_HEIGHT_CM_MAX + 1 })).status).toBe(400);
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), { ...body, extra: 1 })).status).toBe(400);
+    const saved = await call<MidStudentReportResponse>("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), body);
+    expect(saved.status).toBe(200);
+    expect(saved.body.data!.health).toMatchObject({ height_cm: 155, weight_kg: 50, bmi: 20.8, health_info: "Glasses.", version: before.version! + 1 });
+    expect(saved.body.data!.health.vaccines.find((entry) => entry.vaccine_type === "BCG")?.received).toBe(true);
+    // A save of a version that is gone is refused.
+    expect((await call("PUT", `${base()}/students/${ana}/health`, await signIn(homeroom), body)).status).toBe(409);
+
+    // The table of the year: a column for each report, this one marked, the others empty until they keep one.
+    const history = saved.body.data!.health.history!;
+    expect(history.map((entry) => entry.kind).slice(0, 2)).toEqual(["MID_SEMESTER", "SEMESTER"]);
+    expect(history.filter((entry) => entry.current)).toMatchObject([{ kind: current.kind, height_cm: 155, bmi: 20.8 }]);
+    expect(history.filter((entry) => !entry.current).every((entry) => entry.height_cm === null)).toBe(true);
+
+    FakeCentral.health(row.central_id, { status: 200, body: { data: { height_cm: 160, weight_kg: 64, vaccines: [], notes: [] } } });
+    expect((await call("POST", `${base()}/students/${ana}/health/refresh`, await signIn(danceTeacher), {})).status).toBe(403);
+    const taken = await call<MidStudentReportResponse>("POST", `${base()}/students/${ana}/health/refresh`, await signIn(homeroom), {});
+    expect(taken.body.data!.health).toMatchObject({ height_cm: 160, weight_kg: 64, health_info: "" });
+    FakeCentral.health(row.central_id, { status: 503, body: { errors: "Down" } });
+    expect((await call("POST", `${base()}/students/${ana}/health/refresh`, await signIn(homeroom), {})).status).toBe(503);
+    expect((await student(ana)).health.height_cm).toBe(160);
   });
 
   it("keeps a formal photo for the cover and a signature photo for the Life page, each replaced by the next of its own, added by the homeroom teacher", async () => {

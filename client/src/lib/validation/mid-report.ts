@@ -45,6 +45,8 @@ export const midStudentActivitySchema = z.object({
   photos: z.array(z.object({ id: z.uuid(), name: z.string().max(255) })).max(LIMITS.MID_GALLERY_PHOTOS_MAX),
 });
 
+const midHealthHistoryRow = z.object({ semester_id: z.uuid(), semester_name: z.string(), position: z.number().int(), kind: z.enum(PeriodKind), height_cm: z.number().nullable(), weight_kg: z.number().nullable(), bmi: z.number().nullable(), current: z.boolean() });
+
 export const midHealthSchema = z.object({
   height_cm: z.number().nullable(),
   weight_kg: z.number().nullable(),
@@ -54,7 +56,13 @@ export const midHealthSchema = z.object({
   vaccines: z.array(z.object({ vaccine_type: z.enum(Vaccine), received: z.boolean() })).max(LIMITS.VACCINES_MAX),
   health_info: text,
   dietary_habits: text,
+  // The record the report keeps, and the measures of every report of the school year beside it.
+  version: z.number().int().min(0).default(0),
+  taken_at: z.string().nullable().default(null),
+  can_write: z.boolean().default(false),
+  history: z.array(midHealthHistoryRow).max(LIMITS.HEALTH_HISTORY_MAX).default([]),
 });
+export type MidHealthHistoryRow = z.infer<typeof midHealthHistoryRow>;
 
 export const midMtssSchema = z.object({
   foundational: z.array(z.object({ area: z.string(), band: z.string(), tier: z.string(), focus_skill: z.string(), progress_check: z.string() })).max(LIMITS.MTSS_AREAS_MAX),

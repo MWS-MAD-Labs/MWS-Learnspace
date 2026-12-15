@@ -56,7 +56,15 @@ export type MidHealthResponse = {
   vaccines: { vaccine_type: VaccineKey; received: boolean }[];
   health_info: string;
   dietary_habits: string;
+  // The record the report keeps: its version, when it was taken from Central (null before it was), and whether the person may change it.
+  version?: number;
+  taken_at?: string | null;
+  can_write?: boolean;
+  // The measures of every Mid Semester and Semester report of the school year, the one of this report marked, for the table that compares them.
+  history?: MidHealthHistoryRow[];
 };
+
+export type MidHealthHistoryRow = { semester_id: string; semester_name: string; position: number; kind: PeriodKind; height_cm: number | null; weight_kg: number | null; bmi: number | null; current: boolean };
 
 export type MidStudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };

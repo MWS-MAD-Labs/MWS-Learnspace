@@ -130,6 +130,8 @@ for (const periodKind of PERIOD_KINDS) {
   );
   classRouter.delete(`${MID}/students/:student_id/events/:event_id/photos/:photo_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.removeEventPhoto(c));
   classRouter.get(`${MID}/students/:student_id/events/:event_id/photos/:photo_id`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.eventPhoto(c));
+  classRouter.put(`${MID}/students/:student_id/health`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.saveHealth(c));
+  classRouter.post(`${MID}/students/:student_id/health/refresh`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.refreshHealth(c));
   classRouter.put(`${MID}/delivery`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.delivery(c));
   classRouter.post(`${MID}/notices/resend`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.resendNotices(c));
   classRouter.get(`${MID}/students/:student_id/publications`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.publications(c));

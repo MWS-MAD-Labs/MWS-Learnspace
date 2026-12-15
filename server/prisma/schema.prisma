@@ -216,20 +216,21 @@ model AcademicYear {
 }
 
 model Semester {
-  id               String           @id @default(uuid()) @db.Uuid
+  id               String                @id @default(uuid()) @db.Uuid
   narratives       ClassNarrative[]
-  central_id       String           @unique @db.VarChar(64)
-  academic_year_id String           @db.Uuid
-  academic_year    AcademicYear     @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
-  name             String           @db.VarChar(50)
+  health_records   StudentHealthRecord[]
+  central_id       String                @unique @db.VarChar(64)
+  academic_year_id String                @db.Uuid
+  academic_year    AcademicYear          @relation(fields: [academic_year_id], references: [id], onDelete: Cascade)
+  name             String                @db.VarChar(50)
   position         Int
-  start_date       DateTime         @db.Date
-  end_date         DateTime         @db.Date
+  start_date       DateTime              @db.Date
+  end_date         DateTime              @db.Date
   // Last day of the first half; null until Central sends it.
-  half_end_date    DateTime?        @db.Date
+  half_end_date    DateTime?             @db.Date
   synced_at        DateTime
-  created_at       DateTime         @default(now())
-  updated_at       DateTime         @updatedAt
+  created_at       DateTime              @default(now())
+  updated_at       DateTime              @updatedAt
   iep_weeks        IepWeek[]
   iep_programs     IepProgram[]
   class_reports    ClassReport[]
@@ -726,6 +727,7 @@ model TeachingAssignment {
 model Student {
   id                        String                   @id @default(uuid()) @db.Uuid
   narrative_members         ClassNarrativeMember[]
+  health_records            StudentHealthRecord[]
   central_id                String                   @unique @db.VarChar(64)
   central_person_id         String                   @unique @db.VarChar(64)
   nis                       String?                  @db.VarChar(30)
@@ -2633,4 +2635,30 @@ model IepNarrativeReview {
 
   @@index([narrative_id, created_at])
   @@map("iep_narrative_reviews")
+}
+
+// The health of a student as one Mid Semester or Semester report keeps it: taken from Central the first time the report reads it, changed by the homeroom
+// teacher or taken again while the report can be written, so a report sent keeps what it said and the next one is compared with it.
+model StudentHealthRecord {
+  id             String          @id @default(uuid()) @db.Uuid
+  student_id     String          @db.Uuid
+  student        Student         @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  semester_id    String          @db.Uuid
+  semester       Semester        @relation(fields: [semester_id], references: [id], onDelete: Cascade)
+  kind           ClassReportKind
+  height_cm      Float?
+  weight_kg      Float?
+  vaccines       Json
+  health_info    String          @default("") @db.VarChar(4000)
+  dietary_habits String          @default("") @db.VarChar(4000)
+  // When it was last taken from Central.
+  taken_at       DateTime        @default(now())
+  version        Int             @default(1)
+  updated_by_id  String?         @db.Uuid
+  created_at     DateTime        @default(now())
+  updated_at     DateTime        @updatedAt
+
+  @@unique([student_id, semester_id, kind])
+  @@index([semester_id])
+  @@map("student_health_records")
 }

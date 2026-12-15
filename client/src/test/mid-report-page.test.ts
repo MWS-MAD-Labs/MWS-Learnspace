@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/svelte";
+import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, midReportDeliveryPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
@@ -302,6 +302,49 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByText("Signature Photo")).toBeInTheDocument();
     expect(screen.getByText("Wears glasses.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Upload|Add Photo/ })).toBeNull();
+  });
+
+  it("shows the health of every report of the year in one table, this one marked, with the change from the report before", async () => {
+    const S2 = "a2000000-0000-4000-8000-000000000002";
+    const row = (semester: string, position: number, kind: string, height: number | null, weight: number | null, current = false) => ({ semester_id: semester, semester_name: `Semester ${position}`, position, kind, height_cm: height, weight_kg: weight, bmi: null, current });
+    const history = [row(SEMESTER, 1, "MID_SEMESTER", 148, 39), row(SEMESTER, 1, "SEMESTER", 150, 40, true), row(S2, 2, "MID_SEMESTER", null, null), row(S2, 2, "SEMESTER", null, null)];
+    const base = student(true);
+    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_write: true, history } })] });
+    render(StudentPage);
+
+    const table = await screen.findByRole("table", { name: "Height and weight in every report of the school year" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["Measure", "Mid Semester 1", expect.stringContaining("Semester 1"), "Mid Semester 2", "Semester 2"]);
+    expect(within(table).getByText("This Report")).toBeInTheDocument();
+    const heightChange = within(table).getByRole("row", { name: /Height Change/ });
+    expect(within(heightChange).getByText("+2 cm")).toBeInTheDocument();
+    expect(within(table).getAllByText("-").length).toBeGreaterThan(4);
+    expect(screen.getByRole("button", { name: "Refresh From Central" })).toBeInTheDocument();
+  });
+
+  it("changes the health in a dialog: Save only after a change, and only with measures that can be", async () => {
+    const base = student(true);
+    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_write: true, history: [] } })] });
+    render(StudentPage);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit Section: Health" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit Health" });
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    const height = within(dialog).getByRole("spinbutton", { name: "Height (cm)" });
+    await user.clear(height);
+    await user.type(height, "999");
+    expect(within(dialog).getByText("Enter a number above 0 and at most 250")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.clear(height);
+    await user.type(height, "151");
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("offers no change of the health to one who may not write it", async () => {
+    mockApi(routes(false));
+    render(StudentPage);
+    await screen.findByText("Info Related to Health");
+    expect(screen.queryByRole("button", { name: "Edit Section: Health" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refresh From Central" })).toBeNull();
   });
 
   it("shows no way to add the main photo to one who is not the homeroom teacher", async () => {

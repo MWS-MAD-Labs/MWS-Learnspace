@@ -43,6 +43,9 @@ export const LIMITS = {
   REPORT_COMMENT_MAX: 2000,
   REPORT_PHOTOS_MAX: 7,
   MID_GALLERY_PHOTOS_MAX: 4,
+  // The health a report keeps: height and weight as a person may measure them.
+  HEALTH_HEIGHT_CM_MAX: 250,
+  HEALTH_WEIGHT_KG_MAX: 300,
   JOB_POSITION_MAX: 100,
   MEMBER_NAME_MAX: 150,
   PC_ROOM_NAME_MAX: 150,

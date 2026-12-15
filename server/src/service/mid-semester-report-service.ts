@@ -16,6 +16,7 @@ import { ClassSubjectService } from "./class-subject-service";
 import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { MidSemesterMtssService } from "./mid-semester-mtss-service";
 import { StudentHealthService } from "./student-health-service";
+import { StudentHealthRecordService } from "./student-health-record-service";
 
 type Texts = Record<(typeof MID_TEXT_FIELDS)[number], string>;
 type Progress = "EMPTY" | "PARTIAL" | "DONE";
@@ -213,7 +214,8 @@ export class MidSemesterReportService {
       })
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
     const meta = await reportSheetMeta(prismaClient, studentId);
-    const measures = await StudentHealthService.measures(student.central_id);
+    // The health the report keeps, taken from Central the first time; the measures of the other reports of the year beside it.
+    const measures = await StudentHealthRecordService.of(student, context.semester.id, context.kind);
     const attendance = await StudentHealthService.attendance(studentId, context.semester.start_date, context.semester.period_end);
     const health: MidHealthResponse = {
       height_cm: measures?.height_cm ?? null,
@@ -224,6 +226,10 @@ export class MidSemesterReportService {
       vaccines: measures?.vaccines ?? VACCINES.map((vaccine_type) => ({ vaccine_type, received: false })),
       health_info: measures?.health_info ?? "",
       dietary_habits: measures?.dietary_habits ?? "",
+      version: measures?.version ?? 0,
+      taken_at: measures?.taken_at.toISOString() ?? null,
+      can_write: draft && (await ClassAccessService.isHomeroom(classId, principal!)),
+      history: await StudentHealthRecordService.history(studentId, context.semester.id, context.kind),
     };
     const slotPhoto = (slot: ReportPhotoSlot) => {
       const found = (own?.photos ?? []).find((photo) => photo.slot === slot);
