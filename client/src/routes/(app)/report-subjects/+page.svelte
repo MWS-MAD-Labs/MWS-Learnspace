@@ -98,7 +98,6 @@
               <div class="kind">
                 <Select id="review-kind" label={ReviewChainText.KIND} hideLabel prefix={ReviewChainText.KIND} options={kindOptions} value={admin.kind} disabled={admin.chainDirty} onchange={(value) => admin.showKind(value)} />
               </div>
-              {#if admin.phases.length === 0}<p class="muted">{ReviewChainText.EMPTY}</p>{/if}
               <ol class="phases">
                 {#each admin.phases as ids, index (index)}
                   <li class="phase">
@@ -135,7 +134,6 @@
               <div class="kind">
                 <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
               </div>
-              <p class="muted">{ReportScaleText.HINT} {ReportScaleText.APPLIES}</p>
               <ol class="levels">
                 {#each admin.levels as name, index (index)}
                   <li class="level">
@@ -156,7 +154,6 @@
               <div class="kind">
                 <Select id="subject-scale" label={SubjectScaleText.SCALE_LABEL} hideLabel prefix={SubjectScaleText.SCALE} options={subjectScaleKinds} value={admin.subjectScale} disabled={admin.subjectScaleDirty} onchange={(value) => admin.showSubjectScale(value as ReportScale)} />
               </div>
-              <p class="muted">{SubjectScaleText.HINT} {SubjectScaleText.APPLIES}</p>
               <ol class="levels">
                 {#each admin.subjectLevels as name, index (index)}
                   <li class="level">
@@ -211,10 +208,9 @@
     min-width: 0;
   }
 
-  // Wide enough for the scale with the names of its levels.
   .scale {
     min-width: 11.25rem;
-    max-width: 28rem;
+    max-width: 15rem;
   }
 
   .muted-name {

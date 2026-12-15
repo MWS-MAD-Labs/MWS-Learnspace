@@ -171,7 +171,6 @@ export enum SubjectScaleText {
   TITLE = "Subject Scales",
   SCALE = "Scale",
   SCALE_LABEL = "Subject Scale of the Levels",
-  HINT = "The levels a student reaches at each objective of a subject in the monthly report. Each subject of a grade is marked on one of these scales.",
   APPLIES = "Changes apply to reports still being written. An approved report keeps the names it was approved with.",
   ADD = "Add Scale Level",
   REMOVE = "Remove Scale Level",

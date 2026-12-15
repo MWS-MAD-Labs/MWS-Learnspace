@@ -6,6 +6,8 @@ export type SelectOption<T extends string = string> = {
   // A coloured dot before the label for the state of the option, with the word for it as the hint (read aloud, and shown as the title).
   tone?: "success" | "info" | "warning" | "danger" | "neutral";
   hint?: string;
+  // A muted second line under the label, in the list only; the button shows the label alone.
+  detail?: string;
 };
 
 export enum SelectAction {

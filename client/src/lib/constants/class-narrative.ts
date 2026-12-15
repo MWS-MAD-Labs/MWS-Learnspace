@@ -491,7 +491,6 @@ export enum ReviewChainText {
   KIND = "Report Type",
   TITLE = "Review Phases",
   HINT = "Who reviews the narrative of this unit, for the report type chosen. Phases run one after the other: a phase passes when every reviewer in it approves, and any reviewer can request a revision.",
-  EMPTY = "No phases yet for this report type.",
   PHASE = "Phase",
   REVIEWERS = "Reviewers",
   NO_REVIEWERS = "Pick at least one reviewer",
@@ -520,7 +519,6 @@ export enum ReportScaleText {
   FAILED = "The levels could not be saved",
   EMPTY_NAME = "Name this level",
   REPEATED = "Each level needs its own name",
-  HINT = "The groups of students the narrative is written for, in the homeroom summary and in each activity of a Mid Semester or Semester report.",
   APPLIES = "Changes apply to the narratives still being written. An approved narrative keeps the levels it was approved with.",
   MAX_REACHED = "The most levels a scale has is",
 }

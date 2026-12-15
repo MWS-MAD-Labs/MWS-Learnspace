@@ -162,7 +162,9 @@ describe("the report subjects page", () => {
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
     render(Page);
-    expect(await screen.findByText("No phases yet for this report type.")).toBeInTheDocument();
+    // No phase yet: no row, and nothing to save.
+    expect(await screen.findByRole("button", { name: "Add Phase" })).toBeInTheDocument();
+    expect(screen.queryByText("Phase 1")).toBeNull();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
@@ -196,7 +198,8 @@ describe("the report subjects page", () => {
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
     render(Page);
-    expect(await screen.findByText("No phases yet for this report type.")).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Add Phase" });
+    expect(screen.queryByText("Phase 1")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
     await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     // The saved phase of that type is shown, and nothing is saved yet.
@@ -224,7 +227,6 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("button", { name: "Save Levels" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove Level: 1" })).toBeDisabled();
 
-    expect(screen.getByText(/An approved narrative keeps the levels it was approved with/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add Level" }));
     // Up to six levels.
     expect(screen.getByRole("button", { name: "Add Level" })).toBeEnabled();
@@ -242,7 +244,8 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("button", { name: /Report Type of the Levels/ })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Save Levels" }));
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Levels?", message: expect.stringContaining("Added Bridging Over.") }));
+    // What it does to approved narratives is said in the question, not on the card.
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Levels?", message: expect.stringMatching(/Added Bridging Over\..*An approved narrative keeps the levels it was approved with/) }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "MID_SEMESTER", levels: ["Exploring", "Emerging", "Thriving", "Bridging Over"] }));
   });
 
@@ -250,10 +253,12 @@ describe("the report subjects page", () => {
     const own = { ...setup([{ id: MATH, name: "Mathematics", scale: "BEGINNER" }]), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [], subject_scales: [{ scale: "BEGINNER", levels: ["Starting", "Beginner", "Developing", "Achieved"] }] }] };
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(own), ok(own)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitScaleLevelsPath(UNIT)]: [ok({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] })] });
     render(Page);
-    // The scale of a subject says its levels; a scale the unit has not named has the default ones.
-    await userEvent.click(await screen.findByRole("button", { name: /Scale: Mathematics/ }));
-    expect(await screen.findByRole("option", { name: "Beginner Scale · Starting, Beginner, Developing, Achieved" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Exploring Scale · Exploring, Emerging, Thriving" })).toBeInTheDocument();
+    // The button names the scale only; the list shows its levels under it, and a scale the unit has not named has the default ones.
+    const scale = await screen.findByRole("button", { name: /Scale: Mathematics/ });
+    expect(scale).toHaveTextContent(/^Beginner Scale$/);
+    await userEvent.click(scale);
+    expect(await screen.findByRole("option", { name: "Beginner Scale: Starting, Beginner, Developing, Achieved" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Exploring Scale: Exploring, Emerging, Thriving" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
 
     expect(screen.getByRole("textbox", { name: "Beginner Scale: Level 4" })).toHaveValue("Achieved");

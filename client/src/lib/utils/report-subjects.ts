@@ -92,9 +92,9 @@ export const scaleValid = (levels: readonly string[]) =>
 // The names of the levels of a subject scale of a unit: the saved ones, else the default three.
 export const savedSubjectScale = (scales: readonly SubjectScaleSet[], scale: ReportScale): string[] => [...(scales.find((row) => row.scale === scale)?.levels ?? SCALE_LEVEL_NAMES[scale])];
 
-// The scales a subject can be marked on, each with its levels: "Beginner Scale · Beginner, Developing, Achieved".
+// The scales a subject can be marked on; the list shows the levels of each under its name.
 export const scaleOptionsOf = (scales: readonly SubjectScaleSet[]) =>
-  Object.values(ReportScale).map((value) => ({ value, label: `${SCALE_LABEL[value]} · ${savedSubjectScale(scales, value).join(", ")}` }));
+  Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value], detail: savedSubjectScale(scales, value).join(", ") }));
 
 // What a change of the names of a scale does, one line for each level: renamed, added or removed.
 export function levelChanges(before: readonly string[], after: readonly string[]): string[] {

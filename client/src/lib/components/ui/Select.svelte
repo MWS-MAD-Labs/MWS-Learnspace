@@ -85,10 +85,11 @@
           class="option"
           class:active={index === select.activeIndex}
           aria-selected={option.value === value}
+          aria-label={option.detail ? `${option.label}: ${option.detail}` : undefined}
           onclick={() => select.choose(index)}
           onkeydown={(event) => select.onKeydown(event)}
         >
-          <span class="text">{#if option.tone}<span class="dot {option.tone}" title={option.hint} role="img" aria-label={option.hint}></span>{/if}{option.label}</span>
+          <span class="text">{#if option.tone}<span class="dot {option.tone}" title={option.hint} role="img" aria-label={option.hint}></span>{/if}{#if option.detail}<span class="stack"><span>{option.label}</span><span class="detail">{option.detail}</span></span>{:else}{option.label}{/if}</span>
           {#if option.value === value}
             <Check size={16} aria-hidden="true" />
           {/if}
@@ -236,6 +237,17 @@
   .text {
     display: inline-flex;
     align-items: center;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .detail {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
   }
 
   .error {
