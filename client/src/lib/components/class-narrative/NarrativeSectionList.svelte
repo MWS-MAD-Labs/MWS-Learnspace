@@ -125,11 +125,14 @@
     padding-left: var(--space-6);
   }
 
+  // The action sits in the right corner of the name of the group, in line with the toggles of the rows.
   .with-action {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    padding-right: var(--space-1);
+    padding-bottom: 0;
   }
 
   .empty {

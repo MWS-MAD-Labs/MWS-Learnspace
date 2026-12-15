@@ -12,13 +12,13 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { AddButton, Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { ChevronLeft, ChevronRight, Plus } from "@lucide/svelte";
+  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
-  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -138,7 +138,7 @@
 {/snippet}
 
 {#snippet addEvent()}
-  <AddButton label={ClassNarrativeText.EVENT_ADD} size={ButtonSize.COMPACT} disabled={!state?.canAddEvent} onclick={() => state && (state.addingEvent = true)} />
+  <IconButton label={ClassNarrativeText.EVENT_ADD} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!state?.canAddEvent} onclick={() => state && (state.addingEvent = true)} />
 {/snippet}
 
 {#snippet review()}
