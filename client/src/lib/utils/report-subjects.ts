@@ -1,5 +1,5 @@
 import { DEFAULT_SCALE, NarrativeKind, ReportScaleText } from "#lib/constants/class-narrative.ts";
-import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, SCALE_LEVEL_NAMES, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import type { ReportScaleSet, SetupGrade, SubjectScaleSet } from "#lib/validation/class-report.ts";
@@ -92,9 +92,9 @@ export const scaleValid = (levels: readonly string[]) =>
 // The names of the levels of a subject scale of a unit: the saved ones, else the default three.
 export const savedSubjectScale = (scales: readonly SubjectScaleSet[], scale: ReportScale): string[] => [...(scales.find((row) => row.scale === scale)?.levels ?? SCALE_LEVEL_NAMES[scale])];
 
-// The scales a subject can be marked on; the list shows the levels of each under its name.
+// The scales a subject can be marked on; the list shows how many levels each has under its name.
 export const scaleOptionsOf = (scales: readonly SubjectScaleSet[]) =>
-  Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value], detail: savedSubjectScale(scales, value).join(", ") }));
+  Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value], detail: `${savedSubjectScale(scales, value).length} ${SubjectScaleText.LEVELS}` }));
 
 // What a change of the names of a scale does, one line for each level: renamed, added or removed.
 export function levelChanges(before: readonly string[], after: readonly string[]): string[] {

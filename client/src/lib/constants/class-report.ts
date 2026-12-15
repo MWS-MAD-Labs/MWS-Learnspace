@@ -172,6 +172,7 @@ export enum SubjectScaleText {
   SCALE = "Scale",
   SCALE_LABEL = "Subject Scale of the Levels",
   APPLIES = "Changes apply to reports still being written. An approved report keeps the names it was approved with.",
+  LEVELS = "levels",
   ADD = "Add Scale Level",
   REMOVE = "Remove Scale Level",
   SAVE = "Save Subject Scale",

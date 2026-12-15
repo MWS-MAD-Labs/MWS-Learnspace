@@ -253,12 +253,12 @@ describe("the report subjects page", () => {
     const own = { ...setup([{ id: MATH, name: "Mathematics", scale: "BEGINNER" }]), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [], subject_scales: [{ scale: "BEGINNER", levels: ["Starting", "Beginner", "Developing", "Achieved"] }] }] };
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(own), ok(own)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitScaleLevelsPath(UNIT)]: [ok({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] })] });
     render(Page);
-    // The button names the scale only; the list shows its levels under it, and a scale the unit has not named has the default ones.
+    // The button names the scale only; the list shows how many levels it has, and a scale the unit has not named has the default three.
     const scale = await screen.findByRole("button", { name: /Scale: Mathematics/ });
     expect(scale).toHaveTextContent(/^Beginner Scale$/);
     await userEvent.click(scale);
-    expect(await screen.findByRole("option", { name: "Beginner Scale: Starting, Beginner, Developing, Achieved" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Exploring Scale: Exploring, Emerging, Thriving" })).toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: "Beginner Scale: 4 levels" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Exploring Scale: 3 levels" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
 
     expect(screen.getByRole("textbox", { name: "Beginner Scale: Level 4" })).toHaveValue("Achieved");

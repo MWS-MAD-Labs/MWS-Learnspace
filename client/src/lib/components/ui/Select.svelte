@@ -239,21 +239,16 @@
     align-items: center;
   }
 
-  // A long detail (six level names) wraps under the label instead of widening the list.
   .stack {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
-    max-width: 16rem;
   }
 
   .detail {
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     font-weight: 400;
-    line-height: 1.4;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .error {
