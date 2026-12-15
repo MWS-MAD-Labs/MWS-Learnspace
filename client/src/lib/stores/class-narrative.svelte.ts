@@ -1,5 +1,6 @@
 import { addNarrativeEvent, markEventDone, removeNarrativeEvent, reopenEvent, saveNarrativeEvent, closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
+import { SvelteSet } from "svelte/reactivity";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
 import { ClassNarrativeText, eventKey, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeRevisionStatus, NarrativeStatus, SUMMARY_KEY, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
@@ -17,6 +18,15 @@ export class ClassNarrativeState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   narrative = $state<ClassNarrative | null>(null);
   students = $state<StudentRow[]>([]);
+  // The dialog that adds an event of Excellence is open.
+  addingEvent = $state(false);
+  // The subjects whose level pages are shown in the list of sections.
+  expanded = new SvelteSet<string>();
+
+  toggleLevels(subjectId: string) {
+    if (this.expanded.has(subjectId)) this.expanded.delete(subjectId);
+    else this.expanded.add(subjectId);
+  }
   reviews = $state<NarrativeReview[]>([]);
   drafts = $state<Record<string, SubjectDraft>>({});
   saving = $state<string | null>(null);

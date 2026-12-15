@@ -224,6 +224,13 @@ export function narrativeMonths(month: string, before = 6, after = 5): string[] 
   });
 }
 
+// The months a narrative may be opened for: those of the school year up to this month, oldest first, and the one asked for. Never counted from the
+// month chosen, or the later ones would go away once an earlier one is picked. Before the school year is read, the twelve months up to this one.
+export function narrativeMonthOptions(selected: string, schoolMonths: readonly string[], current: string): string[] {
+  const base = schoolMonths.length > 0 ? schoolMonths : narrativeMonths(current, 11, 0);
+  return [...new Set([...base.filter((value) => value <= current), selected])].sort();
+}
+
 const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back" };
 
 // Who the narrative waits for: the phase that holds it and how many of its reviewers approved; null when it is not with the editor or a lone reviewer decides it.

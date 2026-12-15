@@ -7,7 +7,7 @@ import { NARRATIVE_TOKEN_GROUPS, NarrativeToken, fillTokens } from "#lib/utils/i
 
 // One page of the narrative: a page of the homeroom summary or a subject. The page shows one at a time. `group` heads the pages that belong
 // together in the list (the homeroom summary), `count` is how many students a level holds. `plain` has no status (Student Edits).
-export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean; unused?: boolean; missing?: string };
+export type NarrativeSection = { key: string; label: string; own: boolean; done: boolean; started: boolean; writer: string; group?: string; count?: number; hint?: string; plain?: boolean; unused?: boolean; missing?: string; parent?: string; children?: number };
 
 // The homeroom summary is written page by page: its learning focus under SUMMARY_KEY, then a page for each level, under "summary:<level>".
 export const summaryLevelKey = (level: number) => `${SUMMARY_KEY}:${level}`;
@@ -51,10 +51,8 @@ function levelSections(base: Omit<NarrativeSection, "key" | "label" | "started">
 // A subject of a Mid Semester or Semester report: its Subject Summary, then its levels, under the name of the subject.
 function periodSubjectSections(narrative: ClassNarrative, subject: ClassNarrative["subjects"][number], pages: SummaryPages): NarrativeSection[] {
   const base = { own: subject.can_write || subject.can_reopen, done: subject.done, writer: "", group: subject.subject_name };
-  return [
-    { ...base, key: subject.subject_id, label: ClassNarrativeText.SUBJECT_SUMMARY, started: pages.focus.trim() !== "", writer: writerOf(subject.writers) },
-    ...levelSections(base, subject.subject_id, narrative.scale, pages, subject.can_write),
-  ];
+  const levels = levelSections({ ...base, parent: subject.subject_id }, subject.subject_id, narrative.scale, pages, subject.can_write);
+  return [{ ...base, key: subject.subject_id, label: ClassNarrativeText.SUBJECT_SUMMARY, started: pages.focus.trim() !== "", writer: writerOf(subject.writers), ...(levels.length > 0 ? { children: levels.length } : {}) }, ...levels];
 }
 
 // `edits` is how many parts are written for one student; given, the page of Student Edits comes last. `subjectPages`: given for a Mid Semester or
@@ -69,6 +67,15 @@ export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { fo
   ...narrative.events.map((event) => ({ key: eventKey(event.id), label: event.title, own: event.can_write || event.can_reopen, done: event.done, started: event.text.trim() !== "", writer: "", group: ClassNarrativeText.EXCELLENCE })),
   ...(edits === undefined ? [] : [{ key: EDITS_KEY, label: ClassNarrativeText.EDITS_TITLE, own: false, done: false, started: edits > 0, writer: "", group: ClassNarrativeText.EDITS_GROUP, count: edits, plain: true }]),
 ];
+
+// The Excellence group of a Mid Semester or Semester narrative, after the subjects: kept in the list while it has no event yet for who may add one.
+export const showsExcellence = (narrative: ClassNarrative) => narrative.can_add_event || narrative.events.length > 0;
+
+// The rows of the list: the levels of a subject only while it is opened, or while one of them is the page open. Previous and Next go through them all.
+export const visibleSections = (sections: readonly NarrativeSection[], expanded: ReadonlySet<string>, active: string): NarrativeSection[] => {
+  const openParent = sections.find((row) => row.key === active)?.parent;
+  return sections.filter((row) => row.parent === undefined || expanded.has(row.parent) || row.parent === openParent);
+};
 
 // Where a section stands, the same word and dot in the list and in the picker.
 export const sectionStatus = (row: NarrativeSection): { label: string; tone: BadgeTone } =>

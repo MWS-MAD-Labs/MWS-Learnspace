@@ -69,7 +69,7 @@
             <NarrativeTokenText text={draft.focus} />
           {/if}
         {:else}
-          <Textarea id={textId} label={ClassNarrativeText.SUBJECT_SUMMARY_LABEL} autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} onblur={rememberSelection} oninput={(value) => narrativeState.setFocus(key, value)}>
+          <Textarea id={textId} label={ClassNarrativeText.SUBJECT_SUMMARY} hideLabel autoGrow normalizeParagraphPaste rows={4} maxlength={LIMITS.REPORT_FOCUS_MAX} value={draft.focus} onblur={rememberSelection} oninput={(value) => narrativeState.setFocus(key, value)}>
             {#snippet action()}
               <ActionsMenu id="{textId}-words" label="{ClassNarrativeText.INSERT_WORD} {ClassNarrativeText.SUBJECT_SUMMARY}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />
             {/snippet}

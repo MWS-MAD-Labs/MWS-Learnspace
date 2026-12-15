@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NarrativeDoneProblem, NarrativeKind, NarrativePart, NarrativeProblem } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, setEveryone, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, summaryMoves, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, doneProblemsOf, draftOf, setEveryone, freeLevels, setObjectiveStudents, summaryDoneProblemsOf, summaryMoves, unleveled, withoutLevel, readKind, restCount, setStudents, groupOf, leftOut, narrativeMonthOptions, narrativeMonths, nextLevel, partsOf, problemsOf, removeGroup, requestOf, setLevel, setRest, setText, toggleStudent, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
@@ -117,6 +117,13 @@ describe("the draft of a narrative", () => {
   it("lists the months around the one looked at", () => {
     expect(narrativeMonths("2026-12", 1, 2)).toEqual(["2026-11", "2026-12", "2027-01", "2027-02"]);
     expect(narrativeMonths("2026-12")).toHaveLength(12);
+    // The months to pick are those of the school year up to this one, whichever month is chosen: an earlier one never hides the later ones.
+    const year = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05", "2027-06"];
+    expect(narrativeMonthOptions("2026-07", year, "2026-12")).toEqual(["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
+    expect(narrativeMonthOptions("2026-12", year, "2026-12")).toEqual(narrativeMonthOptions("2026-07", year, "2026-12"));
+    // One from the address outside the school year stays; before the year is read, the twelve months up to this one.
+    expect(narrativeMonthOptions("2025-01", year, "2026-12")[0]).toBe("2025-01");
+    expect(narrativeMonthOptions("2026-12", [], "2026-12")).toEqual(narrativeMonths("2026-12", 11, 0));
   });
 
   it("adds the level asked for, offers only the free levels, and gives each student to one group", () => {

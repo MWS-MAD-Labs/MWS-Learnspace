@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
-import { isSummaryKey, levelKey, levelOfSummaryKey, sectionUnit, subjectPagesOf, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsSections, summaryLevelKey, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+import { isSummaryKey, levelKey, levelOfSummaryKey, sectionUnit, subjectPagesOf, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsExcellence, showsSections, summaryLevelKey, summaryPagesOf, visibleSections } from "#lib/utils/class-narrative-sections.ts";
 import { draftOfSummary, levelName, summaryDoneProblemsOf, summaryRequestOf } from "#lib/utils/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -195,5 +195,23 @@ describe("the pages of a Mid Semester or Semester subject", () => {
     expect(sectionUnit("m:4")).toEqual({ unit: "m", level: 4 });
     expect(sectionUnit("m")).toEqual({ unit: "m", level: null });
     expect(Object.keys(subjectPagesOf(period(), () => ({ focus: "", objectives: [], groups: [] }), []))).toEqual(["m"]);
+  });
+  it("lists the levels only while the subject is opened or one of them is the page open, and steps through them all", () => {
+    const rows = sectionsOf(period(), undefined, undefined, pages);
+    expect(rows[0]).toMatchObject({ key: "m", children: 4 });
+    expect(rows[1]).toMatchObject({ parent: "m" });
+    expect(visibleSections(rows, new Set(), "m").map((row) => row.key)).toEqual(["m"]);
+    expect(visibleSections(rows, new Set(["m"]), "m")).toHaveLength(5);
+    expect(visibleSections(rows, new Set(), "m:2")).toHaveLength(5);
+    expect(neighbours(rows, "m")).toEqual({ previous: null, next: "m:4" });
+  });
+
+  it("keeps the Excellence group after the subjects for who may add an event, and for others only once there is one", () => {
+    const event = { id: "e1", title: "Book Week", text: "", done: false, can_write: true, can_reopen: false };
+    expect(showsExcellence({ ...period(), can_add_event: true })).toBe(true);
+    expect(showsExcellence({ ...period(), can_add_event: false })).toBe(false);
+    expect(showsExcellence({ ...period(), can_add_event: false, events: [event] } as never)).toBe(true);
+    const rows = sectionsOf({ ...period(), events: [event] } as never, undefined, 0, pages);
+    expect(rows.map((row) => row.group)).toEqual(["Math", "Math", "Math", "Math", "Math", "Excellence", "For One Student"]);
   });
 });

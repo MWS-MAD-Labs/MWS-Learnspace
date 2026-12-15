@@ -13,19 +13,20 @@
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { AddButton, Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
+  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeMonths, readKind, revisionLabel, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
-  import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, sectionUnit, showsSections, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+  import { narrativeMonthOptions, readKind, revisionLabel, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
+  import { isSummaryKey, levelOfSummaryKey, neighbours, showsExcellence, visibleSections, reviewBeside, pickSection, sectionOptions, sectionsOf, sectionUnit, showsSections, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
   const kind = $derived(readKind(page.url.searchParams.get("kind")));
@@ -38,11 +39,12 @@
   const state = $derived(key === "" ? null : new ClassNarrativeState(classId, key, kind));
   const edits = $derived(state ? new ClassNarrativeEditsState(classId, key, state) : null);
   const loaded = $derived(state?.narrative != null);
-  const months = $derived(narrativeMonths(month).filter((value) => value <= month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
+  const months = $derived(narrativeMonthOptions(month, schoolYear.months, readMonth(null)).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
   const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const around = $derived(neighbours(sections, active));
+  const listed = $derived(state ? visibleSections(sections, state.expanded, active) : sections);
   const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active) : false);
   // A page of a subject: the subject, and the level for a level page of a Mid Semester or Semester one.
   const activeUnit = $derived(sectionUnit(active));
@@ -106,6 +108,9 @@
   const semesterOptions = $derived((semesters?.semesters ?? []).map((row) => withStatus(row.id, row.name, state?.statuses[`${kind}:${row.id}`])));
 
   $effect(() => {
+    void schoolYear.load();
+  });
+  $effect(() => {
     const current = semesters;
     const wanted = asked;
     if (current) untrack(() => void current.load(wanted));
@@ -132,6 +137,10 @@
   {/if}
 {/snippet}
 
+{#snippet addEvent()}
+  <AddButton label={ClassNarrativeText.EVENT_ADD} size={ButtonSize.COMPACT} disabled={!state?.canAddEvent} onclick={() => state && (state.addingEvent = true)} />
+{/snippet}
+
 {#snippet review()}
   {#if state?.narrative}
     <NarrativeReviewPanel {state} {beside} />
@@ -152,7 +161,6 @@
       <div class="group">
       <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
       {#if waitingFor(state.narrative.review)}<span class="muted">{waitingFor(state.narrative.review)}</span>{/if}
-      {#if state.narrative.can_add_event}<NarrativeEventAdd {state} onadded={(id) => open(eventKey(id))} />{/if}
       </div>
     {/if}
   </div>
@@ -171,8 +179,13 @@
     <div class="layout" class:beside>
       <div class="workspace" class:single={!showsSections(sections)}>
         {#if showsSections(sections)}
-          <div class="rail"><NarrativeSectionList {sections} {active} onpick={open} /></div>
-          <div class="picker"><Select id="narrative-section" label={ClassNarrativeText.SECTION} hideLabel options={sectionOptions(sections)} value={active} onchange={open} /></div>
+          <div class="rail">
+            <NarrativeSectionList sections={listed} {active} onpick={open} expanded={state.expanded} ontoggle={(id) => state.toggleLevels(id)} extra={showsExcellence(state.narrative) ? { group: ClassNarrativeText.EXCELLENCE, empty: ClassNarrativeText.EVENTS_NONE, before: ClassNarrativeText.EDITS_GROUP, action: state.narrative.can_add_event ? addEvent : undefined } : undefined} />
+          </div>
+          <div class="picker">
+            <Select id="narrative-section" label={ClassNarrativeText.SECTION} hideLabel options={sectionOptions(sections)} value={active} onchange={open} />
+            {#if state.narrative.can_add_event}{@render addEvent()}{/if}
+          </div>
         {/if}
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
@@ -194,6 +207,7 @@
 </Page>
 
 {#if state}
+{#if state.narrative?.can_add_event}<NarrativeEventAdd {state} bind:open={state.addingEvent} onadded={(id) => open(eventKey(id))} />{/if}
 <NarrativeRevisionDialog
   id="narrative-revision"
   open={state.asking}
@@ -299,8 +313,15 @@
     }
 
     .picker {
-      display: block;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
       padding: var(--space-4) var(--space-6) 0;
+
+      > :global(:first-child) {
+        flex: 1;
+        min-width: 0;
+      }
     }
   }
 </style>

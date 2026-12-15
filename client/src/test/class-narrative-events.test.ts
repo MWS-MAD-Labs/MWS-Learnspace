@@ -64,11 +64,10 @@ describe("the events of a Mid Semester or Semester narrative", () => {
     expect(screen.queryByRole("button", { name: "Delete Event" })).toBeNull();
   });
 
-  it("is added from Add, which asks for the name first and is off for who may not add one", async () => {
+  it("is added from the Add of the Excellence group, which asks for the name first and is off for who may not add one", async () => {
     const state = stateWith([]);
-    render(NarrativeEventAdd, { state, onadded: () => undefined });
+    render(NarrativeEventAdd, { state, open: true, onadded: () => undefined });
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Add Event" }));
     expect(screen.getByRole("button", { name: "Add" })).toBeDisabled();
     await user.type(screen.getByRole("textbox", { name: "Event" }), "Book Week");
     expect(screen.getByRole("button", { name: "Add" })).toBeEnabled();

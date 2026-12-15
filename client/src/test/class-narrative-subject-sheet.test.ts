@@ -35,7 +35,8 @@ describe("a subject of a Mid Semester or Semester narrative", () => {
 
     expect(screen.getByRole("heading", { name: /Subject Summary/ })).toBeTruthy();
     expect(screen.getByText("Numeracy · Same for the whole class")).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "What the class learned in this subject" })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: "Subject Summary" })).toBeTruthy();
+    expect(screen.queryByText("What the class learned in this subject")).toBeNull();
     expect(screen.getByText("Write the Subject Summary")).toBeTruthy();
   });
 
