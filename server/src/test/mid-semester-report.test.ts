@@ -294,7 +294,8 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(preview.headers.get("content-disposition")).toStartWith("inline");
     expect((await web.request(`${base()}/students/${ana}/sheet/pdf?inline=2`, { headers: { cookie: await signIn(homeroom) } })).status).toBe(400);
     const pdf = new TextDecoder("latin1").decode(new Uint8Array(await (await web.request(`${base()}/students/${ana}/sheet/pdf`, { headers: { cookie: await signIn(homeroom) } })).arrayBuffer()));
-    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(11);
+    // The health of the school year has its own page once the report keeps a measure.
+    expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(12);
 
     const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/photos/signature`, await signIn(homeroom));
     expect(removed.body.data!.main_photo).toBeNull();
@@ -333,9 +334,9 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(pdf.headers.get("cache-control")).toContain("no-store");
     const bytes = new Uint8Array(await pdf.arrayBuffer());
     expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe("%PDF-");
-    // The cover, the main photo, philosophy, health, three activities, two galleries, and two MTSS pages.
+    // The cover, the main photo, philosophy, health, the health of the year, three activities, two galleries, and two MTSS pages.
     const text = new TextDecoder("latin1").decode(bytes);
-    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(11);
+    expect(text.match(/\/Type \/Page\b/g)).toHaveLength(12);
     expect(text).toContain("/MediaBox [0 0 792 612]");
   });
 

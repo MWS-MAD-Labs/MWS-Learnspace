@@ -39,7 +39,7 @@ export class MidSemesterSheetService {
       semester: report.semester,
       status: report.status,
       profile: found.profile,
-      health: { height_cm: report.health.height_cm, weight_kg: report.health.weight_kg, bmi: report.health.bmi, measures_known: report.health.measures_known, attendance: report.health.attendance, vaccines: report.health.vaccines, health_info: report.health.health_info, dietary_habits: report.health.dietary_habits },
+      health: { height_cm: report.health.height_cm, weight_kg: report.health.weight_kg, bmi: report.health.bmi, measures_known: report.health.measures_known, attendance: report.health.attendance, vaccines: report.health.vaccines, health_info: report.health.health_info, dietary_habits: report.health.dietary_habits, history: report.health.history ?? [] },
       formal_photo: report.formal_photo,
       main_photo: report.main_photo,
       mtss: report.mtss,

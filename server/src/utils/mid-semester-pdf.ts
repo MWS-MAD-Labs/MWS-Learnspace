@@ -2,7 +2,7 @@ import { PERIOD_KIND } from "../constants/class-report";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import { REPORT_PILLAR_ORDER, VACCINE_LABEL, VACCINES } from "../constants/class-report";
 import { SCHOOL_COLOR, SCHOOL_LETTERHEAD } from "../constants/school";
-import type { MidSemesterSheetResponse } from "../model/mid-semester-report-model";
+import type { MidHealthHistoryRow, MidSemesterSheetResponse } from "../model/mid-semester-report-model";
 import { pdfmake, schoolLogoSvg } from "./pdf-kit";
 
 // The Mid Semester report on paper: landscape, on a rainbow ground, each page a panel with a grey head and a frame in the colour of the school, as the report of
@@ -25,7 +25,7 @@ const PHILOSOPHY = ["Health", ...REPORT_PILLAR_ORDER.map((pillar) => PILLAR_NAME
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dateLabel = (value: string | null) => (value ? `${Number(value.slice(8, 10))} ${MONTHS[Number(value.slice(5, 7)) - 1]} ${value.slice(0, 4)}` : "");
 
-export type PageKind = { kind: "cover" } | { kind: "life" } | { kind: "health" } | { kind: "mtss" } | { kind: "philosophy" } | { kind: "activity"; title: string; subtitle: string } | { kind: "gallery"; title: string; subtitle: string };
+export type PageKind = { kind: "cover" } | { kind: "life" } | { kind: "health" } | { kind: "growth" } | { kind: "mtss" } | { kind: "philosophy" } | { kind: "activity"; title: string; subtitle: string } | { kind: "gallery"; title: string; subtitle: string };
 
 // "Mid Semester" or "Semester": the copies kept before the Semester report was have no kind and are Mid Semester ones.
 const periodTitle = (sheet: Pick<MidSemesterSheetResponse, "semester">) => PERIOD_KIND[sheet.semester.kind ?? "MID_SEMESTER"].title;
@@ -178,6 +178,53 @@ function health(sheet: MidSemesterSheetResponse): Content[] {
   ];
 }
 
+// The height and weight of every Mid Semester and Semester report of the school year, this one marked, and the change from the report before: a table of
+// boxes like the rest of the health, a cell for each value, "-" where a report kept none.
+export function growthRows(history: readonly MidHealthHistoryRow[]): { label: string; cells: string[] }[] {
+  const one = (value: number) => (Math.round(value * 10) / 10).toString();
+  const change = (index: number, pick: (row: MidHealthHistoryRow) => number | null, unit: string) => {
+    const value = pick(history[index]!);
+    if (value === null) return "-";
+    for (let at = index - 1; at >= 0; at -= 1) {
+      const before = pick(history[at]!);
+      if (before !== null) return `${value - before > 0 ? "+" : ""}${one(value - before)} ${unit}`;
+    }
+    return "-";
+  };
+  return [
+    { label: "Height", cells: history.map((row) => (row.height_cm === null ? "-" : `${one(row.height_cm)} cm`)) },
+    { label: "Weight", cells: history.map((row) => (row.weight_kg === null ? "-" : `${one(row.weight_kg)} kg`)) },
+    { label: "BMI", cells: history.map((row) => (row.bmi === null ? "-" : one(row.bmi))) },
+    { label: "Height Change", cells: history.map((_row, index) => change(index, (row) => row.height_cm, "cm")) },
+    { label: "Weight Change", cells: history.map((_row, index) => change(index, (row) => row.weight_kg, "kg")) },
+  ];
+}
+
+export const growthColumn = (row: MidHealthHistoryRow) => `${row.kind === "MID_SEMESTER" ? "Mid Semester" : "Semester"} ${row.position}`;
+
+function growth(sheet: MidSemesterSheetResponse): Content[] {
+  const history = sheet.health.history ?? [];
+  const labelWidth = 150;
+  const width = (W - 88 - labelWidth) / Math.max(history.length, 1);
+  const box = (x: number, y: number, w: number, fill: string): Content => ({ canvas: [{ type: "rect", x, y, w, h: 34, color: fill, lineColor: SCHOOL_COLOR, lineWidth: 1.2 }] });
+  const header = history.flatMap((row, index): Content[] => {
+    const x = 44 + labelWidth + index * width;
+    return [box(x, 160, width, row.current ? "#fde9e4" : "#ffffff"), inBox(row.current ? `${growthColumn(row)} (This Report)` : growthColumn(row), x, 172, width, { bold: true, fontSize: 10.5, color: SCHOOL_COLOR })];
+  });
+  const body = growthRows(history).flatMap((row, line): Content[] => {
+    const y = 194 + line * 34;
+    return [
+      box(44, y, labelWidth, "#ffffff"),
+      { text: row.label, absolutePosition: { x: 52, y: y + 11 }, bold: true, fontSize: 11, color: SCHOOL_COLOR } as Content,
+      ...row.cells.flatMap((cell, index): Content[] => {
+        const x = 44 + labelWidth + index * width;
+        return [box(x, y, width, history[index]!.current ? "#fde9e4" : "#ffffff"), inBox(cell, x, y + 11, width, { fontSize: 11 })];
+      }),
+    ];
+  });
+  return [...head("Health", "This School Year"), { text: "Height and weight in every report of the school year", absolutePosition: { x: 44, y: 136 }, bold: true, fontSize: 13, color: SCHOOL_COLOR } as Content, box(44, 160, labelWidth, "#ffffff"), ...header, ...body];
+}
+
 // The photos of a gallery, one to four, laid out to fill the frame: one large, two side by side, three with two stacked, four in a grid.
 function galleryLayout(ids: readonly string[], photos: ReadonlyMap<string, Uint8Array>): Content {
   const image = (id: string, fit: [number, number]): Content => ({ image: `data:image/jpeg;base64,${Buffer.from(photos.get(id)!).toString("base64")}`, fit, alignment: "center" });
@@ -242,7 +289,7 @@ export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: Rea
   };
   const page = (kind: PageKind): Content => keyed(kind.kind, kind, { text: " ", fontSize: 1, pageBreak: "after" });
   // The cover, then the main photo, the philosophy and the health, each a page drawn behind the page; the activities follow, and the MTSS ends the report.
-  const content: Content[] = [page({ kind: "cover" }), ...(sheet.main_photo && photos.has(sheet.main_photo.id) ? [page({ kind: "life" })] : []), page({ kind: "philosophy" }), page({ kind: "health" })];
+  const content: Content[] = [page({ kind: "cover" }), ...(sheet.main_photo && photos.has(sheet.main_photo.id) ? [page({ kind: "life" })] : []), page({ kind: "philosophy" }), page({ kind: "health" }), ...((sheet.health.history ?? []).some((row) => row.height_cm !== null || row.weight_kg !== null) ? [page({ kind: "growth" })] : [])];
   sheet.pillars.forEach((group) =>
     group.activities.forEach((activity, index) => {
       const key = `activity-${activity.subject.id}`;
@@ -292,7 +339,7 @@ export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: Rea
     },
     background: (pageNumber) => {
       const kind = pageKind.get(pageNumber) ?? ({ kind: "activity", title: "", subtitle: "" } as PageKind);
-      const drawn = kind.kind === "cover" ? cover(sheet, circle) : kind.kind === "life" ? life(sheet, photos) : kind.kind === "philosophy" ? philosophy() : kind.kind === "health" ? health(sheet) : kind.kind === "mtss" ? head("Baseline Diagnostic", "And MTSS Snapshot") : head(kind.title, kind.subtitle);
+      const drawn = kind.kind === "cover" ? cover(sheet, circle) : kind.kind === "life" ? life(sheet, photos) : kind.kind === "philosophy" ? philosophy() : kind.kind === "health" ? health(sheet) : kind.kind === "growth" ? growth(sheet) : kind.kind === "mtss" ? head("Baseline Diagnostic", "And MTSS Snapshot") : head(kind.title, kind.subtitle);
       return { stack: pinned([rainbow(), panel(), ...drawn]) } as Content;
     },
     content,

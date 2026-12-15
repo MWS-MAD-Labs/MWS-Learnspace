@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import { LevelTone } from "#lib/constants/ui.ts";
 import { objectiveCode, objectiveLevels, reviewQueue, subjectMeta } from "#lib/utils/narrative-reader.ts";
@@ -77,7 +77,7 @@ describe("the way of a narrative to the families as a short list", async () => {
     const second = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, progress: { done: 2, total: 2, pending: [] }, review: { ...base.review, phase: 1 } }, [{ decision: "SUBMITTED", comment: "", phase: null, actor_name: "Rina", created_at: "2026-12-05T02:12:00Z" }]);
     expect(second.map((step) => step.state)).toEqual([StepState.DONE, StepState.DONE, StepState.CURRENT, StepState.OPEN]);
     expect(second[0]!.meta).toBe("5 Dec");
-    const sent = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SENT", send_on: "2026-12-31", note: null, photos: null } }, []);
+    const sent = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SENT", send_on: "2026-12-31", note: null, photos: null, checks: null } }, []);
     expect(sent.map((step) => step.state)).toEqual([StepState.DONE, StepState.DONE, StepState.DONE, StepState.DONE]);
   });
 
@@ -88,9 +88,20 @@ describe("the way of a narrative to the families as a short list", async () => {
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 1, total: 2 } })).toMatchObject({ state: StepState.CURRENT, meta: "Photos 1 of 2" });
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 2, total: 2 } })).toMatchObject({ state: StepState.DONE, meta: "All checked" });
     // Its day came while photos are missing: it waits, and says so.
-    const held = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SCHEDULED", send_on: "2020-01-31", note: null, photos: { have: 1, total: 2 } } }, [], true);
+    const held = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SCHEDULED", send_on: "2020-01-31", note: null, photos: { have: 1, total: 2 }, checks: null } }, [], true);
     expect(held.at(-1)).toMatchObject({ label: "Sent to Families", state: StepState.OPEN, meta: "Waiting for photos" });
-    // A semester report has no Final Check yet.
+    // Without asking for it, there is no Final Check step.
     expect(narrativeSteps({ ...base, status: NarrativeStatus.APPROVED }, []).some((step) => step.key === "final-check")).toBe(false);
+  });
+
+  it("has a Final Check for a Mid Semester or Semester report: the formal, signature and Excellence photos, each counted, only the short ones told", () => {
+    const checks = [
+      { key: FinalCheckKey.FORMAL, have: 3, total: 3 },
+      { key: FinalCheckKey.SIGNATURE, have: 1, total: 3 },
+      { key: FinalCheckKey.EXCELLENCE, have: 0, total: 3 },
+    ];
+    const step = (list: typeof checks) => narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: null, checks: list } }, [], true).find((entry) => entry.key === "final-check");
+    expect(step(checks)).toMatchObject({ state: StepState.CURRENT, meta: "Signature Photos 1 of 3 · Excellence Photos 0 of 3" });
+    expect(step(checks.map((check) => ({ ...check, have: 3 })))).toMatchObject({ state: StepState.DONE, meta: "All checked" });
   });
 });

@@ -1,3 +1,4 @@
+import type { FinalCheck } from "../service/report-final-check-service";
 import type { ReportObjective } from "./class-report-model";
 import type { ClassNarrativeStatus, ClassReportDeliveryState, ReportScale, ReviewKind } from "../generated/prisma/client";
 import type { NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
@@ -37,7 +38,7 @@ export type ClassNarrativeResponse = {
   review: { phases: ReviewPhaseResponse[]; phase: number | null };
   // Where the delivery of the reports to the guardians stands once they exist; null before.
   // `photos`: for an approved monthly report, how many active students have a highlight photo, all of them needed before it is sent.
-  delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null } | null;
+  delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null; checks: FinalCheck[] | null } | null;
 };
 
 export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT"; subject_id?: string; event_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };

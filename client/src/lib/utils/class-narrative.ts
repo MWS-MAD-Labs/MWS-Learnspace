@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -326,11 +326,19 @@ export function narrativeTrack(narrative: ClassNarrative, reviews: readonly Narr
 
 // The same way to the families as a short list of dots: the teachers writing, each phase of the review, then the families.
 // What the Final Check asks for after approval, each counted on its own; photos for now, more may join the list.
-const finalChecks = (photos: { have: number; total: number } | null) => (photos ? [{ label: NarrativeStepText.CHECK_PHOTOS, have: photos.have, total: photos.total }] : []);
+const CHECK_LABEL: Record<FinalCheckKey, string> = {
+  [FinalCheckKey.HIGHLIGHTS]: NarrativeStepText.CHECK_PHOTOS,
+  [FinalCheckKey.FORMAL]: NarrativeStepText.CHECK_FORMAL,
+  [FinalCheckKey.SIGNATURE]: NarrativeStepText.CHECK_SIGNATURE,
+  [FinalCheckKey.EXCELLENCE]: NarrativeStepText.CHECK_EXCELLENCE,
+};
+// The checks the server counts, or the highlight photos of a monthly report read before it counted them.
+const finalChecks = (delivery: ClassNarrative["delivery"]) =>
+  delivery?.checks ? delivery.checks.map((check) => ({ label: CHECK_LABEL[check.key], have: check.have, total: check.total })) : delivery?.photos ? [{ label: NarrativeStepText.CHECK_PHOTOS, have: delivery.photos.have, total: delivery.photos.total }] : [];
 const checkMeta = (checks: readonly { label: string; have: number; total: number }[]) => checks.map((check) => `${check.label} ${check.have} ${NarrativeStepText.PHOTOS_OF} ${check.total}`).join(" · ");
 
-// `monthly`: a monthly report has a Final Check after approval, where every student needs a highlight photo before it goes.
-export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[], monthly = false): { key: string; label: string; meta?: string; state: StepState }[] {
+// `withFinalCheck`: the step after approval where the photos every student needs are counted before the report goes.
+export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[], withFinalCheck = false): { key: string; label: string; meta?: string; state: StepState }[] {
   const needed = [...narrative.subjects.filter((subject) => subject.has_writer), ...(narrative.summary?.has_writer ? [narrative.summary] : [])];
   const doneCount = narrative.progress?.done ?? needed.filter((unit) => unit.done).length;
   const totalCount = narrative.progress?.total ?? needed.length;
@@ -350,14 +358,14 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
     return { key: `phase-${phase.position}`, label, ...(names.length > 0 ? { meta: namesOf(names) } : {}), state };
   });
   const delivery = narrative.delivery;
-  const photos = delivery?.photos ?? null;
-  const short = approved && photos !== null && photos.have < photos.total && delivery?.state !== "SENT";
-  const check = delivery?.state === "SENT" || (approved && photos !== null && !short)
+  const checks = finalChecks(delivery);
+  const short = approved && checks.some((check) => check.have < check.total) && delivery?.state !== "SENT";
+  const check = delivery?.state === "SENT" || (approved && checks.length > 0 && !short)
     ? { state: StepState.DONE, meta: NarrativeStepText.CHECKED }
     : short
-      ? { state: StepState.CURRENT, meta: checkMeta(finalChecks(photos).filter((check) => check.have < check.total)) }
+      ? { state: StepState.CURRENT, meta: checkMeta(checks.filter((check) => check.have < check.total)) }
       : { state: StepState.OPEN, meta: NarrativeStepText.AFTER_APPROVAL };
-  const finalCheck = monthly ? [{ key: "final-check", label: NarrativeStepText.FINAL_CHECK, ...check }] : [];
+  const finalCheck = withFinalCheck ? [{ key: "final-check", label: NarrativeStepText.FINAL_CHECK, ...check }] : [];
   const sent = delivery?.state === "SENT"
     ? { state: StepState.DONE, meta: delivery.send_on ? `${NarrativeStepText.SENT_ON} ${shortDateLabel(delivery.send_on)}` : undefined }
     : delivery?.state === "FAILED"

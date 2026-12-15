@@ -17,13 +17,15 @@ export function monthlyPhotosTodo(overview: ReportOverview): PhotoTodo[] {
   return [todo("highlights", PhotosTodoText.HIGHLIGHTS, overview.students, (id) => (photos.get(id) ?? 0) > 0)];
 }
 
-// The homeroom teacher adds the formal and the signature photo; the teacher of an activity adds its Gallery, so each is asked only for their own.
+// The homeroom teacher adds the formal and the signature photo and the Galleries of the events; the teacher of an activity adds its Gallery, so each is asked only for their own.
 export function periodPhotosTodo(overview: MidOverview, mine: ReadonlySet<string>): PhotoTodo[] {
   const photos = new Map(overview.students.map((student) => [student.id, student.photos]));
   const rows: PhotoTodo[] = [];
   if (overview.can_add_photos) {
     rows.push(todo("formal", PhotosTodoText.FORMAL, overview.students, (id) => photos.get(id)?.formal ?? false));
     rows.push(todo("signature", PhotosTodoText.SIGNATURE, overview.students, (id) => photos.get(id)?.signature ?? false));
+    // The Gallery of each event of Excellence is the homeroom teacher's too.
+    for (const event of overview.events) rows.push(todo(`event-${event.id}`, `${event.title} ${PhotosTodoText.GALLERY}`, overview.students, (id) => (photos.get(id)?.gallery[event.id] ?? 0) > 0));
   }
   for (const activity of overview.activities.filter((item) => mine.has(item.id))) {
     rows.push(todo(`gallery-${activity.id}`, `${activity.name} ${PhotosTodoText.GALLERY}`, overview.students, (id) => (photos.get(id)?.gallery[activity.id] ?? 0) > 0));

@@ -24,19 +24,20 @@ describe("the photos still to add in a Mid Semester or Semester report", () => {
     ({
       can_add_photos,
       activities: [{ id: DANCE, name: "Dance", pillar: "ARTISTIC_ABILITY" }, { id: MATH, name: "Math", pillar: "INTELLECT" }],
+      events: [{ id: "event-1", title: "Book Week" }],
       students: [
-        { ...person(ANA, "Ana"), photos: { formal: true, signature: false, gallery: { [DANCE]: 1 } } },
+        { ...person(ANA, "Ana"), photos: { formal: true, signature: false, gallery: { [DANCE]: 1, "event-1": 2 } } },
         { ...person(BUDI, "Budi"), photos: { formal: false, signature: false, gallery: {} } },
       ],
     }) as never;
 
-  it("asks the homeroom teacher for the formal and the signature photo, and a teacher for the Gallery of their own activity only", () => {
+  it("asks the homeroom teacher for the formal and the signature photo and the Gallery of each event, and a teacher for the Gallery of their own activity only", () => {
     const home = periodPhotosTodo(overview(true), new Set());
-    expect(home.map((row) => [row.key, row.missing.length])).toEqual([["formal", 1], ["signature", 2]]);
+    expect(home.map((row) => [row.label, row.missing.length])).toEqual([["Formal Photo", 1], ["Signature Photo", 2], ["Book Week Gallery", 1]]);
     const teacher = periodPhotosTodo(overview(false), new Set([DANCE]));
     expect(teacher.map((row) => [row.label, row.missing.map((student) => student.name)])).toEqual([["Dance Gallery", ["Budi"]]]);
     expect(periodPhotosTodo(overview(false), new Set())).toEqual([]);
-    expect(photosLeft(home)).toBe(3);
+    expect(photosLeft(home)).toBe(4);
   });
 });
 

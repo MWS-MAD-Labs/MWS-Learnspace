@@ -25,7 +25,7 @@
     if (current) untrack(() => void (current.classId === key[0] && current.month === key[1] ? current.load() : current.point(key[0], key[1])));
   });
   const after = $derived(monthly && report?.report ? classDeliveryAfter(report.report, report.report.can_resend ? { label: ReportReviewText.RESEND, run: () => void report.resend(), loading: report.saving } : undefined) : []);
-  const steps = $derived(narrative.narrative ? [...narrativeSteps(narrative.narrative, narrative.reviews, monthly), ...after] : []);
+  const steps = $derived(narrative.narrative ? [...narrativeSteps(narrative.narrative, narrative.reviews, true), ...after] : []);
 
   const waiting = $derived(narrativeWaiting(narrative.progress.pending ?? []));
   const writable = $derived(narrative.narrative?.status === null || narrative.narrative?.status === NarrativeStatus.DRAFT || narrative.narrative?.status === NarrativeStatus.REVISION_REQUESTED);

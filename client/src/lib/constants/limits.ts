@@ -215,6 +215,8 @@ export const LIMITS = {
   HEALTH_WEIGHT_KG_MAX: 300,
   // Two reports a semester, for every semester of a school year.
   HEALTH_HISTORY_MAX: 12,
+  // What the Final Check of a report counts: highlights, or the formal, signature and Excellence photos.
+  FINAL_CHECKS_MAX: 4,
   VACCINES_MAX: 8,
   MTSS_AREAS_MAX: 50,
   REPORT_LEVEL_TEXT_MAX: 4000,

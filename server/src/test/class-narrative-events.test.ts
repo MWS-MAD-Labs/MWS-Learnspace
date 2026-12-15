@@ -8,6 +8,7 @@ import type { ClassNarrativeResponse, NarrativeReviewResponse } from "../model/c
 import type { MidOverviewResponse, MidSemesterSheetResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
+import { FinalCheckKey } from "../service/report-final-check-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
@@ -139,9 +140,17 @@ describe("the events of a Mid Semester narrative", () => {
     expect(done.body.data!.status).toBe("EDITOR_REVIEW");
     expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: done.body.data!.version }, EDITOR)).status).toBe(200);
     const kept = await call<MidStudentReportResponse>("GET", `${report()}/students/${ana}`, homeroom);
-    expect(kept.body.data!.events).toMatchObject([{ id: event!.id, title: "Independence Day", can_write: false }]);
+    // The Gallery of the event stays open to the homeroom teacher after approval, for the Final Check.
+    expect(kept.body.data!.events).toMatchObject([{ id: event!.id, title: "Independence Day", can_write: true }]);
     expect(kept.body.data!.events[0]!.text).toContain("raised the flag.");
     expect(kept.body.data!.events[0]!.text).not.toContain("#N");
+    // The Final Check: the formal and the signature photo of every student, and a photo of each in every event; the report does not go before.
+    const approved = (await call("GET", base(), homeroom)).body.data!;
+    expect(approved.delivery!.checks).toEqual([{ key: FinalCheckKey.FORMAL, have: 0, total: 1 }, { key: FinalCheckKey.SIGNATURE, have: 0, total: 1 }, { key: FinalCheckKey.EXCELLENCE, have: 0, total: 1 }]);
+    expect((await upload(ana, event!.id, homeroom)).status).toBe(201);
+    expect((await call("GET", base(), homeroom)).body.data!.delivery!.checks![2]).toEqual({ key: FinalCheckKey.EXCELLENCE, have: 1, total: 1 });
+    const sending = await call("PUT", `${report()}/delivery`, homeroom, { action: "SEND_NOW", expected_version: (await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MID_SEMESTER" }, select: { version: true } })).version });
+    expect(sending.status).toBe(409);
     // The sheet the guardians read has it too.
     expect((await call<MidSemesterSheetResponse>("GET", `${report()}/students/${ana}/sheet`, homeroom)).body.data!.events).toMatchObject([{ title: "Independence Day" }]);
   });

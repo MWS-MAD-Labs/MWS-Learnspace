@@ -113,7 +113,7 @@
         <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
           <section aria-labelledby="reader-next">
             <h3 id="reader-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-            <StepList steps={narrativeSteps(state.narrative, state.reviews, !period)} label={ClassNarrativeText.NEXT_CAPTION} />
+            <StepList steps={narrativeSteps(state.narrative, state.reviews, true)} label={ClassNarrativeText.NEXT_CAPTION} />
           </section>
           <!-- The points asked for, so the editor answers an unclear one here too. -->
           <NarrativeRevisionList {state} />

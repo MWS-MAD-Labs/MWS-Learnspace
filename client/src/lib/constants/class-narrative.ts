@@ -33,6 +33,14 @@ export const NARRATIVE_REVISION_SCOPE_LABEL = {
   EVENT: "Excellence",
 } as const;
 
+// What the Final Check of a report counts after approval: a monthly one the highlight photos, a Mid Semester or Semester one the formal, signature and Excellence photos.
+export enum FinalCheckKey {
+  HIGHLIGHTS = "HIGHLIGHTS",
+  FORMAL = "FORMAL",
+  SIGNATURE = "SIGNATURE",
+  EXCELLENCE = "EXCELLENCE",
+}
+
 // The three reports a narrative is for: each has its own, and they may differ.
 export enum NarrativeKind {
   MONTHLY = "MONTHLY",
@@ -550,6 +558,9 @@ export enum NarrativeStepText {
   FINAL_CHECK = "Final Check",
   PHOTOS_OF = "of",
   CHECK_PHOTOS = "Photos",
+  CHECK_FORMAL = "Formal Photos",
+  CHECK_SIGNATURE = "Signature Photos",
+  CHECK_EXCELLENCE = "Excellence Photos",
   CHECKED = "All checked",
   WAITING_FOR_PHOTOS = "Waiting for photos",
 }

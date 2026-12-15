@@ -1,4 +1,5 @@
 import { ClassReportDeliveryState, ClassReportErrorMessage, ClassReportStatus } from "../constants/class-report";
+import { ReportFinalCheckService } from "./report-final-check-service";
 import { AuthErrorMessage } from "../constants/auth";
 import { ResponseError } from "../error/response-error";
 import { IepNoticeState, IepPublicationStatus, type ClassReportKind } from "../generated/prisma/client";
@@ -9,7 +10,6 @@ import { Permission } from "../permissions";
 import { serializable } from "../utils/iep-transaction";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportNoticeService } from "./class-report-notice-service";
-import { ClassReportPhotoService } from "./class-report-photo-service";
 import { ClassReportSheetService } from "./class-report-sheet-service";
 import { MidSemesterSheetService } from "./mid-semester-sheet-service";
 
@@ -42,8 +42,8 @@ export class ClassReportPublicationService {
   static async issueReport(reportId: string, userId: string, expectedVersion: number | null): Promise<void> {
     const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { id: true, kind: true, class_id: true } });
     const classId = report.class_id;
-    // A monthly report goes only once every student has a highlight photo: that is its Final Check.
-    if (report.kind === "MONTHLY" && (await ClassReportPhotoService.studentsWithoutPhoto(report.id)).length > 0) throw new ResponseError(409, ClassReportErrorMessage.PHOTOS_MISSING);
+    // A report goes only once its Final Check is through: the photos every student needs (ReportFinalCheckService).
+    if (await ReportFinalCheckService.short(report.id)) throw new ResponseError(409, report.kind === "MONTHLY" ? ClassReportErrorMessage.PHOTOS_MISSING : ClassReportErrorMessage.PERIOD_PHOTOS_MISSING);
     // The students with a guardian who can read it, and the sheet of each as it is now: read before the transaction, as the report is locked once approved.
     const guardians = await prismaClient.guardian.findMany({ where: { is_active: true, student: { class_id: classId, is_active: true } }, select: { student_id: true } });
     const studentIds = [...new Set(guardians.map((row) => row.student_id))];

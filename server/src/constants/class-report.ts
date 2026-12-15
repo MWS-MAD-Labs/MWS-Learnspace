@@ -92,6 +92,7 @@ export enum ClassReportErrorMessage {
   NOT_WRITER = "Only the teacher of this subject, or the homeroom teacher when it has none, writes it",
   NOT_EDITABLE = "The report is with the reviewers and cannot be changed",
   PHOTOS_MISSING = "Every student needs at least one highlight photo before the report is sent",
+  PERIOD_PHOTOS_MISSING = "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the report is sent",
   NOT_READY = "Every student must be done in every subject and the homeroom parts before the report is sent",
   NOT_WAITING = "The report is not waiting for this review",
   NOT_APPROVED = "Only an approved report is sent to the guardians",

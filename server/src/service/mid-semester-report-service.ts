@@ -1,4 +1,4 @@
-import { PERIOD_KIND, type PeriodKind, MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
+import { photosOpen, PERIOD_KIND, type PeriodKind, MID_REQUIRED_TEXTS, MID_TEXT_FIELDS, VACCINES, MidSemesterErrorMessage, REPORT_PILLAR_ORDER, ReportProgress, EDITABLE_STATUSES, ClassReportErrorMessage } from "../constants/class-report";
 import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
 import { ReportPhotoSlot, ReportPillar } from "../generated/prisma/client";
@@ -102,10 +102,10 @@ export class MidSemesterReportService {
   // The same without asking who is looking: for what is kept as it was, such as the copy a guardian reads.
   static async contextOf(kind: PeriodKind, classId: string, semesterId: string) {
     const semester = await MidSemesterReportService.semesterOf(kind, classId, semesterId);
-    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind, class_id: classId, month: semester.start_date } }, select: { id: true, status: true, version: true } });
+    const report = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind, class_id: classId, month: semester.start_date } }, select: { id: true, status: true, version: true, delivery_state: true } });
     if (!report) throw new ResponseError(404, MidSemesterErrorMessage.ACTIVITY_NOT_FOUND);
     const activities = await MidSemesterReportService.activitiesOf(classId);
-    return { kind, reportId: report.id, status: report.status, version: report.version, semester, activities, writers: new Map(activities.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)])) };
+    return { kind, reportId: report.id, status: report.status, delivery_state: report.delivery_state, version: report.version, photosOpen: photosOpen(report), semester, activities, writers: new Map(activities.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)])) };
   }
 
   static assertWriter(writers: readonly string[] | undefined, principal: AuthPrincipal) {
@@ -174,7 +174,7 @@ export class MidSemesterReportService {
       photos.set(row.student_report.student_id, own);
     }
     return {
-      can_add_photos: EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
+      can_add_photos: context.photosOpen && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
       activities: sections.map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar })).sort((a, b) => a.name.localeCompare(b.name)),
       events: await prismaClient.classNarrativeEvent.findMany({ where: { narrative: { class_id: classId, kind: context.kind, semester_id: context.semester.id } }, orderBy: { position: "asc" }, select: { id: true, title: true } }),
       students: students.map((student) => ({ ...student, photos: photos.get(student.id) ?? { formal: false, signature: false, gallery: {} } })),
@@ -214,6 +214,8 @@ export class MidSemesterReportService {
       })
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
     const meta = await reportSheetMeta(prismaClient, studentId);
+    // The photos of the homeroom teacher (the cover, the Life page, the Galleries of the events) stay open after approval until the report is sent: the Final Check asks for them.
+    const homeroom = principal !== null && context.photosOpen && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal));
     // The health the report keeps, taken from Central the first time; the measures of the other reports of the year beside it.
     const measures = await StudentHealthRecordService.of(student, context.semester.id, context.kind);
     const attendance = await StudentHealthService.attendance(studentId, context.semester.start_date, context.semester.period_end);
@@ -228,14 +230,13 @@ export class MidSemesterReportService {
       dietary_habits: measures?.dietary_habits ?? "",
       version: measures?.version ?? 0,
       taken_at: measures?.taken_at.toISOString() ?? null,
-      can_write: draft && (await ClassAccessService.isHomeroom(classId, principal!)),
+      can_write: draft && homeroom,
       history: await StudentHealthRecordService.history(studentId, context.semester.id, context.kind),
     };
     const slotPhoto = (slot: ReportPhotoSlot) => {
       const found = (own?.photos ?? []).find((photo) => photo.slot === slot);
       return found ? { id: found.id, name: found.original_name } : null;
     };
-    const homeroom = draft && (await ClassAccessService.isHomeroom(classId, principal!));
     const events = await MidSemesterReportService.eventsOf(classId, context, own, viewer === null, homeroom);
     const { central_id: _centralId, ...person } = student;
     return {
