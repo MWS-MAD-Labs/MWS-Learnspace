@@ -103,5 +103,6 @@ describe("the Semester Report tab of a class", () => {
     render(StudentPage);
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Semesters" })).toBeInTheDocument();
   });
 });

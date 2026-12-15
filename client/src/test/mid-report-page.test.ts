@@ -189,6 +189,40 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.queryByRole("heading", { name: "Excellence" })).toBeNull();
   });
 
+  it("shows the narrative review without the Semesters panel", async () => {
+    mockApi(routes());
+    render(StudentPage);
+
+    expect(await screen.findByRole("complementary", { name: "The review of the narrative" })).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Semesters" })).toBeNull();
+  });
+
+  it("shows one activity part at a time, with tabs for the narrative and gallery", async () => {
+    pageState.url.searchParams.set("section", `mid-activity-${MATH}`);
+    mockApi(routes());
+    render(StudentPage);
+
+    const user = userEvent.setup();
+    const tabs = within(await screen.findByRole("tablist", { name: "Math" }));
+    expect(tabs.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual([
+      "Learning Focus", "Accomplishments", "Areas of Growth", "Classroom Support", "Parental Support", "Gallery",
+    ]);
+    expect(screen.getByRole("tabpanel", { name: "Learning Focus" })).toHaveTextContent("Fractions.");
+    expect(screen.queryByRole("tabpanel", { name: "Accomplishments" })).toBeNull();
+
+    tabs.getByRole("tab", { name: "Learning Focus" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(tabs.getByRole("tab", { name: "Accomplishments", selected: true })).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Accomplishments" })).toHaveTextContent("Solves problems.");
+
+    await user.click(tabs.getByRole("tab", { name: "Areas of Growth" }));
+    expect(screen.getByRole("tabpanel", { name: "Areas of Growth" })).toHaveTextContent("Waiting for the narrative");
+
+    await user.click(tabs.getByRole("tab", { name: "Gallery" }));
+    expect(screen.getByRole("tabpanel", { name: "Gallery" })).toHaveTextContent("No photo yet.");
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+  });
+
   it("shows Narrative text read-only for every pillar", async () => {
     mockApi(routes());
     render(StudentPage);

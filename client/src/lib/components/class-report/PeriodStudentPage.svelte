@@ -90,7 +90,18 @@
   <div class="student">
     <header class="head"><div class="who"><span class="period">{document.student.semester.name}</span><div class="student-name"><h2>{document.student.student.full_name}</h2><Badge label={badge.label} tone={badge.tone} /></div></div></header>
     <div class="guardian-row"><div class="student-nav" aria-label="Student navigation"><IconButton label={StudentReportText.PREVIOUS_STUDENT} icon={ChevronLeft} disabled={neighbours.previous === null} onclick={() => neighbours.previous && openStudent(neighbours.previous.id)} /><span class="student-position">{document.overview ? `${document.overview.students.findIndex((row) => row.id === studentId) + 1} / ${document.overview.students.length}` : ""}</span><IconButton label={StudentReportText.NEXT_STUDENT} icon={ChevronRight} disabled={neighbours.next === null} onclick={() => neighbours.next && openStudent(neighbours.next.id)} /></div><a class="link-button" href={classMidReportGuardianRoute(classId, studentId, semesterId, kind)} title={ReportReviewText.VIEW_GUARDIAN}>{"Guardian View"}</a></div>
-    <ReportShell {side}><SplitPane panelLabel={StudentReportText.REVIEW}><div class="sheet"><div class="rail"><NarrativeSectionList {sections} {active} onpick={open} plain /></div><div class="content"><div class="section-picker"><Select id="period-report-section" label={ClassReportText.SECTIONS} hideLabel options={sections.map((row) => ({ value: row.key, label: row.label }))} value={active} onchange={open} /></div><MidStudentDocument {document} {review} active={active} /></div></div>{#snippet panel()}<NarrativeReviewPanel state={narrative} {review} />{/snippet}</SplitPane></ReportShell>
+    <ReportShell side={kind === PeriodKind.SEMESTER ? side : undefined}>
+      <SplitPane panelLabel={StudentReportText.REVIEW}>
+        <div class="sheet">
+          <div class="rail"><NarrativeSectionList {sections} {active} onpick={open} plain /></div>
+          <div class="content">
+            <div class="section-picker"><Select id="period-report-section" label={ClassReportText.SECTIONS} hideLabel options={sections.map((row) => ({ value: row.key, label: row.label }))} value={active} onchange={open} /></div>
+            <MidStudentDocument {document} {review} active={active} />
+          </div>
+        </div>
+        {#snippet panel()}<NarrativeReviewPanel state={narrative} {review} />{/snippet}
+      </SplitPane>
+    </ReportShell>
   </div>
 {:else if semesters.status === LoadStatus.OK && semesterId === ""}
   <EmptyState title={kind === PeriodKind.SEMESTER ? MidReportText.NO_SEMESTER_FULL : MidReportText.NO_SEMESTER} />
