@@ -138,6 +138,12 @@ export class ClassReportController {
     return c.json({ data: await ClassSubjectService.forGrade(params.id, c.get("principal")) });
   }
 
+  static async setUnitScales(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassReportValidation.UNIT_PARAMS, c.req.param());
+    const request = Validation.validate(ClassReportValidation.SET_UNIT_SCALES, await c.req.json().catch(() => ({})));
+    return c.json({ data: await ClassSubjectService.setScalesForUnit(params.id, request, c.get("principal")) });
+  }
+
   static async setGradeSubjects(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.GRADE_PARAMS, c.req.param());
     const request = Validation.validate(ClassReportValidation.SET_SUBJECTS, await c.req.json().catch(() => ({})));

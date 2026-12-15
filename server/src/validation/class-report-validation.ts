@@ -24,11 +24,24 @@ export class ClassReportValidation {
 
   static readonly GRADE_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_GRADE_ID) }).strict();
 
+  static readonly UNIT_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_UNIT_ID) }).strict();
+
   // The subjects of a grade with the scale of each, all at once; each listed once.
   static readonly SET_SUBJECTS = z
     .object({
       subjects: z
         .array(z.object({ subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID), scale: z.enum(ReportScale, { error: ClassReportErrorMessage.INVALID_SCALE }) }).strict(), { error: ClassReportErrorMessage.SUBJECTS_REQUIRED })
+        .max(LIMITS.REPORT_SUBJECTS_MAX)
+        .refine((rows) => new Set(rows.map((row) => row.subject_id)).size === rows.length, ClassReportErrorMessage.SUBJECT_REPEATED),
+    })
+    .strict();
+
+  // The scale of subjects for every grade of a unit that has them: at least one, each listed once.
+  static readonly SET_UNIT_SCALES = z
+    .object({
+      subjects: z
+        .array(z.object({ subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID), scale: z.enum(ReportScale, { error: ClassReportErrorMessage.INVALID_SCALE }) }).strict(), { error: ClassReportErrorMessage.SUBJECTS_REQUIRED })
+        .min(1, ClassReportErrorMessage.SUBJECTS_REQUIRED)
         .max(LIMITS.REPORT_SUBJECTS_MAX)
         .refine((rows) => new Set(rows.map((row) => row.subject_id)).size === rows.length, ClassReportErrorMessage.SUBJECT_REPEATED),
     })
@@ -126,6 +139,7 @@ export class ClassReportValidation {
 export type ClassReportQueueQuery = z.infer<typeof ClassReportValidation.QUEUE_QUERY>;
 export type MergeSubjectRequest = z.infer<typeof ClassReportValidation.MERGE_SUBJECT>;
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
+export type SetUnitScalesRequest = z.infer<typeof ClassReportValidation.SET_UNIT_SCALES>;
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;
 export type SaveStudentSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT_SUBJECT>;
 export type DeliveryRequest = z.infer<typeof ClassReportValidation.DELIVERY>;

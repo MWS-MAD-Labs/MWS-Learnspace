@@ -8,7 +8,7 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassReportSubjectResponse, ClassSubjectListItem, GradeSetupResponse, GradeSubjectsResponse, ReportWriterResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
-import type { SetGradeSubjectsRequest } from "../validation/class-report-validation";
+import type { SetGradeSubjectsRequest, SetUnitScalesRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
 import { UnitScopeService } from "./unit-scope-service";
 
@@ -131,6 +131,19 @@ export class ClassSubjectService {
       if (ids.length > 0) await tx.gradeSubject.createMany({ data: request.subjects.map((row) => ({ grade_id: grade.id, subject_id: row.subject_id, scale: row.scale })) });
     });
     return ClassSubjectService.forGrade(gradeId, principal);
+  }
+
+  // The scale of each subject asked for, in every grade of the unit that has it; which subjects a grade has does not change.
+  static async setScalesForUnit(unitId: string, request: SetUnitScalesRequest, principal: AuthPrincipal): Promise<{ updated: number }> {
+    await ReviewChainService.unitInScope(unitId, principal);
+    const ids = request.subjects.map((row) => row.subject_id);
+    const held = await prismaClient.gradeSubject.findMany({ where: { subject_id: { in: ids }, grade: { unit_id: unitId } }, select: { subject_id: true }, distinct: ["subject_id"] });
+    if (held.length !== ids.length) throw new ResponseError(400, ClassReportErrorMessage.SUBJECT_NOT_FOUND);
+    return prismaClient.$transaction(async (tx) => {
+      let updated = 0;
+      for (const row of request.subjects) updated += (await tx.gradeSubject.updateMany({ where: { subject_id: row.subject_id, grade: { unit_id: unitId } }, data: { scale: row.scale } })).count;
+      return { updated };
+    });
   }
 
   // The grade of a unit the person sees; the subjects are chosen by whoever has the permission, for the grades of their own unit.

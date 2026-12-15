@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -60,6 +60,11 @@ export async function saveReviewChain(unitId: string, kind: string, phases: stri
 }
 
 // The names of the levels of the narrative of a unit for one kind of report, lowest first.
+// The scale of subjects in every grade of a unit that has them.
+export async function saveUnitSubjectScales(unitId: string, subjects: { subject_id: string; scale: string }[]): Promise<ChangeResult<true>> {
+  return change(await putJsonWithRefresh(unitSubjectScalesPath(unitId), { subjects }), [HttpStatus.OK], () => true as const);
+}
+
 export async function saveReportScale(unitId: string, kind: string, levels: string[]): Promise<ChangeResult<true>> {
   return change(await putJsonWithRefresh(unitReportScalePath(unitId), { kind, levels }), [HttpStatus.OK], () => true as const);
 }

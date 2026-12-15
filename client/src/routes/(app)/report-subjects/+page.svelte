@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, Merge, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { AddButton, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Page, PageHeader, Section, Select, Table, TextInput } from "#lib/components/ui/index.ts";
+  import { AddButton, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, ListPopover, MultiSelect, NavList, Page, PageHeader, Section, Select, Table, TextInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
   import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
@@ -11,7 +11,7 @@
   import { Permission } from "#lib/constants/permissions.ts";
   import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { SubjectColumn, gradeGroups, scaleNameError, subjectColumns } from "#lib/utils/report-subjects.ts";
+  import { SubjectColumn, UnitSubjectColumn, gradeGroups, scaleNameError, subjectColumns, unitSubjectColumns } from "#lib/utils/report-subjects.ts";
 
   const allowed = session.user?.permissions.includes(Permission.REPORT_MANAGE) ?? false;
   const admin = new ReportSubjectsAdminState();
@@ -34,15 +34,38 @@
       <EmptyState title={ReportSubjectsText.NO_GRADES} />
     {:else}
       <div class="layout">
-        <NavList label={ReportSubjectsText.GRADES} groups={gradeGroups(admin.setup.grades)} selected={admin.gradeId} onselect={(value) => admin.pick(value)} />
+        <NavList label={ReportSubjectsText.GRADES} groups={gradeGroups(admin.setup.grades)} selected={admin.selected} onselect={(value) => admin.pick(value)} />
         <div class="sections">
+          {#if admin.unitId && admin.unit}
+          <Section title="{ReportSubjectsText.SUBJECTS_TITLE} · {admin.unit.name} · {ReportSubjectsText.ALL_GRADES}">
+            {#snippet actions()}
+              <Button label={ReportSubjectsText.CANCEL} ariaLabel={ReportSubjectsText.CANCEL_SUBJECTS} title={ReportSubjectsText.CANCEL_SUBJECTS} variant={ButtonVariant.OUTLINE} disabled={!admin.unitDirty || admin.savingUnit} onclick={() => admin.pick(admin.selected)} />
+              <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportSubjectsText.SAVE_UNIT_SCALES} title={ReportSubjectsText.SAVE_UNIT_SCALES} loading={admin.savingUnit} disabled={!admin.canSaveUnit} onclick={() => void admin.saveUnit()} />
+            {/snippet}
+            {#if admin.refusal}<p class="refusal" role="alert">{admin.refusal}</p>{/if}
+            {#if admin.unitRows.length === 0}
+              <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
+            {:else}
+              <Table columns={unitSubjectColumns} rows={admin.unitRows} rowKey={(subject) => subject.id} caption={ReportSubjectsText.UNIT_CAPTION}>
+                {#snippet cell(subject, column)}
+                  {#if column.key === UnitSubjectColumn.SUBJECT}
+                    {subject.name}
+                  {:else if column.key === UnitSubjectColumn.GRADES}
+                    <ListPopover id="unit-grades-{subject.id}" label={String(subject.grades.length)} dialogLabel="{ReportSubjectsText.UNIT_GRADES}: {subject.name}" groups={[{ items: subject.grades.map((label) => ({ label })) }]} />
+                  {:else}
+                    <div class="scale"><Select id="unit-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel placeholder={ReportSubjectsText.VARIES} options={scaleOptions} value={admin.unitChosen[subject.id] ?? ""} onchange={(value) => admin.setUnitScale(subject.id, value as ReportScale)} /></div>
+                  {/if}
+                {/snippet}
+              </Table>
+            {/if}
+          </Section>
+          {:else}
           <Section title="{ReportSubjectsText.SUBJECTS_TITLE} · {admin.grade?.name ?? ''}">
             {#snippet actions()}
               <Button label={ReportSubjectsText.CANCEL} ariaLabel={ReportSubjectsText.CANCEL_SUBJECTS} title={ReportSubjectsText.CANCEL_SUBJECTS} variant={ButtonVariant.OUTLINE} disabled={!admin.dirty || admin.saving} onclick={() => admin.pick(admin.gradeId)} />
               <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportSubjectsText.SAVE_SUBJECTS} title={ReportSubjectsText.SAVE_SUBJECTS} loading={admin.saving} disabled={!admin.canSave} onclick={() => void admin.save()} />
             {/snippet}
             {#if admin.refusal}<p class="refusal" role="alert">{admin.refusal}</p>{/if}
-            {#if admin.fromCentral}<p class="muted">{ReportSubjectsText.FROM_CENTRAL}</p>{/if}
             {#if admin.shown.length === 0}
               <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
             {:else}
@@ -65,6 +88,7 @@
               </Table>
             {/if}
           </Section>
+          {/if}
           {#if admin.unit}
             <Section title="{ReviewChainText.TITLE} · {admin.unit.name}">
               {#snippet actions()}
@@ -189,9 +213,10 @@
     list-style: none;
   }
 
+  // The name and the actions stand beside the input itself, not beside the input and the count under it.
   .phase {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-4);
     padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-border-subtle);
@@ -200,7 +225,10 @@
   }
 
   .phase-name {
+    display: flex;
     flex: none;
+    align-items: center;
+    min-height: var(--control-height);
     width: 4rem;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
@@ -209,13 +237,26 @@
   .reviewers {
     display: flex;
     flex: 1;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--space-3);
     min-width: 0;
+
+    > .muted {
+      display: flex;
+      align-items: center;
+      min-height: var(--control-height);
+    }
+
+    > :global(:last-child) {
+      flex: 1;
+      min-width: 0;
+    }
   }
 
   .phase-actions {
     display: flex;
+    align-items: center;
+    min-height: var(--control-height);
     gap: var(--space-1);
   }
 

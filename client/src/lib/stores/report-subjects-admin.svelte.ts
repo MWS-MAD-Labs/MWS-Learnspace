@@ -1,11 +1,11 @@
-import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { NarrativeKind, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { savedScale, scaleValid } from "#lib/utils/report-subjects.ts";
+import { changedScales, savedScale, scaleValid, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
 import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
@@ -32,6 +32,11 @@ export class ReportSubjectsAdminState {
   scaleKind = $state<NarrativeKind>(NarrativeKind.MID_SEMESTER);
   levels = $state<string[]>([]);
   savingScale = $state(false);
+  // All Grades of a unit: the unit, and the scale chosen for each subject of its grades (null while they differ).
+  unitId = $state("");
+  unitChosen = $state<Record<string, ReportScale | null>>({});
+  savingUnit = $state(false);
+  readonly #unitBaseline = new Baseline(() => this.unitChosen);
   readonly #scaleBaseline = new Baseline(() => this.levels);
   readonly #baseline = new Baseline(() => this.chosen);
   readonly #chainBaseline = new Baseline(() => this.phases);
@@ -48,9 +53,44 @@ export class ReportSubjectsAdminState {
     return this.fromCentral ? all.filter((row) => row.id in this.chosen) : all;
   }
 
-  // The unit of the chosen grade, whose chain is set here.
+  // The item open in the list: a grade, or All Grades of a unit.
+  get selected() {
+    return this.unitId ? unitItem(this.unitId) : this.gradeId;
+  }
+
+  get unitRows() {
+    return this.unitId ? unitRows(this.setup?.grades ?? [], this.unitId) : [];
+  }
+
+  get unitDirty() {
+    return this.unitId !== "" && this.#unitBaseline.dirty;
+  }
+
+  get canSaveUnit() {
+    return this.unitDirty && !this.savingUnit && changedScales(this.unitRows, this.unitChosen).length > 0;
+  }
+
+  setUnitScale(subjectId: string, scale: ReportScale) {
+    this.unitChosen = { ...this.unitChosen, [subjectId]: scale };
+  }
+
+  async saveUnit() {
+    if (!this.canSaveUnit) return;
+    this.savingUnit = true;
+    this.refusal = null;
+    const result = await saveUnitSubjectScales(this.unitId, changedScales(this.unitRows, this.unitChosen));
+    this.savingUnit = false;
+    if (result.status !== LoadStatus.OK) {
+      this.refusal = "message" in result ? result.message : ReportSubjectsText.SAVE_FAILED;
+      return;
+    }
+    toast.success(ReportSubjectsText.SAVED);
+    await this.load();
+  }
+
+  // The unit of the chosen grade, or the unit chosen whole, whose chain and levels are set here.
   get unit() {
-    const id = this.grade?.unit?.id;
+    const id = this.unitId || this.grade?.unit?.id;
     return id ? (this.setup?.units.find((row) => row.id === id) ?? null) : null;
   }
 
@@ -226,7 +266,8 @@ export class ReportSubjectsAdminState {
     }
     this.setup = result.data;
     this.status = LoadStatus.OK;
-    this.pick(this.gradeId && result.data.grades.some((row) => row.id === this.gradeId) ? this.gradeId : (result.data.grades[0]?.id ?? ""));
+    const kept = this.unitId ? result.data.grades.some((row) => row.unit?.id === this.unitId) : result.data.grades.some((row) => row.id === this.gradeId);
+    this.pick(kept ? this.selected : (result.data.grades[0]?.id ?? ""));
   }
 
   // The people who can review in the unit of the grade; the ones already chosen stay listed by name.
@@ -239,7 +280,13 @@ export class ReportSubjectsAdminState {
     this.candidates = [...listed, ...[...known].filter(([id]) => !listed.some((row) => row.id === id)).map(([id, name]) => ({ id, name }))];
   }
 
-  pick(gradeId: string) {
+  // A grade, or All Grades of a unit (`unitItem`).
+  pick(value: string) {
+    const unitId = unitOfItem(value);
+    this.unitId = unitId ?? "";
+    this.unitChosen = Object.fromEntries(this.unitRows.map((row) => [row.id, row.scale]));
+    this.#unitBaseline.reset();
+    const gradeId = unitId === null ? value : "";
     this.gradeId = gradeId;
     this.chosen = Object.fromEntries((this.setup?.grades.find((row) => row.id === gradeId)?.subjects ?? []).map((row) => [row.id, row.scale]));
     this.#baseline.reset();

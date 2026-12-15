@@ -1,7 +1,7 @@
 import { render, screen, within, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitSubjectScalesPath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
 import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -73,11 +73,37 @@ describe("the report subjects page", () => {
     mockApi({ [ApiPath.GRADES]: [ok(fromCentral)] });
     render(Page);
 
-    expect(await screen.findByText(/set in Central/)).toBeInTheDocument();
-    expect(screen.getByText("Mathematics")).toBeInTheDocument();
+    expect(await screen.findByText("Mathematics")).toBeInTheDocument();
+    expect(screen.queryByText(/set in Central/)).toBeNull();
     expect(screen.queryByText("Art")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: /In Report/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Exploring Scale/ })).toBeInTheDocument();
+  });
+
+  it("sets the scale of a subject for every grade of a unit from All Grades, says Varies where the grades differ, and sends only what changed", async () => {
+    const GRADE_TWO = "9a000000-0000-4000-8000-000000000002";
+    const two = {
+      ...setup(),
+      grades: [
+        { ...setup().grades[0], subjects: [{ id: MATH, name: "Mathematics", scale: "EXPLORING" }, { id: ART, name: "Art", scale: "BEGINNER" }] },
+        { id: GRADE_TWO, name: "Grade 2", unit: { id: UNIT, name: "Elementary" }, subjects: [{ id: MATH, name: "Mathematics", scale: "BEGINNER" }] },
+      ],
+    };
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(two), ok(two)], [unitSubjectScalesPath(UNIT)]: [ok({ updated: 2 })] });
+    render(Page);
+    const nav = await screen.findByRole("navigation", { name: "Grades" });
+    await userEvent.click(within(nav).getByRole("button", { name: /All Grades/ }));
+
+    expect(await screen.findByRole("heading", { name: /Elementary · All Grades/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Scale: Mathematics/ })).toHaveTextContent("Varies");
+    expect(screen.getByRole("button", { name: /Scale: Art/ })).toHaveTextContent("Beginner Scale");
+    expect(screen.getByRole("button", { name: "Save Scales for Every Grade" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: /Scale: Mathematics/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Beginner Scale" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Scales for Every Grade" }));
+
+    expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: MATH, scale: "BEGINNER" }] });
   });
 
   it("merges a subject into another one after saying which goes into which, and reloads the subjects", async () => {

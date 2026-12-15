@@ -132,7 +132,6 @@ export const STATUS_LABEL: Record<ClassReportStatus, string> = {
 };
 
 export enum ReportSubjectsText {
-  FROM_CENTRAL = "The subjects of this grade are set in Central, in Master Data, Academic, Grades. Only the scale of each is chosen here.",
   TITLE = "Report Subjects",
   LOADING = "Loading the grades...",
   FAILED = "The grades could not be loaded.",
@@ -152,6 +151,11 @@ export enum ReportSubjectsText {
   ACTIONS = "Actions",
   SAVE_SUBJECTS = "Save Subjects",
   CANCEL_SUBJECTS = "Cancel Changes",
+  ALL_GRADES = "All Grades",
+  VARIES = "Varies",
+  UNIT_CAPTION = "Subjects of every grade of the unit",
+  UNIT_GRADES = "Grades",
+  SAVE_UNIT_SCALES = "Save Scales for Every Grade",
   MERGE = "Merge Subject",
   MERGE_TITLE = "Merge Subject",
   MERGE_INTO = "Merge Into",
