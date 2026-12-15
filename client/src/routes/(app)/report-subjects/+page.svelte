@@ -135,16 +135,14 @@
               <div class="kind">
                 <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
               </div>
-              <ol class="phases">
+              <ol class="levels">
                 {#each admin.levels as name, index (index)}
-                  <li class="phase">
-                    <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
-                    <div class="reviewers">
-                      <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
-                    </div>
-                    <div class="phase-actions">
+                  <li class="level">
+                    <div class="level-head">
+                      <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
                       <IconButton label="{ReportScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveLevel} onclick={() => admin.removeLevel(index)} />
                     </div>
+                    <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
                   </li>
                 {/each}
               </ol>
@@ -222,6 +220,38 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+  }
+
+  // The levels side by side, lowest first, each its name over its input; two a row on a narrow screen.
+  .levels {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @include below-desktop {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .level {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-card);
+  }
+
+  .level-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
   }
 
   .phase-name {
