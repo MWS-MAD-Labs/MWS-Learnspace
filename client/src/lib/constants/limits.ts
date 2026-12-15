@@ -30,6 +30,10 @@ export const LIMITS = {
   CORRECTION_REASON_MAX: 300,
   NARRATIVE_CUSTOM_REASON_MAX: 300,
   REVIEW_PHASES_MAX: 5,
+  // The levels of the narrative of a unit for one kind of report: three or four names.
+  SCALE_LEVELS_MIN: 3,
+  SCALE_LEVELS_MAX: 4,
+  SCALE_LEVEL_NAME_MAX: 40,
   REVIEWERS_PER_PHASE_MAX: 10,
   REVIEW_CANDIDATES_MAX: 500,
   DECISION_NOTE_MAX: 300,

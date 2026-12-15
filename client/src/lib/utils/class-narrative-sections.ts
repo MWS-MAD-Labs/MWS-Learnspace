@@ -1,4 +1,4 @@
-import { ClassNarrativeText, EDITS_KEY, NARRATIVE_LEVEL_HINT, NARRATIVE_LEVELS, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -29,12 +29,12 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
   const base = { own: summary.can_write, done: summary.done, writer: "", group: ClassNarrativeText.SUMMARY_TITLE };
   // Keep every level visible even before students are assigned. The level page is
   // where the homeroom writer chooses students and enters the report parts.
-  const levels = NARRATIVE_LEVELS.map((level) => pages.levels.find((row) => row.level === level) ?? { level, count: 0, started: false });
+  const levels = narrative.scale.map((_, index) => pages.levels.find((row) => row.level === index + 1) ?? { level: index + 1, count: 0, started: false });
   // Writers need empty level pages to assign students and start writing. Readers and reviewers only see levels that actually have narrative text.
   const visibleLevels = summary.can_write ? levels : levels.filter((row) => row.started);
   return [
     { ...base, key: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, started: pages.focus.trim() !== "", writer: writerOf(summary.writers) },
-    ...visibleLevels.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: NARRATIVE_LEVEL_HINT[row.level], started: row.started, count: row.count })),
+    ...visibleLevels.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: narrative.scale[row.level - 1], started: row.started, count: row.count })),
   ];
 }
 
@@ -83,10 +83,10 @@ export const showsWords = (key: string, period: boolean, canWrite: boolean) => c
 // The pages of the summary as the draft holds them now, so a level added before Save already has its page.
 export const summaryPagesOf = (draft: SubjectDraft, students: readonly StudentRow[]): SummaryPages => ({
   focus: draft.focus,
-  levels: NARRATIVE_LEVELS.map((level) => draft.groups.find((group) => group.level === level)).map((group, index) => ({
-    level: NARRATIVE_LEVELS[index]!,
-    count: group ? (group.is_rest ? restCount(draft, students) : group.student_ids.length) : 0,
-    started: group ? Object.values(group.texts).some((text) => text.trim() !== "") : false,
+  levels: draft.groups.map((group) => ({
+    level: group.level,
+    count: group.is_rest ? restCount(draft, students) : group.student_ids.length,
+    started: Object.values(group.texts).some((text) => text.trim() !== ""),
   })),
 });
 

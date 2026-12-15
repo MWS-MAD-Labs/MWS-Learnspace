@@ -10,8 +10,11 @@ export enum NarrativePart {
   CLOSING = "closing",
 }
 
-// The levels of a group: the first, second or third of the scale of the subject.
-export const NARRATIVE_LEVELS = [1, 2, 3] as const;
+// The level of a student at an objective of a monthly subject: the first, second or third of the scale of the subject.
+export const OBJECTIVE_LEVELS = [1, 2, 3] as const;
+
+// The levels of the narrative when the unit has not named its own for the kind of report.
+export const DEFAULT_SCALE = ["Exploring", "Emerging", "Thriving"] as const;
 
 // The level of a student at an objective: one of the three, or 0 when the objective does not assess the student.
 
@@ -27,6 +30,8 @@ export enum NarrativeRevisionStatus {
 }
 
 export enum ClassNarrativeErrorMessage {
+  LEVEL_NOT_IN_SCALE = "This level is not in the scale of the unit",
+  SCALE_NAMES_REPEATED = "Each level needs its own name",
   PHASE_EMPTY = "A review phase needs at least one reviewer",
   REVIEWER_REPEATED = "A reviewer can be in only one phase, once",
   REVIEWER_INVALID = "A reviewer must be a user who can read reports in this unit",
@@ -79,4 +84,6 @@ export enum NarrativeDoneProblem {
   TEXT_MISSING = "TEXT_MISSING",
   LEVELS_MISSING = "LEVELS_MISSING",
   SUMMARY_LEVELS_MISSING = "SUMMARY_LEVELS_MISSING",
+  // A group is at a level the scale of the unit no longer has.
+  LEVEL_NOT_IN_SCALE = "LEVEL_NOT_IN_SCALE",
 }

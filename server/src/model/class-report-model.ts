@@ -20,10 +20,13 @@ export type ClassSubjectListItem = {
 export type GradeSubjectsResponse = { grade: { id: string; name: string; from_central: boolean }; subjects: { id: string; name: string; scale: ReportScale }[] };
 
 // What the screen that sets the subjects of the grades needs: the grades the person manages with the subjects each has, and every subject that can be chosen.
+// The names of the levels of the narrative of one kind of report, lowest first.
+export type ReportScaleResponse = { kind: ClassReportKind; levels: string[] };
+
 export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
-  // The review chain of each unit the person sees.
-  units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"] }[] }[];
+  // The review chain and the scales of each unit the person sees.
+  units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"] }[]; scales: ReportScaleResponse[] }[];
   grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
 };
 

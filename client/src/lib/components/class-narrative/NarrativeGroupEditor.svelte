@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Braces, Trash2 } from "@lucide/svelte";
   import { ActionsMenu, IconButton, MultiSelect, Switch, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_LEVEL_HINT, NARRATIVE_LEVEL_NAME, NARRATIVE_PART_LABEL, type NarrativePart } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NARRATIVE_PART_LABEL, type NarrativePart } from "#lib/constants/class-narrative.ts";
   import { IconButtonSize } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { partMax } from "#lib/utils/class-narrative.ts";
@@ -36,9 +36,9 @@
   };
 </script>
 
-<section class="group" aria-label={NARRATIVE_LEVEL_NAME[group.level]}>
+<section class="group" aria-label="{ClassNarrativeText.LEVEL} {group.level} ({state.scale[group.level - 1] ?? ''})">
   <header class="head">
-    <p class="hint">{NARRATIVE_LEVEL_HINT[group.level]}</p>
+    <p class="hint">{state.scale[group.level - 1] ?? ""}</p>
     {#if !disabled}<IconButton label={ClassNarrativeText.REMOVE_GROUP} icon={Trash2} size={IconButtonSize.COMPACT} onclick={() => state.removeGroup(subjectId, group.level)} />{/if}
   </header>
   <div class="who">

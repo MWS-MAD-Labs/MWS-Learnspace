@@ -1,8 +1,9 @@
 import { doneProblems, summaryProblems } from "./class-narrative-done";
+import { ReportScaleService } from "./report-scale-service";
 import { progressOf, seesAll, seesSummary, visibleSections, type NarrativeViewer } from "./class-narrative-visibility";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
-import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, NARRATIVE_LEVELS } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
@@ -82,6 +83,8 @@ export type NarrativeContext = {
   monthKey: Date;
   semesterId: string | null;
   period: string;
+  // The names of the levels of the unit for this kind of report, lowest first.
+  scale: string[];
   schedule: (today: string) => object;
 };
 
@@ -196,6 +199,7 @@ export class ClassNarrativeService {
     return {
       status,
       version: narrative?.version ?? 0,
+      scale: context.scale,
       summary: summary && seesSummary(viewer) ? summary : null,
       sees_all: seesAll(viewer),
       progress: progressOf(subjects, summary),
@@ -219,6 +223,7 @@ export class ClassNarrativeService {
     const allowed = partsFor(context.kind);
     if (!isPeriod(context.kind) && request.groups.length > 0) throw new ResponseError(400, ClassNarrativeErrorMessage.GROUPS_NOT_FOR_MONTH);
     if (request.groups.some((group) => Object.keys(group.texts).some((part) => !allowed.includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
+    if (request.groups.some((group) => group.level > context.scale.length)) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_NOT_IN_SCALE);
     const named = request.groups.flatMap((group) => group.student_ids);
     const found = await prismaClient.student.count({ where: { id: { in: named }, class_id: target.classId, is_active: true } });
     if (found !== named.length) throw new ResponseError(400, ClassNarrativeErrorMessage.UNKNOWN_STUDENT);
@@ -271,11 +276,11 @@ export class ClassNarrativeService {
       const levels = stored.objective_levels as Record<string, Record<string, number>>;
       // Every student has a level (or is marked as not assessed) at every objective.
       const unleveled = objectives.reduce((sum, objective) => sum + students.filter((student) => levels[objective.id]?.[student.id] === undefined).length, 0);
-      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { is_rest: true, texts: true } });
+      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { level: true, is_rest: true, texts: true } });
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { student_id: true } });
       const ids = new Set(students.map((student) => student.id));
       const named = members.filter((member) => ids.has(member.student_id)).length;
-      const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named });
+      const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named, scale: context.scale.length });
       if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
@@ -317,6 +322,8 @@ export class ClassNarrativeService {
   static async saveSummary(target: NarrativeTarget, request: SaveNarrativeSummaryRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.homeroomContext(target, principal);
     if (request.groups.some((group) => Object.keys(group.texts).some((part) => !(SUMMARY_PARTS as readonly NarrativePart[]).includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
+    if (request.groups.some((group) => group.level > context.scale.length)) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_NOT_IN_SCALE);
+    if (!context.scale.every((_, index) => request.groups.some((group) => group.level === index + 1))) throw new ResponseError(400, ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED);
     const named = request.groups.flatMap((group) => group.student_ids);
     if ((await prismaClient.student.count({ where: { id: { in: named }, class_id: target.classId, is_active: true } })) !== named.length) throw new ResponseError(400, ClassNarrativeErrorMessage.UNKNOWN_STUDENT);
     await serializable(async (tx) => {
@@ -355,7 +362,7 @@ export class ClassNarrativeService {
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { group_id: true, student_id: true } });
       const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
       const ids = new Set(students.map((student) => student.id));
-      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length });
+      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length, scale: context.scale.length });
       if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
@@ -584,6 +591,7 @@ export class ClassNarrativeService {
         monthKey: monthStart(target.key),
         semesterId: null,
         period: monthLabel(target.key),
+        scale: await ReportScaleService.forClass(target.classId, target.kind),
         schedule: (today) => ClassReportDeliveryService.scheduled(target.key, today),
       };
     }
@@ -603,6 +611,7 @@ export class ClassNarrativeService {
       monthKey: context.semester.start_date,
       semesterId: context.semester.id,
       period: context.semester.name,
+      scale: await ReportScaleService.forClass(target.classId, target.kind),
       schedule: (today) => ClassReportDeliveryService.scheduledOn(formatIsoDate(context.semester.period_end), today),
     };
   }
@@ -649,7 +658,7 @@ export class ClassNarrativeService {
       const own: Record<string, number> = {};
       for (const objective of subject.objectives as unknown as ReportObjective[]) {
         const level = byObjective[objective.id]?.[studentId];
-        if (level !== undefined && (NARRATIVE_LEVELS as readonly number[]).includes(level)) own[objective.id] = level;
+        if (level !== undefined && (OBJECTIVE_LEVELS as readonly number[]).includes(level)) own[objective.id] = level;
       }
       levels.set(subject.subject_id, own);
     }

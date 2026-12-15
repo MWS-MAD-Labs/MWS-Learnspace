@@ -1,7 +1,7 @@
 import { render, screen, within, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
 import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -147,19 +147,47 @@ describe("the report subjects page", () => {
     });
     render(Page);
     expect(await screen.findByText("No phases yet for this report type.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Report Type/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
     await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     // The saved phase of that type is shown, and nothing is saved yet.
     expect(await screen.findByText("Phase 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
     // With something unsaved the type cannot be changed.
-    expect(screen.getByRole("button", { name: /Report Type/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Report Type (?!of)/ })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 2/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_MONTHLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
   });
-});
 
+  it("names three or four levels of the unit for each report type, each named and each its own, and saves only after a change", async () => {
+    const fetchMock = mockApi({
+      [ApiPath.GRADES]: [ok(setup())],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])],
+      [unitReportScalePath(UNIT)]: [ok({ kind: "MID_SEMESTER", levels: ["Exploring", "Emerging", "Thriving", "Bridging Over"] })],
+    });
+    render(Page);
+    // A unit with none of its own starts with the default three.
+    expect(await screen.findByRole("textbox", { name: "Level 3" })).toHaveValue("Thriving");
+    expect(screen.getByRole("button", { name: "Save Levels" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Remove Level: 1" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add Level" }));
+    expect(screen.getByRole("button", { name: "Add Level" })).toBeDisabled();
+    // A level without a name, or with the name of another, cannot be saved.
+    expect(screen.getByText("Name this level")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Levels" })).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Level 4" }), "thriving");
+    expect(screen.getAllByText("Each level needs its own name")).toHaveLength(2);
+    await userEvent.clear(screen.getByRole("textbox", { name: "Level 4" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Level 4" }), "Bridging Over");
+    expect(screen.getByText("13/40")).toBeInTheDocument();
+    // The report type stays while something is unsaved.
+    expect(screen.getByRole("button", { name: /Report Type of the Levels/ })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Levels" }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "MID_SEMESTER", levels: ["Exploring", "Emerging", "Thriving", "Bridging Over"] }));
+  });
+});

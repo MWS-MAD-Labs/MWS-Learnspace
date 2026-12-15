@@ -6,7 +6,7 @@ import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKi
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, availableFor, scaleLevels, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
@@ -74,8 +74,17 @@ export class ClassNarrativeState {
     const drafts = narrative.can_decide ? readRevisionDrafts(this.classId, this.kind, this.month, narrative.version) : { items: [], dropped: false };
     this.revisionItems = drafts.items;
     if (drafts.dropped) toast.info(ClassNarrativeText.REVISION_DRAFTS_DROPPED);
-    this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary)] as const] : [])]);
+    this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary, scaleLevels(narrative.scale))] as const] : [])]);
     this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
+  }
+
+  // The names of the levels of the unit for this report, lowest first, and their numbers.
+  get scale(): readonly string[] {
+    return this.narrative?.scale ?? [];
+  }
+
+  get levels(): number[] {
+    return scaleLevels(this.narrative?.scale);
   }
 
   draft(subjectId: string): SubjectDraft {
@@ -104,7 +113,7 @@ export class ClassNarrativeState {
   setStudentLevel = (subjectId: string, objectiveId: string, studentId: string, level: number | null) => this.edit(subjectId, (draft) => setStudentLevel(draft, objectiveId, studentId, level));
   setEveryone = (subjectId: string, objectiveId: string, level: number) => this.edit(subjectId, (draft) => setEveryone(draft, objectiveId, level, this.students));
   setText = (subjectId: string, level: number, part: NarrativePart, text: string) => this.edit(subjectId, (draft) => setText(draft, level, part, text));
-  addGroup = (subjectId: string, level?: number) => this.edit(subjectId, (draft) => addGroup(draft, level));
+  addGroup = (subjectId: string, level?: number) => this.edit(subjectId, (draft) => addGroup(draft, level, this.levels));
   removeGroup = (subjectId: string, level: number) => this.edit(subjectId, (draft) => removeGroup(draft, level));
   setLevel = (subjectId: string, from: number, to: number) => this.edit(subjectId, (draft) => setLevel(draft, from, to));
   setRest = (subjectId: string, level: number, on: boolean) => this.edit(subjectId, (draft) => setRest(draft, level, on));
@@ -212,7 +221,7 @@ export class ClassNarrativeState {
     if (result.status === LoadStatus.OK) {
       // Only this subject is replaced: what others are writing in other cards stays.
       const own = result.data.subjects.find((row) => row.subject_id === subjectId);
-      const fresh = subjectId === SUMMARY_KEY ? (result.data.summary ? draftOfSummary(result.data.summary) : null) : own ? draftOf(own) : null;
+      const fresh = subjectId === SUMMARY_KEY ? (result.data.summary ? draftOfSummary(result.data.summary, scaleLevels(result.data.scale)) : null) : own ? draftOf(own) : null;
       this.narrative = result.data;
       if (fresh) {
         this.drafts[subjectId] = fresh;
@@ -255,7 +264,7 @@ export class ClassNarrativeState {
   // What is still missing before the subject can be marked as done.
   doneProblems(subjectId: string): NarrativeDoneProblem[] {
     if (!this.unit(subjectId)) return [];
-    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students) : doneProblemsOf(this.draft(subjectId), this.kind, this.students);
+    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students, this.levels) : doneProblemsOf(this.draft(subjectId), this.kind, this.students);
   }
 
   canReopen(subjectId: string) {

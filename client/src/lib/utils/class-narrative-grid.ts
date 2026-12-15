@@ -1,4 +1,4 @@
-import { NARRATIVE_LEVELS } from "#lib/constants/class-narrative.ts";
+import { OBJECTIVE_LEVELS } from "#lib/constants/class-narrative.ts";
 import type { ReportScale } from "#lib/constants/class-report.ts";
 import { levelName, withoutLevel, type ObjectiveRow, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 
@@ -6,7 +6,7 @@ import { levelName, withoutLevel, type ObjectiveRow, type StudentRow, type Subje
 export type GridCell = { row: number; col: number };
 
 // What a cell may hold: the three levels of the scale. A cell without a level is not filled yet.
-export const CELL_LEVELS = NARRATIVE_LEVELS;
+export const CELL_LEVELS = OBJECTIVE_LEVELS;
 
 // The key that puts a level in a cell: 1, 2 and 3.
 export const levelOfKey = (key: string): number | null => (CELL_LEVELS.map(String).includes(key) ? Number(key) : null);
@@ -58,7 +58,7 @@ export const cellBars = (level: number | undefined) => level ?? 0;
 // How many students are at each level of an objective, and how many have none, for the foot of its column.
 export function tallyOf(row: ObjectiveRow, students: readonly StudentRow[]) {
   const at = (level: number) => students.filter((student) => row.levels[student.id] === level).length;
-  return { levels: NARRATIVE_LEVELS.map(at), missing: withoutLevel(row, students).length };
+  return { levels: OBJECTIVE_LEVELS.map(at), missing: withoutLevel(row, students).length };
 }
 
 // How many cells have a level, over the objectives that are written.

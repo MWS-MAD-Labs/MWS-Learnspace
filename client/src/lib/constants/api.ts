@@ -316,6 +316,7 @@ export type ApiUrl =
   | ClassReportProgressPath
   | GradeSubjectsPath
   | UnitReviewChainPath
+  | UnitReportScalePath
   | UnitReviewCandidatesPath
   | ClassReportQueuePath
   | ClassReportTrackerPath
@@ -420,6 +421,8 @@ export const classReportTrackerPath = (month: string): ClassReportTrackerPath =>
 export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
+export type UnitReportScalePath = `${ApiPath.UNITS}/${string}/report-scale`;
+export const unitReportScalePath = (unitId: string): UnitReportScalePath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/report-scale`;
 export type UnitReviewCandidatesPath = `${ApiPath.UNITS}/${string}/review-candidates?kind=${string}`;
 export const unitReviewCandidatesPath = (unitId: string, kind: string): UnitReviewCandidatesPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-candidates?kind=${encodeURIComponent(kind)}`;
 export type GradeSubjectsPath = `${ApiPath.GRADES}/${string}/subjects`;

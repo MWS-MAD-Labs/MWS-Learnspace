@@ -1,4 +1,5 @@
 import { phaseSelect, ReviewChainService } from "./review-chain-service";
+import { ReportScaleService } from "./report-scale-service";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassReportErrorMessage, ReportScale, ReportSubjectSource } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
@@ -94,10 +95,10 @@ export class ClassSubjectService {
       select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true } } } } },
     });
     const subjects = await prismaClient.subject.findMany({ select: { id: true, name: true } });
-    const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_phases: phaseSelect } });
+    const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_phases: phaseSelect, report_scales: { select: { kind: true, levels: true } } } });
     return {
       subjects: subjects.sort(byName),
-      units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.read(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT)).phases, chains: ReviewChainService.chains(unit.review_phases) })).sort(byName),
+      units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.read(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT)).phases, chains: ReviewChainService.chains(unit.review_phases), scales: ReportScaleService.all(unit.report_scales) })).sort(byName),
       grades: grades
         .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, subjects: grade.subjects.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) }))
         .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),

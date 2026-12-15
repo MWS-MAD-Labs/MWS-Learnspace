@@ -269,6 +269,7 @@ model Unit {
   grades        Grade[]
   school_hours  SchoolHour[]
   review_phases UnitReviewPhase[]
+  report_scales ReportScaleSet[]
   synced_at     DateTime
   created_at    DateTime          @default(now())
   updated_at    DateTime          @updatedAt
@@ -302,6 +303,23 @@ model UnitReviewPhase {
 
   @@unique([unit_id, kind, position])
   @@map("unit_review_phases")
+}
+
+// The names of the levels a unit marks its students at in the narrative of one kind of report, lowest first: three or four, such as Exploring,
+// Emerging, Thriving and Bridging Over. A unit without one for a kind uses the default three.
+model ReportScaleSet {
+  id            String          @id @default(uuid()) @db.Uuid
+  unit_id       String          @db.Uuid
+  unit          Unit            @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+  kind          ClassReportKind
+  // ["Exploring", "Emerging", "Thriving"]: the name of level n is at n - 1.
+  levels        Json
+  updated_by_id String?         @db.Uuid
+  updated_at    DateTime        @updatedAt
+  created_at    DateTime        @default(now())
+
+  @@unique([unit_id, kind])
+  @@map("report_scale_sets")
 }
 
 model UnitReviewPhaseReviewer {

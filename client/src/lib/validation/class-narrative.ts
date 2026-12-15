@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { NarrativePart, NarrativeRevisionStatus, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+import { DEFAULT_SCALE, NarrativePart, NarrativeRevisionStatus, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 
 const group = z.object({
-  level: z.number().int().min(1).max(3),
+  level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX),
   is_rest: z.boolean(),
   student_ids: z.array(z.string()),
   texts: z.partialRecord(z.enum(NarrativePart), z.string()),
@@ -23,7 +23,7 @@ const subject = z.object({
   version: z.number().int().min(0),
   done: z.boolean(),
   revision_parts: z.array(z.enum(NarrativePart)).default([]),
-  revision_levels: z.array(z.object({ level: z.number().int().min(1).max(3), parts: z.array(z.enum(NarrativePart)) })).default([]),
+  revision_levels: z.array(z.object({ level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX), parts: z.array(z.enum(NarrativePart)) })).default([]),
   can_reopen: z.boolean().default(false),
   has_writer: z.boolean(),
   can_write: z.boolean(),
@@ -42,14 +42,14 @@ const summary = z.object({
 });
 
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ summary: summary.nullable().default(null), sees_all: z.boolean().default(true), progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0), pending: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).default([]) }).nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), subjects: z.array(subject), can_decide: z.boolean(), review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable() }).default({ phases: [], phase: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable(), photos: z.object({ have: z.number().int().min(0), total: z.number().int().min(0) }).nullable().default(null) }).nullable().default(null) }),
+  data: z.object({ summary: summary.nullable().default(null), sees_all: z.boolean().default(true), progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0), pending: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).default([]) }).nullable().default(null), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), scale: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX).default([...DEFAULT_SCALE]), subjects: z.array(subject), can_decide: z.boolean(), review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable() }).default({ phases: [], phase: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable(), photos: z.object({ have: z.number().int().min(0), total: z.number().int().min(0) }).nullable().default(null) }).nullable().default(null) }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];
 export type NarrativeSummary = NonNullable<ClassNarrative["summary"]>;
 export type NarrativeGroup = NarrativeSubject["groups"][number];
 
-const revisionTarget = z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.string().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().max(800).optional(), source_text: z.string().max(600).optional() });
+const revisionTarget = z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.string().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().max(800).optional(), source_text: z.string().max(600).optional() });
 const revisionQuestion = z.object({ text: z.string().max(LIMITS.REPORT_COMMENT_MAX), by: z.string().max(200), at: z.string().max(40) });
 const revisionItem = z.object({ id: z.string(), target: revisionTarget, comment: z.string(), status: z.enum(NarrativeRevisionStatus), question: revisionQuestion.optional(), closed: z.object({ by: z.string().max(200), at: z.string().max(40) }).optional(), replied_in: z.string().max(40).optional() });
 export const narrativeReviewsResponseSchema = z.object({ data: z.array(z.object({ id: z.string(), decision: z.string(), comment: z.string(), phase: z.number().int().min(0).nullable().default(null), actor_name: z.string(), created_at: z.string(), target: revisionTarget.optional(), targets: z.array(revisionTarget).optional(), items: z.array(revisionItem).optional() })) });

@@ -1,10 +1,11 @@
-import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReviewChain } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import { savedScale, scaleValid } from "#lib/utils/report-subjects.ts";
 import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
@@ -27,6 +28,11 @@ export class ReportSubjectsAdminState {
   phases = $state<string[][]>([]);
   candidates = $state<ReviewCandidate[]>([]);
   savingChain = $state(false);
+  // The names of the levels of the unit for one kind of report, lowest first.
+  scaleKind = $state<NarrativeKind>(NarrativeKind.MID_SEMESTER);
+  levels = $state<string[]>([]);
+  savingScale = $state(false);
+  readonly #scaleBaseline = new Baseline(() => this.levels);
   readonly #baseline = new Baseline(() => this.chosen);
   readonly #chainBaseline = new Baseline(() => this.phases);
 
@@ -116,6 +122,52 @@ export class ReportSubjectsAdminState {
     await this.load();
   }
 
+  // Shows the levels of another kind of report; what was not saved is dropped, so the choice is offered only while nothing is changed.
+  showScale(kind: NarrativeKind) {
+    this.scaleKind = kind;
+    this.levels = savedScale(this.unit?.scales ?? [], kind);
+    this.#scaleBaseline.reset();
+  }
+
+  get scaleDirty() {
+    return this.unit !== null && this.#scaleBaseline.dirty;
+  }
+
+  get canAddLevel() {
+    return this.levels.length < LIMITS.SCALE_LEVELS_MAX;
+  }
+
+  get canRemoveLevel() {
+    return this.levels.length > LIMITS.SCALE_LEVELS_MIN;
+  }
+
+  get canSaveScale() {
+    return this.scaleDirty && !this.savingScale && scaleValid(this.levels);
+  }
+
+  addLevel() {
+    if (this.canAddLevel) this.levels = [...this.levels, ""];
+  }
+
+  removeLevel(index: number) {
+    if (this.canRemoveLevel) this.levels = this.levels.filter((_, at) => at !== index);
+  }
+
+  setLevelName(index: number, name: string) {
+    this.levels = this.levels.map((row, at) => (at === index ? name.slice(0, LIMITS.SCALE_LEVEL_NAME_MAX) : row));
+  }
+
+  async saveScale() {
+    const unit = this.unit;
+    if (!unit || !this.canSaveScale) return;
+    this.savingScale = true;
+    const result = await saveReportScale(unit.id, this.scaleKind, this.levels.map((name) => name.trim()));
+    this.savingScale = false;
+    if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReportScaleText.FAILED);
+    toast.success(ReportScaleText.SAVED);
+    await this.load();
+  }
+
   // Something differs from what is saved, so the bar that saves is shown.
   get dirty() {
     return this.grade !== null && this.#baseline.dirty;
@@ -192,6 +244,7 @@ export class ReportSubjectsAdminState {
     this.chosen = Object.fromEntries((this.setup?.grades.find((row) => row.id === gradeId)?.subjects ?? []).map((row) => [row.id, row.scale]));
     this.#baseline.reset();
     this.showKind(this.kind);
+    this.showScale(this.scaleKind);
     this.refusal = null;
   }
 

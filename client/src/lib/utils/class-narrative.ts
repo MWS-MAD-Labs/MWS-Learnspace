@@ -1,4 +1,4 @@
-import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, NARRATIVE_LEVEL_NAME, NARRATIVE_LEVELS, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -27,9 +27,12 @@ const emptyTexts = (): Record<NarrativePart, string> => ({
 
 const emptyGroup = (level: number): GroupDraft => ({ level, is_rest: false, student_ids: [], texts: emptyTexts() });
 
-// The monthly homeroom summary always has the complete three-level scale. Older saved summaries may have fewer groups; the missing levels open as empty drafts.
-export const summaryGroups = (groups: NarrativeSubject["groups"]): GroupDraft[] =>
-  NARRATIVE_LEVELS.map((level) => groups.find((group) => group.level === level)).map((group, index) => (group ? groupsOf([group])[0]! : emptyGroup(NARRATIVE_LEVELS[index]!)));
+// The levels of a scale: 1 to the number of names, lowest first.
+export const scaleLevels = (scale: readonly string[] = DEFAULT_SCALE): number[] => scale.map((_, index) => index + 1);
+
+// The homeroom summary always has every level of the scale of the unit. Older saved summaries may have fewer groups; the missing levels open as empty drafts.
+export const summaryGroups = (groups: NarrativeSubject["groups"], levels: readonly number[] = scaleLevels()): GroupDraft[] =>
+  levels.map((level) => groups.find((group) => group.level === level)).map((group, index) => (group ? groupsOf([group])[0]! : emptyGroup(levels[index]!)));
 
 // The parts a subject writes: in the Mid Semester and Semester reports every activity has the five texts; a monthly subject writes none (the levels of its
 // objectives instead), and the homeroom summary has its own.
@@ -52,7 +55,7 @@ const groupsOf = (groups: NarrativeSubject["groups"]): GroupDraft[] => groups.ma
 
 // The homeroom summary as a draft: groups with words, and no focus or objectives.
 // The draft of the summary keeps the general learning focus in `focus`.
-export const draftOfSummary = (summary: NarrativeSummary): SubjectDraft => ({ focus: summary.focus_general, objectives: [], groups: summaryGroups(summary.groups) });
+export const draftOfSummary = (summary: NarrativeSummary, levels: readonly number[] = scaleLevels()): SubjectDraft => ({ focus: summary.focus_general, objectives: [], groups: summaryGroups(summary.groups, levels) });
 
 const requestGroups = (draft: SubjectDraft) =>
   draft.groups.map((group) => ({
@@ -99,13 +102,13 @@ export function leftOut(draft: SubjectDraft, students: readonly StudentRow[]): S
   return students.filter((student) => groupOf(draft, student.id) === null);
 }
 
-// The next level a group may take, none when the three are used.
-export function nextLevel(draft: SubjectDraft): number | null {
-  return NARRATIVE_LEVELS.find((level) => !draft.groups.some((group) => group.level === level)) ?? null;
+// The next level a group may take, none when every level of the scale is used.
+export function nextLevel(draft: SubjectDraft, levels: readonly number[] = scaleLevels()): number | null {
+  return levels.find((level) => !draft.groups.some((group) => group.level === level)) ?? null;
 }
 
 // The levels no group has yet, for the buttons that add one.
-export const freeLevels = (draft: SubjectDraft): number[] => NARRATIVE_LEVELS.filter((level) => !draft.groups.some((group) => group.level === level));
+export const freeLevels = (draft: SubjectDraft, levels: readonly number[] = scaleLevels()): number[] => levels.filter((level) => !draft.groups.some((group) => group.level === level));
 
 // The students a group may still take: those named in no other group.
 export const availableFor = (draft: SubjectDraft, level: number, students: readonly StudentRow[]): StudentRow[] =>
@@ -115,8 +118,8 @@ export const availableFor = (draft: SubjectDraft, level: number, students: reado
 export const restCount = (draft: SubjectDraft, students: readonly StudentRow[]): number =>
   students.filter((student) => !draft.groups.some((group) => !group.is_rest && group.student_ids.includes(student.id))).length;
 
-export function addGroup(draft: SubjectDraft, wanted?: number): SubjectDraft {
-  const level = wanted ?? nextLevel(draft);
+export function addGroup(draft: SubjectDraft, wanted?: number, levels: readonly number[] = scaleLevels()): SubjectDraft {
+  const level = wanted ?? nextLevel(draft, levels);
   if (level === null || draft.groups.some((group) => group.level === level)) return draft;
   return { ...draft, groups: [...draft.groups, { level, is_rest: false, student_ids: [], texts: emptyTexts() }].sort((a, b) => a.level - b.level) };
 }
@@ -425,9 +428,9 @@ export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, student
 }
 
 // What the homeroom summary still needs: the general focus, every student in a level or The Rest, and every part of every level.
-export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[]): NarrativeDoneProblem[] => [
+export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[], levels: readonly number[] = scaleLevels()): NarrativeDoneProblem[] => [
   ...(draft.focus.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : []),
-  ...(!NARRATIVE_LEVELS.every((level) => draft.groups.some((group) => group.level === level)) ? [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING] : []),
+  ...(!levels.every((level) => draft.groups.some((group) => group.level === level)) ? [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING] : []),
   ...groupProblems(draft, SUMMARY_PARTS, students),
 ];
 

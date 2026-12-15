@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, Merge, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { AddButton, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Page, PageHeader, Section, Select, Table } from "#lib/components/ui/index.ts";
+  import { AddButton, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Page, PageHeader, Section, Select, Table, TextInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { REVIEW_KIND_LABEL, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
+  import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
   import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -11,11 +11,12 @@
   import { Permission } from "#lib/constants/permissions.ts";
   import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { SubjectColumn, gradeGroups, subjectColumns } from "#lib/utils/report-subjects.ts";
+  import { SubjectColumn, gradeGroups, scaleNameError, subjectColumns } from "#lib/utils/report-subjects.ts";
 
   const allowed = session.user?.permissions.includes(Permission.REPORT_MANAGE) ?? false;
   const admin = new ReportSubjectsAdminState();
   const kindOptions = Object.values(ReviewKind).map((value) => ({ value, label: REVIEW_KIND_LABEL[value] }));
+  const scaleKindOptions = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
   const scaleOptions = Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value] }));
 
   onMount(() => {
@@ -97,6 +98,28 @@
                       <IconButton label="{ReviewChainText.MOVE_UP}: {index + 1}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === 0} onclick={() => admin.movePhase(index, -1)} />
                       <IconButton label="{ReviewChainText.MOVE_DOWN}: {index + 1}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === admin.phases.length - 1} onclick={() => admin.movePhase(index, 1)} />
                       <IconButton label="{ReviewChainText.REMOVE_PHASE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => admin.removePhase(index)} />
+                    </div>
+                  </li>
+                {/each}
+              </ol>
+            </Section>
+            <Section title="{ReportScaleText.TITLE} · {admin.unit.name}">
+              {#snippet actions()}
+                <AddButton label={ReportScaleText.ADD} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
+                <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportScaleText.SAVE} title={ReportScaleText.SAVE} disabled={!admin.canSaveScale} loading={admin.savingScale} onclick={() => void admin.saveScale()} />
+              {/snippet}
+              <div class="kind">
+                <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
+              </div>
+              <ol class="phases">
+                {#each admin.levels as name, index (index)}
+                  <li class="phase">
+                    <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
+                    <div class="reviewers">
+                      <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} showCount error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
+                    </div>
+                    <div class="phase-actions">
+                      <IconButton label="{ReportScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveLevel} onclick={() => admin.removeLevel(index)} />
                     </div>
                   </li>
                 {/each}

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
-import { NarrativeStatus, ReviewKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeStatus, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -77,7 +77,7 @@ export const studentReportResponseSchema = z.object({
     month: z.string(),
     status: z.enum(ClassReportStatus),
     focus_general: z.string().max(LIMITS.REPORT_FOCUS_GENERAL_MAX).default(""),
-    summary_level: z.number().int().min(1).max(3).nullable().default(null),
+    summary_level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).nullable().default(null),
     highlights: z.string().max(LIMITS.REPORT_TEXT_MAX).default(""),
     areas_of_growth: z.string().max(LIMITS.REPORT_TEXT_MAX),
     goals_next_month: z.string().max(LIMITS.REPORT_TEXT_MAX),
@@ -117,10 +117,15 @@ const reviewPhases = z.array(z.object({ position: z.number().int().min(0), revie
 export const reviewCandidatesResponseSchema = z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEW_CANDIDATES_MAX) });
 export type ReviewCandidate = z.infer<typeof reviewCandidatesResponseSchema>["data"][number];
 
+// The names of the levels of the narrative of a unit for one kind of report, lowest first.
+const reportScale = z.object({ kind: z.enum(NarrativeKind), levels: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX) });
+export const reportScaleResponseSchema = z.object({ data: reportScale });
+export type ReportScaleSet = z.infer<typeof reportScale>;
+
 export const gradeSetupResponseSchema = z.object({
   data: z.object({
     subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
-    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases })).max(Object.values(ReviewKind).length).default([]) })).default([]),
+    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases })).max(Object.values(ReviewKind).length).default([]), scales: z.array(reportScale).max(Object.values(NarrativeKind).length).default([]) })).default([]),
     grades: z
       .array(
         z.object({

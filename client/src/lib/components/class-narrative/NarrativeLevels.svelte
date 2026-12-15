@@ -15,7 +15,7 @@
   let chosen = $state<number | null>(null);
   const active = $derived(pickLevel(ordered.map((group) => group.level), chosen));
   const group = $derived(ordered.find((row) => row.level === active));
-  const free = $derived(freeLevels(draft));
+  const free = $derived(freeLevels(draft, store.levels));
   const left = $derived(store.leftOut(subjectId));
   // A group with no student yet says what to do inside the group, not as a warning.
   const problems = $derived(store.problems(subjectId).filter((problem) => problem !== NarrativeProblem.GROUP_WITHOUT_STUDENTS));

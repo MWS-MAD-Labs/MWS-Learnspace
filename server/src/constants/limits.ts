@@ -25,7 +25,11 @@ export const LIMITS = {
   REPORT_FILL_ENTRIES_MAX: 2000,
   REPORT_CLOSING_MAX: 200,
   // The groups of a subject in a narrative, one for each level, and the students one group names: a class is far smaller.
-  NARRATIVE_GROUPS_MAX: 3,
+  NARRATIVE_GROUPS_MAX: 4,
+  // The levels of the narrative of a unit for one kind of report: three or four names, such as Exploring, Emerging, Thriving and Bridging Over.
+  SCALE_LEVELS_MIN: 3,
+  SCALE_LEVELS_MAX: 4,
+  SCALE_LEVEL_NAME_MAX: 40,
   NARRATIVE_STUDENTS_MAX: 100,
   // Why a part was written for one student and not taken from the narrative.
   NARRATIVE_CUSTOM_REASON_MAX: 300,

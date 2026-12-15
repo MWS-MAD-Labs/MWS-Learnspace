@@ -22,6 +22,8 @@ export type ClassNarrativeResponse = {
   progress: { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] };
   status: ClassNarrativeStatus | null;
   version: number;
+  // The names of the levels of the unit for this kind of report, lowest first: level n is at n - 1.
+  scale: string[];
   subjects: NarrativeSubjectResponse[];
   can_decide: boolean;
   // The phases the narrative goes through with the editor, and the one that holds it now (null when it is not with the editor).

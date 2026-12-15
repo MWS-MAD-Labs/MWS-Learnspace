@@ -84,6 +84,7 @@ export enum ReportProgress {
 export enum ClassReportErrorMessage {
   FILL_SUBJECT_MISMATCH = "A highlight names its subject, and a part of the homeroom teacher does not",
   INVALID_MONTH = "The month must be written as YYYY-MM",
+  INVALID_KIND = "Unknown kind of report",
   INVALID_OBJECTIVE_ID = "Invalid objective id",
   OBJECTIVE_UNKNOWN = "An objective is not one of this subject",
   OBJECTIVE_REPEATED = "An objective is listed twice",

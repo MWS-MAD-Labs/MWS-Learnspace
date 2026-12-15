@@ -3,10 +3,11 @@ import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind } from "../generated/prisma/client";
 import { IepNarrativeErrorMessage, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
-import { ClassNarrativeErrorMessage, NARRATIVE_LEVELS, NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
-const level = z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value));
+// A level of the scale of the unit; the service checks it against the number of levels the unit has.
+const level = z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX);
 const words = z.string().trim().min(1).max(LIMITS.REPORT_TEXT_MAX);
 
 const group = z
@@ -21,7 +22,7 @@ const group = z
   .refine((value) => value.is_rest || value.student_ids.length > 0, { message: ClassNarrativeErrorMessage.GROUP_WITHOUT_STUDENTS, path: ["student_ids"] })
   .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
 
-// All three summary levels exist from the start, so an unassigned Selected Students level is a valid draft. Assignment and complete text are required at Done.
+// Every summary level of the scale exists from the start, so an unassigned Selected Students level is a valid draft. Assignment and complete text are required at Done.
 const summaryGroup = z
   .object({
     level,
@@ -34,7 +35,7 @@ const summaryGroup = z
   .refine((value) => (value.texts[NarrativePart.CLOSING]?.length ?? 0) <= LIMITS.REPORT_CLOSING_MAX, { message: ClassNarrativeErrorMessage.CLOSING_TOO_LONG, path: ["texts"] });
 
 // The level of each student at one objective, by student: 0 when the objective does not assess the student.
-const objectiveLevels = z.record(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID), z.number().int().refine((value) => (NARRATIVE_LEVELS as readonly number[]).includes(value)));
+const objectiveLevels = z.record(z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID), z.number().int().refine((value) => (OBJECTIVE_LEVELS as readonly number[]).includes(value)));
 
 const part = z.enum(NarrativePart);
 const unique = <T>(values: T[]) => new Set(values).size === values.length;
@@ -61,7 +62,7 @@ export class ClassNarrativeValidation {
   static readonly SAVE_SUMMARY = z
     .object({ expected_version: z.number().int().min(0), focus_general: z.string().trim().max(LIMITS.REPORT_FOCUS_GENERAL_MAX), groups: z.array(summaryGroup).max(LIMITS.NARRATIVE_GROUPS_MAX) })
     .strict()
-    .refine((value) => NARRATIVE_LEVELS.every((level) => value.groups.some((entry) => entry.level === level)), { message: ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED, path: ["groups"] })
+    .refine((value) => value.groups.length >= LIMITS.SCALE_LEVELS_MIN, { message: ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED, path: ["groups"] })
     .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
     .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
@@ -82,7 +83,7 @@ export class ClassNarrativeValidation {
 
   // The editor sends it back with the reason, or approves it with no words.
   static readonly DECIDE = z
-    .object({ command: z.enum(ClassReportCommand), comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""), expected_version: z.number().int().min(1), target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }).optional(), targets: z.array(z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() })).max(20).optional(), revision_items: z.array(z.object({ target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(3).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }), comment: z.string().trim().min(1).max(LIMITS.REPORT_COMMENT_MAX), reply_to: z.object({ review_id: z.uuid(), item_index: z.number().int().min(0).max(19) }).strict().optional() })).max(20).optional() })
+    .object({ command: z.enum(ClassReportCommand), comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""), expected_version: z.number().int().min(1), target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }).optional(), targets: z.array(z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() })).max(20).optional(), revision_items: z.array(z.object({ target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }), comment: z.string().trim().min(1).max(LIMITS.REPORT_COMMENT_MAX), reply_to: z.object({ review_id: z.uuid(), item_index: z.number().int().min(0).max(19) }).strict().optional() })).max(20).optional() })
     .strict()
     .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
 
@@ -116,6 +117,15 @@ export class ClassNarrativeValidation {
 
   static readonly UNIT_PARAMS = z.object({ id: z.uuid() }).strict();
 
+  // The names of the levels of a unit for one kind of report, lowest first.
+  static readonly SET_SCALE = z
+    .object({
+      kind: z.enum(ClassReportKind, { error: ClassReportErrorMessage.INVALID_KIND }),
+      levels: z.array(z.string().trim().min(1).max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX),
+    })
+    .strict()
+    .refine((value) => unique(value.levels.map((name) => name.toLowerCase())), { message: ClassNarrativeErrorMessage.SCALE_NAMES_REPEATED, path: ["levels"] });
+
   // The route also contains the normal narrative address (class id and month/semester).
   static readonly REVISION_ITEM_PARAMS = z.object({ review_id: z.uuid(), item_index: z.coerce.number().int().min(0).max(19) }).passthrough();
   static readonly REVISION_ITEM = z
@@ -132,3 +142,4 @@ export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DEC
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;
 export type SetReviewPhasesRequest = z.infer<typeof ClassNarrativeValidation.SET_PHASES>;
+export type SetReportScaleRequest = z.infer<typeof ClassNarrativeValidation.SET_SCALE>;

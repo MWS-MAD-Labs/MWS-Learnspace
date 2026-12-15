@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -57,6 +57,11 @@ export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody
 // The phases the narratives of a unit go through with the editor, in order, each with the ids of its reviewers.
 export async function saveReviewChain(unitId: string, kind: string, phases: string[][]): Promise<ChangeResult<true>> {
   return change(await putJsonWithRefresh(unitReviewChainPath(unitId), { kind, phases: phases.map((reviewer_ids) => ({ reviewer_ids })) }), [HttpStatus.OK], () => true as const);
+}
+
+// The names of the levels of the narrative of a unit for one kind of report, lowest first.
+export async function saveReportScale(unitId: string, kind: string, levels: string[]): Promise<ChangeResult<true>> {
+  return change(await putJsonWithRefresh(unitReportScalePath(unitId), { kind, levels }), [HttpStatus.OK], () => true as const);
 }
 
 // The people who can be chosen as reviewers of a unit.

@@ -7,7 +7,7 @@ import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
 const subject = (id: string, name: string, over: Record<string, unknown> = {}) => ({ subject_id: id, subject_name: name, homeroom_held: false, writers: [], focus: "", objectives: [], objective_levels: {}, version: 0, done: false, can_reopen: false, has_writer: true, can_write: false, groups: [], ...over });
 const summary = (over: Record<string, unknown> = {}) => ({ version: 0, focus_general: "", done: false, can_reopen: false, has_writer: true, writers: [], can_write: false, groups: [], ...over });
-const narrative = (subjects: unknown[], withSummary: unknown = summary()) => ({ summary: withSummary, status: null, version: 0, subjects, can_decide: false, review: { phases: [], phase: null }, delivery: null }) as unknown as ClassNarrative;
+const narrative = (subjects: unknown[], withSummary: unknown = summary()) => ({ summary: withSummary, status: null, version: 0, scale: ["Exploring", "Emerging", "Thriving"], subjects, can_decide: false, review: { phases: [], phase: null }, delivery: null }) as unknown as ClassNarrative;
 
 describe("the sections of the narrative page", () => {
   it("lists the homeroom summary first, then the subjects, and none for a period narrative's missing summary", () => {

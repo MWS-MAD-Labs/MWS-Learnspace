@@ -1,6 +1,8 @@
+import { DEFAULT_SCALE, NarrativeKind, ReportScaleText } from "#lib/constants/class-narrative.ts";
 import { ReportSubjectsText } from "#lib/constants/class-report.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
-import type { SetupGrade } from "#lib/validation/class-report.ts";
+import type { ReportScaleSet, SetupGrade } from "#lib/validation/class-report.ts";
 
 export enum SubjectColumn {
   SUBJECT = "subject",
@@ -28,3 +30,17 @@ export function gradeGroups(grades: readonly Pick<SetupGrade, "id" | "name" | "u
   }
   return groups;
 }
+
+// The names of the levels of a unit for a kind of report: the saved ones, else the default three.
+export const savedScale = (scales: readonly ReportScaleSet[], kind: NarrativeKind): string[] => [...(scales.find((row) => row.kind === kind)?.levels ?? DEFAULT_SCALE)];
+
+// What is wrong with the name of one level: empty, or the same as another (case ignored).
+export function scaleNameError(levels: readonly string[], index: number): string | undefined {
+  const name = levels[index]?.trim().toLowerCase() ?? "";
+  if (name === "") return ReportScaleText.EMPTY_NAME;
+  return levels.some((other, at) => at !== index && other.trim().toLowerCase() === name) ? ReportScaleText.REPEATED : undefined;
+}
+
+// Three or four levels, each named and each its own: what the server takes.
+export const scaleValid = (levels: readonly string[]) =>
+  levels.length >= LIMITS.SCALE_LEVELS_MIN && levels.length <= LIMITS.SCALE_LEVELS_MAX && levels.every((_, index) => scaleNameError(levels, index) === undefined);

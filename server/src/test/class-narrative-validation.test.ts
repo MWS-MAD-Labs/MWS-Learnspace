@@ -23,10 +23,12 @@ describe("narrative validation", () => {
     expect(save([named, { ...named, level: 1, student_ids: [BIMA] }]).success).toBe(true);
   });
 
-  it("refuses a group of the rest that names students, a group with none, and a level out of the scale", () => {
+  it("refuses a group of the rest that names students, a group with none, and a level out of any scale", () => {
     expect(save([{ ...rest, student_ids: [ANA] }]).success).toBe(false);
     expect(save([{ ...named, student_ids: [] }]).success).toBe(false);
-    expect(save([{ ...named, level: 4 }]).success).toBe(false);
+    // A unit may have four levels; the service holds a group to the scale of the unit.
+    expect(save([{ ...named, level: 4 }]).success).toBe(true);
+    expect(save([{ ...named, level: LIMITS.SCALE_LEVELS_MAX + 1 }]).success).toBe(false);
     expect(save([{ ...named, level: 0 }]).success).toBe(false);
   });
 

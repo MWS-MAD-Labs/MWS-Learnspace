@@ -82,19 +82,17 @@ export const PERIOD_PARTS: readonly NarrativePart[] = [
   NarrativePart.CLOSING,
 ];
 
-export const NARRATIVE_LEVELS = [1, 2, 3] as const;
+// The level of a student at an objective of a monthly subject.
+export const OBJECTIVE_LEVELS = [1, 2, 3] as const;
+
+// The levels of the narrative when the unit has not named its own; a unit has three or four.
+export const DEFAULT_SCALE = ["Exploring", "Emerging", "Thriving"] as const;
 
 // The two sub tabs of a monthly subject: writing the objectives, then the level of each student at one objective at a time.
 export enum ObjectiveView {
   OBJECTIVES = "objectives",
   LEVELS = "levels",
 }
-// What the level stands for, to read after "Level n".
-export const NARRATIVE_LEVEL_HINT: Record<number, string> = {
-  1: "Exploring or Beginner",
-  2: "Emerging or Developing",
-  3: "Thriving or Achieved",
-};
 export const NARRATIVE_LEVEL_NAME: Record<number, string> = {
   1: "Level 1 (Exploring or Beginner)",
   2: "Level 2 (Emerging or Developing)",
@@ -463,6 +461,21 @@ export enum ReviewChainText {
   SAVED = "Review phases saved",
   FAILED = "The review phases could not be saved",
   WAITING_FOR = "Waiting for",
+}
+
+// The names of the levels of the narrative of a unit, set for each report type.
+export enum ReportScaleText {
+  TITLE = "Levels",
+  KIND = "Report Type",
+  KIND_LABEL = "Report Type of the Levels",
+  LEVEL = "Level",
+  ADD = "Add Level",
+  REMOVE = "Remove Level",
+  SAVE = "Save Levels",
+  SAVED = "Levels saved",
+  FAILED = "The levels could not be saved",
+  EMPTY_NAME = "Name this level",
+  REPEATED = "Each level needs its own name",
 }
 
 // The words of the reader of a narrative, where the reviewer reads every section of a class without writing.
