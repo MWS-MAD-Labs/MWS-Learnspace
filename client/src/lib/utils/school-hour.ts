@@ -16,6 +16,9 @@ export type SchoolHourForm = {
   to: string;
 };
 
+// The question before school hours are saved: which unit and hours, then what it does.
+export const schoolHourMessage = (unit: string, name: string) => `${unit}, ${name}: ${SchoolHourText.SAVE_MESSAGE}`;
+
 export const emptySchoolHourForm = (): SchoolHourForm => ({ id: null, unitId: "", name: "", start: "", end: "", days: [...WEEKDAYS], from: "", to: "" });
 
 export const toSchoolHourForm = (item: SchoolHour): SchoolHourForm => ({

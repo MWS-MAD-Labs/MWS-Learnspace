@@ -3,10 +3,11 @@ import { assignObservation, fetchObservationDefinitions, fetchSupportTeachers } 
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { ObservationText, ToastMessage } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { assignProblem, emptyAssignForm, type AssignForm } from "#lib/utils/observation.ts";
+import { assignMessage, assignProblem, emptyAssignForm, type AssignForm } from "#lib/utils/observation.ts";
 import type { SchoolClass, Student } from "#lib/validation/academic.ts";
 import type { ObservationDefinition, SupportTeacher } from "#lib/validation/observation.ts";
 import { schoolToday } from "./attendance-day.svelte.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 // The newest published version of each key: what a coordinator may hand out.
@@ -112,6 +113,11 @@ export class ObservationAssignState {
     if (!form) return;
     this.touched = true;
     if (!this.canSave) return;
+    const instrument = this.instruments.find((row) => row.id === form.instrumentId)?.title ?? "";
+    const student = this.students.find((row) => row.id === form.studentId)?.full_name ?? "";
+    const teacher = this.teachers.find((row) => row.person_id === form.teacherId)?.name ?? "";
+    const sure = await confirm.ask({ title: ObservationText.ASSIGN_CONFIRM_TITLE, message: assignMessage(instrument, student, teacher, form.due), confirmLabel: ObservationText.ASSIGN_SAVE });
+    if (!sure) return;
     this.saving = true;
     const result = await assignObservation({
       student_id: form.studentId,

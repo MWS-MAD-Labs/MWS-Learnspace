@@ -1,6 +1,9 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
+
 import { ApiPath, classStudentsPath, observationCancelPath, observationListPath, ObservationQuery, studentSupportTeachersPath } from "#lib/constants/api.ts";
 import { ButtonLabel, ObservationStatusLabel, ObservationText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -228,6 +231,13 @@ describe("/observations", () => {
   });
 
   describe("assigning", () => {
+    // Saving asks first; these tests answer yes.
+    let ask: MockInstance<typeof confirm.ask>;
+    beforeEach(() => {
+      ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    });
+    afterEach(() => ask.mockRestore());
+
     const lookups = {
       [ApiPath.CLASSES]: [ok([validClass()])],
       [ApiPath.OBSERVATION_DEFINITIONS]: [ok([definitionItem(), definitionItem({ id: "0d3f0000-0000-4000-8000-000000000009", version: 2, published: false })])],
@@ -249,6 +259,11 @@ describe("/observations", () => {
       expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["FEDC Sample v1"]);
       await userEvent.click(screen.getByRole("option", { name: "FEDC Sample v1" }));
       await fireEvent.input(within(dialog).getByLabelText(ObservationText.DUE_LABEL), { target: { value: "2026-11-20" } });
+      // It says what goes to whom by when; no sends nothing.
+      ask.mockResolvedValueOnce(false);
+      await userEvent.click(within(dialog).getByRole("button", { name: ObservationText.ASSIGN_SAVE }));
+      expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ title: ObservationText.ASSIGN_CONFIRM_TITLE, message: expect.stringMatching(/for Alya Putri goes to Rina Teacher, due Fri, 20 Nov 2026\./) }));
+      expect(calls(fetch, "POST")).toHaveLength(0);
       await userEvent.click(within(dialog).getByRole("button", { name: ObservationText.ASSIGN_SAVE }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));

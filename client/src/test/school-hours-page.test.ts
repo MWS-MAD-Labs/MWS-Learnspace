@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import { ApiPath, schoolHourPath } from "#lib/constants/api.ts";
 import { ButtonLabel, ClassText, SchoolHourText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -128,6 +129,13 @@ describe("/school-hours", () => {
   });
 
   describe("adding", () => {
+    // Saving asks first; these tests answer yes.
+    let ask: MockInstance<typeof confirm.ask>;
+    beforeEach(() => {
+      ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    });
+    afterEach(() => ask.mockRestore());
+
     it("sends the unit, name, times, the whole week and no dates, then lists it and tells the clock", async () => {
       const added = schoolHourItem({ id: OTHER_HOUR_ID, name: "Regular" });
       const fetch = mockApi({ ...CLASSES, [LIST]: [ok([]), { status: 201, body: { data: added } }] });
@@ -135,6 +143,10 @@ describe("/school-hours", () => {
       await openAdd();
 
       await fillValid();
+      ask.mockResolvedValueOnce(false);
+      await userEvent.click(within(dialog()).getByRole("button", { name: SchoolHourText.SAVE }));
+      expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ title: SchoolHourText.SAVE_TITLE, message: expect.stringContaining(SchoolHourText.SAVE_MESSAGE) }));
+      expect(calls(fetch, "POST")).toHaveLength(0);
       await userEvent.click(within(dialog()).getByRole("button", { name: SchoolHourText.SAVE }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
@@ -232,7 +244,18 @@ describe("/school-hours", () => {
   });
 
   describe("changing and removing", () => {
+    // Saving asks first; these tests answer yes. Removing asks through the dialog itself.
+    let ask: MockInstance<typeof confirm.ask> | null = null;
+    const answerYes = () => {
+      ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    };
+    afterEach(() => {
+      ask?.mockRestore();
+      ask = null;
+    });
+
     it("fills the form from the entry and sends a PUT to it", async () => {
+      answerYes();
       const changed = schoolHourItem({ end_time: "14:00" });
       const fetch = mockApi({ ...CLASSES, [LIST]: [ok([regular])], [ITEM]: [ok(changed)] });
       renderAs();
@@ -263,6 +286,7 @@ describe("/school-hours", () => {
     });
 
     it("reloads when the entry was removed by someone else meanwhile", async () => {
+      answerYes();
       mockApi({ ...CLASSES, [LIST]: [ok([regular]), ok([])], [ITEM]: [{ status: 404, body: { errors: "School hour not found" } }] });
       renderAs();
       await screen.findByRole("table");

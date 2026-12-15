@@ -8,6 +8,7 @@ import {
   emptySchoolHourForm,
   hasSchoolHourErrors,
   schoolHourErrors,
+  schoolHourMessage,
   sortSchoolHours,
   toSchoolHourBody,
   toSchoolHourForm,
@@ -127,6 +128,8 @@ export class SchoolHourAdminState {
     if (!form) return;
     this.touched = { unit: true, name: true, times: true, days: true, dates: true };
     if (!this.canSave) return;
+    const unit = this.units.find((row) => row.value === form.unitId)?.label ?? "";
+    if (!(await confirm.ask({ title: SchoolHourText.SAVE_TITLE, message: schoolHourMessage(unit, form.name.trim()), confirmLabel: SchoolHourText.SAVE }))) return;
     this.saving = true;
     const body = toSchoolHourBody(form);
     const result = form.id ? await updateSchoolHour(form.id, body) : await createSchoolHour(body);

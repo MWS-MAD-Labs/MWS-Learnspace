@@ -7,6 +7,7 @@ import {
   ObservationText,
 } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { weekdayDateLabel } from "./school-date.ts";
 import { FedcRating, ObservationStatus, OPEN_STATUSES, type ObservationType } from "#lib/constants/observation.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import {
@@ -141,6 +142,10 @@ export const assignProblem = (form: AssignForm, today: string): string | undefin
   if (form.due < today) return ObservationText.PAST_DUE;
   return undefined;
 };
+
+// The question before an observation is handed out: what, for whom, to whom, by when.
+export const assignMessage = (instrument: string, student: string, teacher: string, due: string) =>
+  `${instrument} ${ObservationText.ASSIGN_FOR} ${student} ${ObservationText.ASSIGN_TO} ${teacher}, ${ObservationText.ASSIGN_DUE} ${weekdayDateLabel(due)}. ${ObservationText.ASSIGN_EFFECT}`;
 
 // ---- Instrument form
 
