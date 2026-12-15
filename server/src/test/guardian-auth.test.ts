@@ -29,18 +29,20 @@ const post = (path: string, body: unknown, cookie?: string) =>
 const me = (cookie?: string) => web.request("/api/guardian-auth/me", { headers: cookie ? { cookie } : {} });
 const json = async <T>(res: Response) => (await res.json()) as { data?: T; errors?: string };
 
-const lastCode = (to: string) => {
+// The token of the last sign-in link mailed to an address.
+const lastLink = (to: string) => {
   const mail = [...testOutbox].reverse().find((item) => item.to === to.toLowerCase());
-  return mail?.text.match(/\b(\d{6})\b/)?.[1];
+  return mail ? new URL(mail.text.match(/https?:\/\/\S+/)![0]).searchParams.get("link") : null;
 };
 const mailsTo = (to: string) => testOutbox.filter((item) => item.to === to);
 
+// Asks for a sign-in link by mail and opens it, as a guardian does.
 async function signIn(email = MOM) {
-  await post("/code", { email });
-  const res = await post("/verify", { email, code: lastCode(email) });
-  const token = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
-  if (token) sessionKeys.add(cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")));
-  return { res, cookie: `${GUARDIAN_SESSION_COOKIE}=${token}` };
+  await redis.del(cacheKey(CacheKey.GUARDIAN_COOLDOWN, email.toLowerCase()));
+  await post("/link/request", { email });
+  const token = lastLink(email)!;
+  sessionKeys.add(hashKey(CacheKey.GUARDIAN_LINK, token));
+  return useLink(token);
 }
 
 const hashKey = (prefix: CacheKey, token: string) => cacheKey(prefix, createHash("sha256").update(token).digest("hex"));
@@ -61,13 +63,12 @@ async function useLink(token: string) {
 }
 
 const clearKeys = async () => {
-  await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
   await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
   if (sessionKeys.size > 0) await redis.del(...sessionKeys);
   sessionKeys.clear();
 };
 
-describe("guardian sign-in with an email code", () => {
+describe("guardian sign-in with a link by email", () => {
   beforeAll(async () => {
     await openPortalToday();
     await deleteTestClassData();
@@ -103,36 +104,41 @@ describe("guardian sign-in with an email code", () => {
     FakeCentral.resetGuardians();
   }
 
-  it("mails a six digit code to a guardian Central lists, and says the same to anyone else", async () => {
-    const known = await post("/code", { email: MOM });
-    const unknown = await post("/code", { email: STRANGER });
+  it("mails a sign-in link to a guardian Central lists, and says the same to anyone else", async () => {
+    const known = await post("/link/request", { email: MOM });
+    const unknown = await post("/link/request", { email: STRANGER });
 
     expect(known.status).toBe(200);
     expect(await known.json()).toEqual(await unknown.json());
     expect(mailsTo(MOM)).toHaveLength(1);
-    expect(mailsTo(MOM)[0]!.text).toMatch(/\b\d{6}\b/);
+    const token = lastLink(MOM)!;
+    sessionKeys.add(hashKey(CacheKey.GUARDIAN_LINK, token));
+    expect(token).toHaveLength(LIMITS.GUARDIAN_LINK_TOKEN_LENGTH);
+    expect(await redis.ttl(hashKey(CacheKey.GUARDIAN_LINK, token))).toBeLessThanOrEqual(LIMITS.GUARDIAN_SIGN_IN_LINK_TTL_SECONDS);
     expect(mailsTo(STRANGER)).toHaveLength(0);
-    expect(await redis.ttl(cacheKey(CacheKey.GUARDIAN_CODE, MOM))).toBeLessThanOrEqual(LIMITS.GUARDIAN_CODE_TTL_SECONDS);
   });
 
-  it("sends no second code within a minute, and does not store the code itself", async () => {
-    await post("/code", { email: MOM });
-    await post("/code", { email: MOM });
+  it("sends no second link within a minute, and keeps only a hash of it", async () => {
+    await post("/link/request", { email: MOM });
+    await post("/link/request", { email: MOM });
 
     expect(mailsTo(MOM)).toHaveLength(1);
-    expect(JSON.stringify(await redis.hgetall(cacheKey(CacheKey.GUARDIAN_CODE, MOM)))).not.toContain(lastCode(MOM)!);
+    const token = lastLink(MOM)!;
+    sessionKeys.add(hashKey(CacheKey.GUARDIAN_LINK, token));
+    expect(await redis.get(cacheKey(CacheKey.GUARDIAN_LINK, token))).toBeNull();
+    expect(await redis.get(hashKey(CacheKey.GUARDIAN_LINK, token))).toBe(MOM);
   });
 
   it("does not mail a guardian Central no longer lists", async () => {
     FakeCentral.guardians([]);
     await GuardianSyncService.syncGuardians({ dryRun: false });
 
-    await post("/code", { email: MOM });
+    await post("/link/request", { email: MOM });
 
     expect(mailsTo(MOM)).toHaveLength(0);
   });
 
-  it("signs in with the right code, in a cookie JavaScript cannot read, and lists the children", async () => {
+  it("signs in with the mailed link, in a cookie JavaScript cannot read, and lists the children", async () => {
     const { res, cookie } = await signIn(MOM.toUpperCase());
 
     expect(res.status).toBe(200);
@@ -144,44 +150,9 @@ describe("guardian sign-in with an email code", () => {
     expect((await json<GuardianPrincipal>(await me((await signIn(DAD)).cookie))).data!.children).toHaveLength(1);
   });
 
-  it("uses a code once", async () => {
-    await post("/code", { email: MOM });
-    const code = lastCode(MOM);
-    expect((await post("/verify", { email: MOM, code })).status).toBe(200);
-
-    const again = await post("/verify", { email: MOM, code });
-
-    expect(again.status).toBe(401);
-    expect((await json(again)).errors).toBe(GuardianAuthMessage.CODE_INVALID);
-  });
-
-  it("refuses a wrong code, and burns the code after five wrong tries", async () => {
-    await post("/code", { email: MOM });
-    const right = lastCode(MOM)!;
-    const wrong = right === "000000" ? "111111" : "000000";
-
-    for (let attempt = 0; attempt < LIMITS.GUARDIAN_CODE_ATTEMPTS_MAX; attempt += 1) {
-      const res = await post("/verify", { email: MOM, code: wrong });
-      expect(res.status).toBe(401);
-      expect(res.headers.get("set-cookie")).toBeNull();
-    }
-    const late = await post("/verify", { email: MOM, code: right });
-
-    expect(late.status).toBe(401);
-    expect(late.headers.get("set-cookie")).toBeNull();
-  });
-
-  it("refuses a code that was never asked for, or asked for by someone else", async () => {
-    expect((await post("/verify", { email: STRANGER, code: "123456" })).status).toBe(401);
-    await post("/code", { email: MOM });
-    expect((await post("/verify", { email: DAD, code: lastCode(MOM) })).status).toBe(401);
-  });
-
   it("rejects bad input", async () => {
-    expect((await post("/code", { email: "not-an-email" })).status).toBe(400);
-    expect((await post("/code", { email: MOM, extra: 1 })).status).toBe(400);
-    expect((await post("/verify", { email: MOM, code: "12345" })).status).toBe(400);
-    expect((await post("/verify", { email: MOM, code: "abcdef" })).status).toBe(400);
+    expect((await post("/link/request", { email: "not-an-email" })).status).toBe(400);
+    expect((await post("/link/request", { email: MOM, extra: 1 })).status).toBe(400);
   });
 
   it("needs a session, and ends it on sign out", async () => {

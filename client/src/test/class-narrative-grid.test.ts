@@ -155,8 +155,14 @@ describe("the selection in the grid", () => {
     await user.type(box, "Count to 20");
     expect(state.draft("s").objectives[0]!.text).toBe("Count to 20");
     expect(screen.getByText(/1 of 12 at most/)).toBeInTheDocument();
+    // A written objective is removed only once that is confirmed.
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await user.click(screen.getByRole("button", { name: "Remove Objective O1" }));
+    expect(state.draft("s").objectives).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Remove Objective O1" }));
     expect(state.draft("s").objectives).toHaveLength(0);
+    expect(ask).toHaveBeenCalledTimes(2);
+    ask.mockRestore();
   });
 
   it("names the buttons of a cell, the line that says what they mean, and counts the students marked at every objective", () => {

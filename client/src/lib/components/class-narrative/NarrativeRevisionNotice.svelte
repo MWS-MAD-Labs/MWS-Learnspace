@@ -109,14 +109,14 @@
   .quote:hover { background: var(--color-surface-subtle); }
   .quote .block-label { color: var(--color-danger); }
   .quote-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-  .new-label { color: var(--color-danger); font-size: var(--text-xs); font-weight: 800; text-transform: uppercase; }
+  .new-label { color: var(--color-danger); font-size: var(--text-xs); font-weight: 600; }
   .quote span:last-child { color: var(--color-danger); font-weight: 600; }
   .feedback-block { border-left-color: var(--color-warning); }
   .feedback-block p { margin: 0; }
   .feedback-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
   .question-block { border-left-color: var(--color-info); }
   .question-block p { margin: 0; }
-  .badge { align-self: flex-start; display: inline-flex; align-items: center; border-radius: 999px; padding: 2px var(--space-2); font-size: var(--text-xs); font-weight: 700; line-height: 1.4; }
+  .badge { align-self: flex-start; display: inline-flex; align-items: center; border-radius: var(--radius-md); padding: 2px var(--space-2); font-size: var(--text-xs); font-weight: 700; line-height: 1.4; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .action { border: 0; border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); background: var(--color-danger); color: white; font: inherit; font-size: var(--text-xs); cursor: pointer; }
   .action.secondary { background: transparent; color: var(--color-danger); border: 1px solid var(--color-danger); }

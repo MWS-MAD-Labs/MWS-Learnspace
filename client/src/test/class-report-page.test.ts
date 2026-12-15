@@ -109,7 +109,7 @@ describe("the monthly report tab of a class", () => {
     mockApi(routes(true));
     render(ReportPage);
 
-    expect(await screen.findByText("0 of 1 students done")).toBeInTheDocument();
+    expect(await screen.findByText(/of \d+ Required Sections Done/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Guardian View" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
   });
 });
@@ -225,11 +225,12 @@ describe("the document of a student for the month", () => {
     expect(screen.getByText("1 Exploring · 2 Emerging · 3 Thriving")).toBeInTheDocument();
   });
 
-  it("keeps section navigation and omits navigation to other students", async () => {
+  it("keeps section navigation, and steps to the previous and the next student", async () => {
     mockApi(routes(true));
     render(StudentPage);
     await screen.findByRole("heading", { name: "Ana Lestari" });
-    expect(screen.queryByRole("button", { name: /Student/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Previous Student" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next Student" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Highlights" }));
     expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-summary-level%3Ahighlights`, { replaceState: true });
   });
@@ -252,7 +253,7 @@ describe("the document of a student for the month", () => {
 
     // One list from the writing to the guardians: the steps of the narrative, then the email and who read it.
     const steps = await screen.findByRole("list", { name: "Where the narrative is on its way to the guardians" });
-    expect(within(steps).getAllByRole("listitem").map((item) => item.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Email Notice"), expect.stringContaining("Read by Guardians")]));
+    expect(within(steps).getAllByRole("listitem").map((item) => item.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Email Notice"), expect.stringContaining("Read by Parents")]));
     expect(screen.queryByRole("button", { name: "Send Now" })).toBeNull();
   });
 

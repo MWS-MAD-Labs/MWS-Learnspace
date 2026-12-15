@@ -54,7 +54,8 @@ export const memberFor = (email: string, label = "member", personId = centralId(
   job_position: jobPosition,
 });
 
-const ownCentralId = { central_id: { startsWith: TEST_RUN_ID } };
+const ofRun = (run: string) => ({ central_id: { startsWith: run } });
+const ownCentralId = ofRun(TEST_RUN_ID);
 
 export const findTestUnits = () => prismaClient.unit.findMany({ where: ownCentralId, orderBy: { central_id: "asc" } });
 
@@ -80,41 +81,79 @@ export const findTestAssignments = () =>
 
 // Children first, because grades, subjects and years are restricted while referenced.
 // Holidays belong to the user who made them, so they go before the users do. Only the ones a test named with its run id.
-export const deleteTestHolidays = () => prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+export const deleteTestHolidays = (run = TEST_RUN_ID) => prismaClient.schoolHoliday.deleteMany({ where: { name: { startsWith: run } } });
 
 // Observations hold users and students, so they go first. Only the instruments named with this run id.
-export async function deleteTestObservationData() {
-  await prismaClient.fedcObservation.deleteMany({ where: { assignment: { student: ownCentralId } } });
-  await prismaClient.observationAssignment.deleteMany({ where: { student: ownCentralId } });
-  await prismaClient.observationDefinition.deleteMany({ where: { key: { startsWith: TEST_RUN_ID } } });
+export async function deleteTestObservationData(run = TEST_RUN_ID) {
+  await prismaClient.fedcObservation.deleteMany({ where: { assignment: { student: ofRun(run) } } });
+  await prismaClient.observationAssignment.deleteMany({ where: { student: ofRun(run) } });
+  await prismaClient.observationDefinition.deleteMany({ where: { key: { startsWith: run } } });
 }
 
 // MTSS cases hold users and students, so they go first, and the strategies of this run (named with its id) with them.
-export async function deleteTestMtssData() {
-  await prismaClient.mtssIntervention.deleteMany({ where: { student: ownCentralId } });
-  await prismaClient.mtssCase.deleteMany({ where: { student: ownCentralId } });
-  await prismaClient.mtssStrategy.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
+export async function deleteTestMtssData(run = TEST_RUN_ID) {
+  await prismaClient.mtssIntervention.deleteMany({ where: { student: ofRun(run) } });
+  await prismaClient.mtssCase.deleteMany({ where: { student: ofRun(run) } });
+  await prismaClient.mtssStrategy.deleteMany({ where: { name: { startsWith: run } } });
 }
 
 // School hours belong to a unit and to the user who made them, so they go before both. Only the units of this run.
-export const deleteTestSchoolHours = () => prismaClient.schoolHour.deleteMany({ where: { unit: ownCentralId } });
+export const deleteTestSchoolHours = (run = TEST_RUN_ID) => prismaClient.schoolHour.deleteMany({ where: { unit: ofRun(run) } });
 
-export async function deleteTestClassData() {
-  await prismaClient.pcRoom.deleteMany({ where: ownCentralId });
+export async function deleteTestClassData(run = TEST_RUN_ID) {
+  await prismaClient.pcRoom.deleteMany({ where: ofRun(run) });
   // The reports first: their photos hold the events of the narratives they are in the Gallery of.
-  await prismaClient.classReport.deleteMany({ where: { class: ownCentralId } });
-  await prismaClient.classNarrative.deleteMany({ where: { class: ownCentralId } });
-  await prismaClient.attendanceRecord.deleteMany({ where: { class: ownCentralId } });
-  await prismaClient.guardian.deleteMany({ where: { student: ownCentralId } });
-  await prismaClient.student.deleteMany({ where: ownCentralId });
-  await prismaClient.teachingAssignment.deleteMany({ where: { class: ownCentralId } });
-  await prismaClient.class.deleteMany({ where: ownCentralId });
-  await prismaClient.grade.deleteMany({ where: ownCentralId });
-  await prismaClient.unit.deleteMany({ where: ownCentralId });
-  await prismaClient.subject.deleteMany({ where: { name_key: { startsWith: TEST_RUN_ID } } });
+  await prismaClient.classReport.deleteMany({ where: { class: ofRun(run) } });
+  await prismaClient.classNarrative.deleteMany({ where: { class: ofRun(run) } });
+  await prismaClient.attendanceRecord.deleteMany({ where: { class: ofRun(run) } });
+  await prismaClient.guardian.deleteMany({ where: { student: ofRun(run) } });
+  await prismaClient.student.deleteMany({ where: ofRun(run) });
+  await prismaClient.teachingAssignment.deleteMany({ where: { class: ofRun(run) } });
+  await prismaClient.class.deleteMany({ where: ofRun(run) });
+  await prismaClient.grade.deleteMany({ where: ofRun(run) });
+  await prismaClient.unit.deleteMany({ where: ofRun(run) });
+  await prismaClient.subject.deleteMany({ where: { name_key: { startsWith: run } } });
+}
+
+// The data of an earlier run that stopped before it cleaned up: a run id starts with the time it began, and one older than an hour is not running.
+const STALE_RUN_MS = 60 * 60 * 1000;
+const runOf = (centralId: string | null) => /^(t[0-9a-z]{8})[0-9a-z]{4}-/.exec(centralId ?? "");
+
+export async function deleteStaleTestRuns() {
+  if (!/test/.test(new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname)) return;
+  const ids = [...(await prismaClient.academicYear.findMany({ select: { central_id: true } })), ...(await prismaClient.class.findMany({ select: { central_id: true } })), ...(await prismaClient.unit.findMany({ select: { central_id: true } }))];
+  const runs = new Set<string>();
+  for (const row of ids) {
+    const match = runOf(row.central_id);
+    if (match && Date.now() - parseInt(match[1]!.slice(1), 36) > STALE_RUN_MS) runs.add(row.central_id!.slice(0, match[0].length - 1));
+  }
+  for (const run of runs) {
+    // What an IEP test kept of its students goes first, as it holds the students and the year. A run that cannot be cleared is left for a person to look at.
+    const students = { student: ofRun(run) };
+    try {
+      await prismaClient.iepProgram.deleteMany({ where: students });
+      await prismaClient.iepReportPublication.deleteMany({ where: { report: students } });
+      await prismaClient.iepReport.deleteMany({ where: students });
+      await prismaClient.iepWeeklyEvidence.deleteMany({ where: students });
+      await prismaClient.iepPlan.deleteMany({ where: { OR: [students, { academic_year: ofRun(run) }] } });
+      await deleteStaleRun(run);
+    } catch {
+      continue;
+    }
+  }
+}
+
+async function deleteStaleRun(run: string) {
+  await deleteTestMtssData(run);
+  await deleteTestObservationData(run);
+  await deleteTestHolidays(run);
+  await deleteTestSchoolHours(run);
+  await deleteTestClassData(run);
+  await deleteTestYears(run);
 }
 
 export async function deleteAllTestData() {
+  await deleteStaleTestRuns();
   await deleteTestMtssData();
   await deleteTestObservationData();
   await deleteTestHolidays();

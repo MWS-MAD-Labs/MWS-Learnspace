@@ -11,7 +11,7 @@ const { default: Reader } = await import("#lib/components/class-narrative/Narrat
 
 const students = [{ id: "a", full_name: "Ana Lestari" }, { id: "b", full_name: "Budi Santoso" }, { id: "c", full_name: "Citra Ayu" }];
 const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({
-  subject_id: "s", subject_name: "Mathematics", homeroom_held: false, scale: ReportScale.EXPLORING, focus: "", version: 1, done: false, can_reopen: false, has_writer: true, can_write: false, groups: [],
+  subject_id: "s", subject_name: "Mathematics", homeroom_held: false, scale: ReportScale.EXPLORING, focus: "", version: 1, done: false, revision_parts: [], revision_levels: [], can_reopen: false, has_writer: true, can_write: false, groups: [],
   writers: [{ person_id: "p", name: "Rina Hapsari" }],
   objectives: [{ id: "o1", text: "Count to 100." }, { id: "o2", text: "Add and subtract to 20." }],
   objective_levels: { o1: { a: 3, b: 1 }, o2: { a: 2, b: 2 } },
@@ -72,9 +72,9 @@ describe("the way of a narrative to the families as a short list", async () => {
       ["Written by the Teachers", StepState.CURRENT, "1 of 2 sections done"],
       ["Review, Phase 1", StepState.OPEN, "Hendra Gunawan"],
       ["Review, Phase 2", StepState.OPEN, "Yosef Hartono"],
-      ["Sent to Families", StepState.OPEN, "After approval"],
+      ["Sent to Parents", StepState.OPEN, "After approval"],
     ]);
-    const second = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, progress: { done: 2, total: 2, pending: [] }, review: { ...base.review, phase: 1 } }, [{ decision: "SUBMITTED", comment: "", phase: null, actor_name: "Rina", created_at: "2026-12-05T02:12:00Z" }]);
+    const second = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, progress: { done: 2, total: 2, pending: [] }, review: { ...base.review, phase: 1 } }, [{ id: "r1", decision: "SUBMITTED", comment: "", phase: null, actor_name: "Rina", created_at: "2026-12-05T02:12:00Z" }]);
     expect(second.map((step) => step.state)).toEqual([StepState.DONE, StepState.DONE, StepState.CURRENT, StepState.OPEN]);
     expect(second[0]!.meta).toBe("5 Dec");
     const sent = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SENT", send_on: "2026-12-31", note: null, photos: null, checks: null } }, []);
@@ -89,7 +89,7 @@ describe("the way of a narrative to the families as a short list", async () => {
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 2, total: 2 } })).toMatchObject({ state: StepState.DONE, meta: "All checked" });
     // Its day came while photos are missing: it waits, and says so.
     const held = narrativeSteps({ ...base, status: NarrativeStatus.APPROVED, delivery: { state: "SCHEDULED", send_on: "2020-01-31", note: null, photos: { have: 1, total: 2 }, checks: null } }, [], true);
-    expect(held.at(-1)).toMatchObject({ label: "Sent to Families", state: StepState.OPEN, meta: "Waiting for photos" });
+    expect(held.at(-1)).toMatchObject({ label: "Sent to Parents", state: StepState.OPEN, meta: "Waiting for photos" });
     // Without asking for it, there is no Final Check step.
     expect(narrativeSteps({ ...base, status: NarrativeStatus.APPROVED }, []).some((step) => step.key === "final-check")).toBe(false);
   });

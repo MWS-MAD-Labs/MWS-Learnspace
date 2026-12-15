@@ -31,5 +31,5 @@ export const findTestYears = () =>
     orderBy: { central_id: "asc" },
   });
 
-export const deleteTestYears = () =>
-  prismaClient.academicYear.deleteMany({ where: { central_id: { startsWith: TEST_RUN_ID } } });
+export const deleteTestYears = (run = TEST_RUN_ID) =>
+  prismaClient.academicYear.deleteMany({ where: { central_id: { startsWith: run } } });

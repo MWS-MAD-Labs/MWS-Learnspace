@@ -36,7 +36,7 @@ describe("the page of the parts written for one student", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Student Edits");
     expect(screen.getByLabelText(/New Text for Ana/)).toHaveValue("Ana led the project.");
     expect(screen.getByLabelText(/Reason/)).toHaveValue("She led it.");
-    expect(screen.getByText("Full Name")).toHaveAttribute("title", "{student_name}");
+    expect(screen.getByText("{student_name}")).toHaveAttribute("title", "Full Name");
     expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();

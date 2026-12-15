@@ -3,7 +3,6 @@ import { web } from "../application/web";
 import { GuardianAuthMessage, GUARDIAN_SESSION_COOKIE } from "../constants/guardian-auth";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { IepPublicationStatus, IepReportStatus, IepReportType } from "../generated/prisma/client";
-import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { mediaStorage, newMediaKey } from "../lib/media-storage";
 import { redis } from "../lib/redis";
@@ -12,6 +11,7 @@ import { ClassSyncService } from "../service/class-sync-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralClass, deleteAllTestData, deleteTestClassData, syncTestYear } from "./class-fixtures";
+import { guardianCookie } from "./guardian-fixtures";
 import { FakeCentral } from "./fake-hub";
 import { centralGuardian, centralStudent } from "./student-fixtures";
 import { addDays } from "../utils/date";
@@ -29,17 +29,7 @@ let studentIds: Record<string, string> = {};
 let userId = "";
 const sessionKeys: string[] = [];
 
-async function signIn(email: string) {
-  testOutbox.length = 0;
-  await redis.del(cacheKey(CacheKey.GUARDIAN_COOLDOWN, email));
-  await web.request("/api/guardian-auth/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
-  const code = testOutbox.find((mail) => mail.to === email)!.text.match(/\b(\d{6})\b/)![1];
-  const res = await web.request("/api/guardian-auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code }) });
-  const token = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")![1]!;
-  const { createHash } = await import("node:crypto");
-  sessionKeys.push(cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")));
-  return `${GUARDIAN_SESSION_COOKIE}=${token}`;
-}
+const signIn = (email: string) => guardianCookie(email, sessionKeys);
 
 const get = async <T>(path: string, cookie: string) => {
   const res = await web.request(`/api/guardian${path}`, { headers: { cookie } });
@@ -110,7 +100,6 @@ describe("guardian reports", () => {
 
   afterAll(async () => {
     await closePortalFixture();
-    await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
     await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
     if (sessionKeys.length > 0) await redis.del(...sessionKeys);
     await prismaClient.guardian.deleteMany({ where: { student_id: { in: Object.values(studentIds) } } });

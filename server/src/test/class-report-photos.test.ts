@@ -3,11 +3,9 @@ import sharp from "sharp";
 import { web } from "../application/web";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { ClassReportStatus } from "../constants/class-report";
-import { GUARDIAN_SESSION_COOKIE } from "../constants/guardian-auth";
 import { LIMITS } from "../constants/limits";
 import { TeacherRole } from "../generated/prisma/client";
 import { env } from "../lib/env";
-import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import type { ClassReportSheetResponse, StudentReportResponse } from "../model/class-report-model";
@@ -19,6 +17,7 @@ import { StudentSyncService } from "../service/student-sync-service";
 import { classReportDocument } from "../utils/class-report-pdf";
 import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
+import { guardianCookie } from "./guardian-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { centralGuardian, centralStudent, findTestStudents } from "./student-fixtures";
@@ -59,17 +58,7 @@ const send = async (method: "GET" | "PUT" | "DELETE", url: string, cookie: strin
 const studentReport = async (student: string, cookie: string) => ((await (await send("GET", base(student), cookie)).json()) as { data: StudentReportResponse }).data;
 const setStatus = (status: ClassReportStatus) => prismaClient.classReport.update({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: new Date(`${MONTH}-01T00:00:00Z`) } }, data: { status, delivery_state: null } });
 
-async function guardianSignIn(email: string) {
-  testOutbox.length = 0;
-  await redis.del(cacheKey(CacheKey.GUARDIAN_COOLDOWN, email));
-  await web.request("/api/guardian-auth/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
-  const code = testOutbox.find((mail) => mail.to === email)!.text.match(/\b(\d{6})\b/)![1];
-  const res = await web.request("/api/guardian-auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code }) });
-  const token = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")![1]!;
-  const { createHash } = await import("node:crypto");
-  sessionKeys.push(cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")));
-  return `${GUARDIAN_SESSION_COOKIE}=${token}`;
-}
+const guardianSignIn = (email: string) => guardianCookie(email, sessionKeys);
 
 describe("the photos of the highlights of the month in the report of a student", () => {
   beforeAll(async () => {
@@ -98,7 +87,6 @@ describe("the photos of the highlights of the month in the report of a student",
     FakeCentral.resetClasses();
     await deleteAllTestData();
     await closePortalFixture();
-    await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
     await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
     if (sessionKeys.length > 0) await redis.del(...sessionKeys);
     FakeCentral.resetGuardians();

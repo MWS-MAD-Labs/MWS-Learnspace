@@ -60,18 +60,10 @@ const detail = (over: Record<string, unknown> = {}) => ({ ...item(PUB_1), is_cur
 const calls = (fetch: ReturnType<typeof vi.fn>, method: string) => fetch.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === method);
 const sent = (fetch: ReturnType<typeof vi.fn>, method: string, index = 0) => JSON.parse(String((calls(fetch, method)[index]![1] as RequestInit).body));
 
-const boxes = () => screen.getAllByRole("textbox", { name: new RegExp(`^${GuardianText.CODE_DIGIT}`) }) as HTMLInputElement[];
-const codeValue = () => boxes().map((box) => box.value).join("");
-// Types into the boxes of the code, from the first empty one.
-const typeCode = async (text: string) => {
-  const empty = boxes().find((box) => box.value === "") ?? boxes()[0]!;
-  await userEvent.click(empty);
-  await userEvent.keyboard(text);
-};
-const reachCodeStep = async () => {
+const reachSentStep = async () => {
   await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
-  await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-  await screen.findByRole("group", { name: GuardianText.CODE });
+  await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_LINK }));
+  await screen.findByRole("heading", { name: GuardianText.SENT_HEADLINE });
 };
 
 beforeEach(() => {
@@ -102,7 +94,7 @@ describe("guardian sign in", () => {
     expect(screen.getByText(GuardianText.LINK_SIGNING_IN)).toBeTruthy();
   });
 
-  it("shows the code form, saying the link has run out, when the server refuses it", async () => {
+  it("shows the email form, saying the link has run out, when the server refuses it", async () => {
     pageState.url = new URL(`http://app.test/guardian/sign-in?link=${TOKEN}`);
     mockApi({ [GuardianApiPath.LINK]: [{ status: 401, body: { errors: "This link has expired or is not valid" } }] });
     render(SignInPage);
@@ -128,75 +120,40 @@ describe("guardian sign in", () => {
     expect(replaceState).not.toHaveBeenCalled();
   });
 
-  it("checks the email before asking for a code, and shows how many characters are left", async () => {
+  it("checks the email before asking for a link, and shows how many characters are left", async () => {
     const fetch = mockApi({});
     render(SignInPage);
     expect(screen.getByText("0/100")).toBeTruthy();
 
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "not-an-email");
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
+    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_LINK }));
 
     expect(screen.getByText(GuardianText.EMAIL_INVALID)).toBeTruthy();
     expect(calls(fetch, "POST")).toHaveLength(0);
   });
 
-  it("keeps Send Code off until an email is typed", async () => {
+  it("keeps Send Sign-In Link off until an email is typed", async () => {
     mockApi({});
     render(SignInPage);
-    expect(screen.getByRole("button", { name: GuardianText.SEND_CODE })).toBeDisabled();
+    expect(screen.getByRole("button", { name: GuardianText.SEND_LINK })).toBeDisabled();
 
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
 
-    expect(screen.getByRole("button", { name: GuardianText.SEND_CODE })).toBeEnabled();
+    expect(screen.getByRole("button", { name: GuardianText.SEND_LINK })).toBeEnabled();
   });
 
-  it("asks for the code, then signs in with it", async () => {
-    const fetch = mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })], [GuardianApiPath.VERIFY]: [ok(me())] });
+  it("asks for a link, then says where it went, and lets the guardian try another email", async () => {
+    const fetch = mockApi({ [GuardianApiPath.LINK_REQUEST]: [ok({ sent: true })] });
     guardianSession.ended();
     render(SignInPage);
 
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), " Mom@Parents.example.com ");
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-    await screen.findByRole("group", { name: GuardianText.CODE });
+    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_LINK }));
+    await screen.findByRole("heading", { name: GuardianText.SENT_HEADLINE });
     expect(sent(fetch, "POST", 0)).toEqual({ email: "Mom@Parents.example.com" });
 
-    await typeCode("12ab34");
-    expect(codeValue()).toBe("1234");
-    await typeCode("56");
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SIGN_IN }));
-
-    await waitFor(() => expect(guardianSession.status).toBe(GuardianSessionStatus.SIGNED_IN));
-    expect(sent(fetch, "POST", 1)).toEqual({ email: "Mom@Parents.example.com", code: "123456" });
-  });
-
-  it("says a wrong code is wrong, clears it, and lets the guardian try another email", async () => {
-    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })], [GuardianApiPath.VERIFY]: [{ status: 401, body: { errors: "x" } }] });
-    guardianSession.ended();
-    render(SignInPage);
-    await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-    await screen.findByRole("group", { name: GuardianText.CODE });
-    await typeCode("000000");
-
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SIGN_IN }));
-
-    expect(await screen.findByText(GuardianText.CODE_WRONG)).toBeTruthy();
-    expect(codeValue()).toBe("");
-    expect(guardianSession.status).toBe(GuardianSessionStatus.SIGNED_OUT);
     await userEvent.click(screen.getByRole("button", { name: GuardianText.USE_OTHER_EMAIL }));
     expect(screen.getByLabelText(GuardianText.EMAIL)).toBeTruthy();
-  });
-
-  it("keeps Sign In off until the code has six digits", async () => {
-    const fetch = mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
-    render(SignInPage);
-    await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-    await screen.findByRole("group", { name: GuardianText.CODE });
-    await typeCode("123");
-
-    expect(screen.getByRole("button", { name: GuardianText.SIGN_IN })).toBeDisabled();
-    expect(calls(fetch, "POST")).toHaveLength(1);
   });
 });
 
@@ -224,66 +181,40 @@ describe("the sign-in page without a bar", () => {
   });
 });
 
-describe("the code boxes and the sign-in page", () => {
-  it("welcomes with few words, and says the code works for ten minutes in one small line", async () => {
-    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
+describe("the sent step and the sign-in page", () => {
+  it("welcomes with few words, and says how long the link works in one small line", async () => {
+    mockApi({ [GuardianApiPath.LINK_REQUEST]: [ok({ sent: true })] });
     guardianSession.ended();
     render(SignInPage);
 
-    expect(screen.getByRole("heading", { name: "Welcome" })).toBeTruthy();
-    expect(screen.getByText("Enter your email and we will send you a code.")).toBeTruthy();
-    await reachCodeStep();
-    expect(screen.getByRole("heading", { name: "Check your email" })).toBeTruthy();
-    expect(screen.getByText(/^We sent a code to/)).toBeTruthy();
-    expect(screen.getByText("The code works for 10 minutes. Not there? Check spam.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Change email" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: GuardianText.SIGN_IN_HEADLINE })).toBeTruthy();
+    expect(screen.getByText(GuardianText.SIGN_IN_INTRO)).toBeTruthy();
+    await reachSentStep();
+    expect(screen.getByText(new RegExp(`^${GuardianText.SENT_INTRO}`))).toBeTruthy();
+    expect(screen.getByText(GuardianText.LINK_NOTE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: GuardianText.USE_OTHER_EMAIL })).toBeTruthy();
   });
 
-  it("shows the address masked, one box for each digit, and names each box", async () => {
-    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
+  it("shows the address masked", async () => {
+    mockApi({ [GuardianApiPath.LINK_REQUEST]: [ok({ sent: true })] });
     guardianSession.ended();
     render(SignInPage);
 
-    await reachCodeStep();
+    await reachSentStep();
 
     expect(screen.getByText("m***@parents.example.com")).toBeTruthy();
     expect(screen.queryByText("mom@parents.example.com")).toBeNull();
-    expect(boxes()).toHaveLength(6);
-    expect(boxes()[1]!.getAttribute("aria-label")).toBe("Code, digit 2 of 6");
-    expect(boxes()[0]!.getAttribute("autocomplete")).toBe("one-time-code");
-    expect(screen.getByRole("heading", { name: GuardianText.CODE_HEADLINE })).toBeTruthy();
-    expect(screen.queryByText(/Step \d of 2/)).toBeNull();
-    expect(screen.getByText(GuardianText.CODE_NOTE)).toBeTruthy();
   });
 
-  it("fills the boxes from a pasted code, and goes back with Backspace and the arrows", async () => {
-    mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true })] });
-    guardianSession.ended();
-    render(SignInPage);
-    await reachCodeStep();
-
-    await userEvent.click(boxes()[0]!);
-    await userEvent.paste("12 34-56");
-    expect(codeValue()).toBe("123456");
-
-    await userEvent.click(boxes()[5]!);
-    await userEvent.keyboard("{Backspace}");
-    expect(codeValue()).toBe("12345");
-    await userEvent.keyboard("{Backspace}");
-    expect(codeValue()).toBe("1234");
-    await userEvent.keyboard("{ArrowLeft}");
-    expect(document.activeElement).toBe(boxes()[3]);
-  });
-
-  it("counts down before a code can be asked for again, then offers it", async () => {
+  it("counts down before a link can be asked for again, then offers it", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     try {
-      const fetch = mockApi({ [GuardianApiPath.CODE]: [ok({ sent: true }), ok({ sent: true })] });
+      const fetch = mockApi({ [GuardianApiPath.LINK_REQUEST]: [ok({ sent: true }), ok({ sent: true })] });
       guardianSession.ended();
       render(SignInPage);
       await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
-      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
-      await screen.findByRole("group", { name: GuardianText.CODE });
+      await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(screen.getByRole("button", { name: GuardianText.SEND_LINK }));
+      await screen.findByRole("heading", { name: GuardianText.SENT_HEADLINE });
 
       expect(screen.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
       await vi.advanceTimersByTimeAsync(15_000);
@@ -311,15 +242,15 @@ describe("the code boxes and the sign-in page", () => {
     expect(screen.getByRole("button", { name: GuardianText.TRY_AGAIN })).toBeTruthy();
   });
 
-  it("closes the form when the server refuses the code because of the hours", async () => {
+  it("closes the form when the server refuses the link because of the hours", async () => {
     mockApi({
-      [GuardianApiPath.CODE]: [{ status: 403, body: { errors: "closed" } }],
+      [GuardianApiPath.LINK_REQUEST]: [{ status: 403, body: { errors: "closed" } }],
       [GuardianApiPath.PORTAL_STATUS]: [ok({ open: true, message: null }), ok({ open: false, message: "The family portal is closed right now. Please try again later." })],
     });
     guardianSession.ended();
     render(SignInPage);
     await userEvent.type(screen.getByLabelText(GuardianText.EMAIL), "mom@parents.example.com");
-    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_CODE }));
+    await userEvent.click(screen.getByRole("button", { name: GuardianText.SEND_LINK }));
 
     expect(await screen.findByText(/Please try again later/)).toBeTruthy();
     expect(screen.queryByLabelText(GuardianText.EMAIL)).toBeNull();

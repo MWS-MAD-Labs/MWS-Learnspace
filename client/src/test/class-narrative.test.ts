@@ -6,7 +6,7 @@ import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 const ANA = { id: "a", full_name: "Ana Lestari" };
 const BUDI = { id: "b", full_name: "Budi Santoso" };
-const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, scale: null, focus: "Focus.", objectives: [], objective_levels: {}, version: 2, done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [], ...overrides });
+const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({ subject_id: "s", subject_name: "Science", homeroom_held: false, scale: null, focus: "Focus.", objectives: [], objective_levels: {}, version: 2, done: false, revision_parts: [], revision_levels: [], can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [], ...overrides });
 const empty: SubjectDraft = { focus: "", objectives: [], groups: [] };
 
 describe("the draft of a narrative", () => {

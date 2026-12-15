@@ -6,6 +6,7 @@ import { prismaClient } from "../lib/prisma";
 import type { ClassReportQueueResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
+import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { createPersonTracker, type TestPerson } from "./test-utils";
@@ -18,8 +19,9 @@ const principal = people.create("queue-principal");
 // Holds both stages: a person is signed in with one set of permissions in a test.
 const bothStages = people.create("queue-both");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
-const COORDINATOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
-const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
+// Reviewers of the unit of the test classes only, so reports other runs left in the database are not counted.
+const COORDINATOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE];
+const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_APPROVE];
 
 const signIn = (person: TestPerson, permissions: Permission[]) => {
   FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
@@ -44,6 +46,7 @@ describe("the queue of monthly reports of the classes", () => {
       centralAssignment("1b", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroomB.email, "queue-homeroom-b", homeroomB.sub) }),
     ]);
     await ClassSyncService.syncClasses();
+    for (const person of [coordinator, principal, bothStages]) FakeCentral.employeeUnit(person.sub, centralId("primary"));
     const cookieA = await signIn(homeroomA, WRITER);
     const cookieB = await signIn(homeroomB, WRITER);
     const open = (klass: string, month: string, cookie: string) => web.request(`/api/classes/${klass}/monthly-reports/${month}`, { headers: { cookie } });

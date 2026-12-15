@@ -100,7 +100,7 @@ describe("/iep/reports/[id] (sharing with guardians)", () => {
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
     expect(sent(fetch, "POST")).toEqual({ expected_version: 4, expected_report_version_id: REPORT_VERSION_ID });
     await vi.waitFor(() => expect(stop("Email Notice")).toMatch(/^Email Notice Partly Sent.*1 of 2 sent.*smtp down/));
-    expect(stop("Read by Guardians")).toContain("1 of 2 read it");
+    expect(stop("Read by Parents")).toContain("1 of 2 read it");
     expect(screen.queryByRole("table", { name: /email/i })).toBeNull();
     expect(screen.queryByRole("button", { name: IepDeliveryText.SEND_NOW })).toBeNull();
   });
@@ -214,7 +214,7 @@ describe("/iep/reports/[id] (delivery to the guardians)", () => {
     await vi.waitFor(() => expect(stop("Email Notice")).toBe("Email Notice Success · 1 of 1 sent"));
     expect(stop("Approved")).toMatch(/^Approved Done/);
     expect(stop("Sent to Portal")).toMatch(/^Sent to Portal Sent · 22 Sept.*coord/);
-    expect(stop("Read by Guardians")).toBe("Read by Guardians Done · 1 of 1 read it");
+    expect(stop("Read by Parents")).toBe("Read by Parents Done · 1 of 1 read it");
   });
 
   it("tells what each guardian's email came to: sent, failed with the reason, or waiting for the portal to open", async () => {

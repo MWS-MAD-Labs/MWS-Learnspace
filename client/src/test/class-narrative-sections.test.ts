@@ -11,7 +11,9 @@ const narrative = (subjects: unknown[], withSummary: unknown = summary()) => ({ 
 
 describe("the sections of the narrative page", () => {
   it("lists the homeroom summary first, then the subjects, and none for a period narrative's missing summary", () => {
-    expect(sectionsOf(narrative([subject("m", "Math"), subject("b", "Bahasa")])).map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m", "b"]);
+    expect(sectionsOf(narrative([subject("m", "Math"), subject("b", "Bahasa")], summary({ can_write: true }))).map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m", "b"]);
+    // Who only reads the summary sees no level page without words.
+    expect(sectionsOf(narrative([subject("m", "Math")])).map((row) => row.key)).toEqual([SUMMARY_KEY, "m"]);
     expect(sectionsOf(narrative([subject("m", "Math")], null)).map((row) => row.key)).toEqual(["m"]);
   });
 
@@ -40,7 +42,7 @@ describe("the sections of the narrative page", () => {
     expect(showsSections(sectionsOf(narrative([], null)))).toBe(false);
     expect(showsSections(sectionsOf(narrative([subject("m", "Math")], null)))).toBe(false);
     expect(showsSections(sectionsOf(narrative([subject("m", "Math")])))).toBe(true);
-    const options = sectionOptions(sectionsOf(narrative([subject("m", "Math", { done: true }), subject("b", "Bahasa", { can_write: true })], summary())));
+    const options = sectionOptions(sectionsOf(narrative([subject("m", "Math", { done: true }), subject("b", "Bahasa", { can_write: true })], summary({ can_write: true }))));
     expect(options.map((row) => row.hint)).toEqual(["Not Started", "Not Started", "Not Started", "Not Started", "Done", "Not Started"]);
     expect(sectionStatus({ key: "x", label: "X", own: true, done: false, started: true, writer: "" })).toMatchObject({ label: "In Progress", tone: "warning" });
     expect(sectionStatus({ key: "x", label: "X", own: false, done: true, started: true, writer: "" })).toMatchObject({ label: "Done", tone: "success" });
@@ -131,7 +133,7 @@ describe("the learning focus as one text", () => {
   });
 
   it("has no Preview section: the learning focus of a month is the one text of the summary", () => {
-    const all = sectionsOf({ ...narrative([subject("m", "Math")]), sees_all: true } as ClassNarrative);
+    const all = sectionsOf({ ...narrative([subject("m", "Math")], summary({ can_write: true })), sees_all: true } as ClassNarrative);
     expect(all.map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m"]);
   });
 });

@@ -40,7 +40,7 @@ describe("a level of the homeroom summary", () => {
     const group = { level: 3, is_rest: false, student_ids: ["a"], texts: { ...texts(), highlights: "{student_name} led the plan.\n\nThe group followed." } };
     render(NarrativeSummaryLevel, { state, group, disabled: true, reader: true, missing: [] });
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText("Full Name")).toHaveAttribute("title", "{student_name}");
+    expect(screen.getByText("{student_name}")).toHaveAttribute("title", "Full Name");
     expect(screen.getByText("The group followed.")).toBeTruthy();
     expect(screen.getByText("Selected Students")).toBeTruthy();
   });

@@ -34,6 +34,8 @@ const summary = z.object({
   version: z.number().int().min(0),
   focus_general: z.string().max(LIMITS.REPORT_FOCUS_GENERAL_MAX).default(""),
   done: z.boolean(),
+  revision_parts: z.array(z.enum(NarrativePart)).default([]),
+  revision_levels: z.array(z.object({ level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX), parts: z.array(z.enum(NarrativePart)) })).default([]),
   can_reopen: z.boolean().default(false),
   has_writer: z.boolean(),
   writers: z.array(z.object({ person_id: z.string(), name: z.string() })).default([]),

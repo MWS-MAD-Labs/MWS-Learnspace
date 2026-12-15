@@ -103,11 +103,11 @@ describe("the sheet of a student for the month", () => {
     await screen.findByRole("heading", { name: "Ana Lestari" });
 
     expect(screen.queryByRole("table")).toBeNull();
-    expect(screen.getAllByText("3 Thriving").length).toBeGreaterThan(1);
+    // The level reads as its name, its number in the title; an objective not assessed shows no level.
     const circle = screen.getByText(/Identify parts of a circle/).closest("li")!;
-    expect(within(circle).getByText("3 Thriving")).toBeInTheDocument();
+    expect(within(circle).getByText("Thriving")).toHaveAttribute("title", "3 Thriving");
     const art = screen.getByText(/Identify surrealism art/).closest("li")!;
-    expect(within(art).getByText("Not assessed")).toBeInTheDocument();
+    expect(within(art).queryByTitle(/^\d /)).toBeNull();
   });
 
   it("downloads the PDF of the sheet, with no second way back to the document", async () => {

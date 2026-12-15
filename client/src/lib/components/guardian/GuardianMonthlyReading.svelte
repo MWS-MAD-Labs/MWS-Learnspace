@@ -415,8 +415,7 @@
     flex: none;
     color: var(--color-text-muted);
     font-size: var(--text-xs);
-    font-weight: 700;
-    text-transform: uppercase;
+    font-weight: 600;
 
     &.second { color: var(--color-info); }
     &.third { color: var(--color-success); }

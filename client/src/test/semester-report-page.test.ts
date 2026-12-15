@@ -46,10 +46,14 @@ const around = { [ApiPath.CLASSES]: [ok([klass])], [ApiPath.ACADEMIC_YEARS]: [ok
 
 describe("the Semester Report tab of a class", () => {
   beforeEach(() => {
+    // A day of the second semester, so both semesters have begun and are offered, whatever the day of the run.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] };
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/semester?semester=${SEMESTER}`);
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     goto.mockReset();
   });

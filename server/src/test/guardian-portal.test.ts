@@ -11,7 +11,7 @@ import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
-import { codeMail, escapeHtml, monthlyNotice, noticeMail, progressNotice } from "../service/guardian-mail";
+import { escapeHtml, signInLinkMail, monthlyNotice, noticeMail, progressNotice } from "../service/guardian-mail";
 import type { GuardianPeriodResponse, GuardianPortalResponse } from "../service/guardian-portal-service";
 import { GuardianSyncService } from "../service/guardian-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -57,14 +57,20 @@ async function call<T>(method: string, path: string, cookie?: string, body?: unk
 
 const post = (path: string, body: unknown, cookie?: string) =>
   web.request(`/api/guardian-auth${path}`, { method: "POST", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
-const lastCode = (to: string) => [...testOutbox].reverse().find((item) => item.to === to)?.text.match(/\b(\d{6})\b/)?.[1];
+// The address of the last sign-in link mailed, and its token.
+const lastLink = (to: string) => [...testOutbox].reverse().find((item) => item.to === to)?.text.match(/https?:\/\/\S+/)?.[0];
+const linkToken = (link: string) => new URL(link).searchParams.get("link")!;
 
 async function guardianSignIn() {
-  await post("/code", { email: MOM });
-  const res = await post("/verify", { email: MOM, code: lastCode(MOM) });
+  await redis.del(cacheKey(CacheKey.GUARDIAN_COOLDOWN, MOM));
+  await post("/link/request", { email: MOM });
+  const link = linkToken(lastLink(MOM)!);
+  sessionKeys.add(cacheKey(CacheKey.GUARDIAN_LINK, createHash("sha256").update(link).digest("hex")));
+  const res = await post("/link", { token: link });
   const token = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")?.[1];
-  if (token) sessionKeys.add(cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")));
-  return { res, cookie: `${GUARDIAN_SESSION_COOKIE}=${token}` };
+  const session = token ? cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")) : "";
+  if (session) sessionKeys.add(session);
+  return { res, cookie: `${GUARDIAN_SESSION_COOKIE}=${token}`, session };
 }
 
 const setting = (data: Record<string, unknown>) => prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data });
@@ -89,7 +95,6 @@ const reset = async () => {
   await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { ...DEFAULT_SETTING, updated_by_id: null } });
   await prismaClient.guardianAccessPeriod.deleteMany({ where: { name: { startsWith: TEST_RUN_ID } } });
   await prismaClient.guardianPortalChange.deleteMany({ where: { actor: { central_person_id: { in: [manager.sub, reader.sub] } } } });
-  await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
   await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
   if (sessionKeys.size > 0) await redis.del(...sessionKeys);
   sessionKeys.clear();
@@ -244,16 +249,16 @@ describe("when families can open the portal", () => {
   });
 
   describe("always open", () => {
-    it("is open with no period, and sends a code", async () => {
+    it("is open with no period, and sends a sign-in link", async () => {
       expect((await status()).body.data).toEqual({ open: true, message: null });
-      expect((await post("/code", { email: MOM })).status).toBe(200);
+      expect((await post("/link/request", { email: MOM })).status).toBe(200);
       expect(testOutbox.filter((item) => item.to === MOM)).toHaveLength(1);
     });
 
     it("is closed when switched off, and says to try again later", async () => {
       await setting({ is_open: false });
       expect((await status()).body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
-      expect((await post("/code", { email: MOM })).status).toBe(403);
+      expect((await post("/link/request", { email: MOM })).status).toBe(403);
     });
   });
 
@@ -298,9 +303,9 @@ describe("when families can open the portal", () => {
       expect((await status()).body.data).toEqual({ open: false, message: `${GuardianAuthMessage.PORTAL_CLOSED}. Please try again later.` });
     });
 
-    it("sends no code and checks none while the portal is closed", async () => {
-      const asked = await post("/code", { email: MOM });
-      const tried = await post("/verify", { email: MOM, code: "123456" });
+    it("sends no link and opens none while the portal is closed", async () => {
+      const asked = await post("/link/request", { email: MOM });
+      const tried = await post("/link", { token: "a".repeat(LIMITS.GUARDIAN_LINK_TOKEN_LENGTH) });
 
       expect(asked.status).toBe(403);
       expect(tried.status).toBe(403);
@@ -310,12 +315,12 @@ describe("when families can open the portal", () => {
 
     it("refuses a guardian who is signed in once the period is over, keeps the session, and lets them in when a period opens", async () => {
       await openPortalToday();
-      const { cookie } = await guardianSignIn();
+      const { cookie, session } = await guardianSignIn();
       expect((await web.request("/api/guardian-auth/me", { headers: { cookie } })).status).toBe(200);
 
       await closePortalFixture();
       expect((await web.request("/api/guardian/reports", { headers: { cookie } })).status).toBe(403);
-      expect(await redis.exists([...sessionKeys][0]!)).toBe(1);
+      expect(await redis.exists(session)).toBe(1);
 
       await openPortalToday();
       expect((await web.request("/api/guardian/reports", { headers: { cookie } })).status).toBe(200);
@@ -325,11 +330,11 @@ describe("when families can open the portal", () => {
       await openPortalToday();
       await setting({ session_hours: 2 });
 
-      const { res } = await guardianSignIn();
+      const { res, session } = await guardianSignIn();
 
       expect(res.headers.get("set-cookie")).toMatch(/Max-Age=7200/i);
-      expect(await redis.ttl([...sessionKeys][0]!)).toBeLessThanOrEqual(7200);
-      expect(await redis.ttl([...sessionKeys][0]!)).toBeGreaterThan(7000);
+      expect(await redis.ttl(session)).toBeLessThanOrEqual(7200);
+      expect(await redis.ttl(session)).toBeGreaterThan(7000);
     });
   });
 
@@ -365,24 +370,25 @@ describe("when families can open the portal", () => {
   });
 
   describe("the mails", () => {
-    it("mails the code as a small page and as text, the same code in both", async () => {
+    it("mails the sign-in link as a small page and as text, the same link in both", async () => {
       await openPortalToday();
-      await post("/code", { email: MOM });
+      await post("/link/request", { email: MOM });
 
       const mail = testOutbox.find((item) => item.to === MOM)!;
-      const code = lastCode(MOM)!;
+      const link = lastLink(MOM)!;
+      sessionKeys.add(cacheKey(CacheKey.GUARDIAN_LINK, createHash("sha256").update(linkToken(link)).digest("hex")));
 
-      expect(mail.text).toContain(code);
-      expect(mail.html).toContain(code);
-      expect(mail.html).toContain("Your sign-in code");
-      expect(mail.html).toContain(`${LIMITS.GUARDIAN_CODE_TTL_SECONDS / 60} minutes`);
+      expect(mail.html).toContain(escapeHtml(link));
+      expect(mail.html).toContain("Sign in to Learnspace");
+      expect(mail.html).toContain(`${LIMITS.GUARDIAN_SIGN_IN_LINK_TTL_SECONDS / 60} minutes`);
     });
 
-    it("has no band of colour at the top of the code mail; the notice has the letterhead, the button, and the address of the school", () => {
-      const code = codeMail({ to: "a@b.c", subject: "s", code: "123456", minutes: 10 });
+    it("gives the sign-in mail and the notice the letterhead, the button, and the address of the school", () => {
+      const code = signInLinkMail({ to: "a@b.c", subject: "s", link: "https://app.test/guardian/sign-in?link=abc", minutes: 30 });
       const notice = noticeMail({ to: "a@b.c", subject: "s", notice: monthlyNotice({ full: "Ana Putri", first: "Ana" }, "KG 2 Sunflower", "2026-12"), link: "https://app.test/guardian/sign-in?link=abc" });
 
-      expect(code.html!).not.toContain("background:#7e1518");
+      expect(code.html!).toContain("MILLENNIA WORLD SCHOOL");
+      expect(code.html!).toContain("Sign In</a>");
       expect(notice.html!).toContain("MILLENNIA WORLD SCHOOL");
       expect(notice.html!).toContain(`${env.APP_BASE_URL}/brand/millennia-logo-mail.png`);
       expect(notice.html!).toContain("Monthly Report · December 2026");

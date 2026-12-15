@@ -5,7 +5,8 @@ import { addDays, parseIsoDate, todayIn } from "../utils/date";
 import { TEST_RUN_ID } from "./test-utils";
 
 const PERIOD_NAME = `${TEST_RUN_ID}-portal-period`;
-const OWNER_PERSON = `${TEST_RUN_ID}-portal-fixture-owner`;
+const OWNER_SUFFIX = "-portal-fixture-owner";
+const OWNER_PERSON = `${TEST_RUN_ID}${OWNER_SUFFIX}`;
 
 // A test that signs a guardian in needs the portal open: a period around today opens it whichever way the school chose.
 export async function openPortalToday(over: { opensOn?: string; closesOn?: string; deadline?: string; name?: string } = {}) {
@@ -26,9 +27,11 @@ export async function openPortalToday(over: { opensOn?: string; closesOn?: strin
   });
 }
 
-// Closes the portal: the school chooses periods and has none. A test that needs it always open sets that itself.
+// Closes the portal: the school chooses periods and has none. The periods a run that stopped early left behind go too, or they would keep it open.
+// A test that needs it always open sets that itself.
 export async function closePortalFixture() {
   await prismaClient.guardianPortalSetting.update({ where: { id: "default" }, data: { access_mode: GuardianAccessMode.PERIODS } });
-  await prismaClient.guardianAccessPeriod.deleteMany({ where: { created_by: { central_person_id: OWNER_PERSON } } });
-  await prismaClient.user.deleteMany({ where: { central_person_id: OWNER_PERSON } });
+  const owners = { central_person_id: { endsWith: OWNER_SUFFIX } };
+  await prismaClient.guardianAccessPeriod.deleteMany({ where: { created_by: owners } });
+  await prismaClient.user.deleteMany({ where: owners });
 }

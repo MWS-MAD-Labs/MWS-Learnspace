@@ -5,7 +5,6 @@ import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { ClassReportDeliveryState, ClassReportStatus } from "../constants/class-report";
-import { GUARDIAN_SESSION_COOKIE } from "../constants/guardian-auth";
 import { TeacherRole } from "../generated/prisma/client";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
@@ -21,6 +20,7 @@ import { StudentSyncService } from "../service/student-sync-service";
 import { addDays, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
+import { guardianCookie } from "./guardian-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { centralGuardian, centralStudent, findTestStudents } from "./student-fixtures";
@@ -49,17 +49,7 @@ const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
   return hubCookie(person);
 };
 
-async function guardianSignIn(email: string) {
-  testOutbox.length = 0;
-  await redis.del(cacheKey(CacheKey.GUARDIAN_COOLDOWN, email));
-  await web.request("/api/guardian-auth/code", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
-  const code = testOutbox.find((mail) => mail.to === email)!.text.match(/\b(\d{6})\b/)![1];
-  const res = await web.request("/api/guardian-auth/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code }) });
-  const token = /learnspace_guardian=([^;]+)/.exec(res.headers.get("set-cookie") ?? "")![1]!;
-  const { createHash } = await import("node:crypto");
-  sessionKeys.push(cacheKey(CacheKey.GUARDIAN_SESSION, createHash("sha256").update(token).digest("hex")));
-  return `${GUARDIAN_SESSION_COOKIE}=${token}`;
-}
+const guardianSignIn = (email: string) => guardianCookie(email, sessionKeys);
 
 const guardianGet = async <T>(path: string, cookie: string) => {
   const res = await web.request(`/api/guardian${path}`, { headers: { cookie } });
@@ -132,7 +122,6 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
     FakeCentral.resetClasses();
     await deleteAllTestData();
     await closePortalFixture();
-    await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_CODE, TEST_RUN_ID));
     await clearRedisKeys(cacheKey(CacheKey.GUARDIAN_COOLDOWN, TEST_RUN_ID));
     if (sessionKeys.length > 0) await redis.del(...sessionKeys);
     FakeCentral.resetGuardians();
