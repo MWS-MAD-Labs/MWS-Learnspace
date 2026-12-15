@@ -1,4 +1,4 @@
-import { FinalCheckKey, ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
@@ -460,12 +460,19 @@ export const unclearLeftMessage = (count: number) => `${count} unclear ${count =
 export const sendRevisionMessage = (count: number) => `${count} revision ${count === 1 ? "point goes" : "points go"} back to the teachers, and the narrative returns to them for changes.`;
 
 // What a revision point is about, in words: the summary, one part of a level, or a subject and its part.
-export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = []): string {
+// A section by name with its writers, as the narrative lists every one whatever the reader sees.
+export type NamedSection = { key: string; name: string; writers: string[] };
+
+// The key of the section a point is on, as `sections` names it: a subject id, "summary", or "event:<id>"; null for the whole narrative.
+export const revisionSectionKey = (target: NarrativeRevisionTarget): string | null =>
+  target.scope === "GENERAL" ? null : target.scope === "EVENT" ? `event:${target.event_id ?? ""}` : target.scope === "SUMMARY" || target.scope === "SUMMARY_PART" ? SUMMARY_KEY : (target.subject_id ?? null);
+
+export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = [], sections: readonly NamedSection[] = []): string {
   if (target.scope === "GENERAL") return ClassNarrativeText.WHOLE_NARRATIVE;
   if (target.scope === "EVENT") return `${ClassNarrativeText.EXCELLENCE} · ${events.find((row) => row.id === target.event_id)?.title ?? ""}`;
   if (target.scope === "SUMMARY") return ClassNarrativeText.FOCUS;
   if (target.scope === "SUMMARY_PART") return target.part ? `${ClassNarrativeText.LEVEL} ${target.level ?? ""} · ${NARRATIVE_PART_LABEL[target.part]}` : `${ClassNarrativeText.LEVEL} ${target.level ?? ""}`;
-  const subject = subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? ClassNarrativeText.SUBJECT;
+  const subject = subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? sections.find((row) => row.key === target.subject_id)?.name ?? ClassNarrativeText.SUBJECT;
   const level = target.level === undefined ? "" : ` · ${ClassNarrativeText.LEVEL} ${target.level}`;
   return target.scope === "SUBJECT_PART" && target.part ? `${subject}${level} · ${NARRATIVE_PART_LABEL[target.part]}` : `${subject}${level}`;
 }
@@ -477,7 +484,14 @@ const pointsOf = (review: NarrativeReview) =>
 
 // Every point of every revision request, each with its own words, grouped by request from the newest. Older requests kept one comment for all their
 // targets, so that comment stands for each of them.
-export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = []) {
+// `view`: every section by name, and whether a point is on a section of the reader; a point on another teacher's section is shown named with its writers, as information.
+export function revisionRequestsOf(
+  reviews: readonly NarrativeReview[],
+  subjects: readonly { subject_id: string; subject_name: string }[],
+  events: readonly { id: string; title: string }[] = [],
+  view: { sections: readonly NamedSection[]; mine: (target: NarrativeRevisionTarget) => boolean } = { sections: [], mine: () => true },
+) {
+  const writersOf = (target: NarrativeRevisionTarget) => view.sections.find((row) => row.key === revisionSectionKey(target))?.writers ?? [];
   const rounds = revisionNumbers(reviews);
   const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.flatMap((review, index) => {
@@ -485,7 +499,7 @@ export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects
     if (round === null || round === undefined) return [];
     const points = pointsOf(review);
     if (points.length === 0) return [];
-    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects, events), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
+    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects, events, view.sections), mine: view.mine(point.target), writers: view.mine(point.target) ? [] : writersOf(point.target), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
   });
 }
 
@@ -502,6 +516,7 @@ export function reviewPanelTabs(reviews: readonly NarrativeReview[], subjects: r
 
 // Sent back for revision, the panel opens on the revisions; otherwise on what happens next.
 // `unclearLeft`: the editor still has unclear points to answer, which are in Revisions.
-export const reviewPanelStart = (status: string | null | undefined, tabs: readonly { value: ReviewPanelTab }[], unclearLeft = 0) =>
-  (status === NarrativeStatus.REVISION_REQUESTED || unclearLeft > 0) && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
+// `yours`: false for a writer with no open point on their own sections, who starts on what happens next.
+export const reviewPanelStart = (status: string | null | undefined, tabs: readonly { value: ReviewPanelTab }[], unclearLeft = 0, yours = true) =>
+  ((status === NarrativeStatus.REVISION_REQUESTED && yours) || unclearLeft > 0) && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
 

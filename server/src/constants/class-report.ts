@@ -155,7 +155,7 @@ export enum MidSemesterErrorMessage {
   ACTIVITY_NOT_FOUND = "The activity is not in this report",
   NOT_ACTIVITY_WRITER = "Only the teacher of this activity, or the homeroom teacher when it has none, writes it",
   PHOTO_MAIN_NOT_FOUND = "The student has no main photo yet",
-  GALLERY_FULL = "The activity has the most photos already",
+  GALLERY_FULL = "A student has at most 6 gallery photos",
   NOT_READY = "Every student must be done in every activity before the report is sent",
   HEALTH_UNAVAILABLE = "The health of the student could not be read from Central; try again later",
   NOT_HEALTH_WRITER = "Only the homeroom teacher changes the health of the report",

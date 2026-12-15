@@ -268,6 +268,8 @@ export enum ClassNarrativeText {
   REVISION_NUMBER = "Revision",
   REVISION_REQUESTED_SUFFIX = "Requested",
   TARGETED_REVISIONS = "Targeted Revisions",
+  OTHER_SECTIONS = "Other Teachers' Sections",
+  OTHER_SECTIONS_HINT = "Being revised by its own writer. Nothing to do here.",
   WHOLE_NARRATIVE = "Whole Narrative",
   SUBJECT = "Subject",
   REVISION_QUOTE = "Text to Review",

@@ -39,6 +39,18 @@ describe("the points of the revision requests", () => {
     expect(rounds[1]!.points.map((point) => [point.label, point.comment])).toEqual([["Mathematics", "Older words."]]);
   });
 
+  it("names a point on another teacher's section with its writers, apart from the reader's own", () => {
+    const ENGLISH = "5a000000-0000-4000-8000-000000000002";
+    const sections = [{ key: MATH, name: "Mathematics", writers: ["Rina"] }, { key: ENGLISH, name: "English", writers: ["Ayu"] }];
+    const rounds = revisionRequestsOf(
+      [request("r1", "2026-12-14T03:00:00.000Z", { items: [{ id: "r1:0", target: { scope: "SUBJECT", subject_id: ENGLISH }, comment: "WDYM?", status: NarrativeRevisionStatus.OPEN }, { id: "r1:1", target: { scope: "SUBJECT", subject_id: MATH }, comment: "Shorter", status: NarrativeRevisionStatus.OPEN }] })],
+      subjects,
+      [],
+      { sections, mine: (target) => target.subject_id === MATH },
+    );
+    expect(rounds[0]!.points.map((point) => [point.label, point.mine, point.writers])).toEqual([["English", false, ["Ayu"]], ["Mathematics", true, []]]);
+  });
+
   it("names a target in words", () => {
     expect([revisionLabel({ scope: "GENERAL" }, subjects), revisionLabel({ scope: "SUBJECT", subject_id: MATH }, subjects), revisionLabel({ scope: "SUBJECT", subject_id: "x" }, subjects)]).toEqual(["Whole Narrative", "Mathematics", "Subject"]);
   });
@@ -53,6 +65,8 @@ describe("the tabs of the review panel", () => {
     expect([reviewPanelStart("REVISION_REQUESTED", asked), reviewPanelStart("EDITOR_REVIEW", asked), reviewPanelStart("REVISION_REQUESTED", none)]).toEqual(["REVISIONS", "NEXT", "NEXT"]);
     // The editor with unclear points to answer starts where they are.
     expect(reviewPanelStart("EDITOR_REVIEW", asked, 2)).toBe("REVISIONS");
+    // A writer with no open point on their own sections starts on what happens next.
+    expect(reviewPanelStart("REVISION_REQUESTED", asked, 0, false)).toBe("NEXT");
     // A dot on Revisions when something there waits for the viewer.
     const reviews = [{ id: "r", decision: "REVISION_REQUESTED", comment: "x", phase: 0, actor_name: "E", created_at: "2026-12-14T01:00:00.000Z", items: [{ id: "r:0", target: { scope: "SUMMARY" }, comment: "x", status: NarrativeRevisionStatus.OPEN }] }] as NarrativeReview[];
     expect(reviewPanelTabs(reviews, [], true).find((tab) => tab.value === "REVISIONS")).toMatchObject({ dot: true });

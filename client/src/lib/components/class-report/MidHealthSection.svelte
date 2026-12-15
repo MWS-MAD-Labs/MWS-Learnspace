@@ -12,7 +12,8 @@
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
 
   // The two parts of a student that are not an activity: the formal photo of the cover, the signature photo of the Life @ Millennia WS page, and the health with its measures, days away and vaccines.
-  let { document }: { document: MidDocumentState } = $props();
+  let { document, active = null }: { document: MidDocumentState; active?: string | null } = $props();
+  const show = (id: string) => active === null || active === id;
 
   // A photo that is not in a gallery: one of its slot, added and taken away by the homeroom teacher while the report is a draft.
   const photoState = (slot: MidPhotoSlot) =>
@@ -31,15 +32,15 @@
   const history = $derived(data.history ?? []);
 </script>
 
-<IepDocSection plain id="mid-formal-photo" number={1} title={MidHealthText.FORMAL_PHOTO}>
+{#if show("mid-formal-photo")}<IepDocSection plain id="mid-formal-photo" number={1} title={MidHealthText.FORMAL_PHOTO}>
   <MidGallery photos={formal} photoState={formalState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.FORMAL, document.kind) + `?v=${photo.id}`} />
-</IepDocSection>
+</IepDocSection>{/if}
 
-<IepDocSection plain id="mid-signature-photo" number={2} title={MidHealthText.SIGNATURE_PHOTO}>
+{#if show("mid-signature-photo")}<IepDocSection plain id="mid-signature-photo" number={2} title={MidHealthText.SIGNATURE_PHOTO}>
   <MidGallery photos={signature} photoState={signatureState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE, document.kind) + `?v=${photo.id}`} />
-</IepDocSection>
+</IepDocSection>{/if}
 
-<IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE} canEdit={health.canWrite} onedit={() => health.edit()}>
+{#if show("mid-health")}<IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE} canEdit={health.canWrite} onedit={() => health.edit()}>
   {#if history.length > 0}
     <Table columns={healthColumns(history)} rows={healthRows(history)} rowKey={(row) => row.key} caption={MidHealthText.TABLE_CAPTION} stackOnMobile={false} stickyFirst>
       {#snippet cell(row, column)}{row.cells[column.key] ?? "-"}{/snippet}
@@ -70,7 +71,7 @@
   {#if health.canWrite}
     <div class="refresh"><Button label={MidHealthText.REFRESH} variant={ButtonVariant.OUTLINE} loading={health.busy && !health.open} disabled={health.busy} onclick={() => void health.refresh()} /></div>
   {/if}
-</IepDocSection>
+</IepDocSection>{/if}
 
 <Dialog id="mid-health-edit" title={MidHealthText.EDIT} open={health.open} onclose={() => health.close()}>
   <div class="form">

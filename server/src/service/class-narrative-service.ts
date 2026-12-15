@@ -2,7 +2,7 @@ import { doneProblems, summaryProblems } from "./class-narrative-done";
 import { ReportFinalCheckService } from "./report-final-check-service";
 import { SubjectScaleService } from "./subject-scale-service";
 import { ReportScaleService } from "./report-scale-service";
-import { progressOf, seesAll, seesSummary, visibleSections, type NarrativeViewer } from "./class-narrative-visibility";
+import { progressOf, sectionsOf, seesAll, seesSummary, visibleSections, type NarrativeViewer } from "./class-narrative-visibility";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
 import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
@@ -221,6 +221,7 @@ export class ClassNarrativeService {
       summary: summary && seesSummary(viewer) ? summary : null,
       sees_all: seesAll(viewer),
       progress: progressOf(subjects, summary, events),
+      sections: sectionsOf(subjects, summary, events),
       subjects: visibleSections(subjects, context.writers, viewer),
       events,
       can_add_event: homeroomPeriod && writable && events.length < LIMITS.NARRATIVE_EVENTS_MAX,

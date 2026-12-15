@@ -77,7 +77,7 @@ describe("a photo for a gallery", () => {
   it("is refused when the gallery is full, empty, too big, or not a picture", () => {
     const picture = { size: 1000, type: "image/jpeg" };
     expect(midPhotoIssue(picture, 0)).toBeNull();
-    expect(midPhotoIssue(picture, 4)).toBe("The gallery has the most photos.");
+    expect(midPhotoIssue(picture, 6)).toBe("A student has at most 6 gallery photos.");
     expect(midPhotoIssue({ ...picture, size: 0 }, 0)).not.toBeNull();
     expect(midPhotoIssue({ ...picture, type: "application/pdf" }, 0)).not.toBeNull();
   });

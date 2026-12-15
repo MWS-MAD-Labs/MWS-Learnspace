@@ -24,6 +24,8 @@ export type ClassNarrativeResponse = {
   sees_all: boolean;
   // Over every subject that has a writer and the summary, whatever the person sees.
   progress: { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] };
+  // Every section by name with its writers, whatever the person sees: the points of a revision on another teacher's section are named with it.
+  sections: { key: string; name: string; writers: string[] }[];
   status: ClassNarrativeStatus | null;
   version: number;
   // The names of the levels of the unit for this kind of report, lowest first: level n is at n - 1.

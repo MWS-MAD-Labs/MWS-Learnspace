@@ -210,7 +210,7 @@ export const LIMITS = {
   REPORT_SUBJECTS_MAX: 40,
   REPORT_QUEUE_PAGE_SIZE_MAX: 100,
   REPORT_PILLARS_MAX: 8,
-  MID_GALLERY_PHOTOS_MAX: 4,
+  MID_GALLERY_PHOTOS_MAX: 6,
   HEALTH_HEIGHT_CM_MAX: 250,
   HEALTH_WEIGHT_KG_MAX: 300,
   // Two reports a semester, for every semester of a school year.

@@ -111,8 +111,8 @@ export const classNarrativeReaderRoute = (classId: string, view: NarrativeView =
 
 // The Mid Semester report of a class, for a semester, and one student of it.
 export const classMidReportRoute = (classId: string, semesterId?: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}${semesterId ? `?${new URLSearchParams({ semester: semesterId })}` : ""}`;
-export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>
-  `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ semester: semesterId })}`;
+export const classMidReportStudentRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER, section?: string) =>
+  `${classRoute(classId)}/${PERIOD_KIND_CONFIG[kind].routeSegment}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ semester: semesterId, ...(section ? { section } : {}) })}`;
 
 // The same report as the family sees it, for the staff to look at before and after it is shared.
 export const classMidReportGuardianRoute = (classId: string, studentId: string, semesterId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) =>

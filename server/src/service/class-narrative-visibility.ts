@@ -11,6 +11,19 @@ export function visibleSections<T extends { subject_id: string }>(sections: read
   return sections.filter((section) => (writers.get(section.subject_id) ?? []).includes(viewer.personId));
 }
 
+// The name and the writers of every section, whoever reads it, so a point of a revision on a section the reader does not see can still be named.
+export function sectionsOf(
+  subjects: readonly { subject_id: string; subject_name: string; writers: { name: string }[] }[],
+  summary: { writers: { name: string }[] } | null,
+  events: readonly { id: string; title: string }[] = [],
+): { key: string; name: string; writers: string[] }[] {
+  return [
+    ...subjects.map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name) })),
+    ...(summary ? [{ key: "summary", name: "Homeroom Summary", writers: summary.writers.map((writer) => writer.name) }] : []),
+    ...events.map((row) => ({ key: `event:${row.id}`, name: row.title, writers: [] })),
+  ];
+}
+
 // How many required sections are done, and what still waits, over every subject and the summary, whoever reads it.
 export function progressOf(
   subjects: readonly { subject_id: string; subject_name: string; writers: { name: string }[]; has_writer: boolean; done: boolean }[],

@@ -8,7 +8,7 @@
   let { document, subjectId }: { document: MidDocumentState; subjectId: string } = $props();
 
   // svelte-ignore state_referenced_locally
-  const state = new MidGalleryState(document.classId, document.semesterId, document.studentId, { subjectId }, () => document.entry(subjectId)?.photos ?? [], () => document.canEdit(subjectId), (student) => document.applyStudent(student), document.kind);
+  const state = new MidGalleryState(document.classId, document.semesterId, document.studentId, { subjectId }, () => document.entry(subjectId)?.photos ?? [], () => document.canEdit(subjectId), (student) => document.applyStudent(student), document.kind, undefined, () => document.galleryCount());
   const photos = $derived(document.entry(subjectId)?.photos ?? []);
 </script>
 

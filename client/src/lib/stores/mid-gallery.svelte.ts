@@ -9,6 +9,7 @@ import { PhotoCropState } from "#lib/stores/photo-crop.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { imageSize, photoTooSmall } from "#lib/utils/iep-attachments.ts";
 import { midPhotoIssue } from "#lib/utils/mid-report.ts";
+import { MID_GALLERY_MAX } from "#lib/utils/mid-report.ts";
 import type { MidStudentReport } from "#lib/validation/mid-report.ts";
 
 type Photo = { id: string; name: string };
@@ -44,16 +45,25 @@ export class MidGalleryState {
     private readonly kind: PeriodKind = PeriodKind.MID_SEMESTER,
     // Where the photos go when it is not the class report: the mentor of a room adds to the Passion Gallery by its own door.
     private readonly door?: { add: (file: File) => Promise<ChangeResult<unknown>>; remove: (photoId: string) => Promise<ChangeResult<unknown>> },
+    private readonly galleryTotal: () => number = () => this.photos().length,
   ) {}
 
   get canAdd(): boolean {
-    return this.allowed() && !this.busy;
+    return this.allowed() && !this.busy && (this.replacing || this.galleryTotal() < MID_GALLERY_MAX);
+  }
+
+  get full(): boolean {
+    return !this.replacing && this.galleryTotal() >= MID_GALLERY_MAX;
+  }
+
+  get total(): number {
+    return this.replacing ? this.photos().length : this.galleryTotal();
   }
 
   choose(file: File | null) {
     this.crop.close();
     this.chosen = file;
-    this.error = file ? midPhotoIssue(file, this.replacing ? 0 : this.photos().length) : null;
+    this.error = file ? midPhotoIssue(file, this.replacing ? 0 : this.galleryTotal()) : null;
     this.crop.attachError = this.error;
     this.pickerKey += 1;
     if (file && this.error === null) void this.#look(file);
@@ -93,7 +103,10 @@ export class MidGalleryState {
   }
 
   async remove(photo: Photo) {
-    if (!this.canAdd) return;
+    // A full gallery must still allow existing photos to be removed. This is
+    // also needed for legacy reports that already contain more than the new
+    // shared limit.
+    if (!this.allowed() || this.busy) return;
     const sure = await confirm.ask({ title: MidReportText.PHOTO_REMOVE_TITLE, message: MidReportText.PHOTO_REMOVE_MESSAGE, confirmLabel: MidReportText.PHOTO_REMOVE });
     if (!sure) return;
     this.busy = true;

@@ -17,7 +17,7 @@ const LONG = "Students explored shapes around the school and compared them with 
 
 const stateWith = (reviews: NarrativeReview[]) => {
   const state = new ClassNarrativeState("class", "2026-12");
-  state.narrative = { status: "REVISION_REQUESTED", version: 3, summary: null, subjects: [], can_decide: false, review: { phases: [], phase: null } } as unknown as ClassNarrative;
+  state.narrative = { status: "REVISION_REQUESTED", version: 3, summary: null, sees_all: true, sections: [], subjects: [], can_decide: false, review: { phases: [], phase: null } } as unknown as ClassNarrative;
   state.reviews = reviews;
   return state;
 };

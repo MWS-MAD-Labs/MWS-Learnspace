@@ -90,7 +90,8 @@ export class MidSemesterPhotoService {
         if (!openFor(owner, current)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
         const existing = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
         const row = existing ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-        const count = await tx.classReportPhoto.count({ where: { student_report_id: row.id, ...owner } });
+        // Gallery capacity is shared by all activity and Excellence photos of one student.
+        const count = await tx.classReportPhoto.count({ where: { student_report_id: row.id, slot: null, OR: [{ subject_id: { not: null } }, { event_id: { not: null } }] } });
         if (count >= LIMITS.MID_GALLERY_PHOTOS_MAX) throw new ResponseError(409, MidSemesterErrorMessage.GALLERY_FULL);
         await tx.classReportPhoto.create({
           data: { student_report_id: row.id, ...owner, uploaded_by_id: userId, original_name: cleanFileName(file.name), size_bytes: bytes.length, checksum_sha256: createHash("sha256").update(bytes).digest("hex"), storage_key: key, is_main: false },

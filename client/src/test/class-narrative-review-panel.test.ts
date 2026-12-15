@@ -39,6 +39,8 @@ describe("the review panel of a narrative", () => {
 
   it("opens on the revisions with their count once the narrative was sent back", () => {
     const state = stateOf("REVISION_REQUESTED", []);
+    // The homeroom teacher, who writes the summary.
+    state.narrative = { ...state.narrative!, summary: { can_write: true } } as unknown as ClassNarrative;
     state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM\nWDMY again", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
       { id: "r1:0", target: { scope: "SUMMARY" }, comment: "WDYM", status: NarrativeRevisionStatus.OPEN },
       { id: "r1:1", target: { scope: "GENERAL" }, comment: "WDMY again", status: NarrativeRevisionStatus.OPEN },
@@ -48,6 +50,24 @@ describe("the review panel of a narrative", () => {
     expect(screen.getByRole("tab", { name: /Revisions/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: /Revisions/ })).toHaveTextContent("2");
     expect(screen.getByText("WDYM")).toBeInTheDocument();
+  });
+
+  it("names a point on another teacher's subject as information, and opens on what happens next for a writer with nothing to fix", async () => {
+    const ENGLISH = "5a000000-0000-4000-8000-000000000002";
+    const state = stateOf("REVISION_REQUESTED", [{ key: ENGLISH, name: "English", writers: ["Guru Mapel TK Ayu"] }]);
+    state.narrative = { ...state.narrative!, sections: [{ key: ENGLISH, name: "English", writers: ["Guru Mapel TK Ayu"] }] } as unknown as ClassNarrative;
+    state.reviews = [{ id: "r1", decision: "REVISION_REQUESTED", comment: "WDYM?", phase: 0, actor_name: "Editor", created_at: "2026-12-14T03:00:00.000Z", items: [
+      { id: "r1:0", target: { scope: "SUBJECT", subject_id: ENGLISH, selected_text: "songs and picture books" }, comment: "WDYM?", status: NarrativeRevisionStatus.OPEN },
+    ] }];
+    render(NarrativeReviewPanel, { state });
+
+    expect(screen.getByRole("tab", { name: /Next/ })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(screen.getByRole("tab", { name: /Revisions/ }));
+    expect(screen.getByText("Other Teachers' Sections")).toBeInTheDocument();
+    expect(screen.getByText("English · Guru Mapel TK Ayu")).toBeInTheDocument();
+    // Nothing to act on: no card to open, no comment of the editor.
+    expect(screen.queryByRole("button", { name: /English/ })).toBeNull();
+    expect(screen.queryByText("WDYM?")).toBeNull();
   });
 
   it("drops the auto-send note once the narrative is in review", () => {

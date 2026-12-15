@@ -148,7 +148,7 @@ export class MidSemesterReportService {
   // How far every active student of the class is in every activity of the report.
   static async progress(reportId: string, classId: string) {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: reportId }, select: { subject_id: true, subject_name: true, focus: true, subject: { select: { pillar: true } } } });
-    const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
+    const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true, nis: true, full_name: true, nick_name: true }, orderBy: { full_name: "asc" } });
     const rows = await prismaClient.studentReport.findMany({ where: { report_id: reportId }, select: { student_id: true, subjects: { select: { subject_id: true, texts: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
     return { sections, students: students.map((student) => ({ ...student, activities: Object.fromEntries(sections.map((section) => [section.subject_id, activityProgress(section.focus, textsOf(byStudent.get(student.id)?.subjects.find((entry) => entry.subject_id === section.subject_id)?.texts))])) as Record<string, Progress> })) };

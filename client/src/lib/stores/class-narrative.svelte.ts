@@ -350,6 +350,23 @@ export class ClassNarrativeState {
     return own.some((key) => this.hasOpenRevision(key));
   }
 
+  // Whether a point of a revision is on a section of this person: everything for who reviews or sees it all, else the subjects they write, the summary or the
+  // events of the homeroom teacher, and any point on the whole narrative.
+  revisionMine(target: NarrativeRevisionTarget) {
+    const narrative = this.narrative;
+    if (!narrative || narrative.can_decide || narrative.sees_all || target.scope === "GENERAL") return true;
+    if (target.scope === "SUMMARY" || target.scope === "SUMMARY_PART") return narrative.summary !== null;
+    if (target.scope === "EVENT") return narrative.can_add_event || narrative.events.some((row) => row.id === target.event_id && (row.can_write || row.can_reopen));
+    return narrative.subjects.some((row) => row.subject_id === target.subject_id);
+  }
+
+  // The latest request holds an open point on a section of this person, so the panel opens on Revisions.
+  get revisionsForYou() {
+    const review = this.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
+    const items = review?.items ?? (review?.targets ?? (review?.target ? [review.target] : [])).map((target) => ({ target, status: NarrativeRevisionStatus.OPEN }));
+    return items.some((item) => item.status === NarrativeRevisionStatus.OPEN && this.revisionMine(item.target));
+  }
+
   // Whether a saved point already answers this unclear one.
   repliedTo(reviewId: string, index: number) {
     return this.revisionItems.some((item) => item.reply_to?.review_id === reviewId && item.reply_to.item_index === index);

@@ -15,7 +15,8 @@
 
   // One student for the Mid Semester report as a document of numbered sections, the same card as the month of the IEP: a section for each activity, grouped under
   // the pillar of the philosophy of the school, read as it was saved and written in place with the pencil, then the gallery of the activity.
-  let { document, review }: { document: MidDocumentState; review: ClassReportReviewState } = $props();
+  let { document, review, active = null }: { document: MidDocumentState; review: ClassReportReviewState; active?: string | null } = $props();
+  const show = (id: string) => active === null || active === id;
 
   const student = $derived(document.student!);
   // The activities as a teacher wants them: the ones they write first, then the homeroom ones, then the pillars.
@@ -34,10 +35,10 @@
 </script>
 
 <section class="document" aria-label={student.student.full_name}>
-  <MidHealthSection {document} />
-  <MidMtssSection mtss={student.mtss} classId={document.classId} number={4} />
+  {#if show("mid-formal-photo") || show("mid-signature-photo") || show("mid-health")}<MidHealthSection {document} {active} />{/if}
+  {#if show("mid-mtss")}<MidMtssSection mtss={student.mtss} classId={document.classId} number={4} />{/if}
   {#each activities as { pillar: _key, label, activity: entry }, index (entry.subject.id)}
-    {#if showPillar(index)}<h2 class="pillar">{label}</h2>{/if}
+    {#if show(midSectionId(entry.subject.id))}{#if showPillar(index)}<h2 class="pillar">{label}</h2>{/if}
       <IepDocSection
         plain
         id={midSectionId(entry.subject.id)}
@@ -55,20 +56,21 @@
         <p class="sub">{MidReportText.GALLERY}</p>
         <MidActivityGallery {document} subjectId={entry.subject.id} />
       </IepDocSection>
+    {/if}
   {/each}
 
   {#each events as event, index (event.id)}
     {#if index === 0}<h2 class="pillar">{MidReportText.EXCELLENCE}</h2>{/if}
-    <IepDocSection plain id={midEventSectionId(event.id)} number={activities.length + index + 5} title={event.title}>
+    {#if show(midEventSectionId(event.id))}<IepDocSection plain id={midEventSectionId(event.id)} number={activities.length + index + 5} title={event.title}>
       {#if event.text.trim() !== ""}<p class="text">{event.text}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
       <p class="sub">{MidReportText.GALLERY}</p>
       <MidEventGallery {document} eventId={event.id} />
-    </IepDocSection>
+    </IepDocSection>{/if}
   {/each}
 
-  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + events.length + 5} title={ReportReviewText.TRAIL}>
+  {#if show(REPORT_TRAIL_ID)}<IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + events.length + 5} title={ReportReviewText.TRAIL}>
     <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
-  </IepDocSection>
+  </IepDocSection>{/if}
 
 </section>
 

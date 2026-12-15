@@ -13,7 +13,7 @@
   const state = new MidGalleryState(document.classId, document.semesterId, document.studentId, { subjectId: eventId }, () => event()?.photos ?? [], () => event()?.can_write ?? false, (student) => document.applyStudent(student), document.kind, {
     add: (file) => uploadMidEventPhoto(document.classId, document.semesterId, document.studentId, eventId, file, document.kind),
     remove: (photoId) => deleteMidEventPhoto(document.classId, document.semesterId, document.studentId, eventId, photoId, document.kind),
-  });
+  }, () => document.galleryCount());
   const photos = $derived(event()?.photos ?? []);
 </script>
 

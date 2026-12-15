@@ -60,4 +60,9 @@ export class MidDocumentState {
     return this.entry(subjectId)?.can_write ?? false;
   }
 
+  galleryCount() {
+    return (this.student?.pillars ?? []).flatMap((group) => group.activities).reduce((total, activity) => total + activity.photos.length, 0)
+      + (this.student?.events ?? []).reduce((total, event) => total + event.photos.length, 0);
+  }
+
 }

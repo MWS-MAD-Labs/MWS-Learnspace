@@ -501,7 +501,7 @@ export enum MidReportText {
   EXCELLENCE = "Excellence",
   PHOTO_ADD = "Add Photo",
   PHOTO_NONE = "No photo yet.",
-  PHOTO_FULL = "The gallery has the most photos.",
+  PHOTO_FULL = "A student has at most 6 gallery photos.",
   PHOTO_REMOVE = "Remove Photo",
   PHOTO_REMOVE_TITLE = "Remove This Photo?",
   PHOTO_REMOVE_MESSAGE = "The photo is taken out of the gallery of this activity.",

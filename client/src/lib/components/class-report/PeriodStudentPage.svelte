@@ -1,41 +1,50 @@
 <script lang="ts">
-  import { PeriodKind } from "#lib/constants/class-report.ts";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import ClassReportReviewBar from "#lib/components/class-report/ClassReportReviewBar.svelte";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
+  import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import MidStudentDocument from "#lib/components/class-report/MidStudentDocument.svelte";
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
-  import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { Badge, EmptyState, ErrorState, IconButton, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { MidReportText, ReportReviewText } from "#lib/constants/class-report.ts";
+  import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+  import { PeriodKind } from "#lib/constants/class-report.ts";
+  import { ClassReportText, MidReportText, ReportReviewText, StudentReportText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMidReportGuardianRoute, classMidReportStudentRoute } from "#lib/constants/routes.ts";
+  import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
   import { periodReviewDriver } from "#lib/stores/mid-report-driver.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { useTabBar } from "#lib/stores/tab-bar-context.ts";
-  import { isLocked } from "#lib/utils/class-report.ts";
+  import { narrativeBadge, studentNeighbours } from "#lib/utils/class-monthly-page.ts";
   import { midRailRows, midStudentsDone, recallStand } from "#lib/utils/mid-report.ts";
+  import { periodStudentSections } from "#lib/utils/class-period-page.ts";
 
-  // Which of the two reports of a semester the page is of.
   let { kind }: { kind: PeriodKind } = $props();
-
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
   const asked = $derived(page.url.searchParams.get("semester"));
-  // Which semester the document is of: the one in the address, else the one that is going on.
   const semesters = $derived(new MidReportState(classId, schoolToday(), kind));
   const semesterId = $derived(semesters.semesterId);
-  // The review of the semester: its bar is at the top, and Send to Coordinator goes to the row of tabs of the class.
+  // The report kind is fixed by the route component (Mid or Semester).
   // svelte-ignore state_referenced_locally
   const review = new ClassReportReviewState(periodReviewDriver(kind));
   const tabBar = useTabBar();
   const document = $derived(semesterId ? new MidDocumentState(classId, semesterId, studentId, kind) : null);
+  const narrative = $derived(semesterId ? new ClassNarrativeState(classId, semesterId, kind as unknown as NarrativeKind) : null);
+  const sections = $derived(document?.student ? periodStudentSections(document.student) : []);
+  const active = $derived(sections.some((row) => row.key === page.url.searchParams.get("section")) ? page.url.searchParams.get("section")! : sections[0]?.key ?? "");
+  const badge = $derived(narrativeBadge(narrative?.narrative?.status));
+  const neighbours = $derived(document?.overview ? studentNeighbours(document.overview.students, studentId) : { previous: null, next: null });
+  const open = (section: string) => goto(classMidReportStudentRoute(classId, studentId, semesterId, kind, section), { replaceState: true });
+  const openStudent = (id: string) => goto(classMidReportStudentRoute(classId, id, semesterId, kind, active), { replaceState: true });
 
   $effect(() => {
     const current = semesters;
@@ -47,64 +56,60 @@
     if (semesterId) void review.point(classId, semesterId);
   });
   $effect(() => {
+    const current = document;
+    if (current) {
+      void review.changes;
+      untrack(() => void current.load());
+    }
+  });
+  $effect(() => {
+    const current = narrative;
+    if (current) {
+      void review.changes;
+      untrack(() => void current.load());
+    }
+  });
+  $effect(() => {
     tabBar?.claim("mid-report", review.sendAction);
     return () => tabBar?.release("mid-report");
   });
   $effect(() => {
-    const current = document;
-    void review.changes;
-    if (current) untrack(() => void current.load());
+    if (!active) return;
+    requestAnimationFrame(() => {
+      const target = globalThis.document?.getElementById(active);
+      if (target && typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "start" });
+    });
   });
 </script>
 
 {#snippet side()}
-  <IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(semesters.semesters, semesterId, document?.report?.status ?? null, document?.overview ? midStudentsDone(document.overview) : undefined, kind, (id) => recallStand(classId, kind, id))} selected={semesterId} onselect={(next) => goto(classMidReportStudentRoute(classId, studentId, next, kind), { replaceState: true })} />
+  <div class="semester-rail"><IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(semesters.semesters, semesterId, document?.report?.status ?? null, document?.overview ? midStudentsDone(document.overview) : undefined, kind, (id) => recallStand(classId, kind, id))} selected={semesterId} onselect={(next) => goto(classMidReportStudentRoute(classId, studentId, next, kind), { replaceState: true })} /></div>
 {/snippet}
 
-{#if document && document.status === LoadStatus.OK && document.student && document.report}
-  <header class="head">
-    <h2>{document.student.student.full_name}</h2>
-    <span class="state">{document.student.semester.name}</span>
-  </header>
-  {#if isLocked(document.report.status)}<p class="locked" role="note">{ReportReviewText.LOCKED}</p>{/if}
-  <ReportShell {side}>
-    <ClassReportReviewBar {review} studentRoute={(id, student, semester) => classMidReportStudentRoute(id, student, semester, kind)} onview={() => goto(classMidReportGuardianRoute(classId, studentId, semesterId, kind))} />
-    <MidStudentDocument {document} {review} />
-  </ReportShell>
+{#if document && document.status === LoadStatus.OK && document.student && document.report && narrative}
+  <div class="student">
+    <header class="head"><div class="who"><span class="period">{document.student.semester.name}</span><div class="student-name"><h2>{document.student.student.full_name}</h2><Badge label={badge.label} tone={badge.tone} /></div></div></header>
+    <div class="guardian-row"><div class="student-nav" aria-label="Student navigation"><IconButton label={StudentReportText.PREVIOUS_STUDENT} icon={ChevronLeft} disabled={neighbours.previous === null} onclick={() => neighbours.previous && openStudent(neighbours.previous.id)} /><span class="student-position">{document.overview ? `${document.overview.students.findIndex((row) => row.id === studentId) + 1} / ${document.overview.students.length}` : ""}</span><IconButton label={StudentReportText.NEXT_STUDENT} icon={ChevronRight} disabled={neighbours.next === null} onclick={() => neighbours.next && openStudent(neighbours.next.id)} /></div><a class="link-button" href={classMidReportGuardianRoute(classId, studentId, semesterId, kind)} title={ReportReviewText.VIEW_GUARDIAN}>{"Guardian View"}</a></div>
+    <ReportShell {side}><SplitPane panelLabel={StudentReportText.REVIEW}><div class="sheet"><div class="rail"><NarrativeSectionList {sections} {active} onpick={open} plain /></div><div class="content"><div class="section-picker"><Select id="period-report-section" label={ClassReportText.SECTIONS} hideLabel options={sections.map((row) => ({ value: row.key, label: row.label }))} value={active} onchange={open} /></div><MidStudentDocument {document} {review} active={active} /></div></div>{#snippet panel()}<NarrativeReviewPanel state={narrative} {review} />{/snippet}</SplitPane></ReportShell>
+  </div>
 {:else if semesters.status === LoadStatus.OK && semesterId === ""}
   <EmptyState title={kind === PeriodKind.SEMESTER ? MidReportText.NO_SEMESTER_FULL : MidReportText.NO_SEMESTER} />
 {:else if document && (document.status === LoadStatus.FORBIDDEN || document.status === LoadStatus.NOT_FOUND)}
   <EmptyState title={ClassText.NOT_FOUND_TITLE} message={ClassText.NOT_FOUND_MESSAGE} />
 {:else if document && document.status === LoadStatus.UNAVAILABLE}
   <ErrorState title={MidReportText.FAILED} onretry={() => document.load()} />
-{:else}
-  <InlineLoader label={MidReportText.LOADING} />
-{/if}
+{:else}<InlineLoader label={MidReportText.LOADING} />{/if}
 
 <ReportRevisionDialog {review} />
 
 <style lang="scss">
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin-block-end: var(--space-4);
-  }
-
-  h2 {
-    margin: 0;
-    font-size: var(--text-lg);
-  }
-
-  .state {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .locked {
-    margin: 0 0 var(--space-4);
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
+  .student { display: flex; flex-direction: column; gap: var(--space-6); }
+  .head { display: flex; align-items: center; gap: var(--space-2); } .who { display: flex; flex-direction: column; gap: var(--space-1); } .period { color: var(--color-text-muted); font-size: var(--text-xs); }
+  h2 { margin: 0; font-size: var(--text-xl); font-weight: 600; } .student-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .guardian-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: calc(-1 * var(--space-4)); }
+  .student-nav { display: inline-flex; align-items: center; gap: var(--space-1); } .student-position { min-width: 3.5rem; color: var(--color-text-muted); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
+  .link-button { @include button-base; @include button-outline; display: inline-flex; padding: 0 var(--space-4); text-decoration: none; }
+  .sheet { display: flex; width: 100%; align-items: stretch; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-card); box-shadow: var(--shadow-xs); }
+  .rail { flex: none; width: 15rem; padding: var(--space-3); border-right: 1px solid var(--color-border-subtle); } .content { flex: 1; width: 0; min-width: 0; padding: var(--space-5); } .section-picker { display: none; }
+  @include below-desktop { .sheet { flex-direction: column; } .rail { display: none; } .section-picker { display: block; padding-bottom: var(--space-4); } }
 </style>

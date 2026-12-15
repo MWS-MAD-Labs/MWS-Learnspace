@@ -124,7 +124,7 @@ export const midOverviewResponseSchema = z.object({
     can_add_photos: z.boolean().default(false),
     events: z.array(z.object({ id: z.uuid(), title: z.string().max(LIMITS.EVENT_TITLE_MAX) })).max(LIMITS.NARRATIVE_EVENTS_MAX).default([]),
     activities: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), pillar })).max(LIMITS.REPORT_SUBJECTS_MAX),
-    students: z.array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), activities: z.record(z.string(), z.enum(MidProgress)), photos: z.object({ formal: z.boolean(), signature: z.boolean(), gallery: z.record(z.string(), z.number().int().min(0)) }).default({ formal: false, signature: false, gallery: {} }) })).max(LIMITS.ROSTER_LIST_MAX),
+    students: z.array(z.object({ id: z.uuid(), nis: z.string().nullable().default(null), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), activities: z.record(z.string(), z.enum(MidProgress)), photos: z.object({ formal: z.boolean(), signature: z.boolean(), gallery: z.record(z.string(), z.number().int().min(0)) }).default({ formal: false, signature: false, gallery: {} }) })).max(LIMITS.ROSTER_LIST_MAX),
   }),
 });
 

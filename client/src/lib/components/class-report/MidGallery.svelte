@@ -7,7 +7,7 @@
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
   import { ATTACHMENT_ACCEPT } from "#lib/utils/iep-attachments.ts";
-  import { MID_GALLERY_MAX, midSlotsLabel } from "#lib/utils/mid-report.ts";
+  import { midSlotsLabel } from "#lib/utils/mid-report.ts";
 
   type Photo = { id: string; name: string };
 
@@ -16,7 +16,7 @@
 
   const shown = $derived(photos);
   // The main photo holds one and is replaced by the next, so it is never full.
-  const full = $derived(!photoState.replacing && photos.length >= MID_GALLERY_MAX);
+  const full = $derived(photoState.full);
   let over = $state(false);
 
   function drop(event: DragEvent) {
@@ -28,7 +28,7 @@
 
 <div class="photos">
   <header class="head">
-    {#if !photoState.replacing}<Badge label={midSlotsLabel(photos.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />{/if}
+    {#if !photoState.replacing}<Badge label={midSlotsLabel(photoState.total)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />{/if}
   </header>
 
   {#if shown.length === 0}
@@ -40,7 +40,7 @@
           <img src={src(photo)} alt={photo.name} />
           <div class="bar">
             {#if editable}
-              <IconButton label="{MidReportText.PHOTO_REMOVE}: {photo.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!photoState.canAdd} onclick={() => photoState.remove(photo)} />
+              <IconButton label="{MidReportText.PHOTO_REMOVE}: {photo.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={photoState.busy} onclick={() => photoState.remove(photo)} />
             {/if}
           </div>
         </li>

@@ -9,8 +9,15 @@
   // `bare`: inside a tab of its own, without the heading and the rule above.
   let { state: narrativeState, bare = false }: { state: ClassNarrativeState; bare?: boolean } = $props();
 
-  const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? [], narrativeState.narrative?.events ?? []));
+  // A point on another teacher's section is listed apart, named with its writers, as information.
+  const rounds = $derived(
+    revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? [], narrativeState.narrative?.events ?? [], {
+      sections: narrativeState.narrative?.sections ?? [],
+      mine: (target) => narrativeState.revisionMine(target),
+    }),
+  );
   type Point = (typeof rounds)[number]["points"][number];
+  const othersOf = (round: (typeof rounds)[number]) => round.points.filter((point) => !point.mine);
   let opened = $state<Point | null>(null);
   const TONE: Record<NarrativeRevisionStatus, BadgeTone> = { [NarrativeRevisionStatus.OPEN]: BadgeTone.WARNING, [NarrativeRevisionStatus.RESOLVED]: BadgeTone.SUCCESS, [NarrativeRevisionStatus.UNCLEAR]: BadgeTone.INFO, [NarrativeRevisionStatus.REPLIED]: BadgeTone.INFO, [NarrativeRevisionStatus.CLOSED]: BadgeTone.NEUTRAL };
   // The editor answers an unclear point: Reply makes a new point on the same words for the next revision, Close keeps the words as they are.
@@ -26,7 +33,7 @@
     {#each rounds as round (round.key)}
       <div class="round">
         <p class="round-title">{ClassNarrativeText.REVISION_NUMBER} {round.round} · <span class="when">{round.when}</span></p>
-        {#each round.points as point (point.key)}
+        {#each round.points.filter((point) => point.mine) as point (point.key)}
           <div class="point">
             <button type="button" class="open" onclick={() => (opened = point)}>
               <span class="head"><strong>{point.label}</strong><Badge label={REVISION_STATUS_LABEL[point.status]} tone={TONE[point.status]} compact /></span>
@@ -51,6 +58,17 @@
             {/if}
           </div>
         {/each}
+        {#if othersOf(round).length > 0}
+          <div class="others">
+            <p class="others-title">{ClassNarrativeText.OTHER_SECTIONS}</p>
+            <p class="others-hint">{ClassNarrativeText.OTHER_SECTIONS_HINT}</p>
+            {#each othersOf(round) as point (point.key)}
+              <div class="other">
+                <span class="head"><span>{point.writers.length > 0 ? `${point.label} · ${point.writers.join(", ")}` : point.label}</span><Badge label={REVISION_STATUS_LABEL[point.status]} tone={BadgeTone.NEUTRAL} compact /></span>
+              </div>
+            {/each}
+          </div>
+        {/if}
       </div>
     {/each}
     </div>
@@ -103,6 +121,31 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  // Another teacher's section under revision: named, muted, nothing to act on.
+  .others {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    border: 1px dashed var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .others-title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .others-hint {
+    margin: 0;
+  }
+
+  .other .head {
+    font-size: var(--text-xs);
   }
 
   .round-title {
