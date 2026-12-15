@@ -458,6 +458,7 @@ export enum MidReportText {
   PARENTAL_SUPPORT = "Parental Support",
   CLOSING = "Closing Line",
   GALLERY = "Gallery",
+  EXCELLENCE = "Excellence",
   PHOTO_ADD = "Add Photo",
   PHOTO_NONE = "No photo yet.",
   PHOTO_FULL = "The gallery has the most photos.",

@@ -11,7 +11,7 @@
   // the same places (the PDF is 792 by 612 points and the page scales those points to its width), so the page and the file are one design. It is made from the
   // same copy as the PDF, so what is read here is what is downloaded. On a narrow screen the parts follow one another, as cards, with the same stripes and frames.
   // `photoPath` says where a photo is read: the formal and the main photo by their slot, those of an activity by it; the staff and the family have their own.
-  type Part = { slot: MidPhotoSlot } | { subjectId: string };
+  type Part = { slot: MidPhotoSlot } | { subjectId: string } | { eventId: string };
   let { sheet, forFamily = false, photoPath }: { sheet: MidSheet; forFamily?: boolean; photoPath?: (photo: { id: string }, part: Part) => string } = $props();
 
   const kind = $derived(sheet.semester.kind ?? PeriodKind.MID_SEMESTER);
@@ -167,6 +167,26 @@
         {@render page(`${SheetPageText.GALLERY}: ${activity.subject.name}`, true, true, galleryPage)}
       {/if}
     {/each}
+  {/each}
+
+  <!-- Excellence: each event of the narrative, then the Gallery of the student in it -->
+  {#each sheet.events as event (event.id)}
+    {#snippet eventPage()}
+      {@render head(MidReportText.EXCELLENCE, event.title)}
+      <div class="text">
+        <p class:empty={event.text.trim() === ""}>{event.text.trim() === "" ? MidReportText.NOT_WRITTEN : event.text}</p>
+      </div>
+    {/snippet}
+    {@render page(`${MidReportText.EXCELLENCE}: ${event.title}`, true, true, eventPage)}
+    {#if event.photos.length > 0 && photoPath}
+      {#snippet eventGalleryPage()}
+        {@render head(SheetPageText.GALLERY, event.title)}
+        <div class="gallery {galleryLayout(event.photos.length)}">
+          {#each event.photos as photo (photo.id)}<img src={photoPath(photo, { eventId: event.id })} alt="{event.title}: {photo.name}" />{/each}
+        </div>
+      {/snippet}
+      {@render page(`${SheetPageText.GALLERY}: ${event.title}`, true, true, eventGalleryPage)}
+    {/if}
   {/each}
 
   <!-- The MTSS -->

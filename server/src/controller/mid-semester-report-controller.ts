@@ -120,6 +120,29 @@ export class MidSemesterReportController {
     return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
   }
 
+  // The Gallery of an event of the narrative (Excellence), added by the homeroom teacher.
+  static async uploadEventPhoto(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.STUDENT_EVENT_PARAMS, c.req.param());
+    const form = await c.req.parseBody().catch(() => ({}) as Record<string, string | File>);
+    const { file, ...fields } = form;
+    Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
+    if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
+    await MidSemesterPhotoService.uploadEvent(kindOf(c), p.id, p.semester_id, p.student_id, p.event_id, file, c.get("principal"));
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) }, 201);
+  }
+
+  static async removeEventPhoto(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.EVENT_PHOTO_PARAMS, c.req.param());
+    await MidSemesterPhotoService.removeEvent(kindOf(c), p.id, p.semester_id, p.student_id, p.event_id, p.photo_id, c.get("principal"));
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) });
+  }
+
+  static async eventPhoto(c: Ctx) {
+    const p = Validation.validate(MidSemesterReportValidation.EVENT_PHOTO_PARAMS, c.req.param());
+    const file = await MidSemesterPhotoService.downloadEvent(kindOf(c), p.id, p.semester_id, p.student_id, p.event_id, p.photo_id, c.get("principal"));
+    return c.body(file.bytes as unknown as ArrayBuffer, 200, { "Content-Type": file.contentType, "Content-Disposition": "inline", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" });
+  }
+
   static async submit(c: Ctx) {
     const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
     const request = Validation.validate(ClassReportValidation.SUBMIT, await body(c));

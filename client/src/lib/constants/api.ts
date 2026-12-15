@@ -436,6 +436,9 @@ export const midReportStudentPath = (classId: string, semesterId: string, studen
 export const midReportStudentActivityPath = (classId: string, semesterId: string, studentId: string, subjectId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId, kind)}/activities/${encodeURIComponent(subjectId)}`;
 export const midReportPhotosPath = (classId: string, semesterId: string, studentId: string, subjectId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportStudentActivityPath(classId, semesterId, studentId, subjectId, kind)}/photos`;
 export const midReportPhotoPath = (classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): MidReportPath => `${midReportPhotosPath(classId, semesterId, studentId, subjectId, kind)}/${encodeURIComponent(photoId)}`;
+// The Gallery of an event of the narrative (Excellence) for one student.
+export const midReportEventPhotosPath = (classId: string, semesterId: string, studentId: string, eventId: string, kind: PeriodKind): MidReportPath => `${midReportStudentPath(classId, semesterId, studentId, kind)}/events/${encodeURIComponent(eventId)}/photos`;
+export const midReportEventPhotoPath = (classId: string, semesterId: string, studentId: string, eventId: string, photoId: string, kind: PeriodKind): MidReportPath => `${midReportEventPhotosPath(classId, semesterId, studentId, eventId, kind)}/${encodeURIComponent(photoId)}`;
 // The two photos of a student in the Mid Semester report that are not in a gallery: the one of the cover, and the one of the Life @ Millennia WS page.
 export enum MidPhotoSlot {
   FORMAL = "formal",

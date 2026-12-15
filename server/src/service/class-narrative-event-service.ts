@@ -1,4 +1,5 @@
 import { ClassNarrativeErrorMessage, NarrativeRevisionStatus } from "../constants/class-narrative";
+import { mediaStorage } from "../lib/media-storage";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { ClassReportErrorMessage } from "../constants/class-report";
 import { LIMITS } from "../constants/limits";
@@ -66,12 +67,17 @@ export class ClassNarrativeEventService {
   // Taking an event away may leave every other part done: the narrative then goes to the editor.
   static async remove(target: NarrativeTarget, eventId: string, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeEventService.context(target, principal);
-    await serializable(async (tx) => {
+    // The photos of its Gallery go with it: the rows in the same step, the files once it is done.
+    const keys = await serializable(async (tx) => {
       const narrative = await ClassNarrativeEventService.writable(tx, context);
       const event = await ClassNarrativeEventService.own(tx, narrative.id, eventId);
+      const photos = await tx.classReportPhoto.findMany({ where: { event_id: event.id }, select: { storage_key: true } });
+      await tx.classReportPhoto.deleteMany({ where: { event_id: event.id } });
       await tx.classNarrativeEvent.delete({ where: { id: event.id } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
+      return photos.map((photo) => photo.storage_key);
     });
+    for (const key of keys) await mediaStorage.delete(key);
     return ClassNarrativeService.get(target, principal);
   }
 

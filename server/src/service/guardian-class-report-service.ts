@@ -103,7 +103,7 @@ export class GuardianClassReportService {
   // The same for a photo of a Mid Semester report: the formal and the signature one, or one of a gallery.
   static async photoMid(guardian: GuardianPrincipal, publicationId: string, photoId: string, kind: PeriodKind = "MID_SEMESTER"): Promise<{ bytes: Uint8Array }> {
     const copy = await GuardianClassReportService.copyMid(guardian, publicationId, kind);
-    const ids = [copy.formal_photo?.id, copy.main_photo?.id, ...copy.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos.map((photo) => photo.id)))];
+    const ids = [copy.formal_photo?.id, copy.main_photo?.id, ...copy.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos.map((photo) => photo.id))), ...(copy.events ?? []).flatMap((event) => event.photos.map((photo) => photo.id))];
     return GuardianClassReportService.bytesOf(ids.includes(photoId), photoId);
   }
 

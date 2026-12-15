@@ -44,13 +44,14 @@ export class MidSemesterSheetService {
       main_photo: report.main_photo,
       mtss: report.mtss,
       pillars: report.pillars,
+      events: report.events.map((event) => ({ ...event, can_write: false })),
     };
   }
 
   // The bytes of the photos of the gallery as JPEG for the PDF, which has no WebP, at the size the page shows them. One gone from the storage is left out.
   static async photos(sheet: MidSemesterSheetResponse): Promise<Map<string, Uint8Array>> {
     const photos = new Map<string, Uint8Array>();
-    const ids = [...(sheet.main_photo ? [sheet.main_photo] : []), ...(sheet.formal_photo ? [sheet.formal_photo] : []), ...sheet.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos))];
+    const ids = [...(sheet.main_photo ? [sheet.main_photo] : []), ...(sheet.formal_photo ? [sheet.formal_photo] : []), ...sheet.pillars.flatMap((group) => group.activities.flatMap((activity) => activity.photos)), ...(sheet.events ?? []).flatMap((event) => event.photos)];
     for (const photo of ids) {
       const row = await prismaClient.classReportPhoto.findUnique({ where: { id: photo.id }, select: { storage_key: true } });
       const bytes = row ? await mediaStorage.get(row.storage_key) : null;

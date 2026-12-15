@@ -42,6 +42,7 @@ export function midRailRows(semesters: readonly Semester[], selected: string, st
 export const midActivityItems = <T>(pillars: readonly { pillar: ReportPillar | null; activities: readonly T[] }[]): (T & { pillar: ReportPillar | null })[] => pillars.flatMap((group) => group.activities.map((activity) => ({ ...activity, pillar: group.pillar })));
 
 export const midSectionId = (subjectId: string) => `mid-activity-${subjectId}`;
+export const midEventSectionId = (eventId: string) => `mid-event-${eventId}`;
 
 // How far the class is on one activity: the students done, in progress and not started, and the first one still to write (or the first of all).
 export const midActivityProgress = (overview: MidOverview, subjectId: string) => progressCounts(overview.students.map((row) => ({ id: row.id, name: row.full_name, state: (row.activities[subjectId] ?? MidProgress.EMPTY) as unknown as ReportProgress })));

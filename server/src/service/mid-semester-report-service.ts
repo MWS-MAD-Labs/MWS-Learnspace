@@ -4,7 +4,7 @@ import { ResponseError } from "../error/response-error";
 import { ReportPhotoSlot, ReportPillar } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { MidActivityResponse, MidHealthResponse, MidOverviewResponse, MidPillarResponse, MidSemesterReportResponse, MidStudentActivityResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
+import type { MidActivityResponse, MidHealthResponse, MidOverviewResponse, MidPillarResponse, MidSemesterReportResponse, MidStudentActivityResponse, MidStudentEventResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
 import { formatIsoDate } from "../utils/date";
 import { serializable } from "../utils/iep-transaction";
@@ -163,18 +163,19 @@ export class MidSemesterReportService {
   static async overview(kind: PeriodKind, classId: string, semesterId: string, principal: AuthPrincipal): Promise<MidOverviewResponse> {
     const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     const { sections, students } = await MidSemesterReportService.progress(context.reportId, classId);
-    const rows = await prismaClient.classReportPhoto.findMany({ where: { student_report: { report_id: context.reportId } }, select: { subject_id: true, slot: true, student_report: { select: { student_id: true } } } });
+    const rows = await prismaClient.classReportPhoto.findMany({ where: { student_report: { report_id: context.reportId } }, select: { subject_id: true, event_id: true, slot: true, student_report: { select: { student_id: true } } } });
     const photos = new Map<string, { formal: boolean; signature: boolean; gallery: Record<string, number> }>();
     for (const row of rows) {
       const own = photos.get(row.student_report.student_id) ?? { formal: false, signature: false, gallery: {} };
       if (row.slot === "FORMAL") own.formal = true;
       else if (row.slot === "SIGNATURE") own.signature = true;
-      else if (row.subject_id) own.gallery[row.subject_id] = (own.gallery[row.subject_id] ?? 0) + 1;
+      else if (row.subject_id ?? row.event_id) own.gallery[(row.subject_id ?? row.event_id)!] = (own.gallery[(row.subject_id ?? row.event_id)!] ?? 0) + 1;
       photos.set(row.student_report.student_id, own);
     }
     return {
       can_add_photos: EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal)),
       activities: sections.map((section) => ({ id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar })).sort((a, b) => a.name.localeCompare(b.name)),
+      events: await prismaClient.classNarrativeEvent.findMany({ where: { narrative: { class_id: classId, kind: context.kind, semester_id: context.semester.id } }, orderBy: { position: "asc" }, select: { id: true, title: true } }),
       students: students.map((student) => ({ ...student, photos: photos.get(student.id) ?? { formal: false, signature: false, gallery: {} } })),
     };
   }
@@ -192,7 +193,7 @@ export class MidSemesterReportService {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, focus: true } });
     const own = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } },
-      select: { subjects: { select: { subject_id: true, texts: true, version: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true, slot: true } } },
+      select: { subjects: { select: { subject_id: true, texts: true, version: true } }, events: { orderBy: { position: "asc" }, select: { event_id: true, title: true, text: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true, event_id: true, slot: true } } },
     });
     const draft = principal !== null && EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE);
     const activities = context.activities
@@ -228,6 +229,8 @@ export class MidSemesterReportService {
       const found = (own?.photos ?? []).find((photo) => photo.slot === slot);
       return found ? { id: found.id, name: found.original_name } : null;
     };
+    const homeroom = draft && (await ClassAccessService.isHomeroom(classId, principal!));
+    const events = await MidSemesterReportService.eventsOf(classId, context, own, viewer === null, homeroom);
     const { central_id: _centralId, ...person } = student;
     return {
       student: person,
@@ -241,9 +244,29 @@ export class MidSemesterReportService {
       formal_photo: slotPhoto(ReportPhotoSlot.FORMAL),
       main_photo: slotPhoto(ReportPhotoSlot.SIGNATURE),
       mtss: await MidSemesterMtssService.forStudent(studentId),
-      can_write_main_photo: draft && (await ClassAccessService.isHomeroom(classId, principal!)),
+      can_write_main_photo: homeroom,
       pillars: groupByPillar(activities).map((group) => ({ pillar: group.pillar, activities: group.activities.map(({ pillar: _pillar, ...rest }) => rest) })),
+      events,
     };
+  }
+
+  // Excellence: the events of the narrative of the report, with the words the report keeps for the student once the narrative is approved, and the student's
+  // Gallery in each. What is kept as it was has only the events the report kept.
+  private static async eventsOf(
+    classId: string,
+    context: { kind: PeriodKind; semester: { id: string } },
+    own: { events: { event_id: string | null; title: string; text: string }[]; photos: { id: string; original_name: string; event_id: string | null }[] } | null,
+    kept: boolean,
+    canWrite: boolean,
+  ): Promise<MidStudentEventResponse[]> {
+    const photosOf = (eventId: string | null) => (eventId === null ? [] : (own?.photos ?? []).filter((photo) => photo.event_id === eventId).map((photo) => ({ id: photo.id, name: photo.original_name })));
+    const copies = own?.events ?? [];
+    if (kept) return copies.map((copy, index) => ({ id: copy.event_id ?? `kept-${index}`, title: copy.title, text: copy.text, photos: photosOf(copy.event_id), can_write: false }));
+    const live = await prismaClient.classNarrativeEvent.findMany({ where: { narrative: { class_id: classId, kind: context.kind, semester_id: context.semester.id } }, orderBy: { position: "asc" }, select: { id: true, title: true } });
+    return live.map((event) => {
+      const copy = copies.find((row) => row.event_id === event.id);
+      return { id: event.id, title: copy?.title ?? event.title, text: copy?.text ?? "", photos: photosOf(event.id), can_write: canWrite };
+    });
   }
 
   // What the teacher of an activity says of one student, while the report is a draft.

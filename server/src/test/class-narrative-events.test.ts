@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import sharp from "sharp";
 import { web } from "../application/web";
 import { TeacherRole } from "../generated/prisma/client";
+import { env } from "../lib/env";
 import { prismaClient } from "../lib/prisma";
-import type { ClassNarrativeResponse } from "../model/class-narrative-model";
+import type { ClassNarrativeResponse, NarrativeReviewResponse } from "../model/class-narrative-model";
+import type { MidOverviewResponse, MidSemesterSheetResponse, MidStudentReportResponse } from "../model/mid-semester-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
@@ -30,9 +33,18 @@ async function call<T = ClassNarrativeResponse>(method: "GET" | "POST" | "PUT" |
 let classId = "";
 let semester = "";
 let art = "";
+let ana = "";
 
 describe("the events of a Mid Semester narrative", () => {
-  const base = () => `/api/classes/${classId}/mid-semester-reports/${semester}/narrative`;
+  const report = () => `/api/classes/${classId}/mid-semester-reports/${semester}`;
+  const base = () => `${report()}/narrative`;
+  const upload = async (student: string, eventId: string, person: TestPerson) => {
+    FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...WRITER] });
+    const form = new FormData();
+    form.set("file", new File([(await sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer()) as BlobPart], "gallery.jpg", { type: "image/jpeg" }));
+    const res = await web.request(`${report()}/students/${student}/events/${eventId}/photos`, { method: "POST", headers: { cookie: await hubCookie(person), origin: env.APP_BASE_URL }, body: form });
+    return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse; errors?: string } };
+  };
   const eventsOf = async (person: TestPerson = homeroom) => (await call("GET", base(), person)).body.data!.events;
 
   beforeAll(async () => {
@@ -49,6 +61,7 @@ describe("the events of a Mid Semester narrative", () => {
     await StudentSyncService.syncStudents();
     semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
     art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") } })).id;
+    ana = (await prismaClient.student.findFirstOrThrow({ where: { full_name: "Ana Lestari" } })).id;
     await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, homeroom);
   });
 
@@ -100,12 +113,36 @@ describe("the events of a Mid Semester narrative", () => {
     expect(after.subjects.find((row) => row.subject_id === art)?.done ?? true).toBe(true);
   });
 
-  it("is taken away by the homeroom teacher while the narrative is written", async () => {
-    const [event] = await eventsOf();
-    expect((await call("DELETE", `${base()}/events/${event!.id}`, artTeacher)).status).toBe(403);
-    const removed = await call("DELETE", `${base()}/events/${event!.id}`, homeroom);
+  it("has a Gallery for each student, added by the homeroom teacher, and taken away with its photos", async () => {
+    const added = await call("POST", `${base()}/events`, homeroom, { expected_version: 0, title: "Book Week" });
+    const book = added.body.data!.events.find((row) => row.title === "Book Week")!;
+    expect((await upload(ana, book.id, artTeacher)).status).toBe(403);
+    const sent = await upload(ana, book.id, homeroom);
+    expect(sent.status).toBe(201);
+    expect(sent.body.data!.events).toMatchObject([{ title: "Independence Day", photos: [], can_write: true }, { title: "Book Week", text: "", photos: [{ name: "gallery.jpg" }] }]);
+    expect((await call<MidOverviewResponse>("GET", `${report()}/overview`, homeroom)).body.data!.students[0]!.photos.gallery[book.id]).toBe(1);
+    expect((await call("DELETE", `${base()}/events/${book.id}`, artTeacher)).status).toBe(403);
+    const removed = await call("DELETE", `${base()}/events/${book.id}`, homeroom);
     expect(removed.status).toBe(200);
-    expect(removed.body.data!.events).toEqual([]);
-    expect((await call("DELETE", `${base()}/events/${event!.id}`, homeroom)).status).toBe(404);
+    expect(removed.body.data!.events.map((row) => row.title)).toEqual(["Independence Day"]);
+    expect(await prismaClient.classReportPhoto.count({ where: { student_report: { student_id: ana } } })).toBe(0);
+    expect((await call("DELETE", `${base()}/events/${book.id}`, homeroom)).status).toBe(404);
+  });
+
+  it("is kept in the report of each student, with the name of the student, when the narrative is approved", async () => {
+    const [event] = await eventsOf();
+    // The point of the editor on the event is the homeroom teacher's to resolve, then it is done again.
+    const request = (await call<NarrativeReviewResponse[]>("GET", `${base()}/reviews`, homeroom)).body.data![0]!;
+    expect((await call("POST", `${base()}/revision-items/${request.id}/0`, artTeacher, { status: "RESOLVED" })).status).toBe(403);
+    expect((await call("POST", `${base()}/revision-items/${request.id}/0`, homeroom, { status: "RESOLVED" })).status).toBe(200);
+    const done = await call("POST", `${base()}/events/${event!.id}/done`, homeroom);
+    expect(done.body.data!.status).toBe("EDITOR_REVIEW");
+    expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: done.body.data!.version }, EDITOR)).status).toBe(200);
+    const kept = await call<MidStudentReportResponse>("GET", `${report()}/students/${ana}`, homeroom);
+    expect(kept.body.data!.events).toMatchObject([{ id: event!.id, title: "Independence Day", can_write: false }]);
+    expect(kept.body.data!.events[0]!.text).toContain("raised the flag.");
+    expect(kept.body.data!.events[0]!.text).not.toContain("#N");
+    // The sheet the guardians read has it too.
+    expect((await call<MidSemesterSheetResponse>("GET", `${report()}/students/${ana}/sheet`, homeroom)).body.data!.events).toMatchObject([{ title: "Independence Day" }]);
   });
 });

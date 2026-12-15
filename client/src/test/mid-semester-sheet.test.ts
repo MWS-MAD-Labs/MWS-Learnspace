@@ -43,6 +43,15 @@ describe("the Mid Semester sheet in the page", () => {
     expect(screen.queryByText(/Draft/)).toBeNull();
   });
 
+  it("has a page for each event of Excellence, then the Gallery of the student in it", () => {
+    const events = [{ id: "e1000000-0000-4000-8000-000000000001", title: "Independence Day", text: "Ana raised the flag.", photos: [{ id: "f1000000-0000-4000-8000-000000000009", name: "flag.jpg" }], can_write: false }];
+    render(MidSemesterSheet, { sheet: midSheet({ events }), forFamily: true, photoPath });
+    expect(screen.getByRole("region", { name: "Excellence: Independence Day" })).toBeInTheDocument();
+    expect(screen.getByText("Ana raised the flag.")).toBeInTheDocument();
+    const gallery = screen.getByRole("region", { name: "Gallery: Independence Day" });
+    expect(within(gallery).getByRole("img", { name: "Independence Day: flag.jpg" })).toBeInTheDocument();
+  });
+
   it("says so when there is no photo", () => {
     render(MidSemesterSheet, { sheet: midSheet({ formal_photo: null, main_photo: null, pillars: [] }), forFamily: true, photoPath });
     expect(screen.queryByRole("region", { name: "Life @ Millennia WS" })).toBeNull();

@@ -632,6 +632,7 @@ model StudentReport {
   updated_by_id     String?                 @db.Uuid
   updated_by        User?                   @relation("StudentReportEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
   subjects          StudentReportSubject[]
+  events            StudentReportEvent[]
   photos            ClassReportPhoto[]
   created_at        DateTime                @default(now())
   updated_at        DateTime                @updatedAt
@@ -648,25 +649,29 @@ enum ReportPhotoSlot {
 }
 
 model ClassReportPhoto {
-  id                String           @id @default(uuid()) @db.Uuid
-  student_report_id String           @db.Uuid
-  student_report    StudentReport    @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
-  uploaded_by_id    String           @db.Uuid
-  uploaded_by       User             @relation("ClassReportPhotoUploadedBy", fields: [uploaded_by_id], references: [id], onDelete: Restrict)
-  original_name     String           @db.VarChar(255)
+  id                String               @id @default(uuid()) @db.Uuid
+  student_report_id String               @db.Uuid
+  student_report    StudentReport        @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
+  uploaded_by_id    String               @db.Uuid
+  uploaded_by       User                 @relation("ClassReportPhotoUploadedBy", fields: [uploaded_by_id], references: [id], onDelete: Restrict)
+  original_name     String               @db.VarChar(255)
   size_bytes        Int
-  checksum_sha256   String           @db.Char(64)
-  storage_key       String           @unique @db.VarChar(120)
-  is_main           Boolean          @default(false)
+  checksum_sha256   String               @db.Char(64)
+  storage_key       String               @unique @db.VarChar(120)
+  is_main           Boolean              @default(false)
   // The activity whose Gallery the photo is in, for a Mid Semester report; empty for the highlights of a monthly report.
-  subject_id        String?          @db.Uuid
-  subject           Subject?         @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  subject_id        String?              @db.Uuid
+  subject           Subject?             @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  // The event of the narrative whose Gallery the photo is in (Excellence of a Mid Semester or Semester report); taking the event away takes its photos first.
+  event_id          String?              @db.Uuid
+  event             ClassNarrativeEvent? @relation(fields: [event_id], references: [id], onDelete: Restrict)
   // Set for the formal and the signature photo of a Mid Semester report; one of each for a student, kept by a unique index in the migration.
   slot              ReportPhotoSlot?
-  created_at        DateTime         @default(now())
+  created_at        DateTime             @default(now())
 
   @@index([student_report_id, created_at])
   @@index([subject_id])
+  @@index([event_id])
   @@map("class_report_photos")
 }
 
@@ -1047,58 +1052,58 @@ enum IepReviewDecision {
 // is written, marked ready by the coordinator, filled with weekly evidence, and closed when its report is made. version rises
 // on every change, so a stale save is refused.
 model IepPlan {
-  id             String              @id @default(uuid()) @db.Uuid
-  student_id     String              @db.Uuid
-  student        Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  period_start   DateTime            @db.Date
-  weeks          Int
-  period_end     DateTime            @db.Date
+  id               String              @id @default(uuid()) @db.Uuid
+  student_id       String              @db.Uuid
+  student          Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  period_start     DateTime            @db.Date
+  weeks            Int
+  period_end       DateTime            @db.Date
   // The academic year the plan belongs to; null for a plan outside every semester, until plans are merged into one a year.
-  academic_year_id String?           @db.Uuid
-  academic_year  AcademicYear?       @relation(fields: [academic_year_id], references: [id], onDelete: Restrict)
-  readiness      IepReadiness        @default(DRAFT)
+  academic_year_id String?             @db.Uuid
+  academic_year    AcademicYear?       @relation(fields: [academic_year_id], references: [id], onDelete: Restrict)
+  readiness        IepReadiness        @default(DRAFT)
   // Set when the report of the plan is made: the goals are not changed any more.
-  closed_at      DateTime?
-  copied_from_id String?             @db.Uuid
-  copied_from    IepPlan?            @relation("IepPlanCopy", fields: [copied_from_id], references: [id], onDelete: SetNull)
-  copies         IepPlan[]           @relation("IepPlanCopy")
-  version        Int                 @default(1)
-  goals          IepGoal[]
-  changes        IepChange[]
-  notes          IepPlanNote[]
-  evidence       IepWeeklyEvidence[]
-  week_goals     IepWeekGoal[]
-  reports        IepReport[]
-  created_at     DateTime            @default(now())
-  updated_at     DateTime            @updatedAt
+  closed_at        DateTime?
+  copied_from_id   String?             @db.Uuid
+  copied_from      IepPlan?            @relation("IepPlanCopy", fields: [copied_from_id], references: [id], onDelete: SetNull)
+  copies           IepPlan[]           @relation("IepPlanCopy")
+  version          Int                 @default(1)
+  goals            IepGoal[]
+  changes          IepChange[]
+  notes            IepPlanNote[]
+  evidence         IepWeeklyEvidence[]
+  week_goals       IepWeekGoal[]
+  reports          IepReport[]
+  created_at       DateTime            @default(now())
+  updated_at       DateTime            @updatedAt
 
-  @@index([student_id, period_start])
   @@unique([student_id, academic_year_id])
+  @@index([student_id, period_start])
   @@map("iep_plans")
 }
 
 // A goal of a plan. Its words live in versions that never change; lifecycle_version rises with every new version or reopening.
 model IepGoal {
-  id                String             @id @default(uuid()) @db.Uuid
-  plan_id           String             @db.Uuid
-  plan              IepPlan            @relation(fields: [plan_id], references: [id], onDelete: Cascade)
-  status            IepGoalStatus      @default(ACTIVE)
+  id                String              @id @default(uuid()) @db.Uuid
+  plan_id           String              @db.Uuid
+  plan              IepPlan             @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  status            IepGoalStatus       @default(ACTIVE)
   review_status     IepGoalReviewStatus @default(DRAFT)
-  lifecycle_version Int                @default(1)
+  lifecycle_version Int                 @default(1)
   achieved_at       DateTime?
   // The week the goal was first written in. Null is the first week of its plan.
-  introduced_week   DateTime?          @db.Date
+  introduced_week   DateTime?           @db.Date
   // The first goal of the chain this goal carries on: a goal carried into the next week is the same goal. Null for the first one.
-  origin_goal_id    String?            @db.Uuid
-  origin            IepGoal?           @relation("IepGoalChain", fields: [origin_goal_id], references: [id], onDelete: SetNull)
-  carried           IepGoal[]          @relation("IepGoalChain")
+  origin_goal_id    String?             @db.Uuid
+  origin            IepGoal?            @relation("IepGoalChain", fields: [origin_goal_id], references: [id], onDelete: SetNull)
+  carried           IepGoal[]           @relation("IepGoalChain")
   versions          IepGoalVersion[]
   changes           IepChange[]
   notes             IepPlanNote[]
   evidence_entries  IepEvidenceEntry[]
   week_goals        IepWeekGoal[]
-  created_at        DateTime           @default(now())
-  updated_at        DateTime           @updatedAt
+  created_at        DateTime            @default(now())
+  updated_at        DateTime            @updatedAt
 
   @@index([plan_id, review_status])
   @@index([plan_id, status])
@@ -1125,26 +1130,26 @@ model IepWeekGoal {
 }
 
 model IepGoalVersion {
-  id               String             @id @default(uuid()) @db.Uuid
-  goal_id          String             @db.Uuid
-  goal             IepGoal            @relation(fields: [goal_id], references: [id], onDelete: Cascade)
-  version          Int
-  goal_text        String             @db.VarChar(2000)
-  strategy_support String             @db.VarChar(2000)
+  id                String             @id @default(uuid()) @db.Uuid
+  goal_id           String             @db.Uuid
+  goal              IepGoal            @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  version           Int
+  goal_text         String             @db.VarChar(2000)
+  strategy_support  String             @db.VarChar(2000)
   // What the teacher saw before the plan, both optional and never needed to approve the goal.
   baseline_score    Int?
   baseline_response String?            @db.VarChar(2000)
   // When the coordinator approved these words. The latest approved version stays in force in the weeks until a newer one is approved; null for one never approved.
   approved_at       DateTime?
   // The week these words were written for. Null is the first week of the plan.
-  week_starting    DateTime?          @db.Date
+  week_starting     DateTime?          @db.Date
   // The short term goal of the IEP of the semester the words come from. Null for a goal written without one.
-  short_goal_id    String?            @db.Uuid
-  created_by_id    String             @db.Uuid
-  created_by       User               @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
-  owners           IepGoalOwner[]
-  evidence_entries IepEvidenceEntry[]
-  created_at       DateTime           @default(now())
+  short_goal_id     String?            @db.Uuid
+  created_by_id     String             @db.Uuid
+  created_by        User               @relation(fields: [created_by_id], references: [id], onDelete: Restrict)
+  owners            IepGoalOwner[]
+  evidence_entries  IepEvidenceEntry[]
+  created_at        DateTime           @default(now())
 
   @@unique([goal_id, version])
   @@index([short_goal_id])
@@ -1217,37 +1222,37 @@ model Guardian {
 // What happened for a student in one week (the Monday it starts). Entries are per goal and are written while it is
 // a draft; once submitted the week is locked until a manager reopens it. version rises on every save.
 model IepWeeklyEvidence {
-  id                 String               @id @default(uuid()) @db.Uuid
-  student_id         String               @db.Uuid
-  student            Student              @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  plan_id            String               @db.Uuid
-  plan               IepPlan              @relation(fields: [plan_id], references: [id], onDelete: Restrict)
-  week_starting      DateTime             @db.Date
-  status             IepEvidenceStatus    @default(DRAFT)
-  version            Int                  @default(1)
-  author_id          String               @db.Uuid
-  author             User                 @relation(fields: [author_id], references: [id], onDelete: Restrict)
-  submitted_at       DateTime?
+  id                    String               @id @default(uuid()) @db.Uuid
+  student_id            String               @db.Uuid
+  student               Student              @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  plan_id               String               @db.Uuid
+  plan                  IepPlan              @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  week_starting         DateTime             @db.Date
+  status                IepEvidenceStatus    @default(DRAFT)
+  version               Int                  @default(1)
+  author_id             String               @db.Uuid
+  author                User                 @relation(fields: [author_id], references: [id], onDelete: Restrict)
+  submitted_at          DateTime?
   // The review of the coordinator once the week is sent; a week submitted before there was a review is read as approved.
-  review_status      IepEvidenceReview?
-  review_note        String?              @db.VarChar(1000)
-  reviewed_by        String?              @db.Uuid
-  reviewed_at        DateTime?
+  review_status         IepEvidenceReview?
+  review_note           String?              @db.VarChar(1000)
+  reviewed_by           String?              @db.Uuid
+  reviewed_at           DateTime?
   // What was seen of the whole week, written once for it and not for each goal: the strengths, the challenges with an optional special
   // note, and the points to share with the home. They may be empty in a draft and are all asked for when the week is submitted.
-  strengths          String               @default("") @db.VarChar(2000)
-  challenges         String               @default("") @db.VarChar(2000)
-  special_note       String?              @db.VarChar(2000)
-  home_school_points String[]
+  strengths             String               @default("") @db.VarChar(2000)
+  challenges            String               @default("") @db.VarChar(2000)
+  special_note          String?              @db.VarChar(2000)
+  home_school_points    String[]
   // Written in the last week of the month only: the descriptive observation of the month and the recommendations for the parents, for its monthly report.
-  month_observation     String?  @db.VarChar(4000)
+  month_observation     String?              @db.VarChar(4000)
   month_recommendations String[]
-  entries            IepEvidenceEntry[]
-  versions           IepEvidenceVersion[]
-  attachments        IepAttachment[]
-  changes            IepChange[]
-  created_at         DateTime             @default(now())
-  updated_at         DateTime             @updatedAt
+  entries               IepEvidenceEntry[]
+  versions              IepEvidenceVersion[]
+  attachments           IepAttachment[]
+  changes               IepChange[]
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
 
   @@unique([plan_id, week_starting])
   @@index([student_id, week_starting])
@@ -1347,21 +1352,21 @@ enum IepNoteField {
 }
 
 model IepPlanNote {
-  id             String    @id @default(uuid()) @db.Uuid
-  plan_id        String    @db.Uuid
-  plan           IepPlan   @relation(fields: [plan_id], references: [id], onDelete: Cascade)
-  goal_id        String?   @db.Uuid
-  goal           IepGoal?  @relation(fields: [goal_id], references: [id], onDelete: Cascade)
-  text           String    @db.VarChar(500)
+  id             String        @id @default(uuid()) @db.Uuid
+  plan_id        String        @db.Uuid
+  plan           IepPlan       @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  goal_id        String?       @db.Uuid
+  goal           IepGoal?      @relation(fields: [goal_id], references: [id], onDelete: Cascade)
+  text           String        @db.VarChar(500)
   // Set when a plan of a week is sent back: the part of the goal to revise, and the week.
   field          IepNoteField?
-  week_starting  DateTime? @db.Date
-  author_id      String    @db.Uuid
-  author         User      @relation("IepNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
+  week_starting  DateTime?     @db.Date
+  author_id      String        @db.Uuid
+  author         User          @relation("IepNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
   resolved_at    DateTime?
-  resolved_by_id String?   @db.Uuid
-  resolved_by    User?     @relation("IepNoteResolver", fields: [resolved_by_id], references: [id], onDelete: Restrict)
-  created_at     DateTime  @default(now())
+  resolved_by_id String?       @db.Uuid
+  resolved_by    User?         @relation("IepNoteResolver", fields: [resolved_by_id], references: [id], onDelete: Restrict)
+  created_at     DateTime      @default(now())
 
   @@index([plan_id, resolved_at])
   @@map("iep_plan_notes")
@@ -1652,9 +1657,9 @@ model GuardianPortalSetting {
   access_mode   GuardianAccessMode @default(ALWAYS)
   // How many days after it was shared a guardian can read a report. Null for no limit.
   report_days   Int?
-  session_hours Int      @default(168)
-  updated_by_id String?  @db.Uuid
-  updated_at    DateTime @default(now()) @updatedAt
+  session_hours Int                @default(168)
+  updated_by_id String?            @db.Uuid
+  updated_at    DateTime           @default(now()) @updatedAt
 
   @@map("guardian_portal_settings")
 }
@@ -2429,8 +2434,28 @@ model ClassNarrativeEvent {
   created_at    DateTime       @default(now())
   updated_at    DateTime       @updatedAt
 
+  photos ClassReportPhoto[]
+  copies StudentReportEvent[]
+
   @@index([narrative_id])
   @@map("class_narrative_events")
+}
+
+// An event of the narrative as the report of one student keeps it, written for the student (#N is their name) when the narrative is approved.
+model StudentReportEvent {
+  id                String               @id @default(uuid()) @db.Uuid
+  student_report_id String               @db.Uuid
+  student_report    StudentReport        @relation(fields: [student_report_id], references: [id], onDelete: Cascade)
+  event_id          String?              @db.Uuid
+  event             ClassNarrativeEvent? @relation(fields: [event_id], references: [id], onDelete: SetNull)
+  title             String               @db.VarChar(80)
+  text              String               @db.Text
+  position          Int
+  created_at        DateTime             @default(now())
+
+  @@index([student_report_id])
+  @@index([event_id])
+  @@map("student_report_events")
 }
 
 // The words for one group of students in a subject, by the level of the group. `is_rest` holds the students not named in another group of the subject.

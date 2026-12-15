@@ -538,7 +538,8 @@ export class ClassNarrativeService {
     const items = decoded.items ?? decoded.targets?.map((target) => ({ target, comment: decoded.comment, status: NarrativeRevisionStatus.OPEN })) ?? [];
     if (!items[itemIndex]) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     const item = items[itemIndex];
-    const allowed = item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART" || item.target.scope === "GENERAL"
+    // A point of the summary, the whole narrative or an event is the homeroom teacher's; one of a subject is its writers'.
+    const allowed = item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART" || item.target.scope === "GENERAL" || item.target.scope === "EVENT"
       ? context.homeroom.includes(principal.claims.sub)
       : !!item.target.subject_id && (context.writers.get(item.target.subject_id) ?? []).includes(principal.claims.sub);
     if (!allowed || !principal.user.permissions.includes(Permission.REPORT_WRITE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
@@ -692,9 +693,12 @@ export class ClassNarrativeService {
     const result: NarrativeApplyResponse = { written: 0, kept: 0, too_long: 0 };
     await ClassNarrativeService.applyFocus(narrativeId, context.reportId, userId, isPeriod(context.kind));
     if (!isPeriod(context.kind)) await ClassNarrativeService.applyGeneralFocus(narrativeId, context.reportId);
+    const events = isPeriod(context.kind) ? await prismaClient.classNarrativeEvent.findMany({ where: { narrative_id: narrativeId }, orderBy: { position: "asc" }, select: { id: true, title: true, text: true } }) : [];
     for (const student of students) {
-      const resolved = ClassNarrativeService.resolve(data, student.id, await ClassNarrativeService.valuesOf(student.id, context.period));
-      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.summary, resolved.levels, userId);
+      const values = await ClassNarrativeService.valuesOf(student.id, context.period);
+      const resolved = ClassNarrativeService.resolve(data, student.id, values);
+      const filled = events.map((event, position) => ({ event_id: event.id, title: event.title, text: fillTokens(event.text, values), position }));
+      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId, filled) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.summary, resolved.levels, userId);
       result.written += done.written;
       result.kept += done.kept;
       result.too_long += done.tooLong;
@@ -721,12 +725,15 @@ export class ClassNarrativeService {
     await prismaClient.classReport.update({ where: { id: reportId }, data: { focus_general: row.focus_general } });
   }
 
-  private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, userId: string) {
+  // The events are kept in the report as they are now, in place of the ones kept before.
+  private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, userId: string, events: { event_id: string; title: string; text: string; position: number }[]) {
     return serializable(async (tx) => {
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
       const custom = await tx.classReportCustomEdit.findMany({ where: { student_report_id: row.id }, select: { subject_key: true, field: true } });
       const out = { written: 0, kept: 0, tooLong: 0 };
+      await tx.studentReportEvent.deleteMany({ where: { student_report_id: row.id } });
+      if (events.length > 0) await tx.studentReportEvent.createMany({ data: events.map((event) => ({ ...event, student_report_id: row.id })) });
       for (const [subjectId, texts] of perSubject) {
         const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, texts: true } });
         const merged = { accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "", ...((current?.texts ?? {}) as Record<string, string>) };

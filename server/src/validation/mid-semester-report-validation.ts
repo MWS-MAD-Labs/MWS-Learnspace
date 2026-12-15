@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ClassReportErrorMessage, MidSemesterErrorMessage } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
+import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
 const classId = () => z.uuid(AcademicErrorMessage.INVALID_CLASS_ID);
@@ -16,6 +17,8 @@ export class MidSemesterReportValidation {
   // `inline=1` has the PDF shown in the page of the preview; without it the PDF is a file to keep.
   static readonly PDF_QUERY = z.object({ inline: z.literal("1").optional(), family: z.literal("1").optional() }).strict();
   static readonly STUDENT_ACTIVITY_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
+  static readonly STUDENT_EVENT_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), event_id: z.uuid(ClassNarrativeErrorMessage.INVALID_EVENT_ID) }).strict();
+  static readonly EVENT_PHOTO_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), event_id: z.uuid(ClassNarrativeErrorMessage.INVALID_EVENT_ID), photo_id: z.uuid(ClassReportErrorMessage.INVALID_PHOTO_ID) }).strict();
   static readonly PHOTO_PARAMS = z.object({ id: classId(), semester_id: semesterId(), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), subject_id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID), photo_id: z.uuid(ClassReportErrorMessage.INVALID_PHOTO_ID) }).strict();
 
   // The learning focus of an activity, the same for the whole class.

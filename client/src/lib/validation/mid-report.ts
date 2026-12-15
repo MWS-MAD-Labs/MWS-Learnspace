@@ -63,6 +63,9 @@ export const midMtssSchema = z.object({
 });
 
 const photoRef = z.object({ id: z.uuid(), name: z.string().max(255) });
+// Excellence: an event of the narrative, with the words the report keeps for the student and the Gallery of the student in it.
+export const midStudentEventSchema = z.object({ id: z.string().max(64), title: z.string().max(LIMITS.EVENT_TITLE_MAX), text: z.string(), photos: z.array(photoRef).max(LIMITS.MID_GALLERY_PHOTOS_MAX), can_write: z.boolean() });
+export type MidStudentEvent = z.infer<typeof midStudentEventSchema>;
 
 // The Mid Semester or Semester sheet of a student, as the school keeps it: what the PDF is drawn from, and what the family reads in the page. A copy kept
 // before a part was added is read with that part empty.
@@ -84,6 +87,7 @@ export const midSheetSchema = z.object({
   main_photo: photoRef.nullable(),
   mtss: midMtssSchema,
   pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
+  events: z.array(midStudentEventSchema).max(LIMITS.NARRATIVE_EVENTS_MAX).default([]),
 });
 export type MidSheet = z.infer<typeof midSheetSchema>;
 export const midSheetResponseSchema = z.object({ data: midSheetSchema });
@@ -103,12 +107,14 @@ export const midStudentResponseSchema = z.object({
     can_write_main_photo: z.boolean(),
     mtss: midMtssSchema,
     pillars: z.array(z.object({ pillar, activities: z.array(midStudentActivitySchema).max(LIMITS.REPORT_SUBJECTS_MAX) })).max(LIMITS.REPORT_PILLARS_MAX),
+    events: z.array(midStudentEventSchema).max(LIMITS.NARRATIVE_EVENTS_MAX).default([]),
   }),
 });
 
 export const midOverviewResponseSchema = z.object({
   data: z.object({
     can_add_photos: z.boolean().default(false),
+    events: z.array(z.object({ id: z.uuid(), title: z.string().max(LIMITS.EVENT_TITLE_MAX) })).max(LIMITS.NARRATIVE_EVENTS_MAX).default([]),
     activities: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), pillar })).max(LIMITS.REPORT_SUBJECTS_MAX),
     students: z.array(z.object({ id: z.uuid(), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), activities: z.record(z.string(), z.enum(MidProgress)), photos: z.object({ formal: z.boolean(), signature: z.boolean(), gallery: z.record(z.string(), z.number().int().min(0)) }).default({ formal: false, signature: false, gallery: {} }) })).max(LIMITS.ROSTER_LIST_MAX),
   }),

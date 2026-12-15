@@ -76,11 +76,25 @@ export type MidStudentReportResponse = {
   // Made in the interventions of the class; shown here to look at.
   mtss: MtssSnapshot;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];
+  // Excellence: the events of the narrative, with what the report says of each for the student and the Gallery of the student in it.
+  events: MidStudentEventResponse[];
+};
+
+export type MidStudentEventResponse = {
+  id: string;
+  title: string;
+  // The words of the narrative for the student; kept in the report once the narrative is approved.
+  text: string;
+  photos: { id: string; name: string }[];
+  // The homeroom teacher adds the photos while the report can be written.
+  can_write: boolean;
 };
 
 export type MidOverviewResponse = {
   // The person is the homeroom teacher and the report can still be changed: the formal and the signature photo are theirs to add.
   can_add_photos: boolean;
+  // The events of the narrative, whose Gallery is counted with the activities' (by the id of the event).
+  events: { id: string; title: string }[];
   activities: { id: string; name: string; pillar: ReportPillar | null }[];
   // `photos`: the formal and the signature photo the homeroom teacher adds, and how many photos each activity has in its Gallery.
   students: { id: string; full_name: string; nick_name: string; activities: Record<string, "EMPTY" | "PARTIAL" | "DONE">; photos: { formal: boolean; signature: boolean; gallery: Record<string, number> } }[];
@@ -100,4 +114,6 @@ export type MidSemesterSheetResponse = {
   main_photo: { id: string; name: string } | null;
   mtss: MtssSnapshot;
   pillars: MidPillarResponse<MidStudentActivityResponse>[];
+  // Missing from the copies kept before the events were.
+  events?: MidStudentEventResponse[];
 };

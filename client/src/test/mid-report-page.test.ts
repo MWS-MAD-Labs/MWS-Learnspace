@@ -162,6 +162,29 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getAllByText("Waiting for the narrative").length).toBeGreaterThan(4);
   });
 
+  it("ends with Excellence: each event of the narrative, its words for the student or waiting for them, and the Gallery of the student in it", async () => {
+    const events = [
+      { id: "e1000000-0000-4000-8000-000000000001", title: "Independence Day", text: "Ana raised the flag.", photos: [{ id: "f1000000-0000-4000-8000-000000000001", name: "flag.jpg" }], can_write: true },
+      { id: "e1000000-0000-4000-8000-000000000002", title: "Book Week", text: "", photos: [], can_write: true },
+    ];
+    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok(student(true, { events }))] });
+    render(StudentPage);
+
+    expect(await screen.findByRole("heading", { name: "Excellence" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Independence Day/ })).toBeInTheDocument();
+    expect(screen.getByText("Ana raised the flag.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Book Week/ })).toBeInTheDocument();
+    expect(screen.getByText("1 of 4 photos")).toBeInTheDocument();
+    expect(screen.getAllByText("0 of 4 photos")).toHaveLength(3);
+  });
+
+  it("has no Excellence when the narrative has no event", async () => {
+    mockApi(routes());
+    render(StudentPage);
+    expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Excellence" })).toBeNull();
+  });
+
   it("shows Narrative text read-only for every pillar", async () => {
     mockApi(routes());
     render(StudentPage);

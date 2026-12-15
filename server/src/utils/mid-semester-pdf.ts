@@ -265,6 +265,19 @@ export function midSemesterDocument(sheet: MidSemesterSheetResponse, photos: Rea
       if (!lastOfLast) content.push({ text: " ", fontSize: 1, pageBreak: "after" } as Content);
     }),
   );
+  // Excellence: each event of the narrative on its own page, then the Gallery of the student in it.
+  (sheet.events ?? []).forEach((event, index) => {
+    const kind: PageKind = { kind: "activity", title: PILLAR_NAME.EXCELLENCE, subtitle: event.title };
+    if (index > 0 || sheet.pillars.length > 0) content.push({ text: " ", fontSize: 1, pageBreak: "after" } as Content);
+    const text = event.text.trim();
+    content.push(keyed(`event-${event.id}`, kind, text === "" ? { text: NOT_WRITTEN, italics: true, color: "#777777", margin: [0, 6, 0, 4] } : { text, alignment: "justify", margin: [0, 6, 0, 4] }));
+    const ids = event.photos.map((photo) => photo.id).filter((id) => photos.has(id));
+    if (ids.length > 0) {
+      const galleryKind: PageKind = { kind: "gallery", title: "Gallery", subtitle: event.title };
+      content.push(keyed(`gallery-event-${event.id}`, galleryKind, { text: " ", fontSize: 1, pageBreak: "before" }));
+      content.push(keyed(`gallery-event-${event.id}`, galleryKind, galleryLayout(ids, photos)));
+    }
+  });
   content.push(...mtssPages(sheet, keyed));
   return {
     pageSize: { width: W, height: H },

@@ -52,5 +52,6 @@ export const midSheet = (extra: Partial<MidSheet> = {}): MidSheet => ({
       ],
     },
   ],
+  events: [],
   ...extra,
 });

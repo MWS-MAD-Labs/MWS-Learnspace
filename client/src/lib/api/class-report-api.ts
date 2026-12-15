@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -134,6 +134,16 @@ export async function uploadMidPhoto(classId: string, semesterId: string, studen
 
 export async function deleteMidPhoto(classId: string, semesterId: string, studentId: string, subjectId: string, photoId: string, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidStudentReport>> {
   return change(await deleteJsonWithRefresh(midReportPhotoPath(classId, semesterId, studentId, subjectId, photoId, kind)), [HttpStatus.OK], parseMidStudent);
+}
+
+export async function uploadMidEventPhoto(classId: string, semesterId: string, studentId: string, eventId: string, file: File, kind: PeriodKind): Promise<ChangeResult<MidStudentReport>> {
+  const form = new FormData();
+  form.set("file", file);
+  return change(await postFormWithRefresh(midReportEventPhotosPath(classId, semesterId, studentId, eventId, kind), form), [HttpStatus.CREATED], parseMidStudent);
+}
+
+export async function deleteMidEventPhoto(classId: string, semesterId: string, studentId: string, eventId: string, photoId: string, kind: PeriodKind): Promise<ChangeResult<MidStudentReport>> {
+  return change(await deleteJsonWithRefresh(midReportEventPhotoPath(classId, semesterId, studentId, eventId, photoId, kind)), [HttpStatus.OK], parseMidStudent);
 }
 
 export async function submitMidReport(classId: string, semesterId: string, version: number, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {

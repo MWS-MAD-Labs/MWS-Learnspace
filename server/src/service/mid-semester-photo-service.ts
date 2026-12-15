@@ -3,6 +3,7 @@ import { ReportPhotoSlot, type ClassReportStatus } from "../generated/prisma/cli
 import { createHash } from "node:crypto";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassReportErrorMessage, EDITABLE_STATUSES, MidSemesterErrorMessage } from "../constants/class-report";
+import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { IepAttachmentType } from "../generated/prisma/client";
@@ -16,6 +17,9 @@ import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
 import { ClassAccessService } from "./class-access-service";
 import { cleanFileName } from "./iep-attachment-service";
 import { MidSemesterReportService } from "./mid-semester-report-service";
+
+// Whose Gallery a photo is in: an activity, or an event of the narrative (Excellence).
+export type GalleryOwner = { subject_id: string } | { event_id: string };
 
 // The Gallery of an activity for a student of the Mid Semester report: up to a few photos, added by the teacher of the activity while the report can be
 // written. A photo is kept as every photo of the school is: turned the right way up, cut to 4:3 and kept as WebP, with nothing of the camera in it.
@@ -38,11 +42,37 @@ export class MidSemesterPhotoService {
     const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
     MidSemesterReportService.assertWriter(context.writers.get(subjectId), principal);
     await MidSemesterPhotoService.student(classId, studentId);
-    await MidSemesterPhotoService.add(context.reportId, context.status, studentId, subjectId, file, principal.user.id);
+    await MidSemesterPhotoService.add(context.reportId, context.status, studentId, { subject_id: subjectId }, file, principal.user.id);
+  }
+
+  // The Gallery of an event: the homeroom teacher adds the photos of the student in it.
+  private static async event(classId: string, context: { kind: PeriodKind; semester: { id: string } }, eventId: string) {
+    const event = await prismaClient.classNarrativeEvent.findFirst({ where: { id: eventId, narrative: { class_id: classId, kind: context.kind, semester_id: context.semester.id } }, select: { id: true } });
+    if (!event) throw new ResponseError(404, ClassNarrativeErrorMessage.EVENT_NOT_FOUND);
+  }
+
+  static async uploadEvent(kind: PeriodKind, classId: string, semesterId: string, studentId: string, eventId: string, file: File, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
+    await MidSemesterPhotoService.assertHomeroom(classId, principal);
+    await MidSemesterPhotoService.event(classId, context, eventId);
+    await MidSemesterPhotoService.student(classId, studentId);
+    await MidSemesterPhotoService.add(context.reportId, context.status, studentId, { event_id: eventId }, file, principal.user.id);
+  }
+
+  static async removeEvent(kind: PeriodKind, classId: string, semesterId: string, studentId: string, eventId: string, photoId: string, principal: AuthPrincipal): Promise<void> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
+    await MidSemesterPhotoService.assertHomeroom(classId, principal);
+    await MidSemesterPhotoService.dropOf(context.reportId, context.status, studentId, { event_id: eventId }, photoId);
+  }
+
+  static async downloadEvent(kind: PeriodKind, classId: string, semesterId: string, studentId: string, eventId: string, photoId: string, principal: AuthPrincipal): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const context = await MidSemesterReportService.context(kind, classId, semesterId, principal);
+    if (!principal.user.permissions.includes(Permission.REPORT_READ)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    return MidSemesterPhotoService.readOf(context.reportId, studentId, { event_id: eventId }, photoId);
   }
 
   // The part of an upload after the assigned teacher has been checked.
-  static async add(reportId: string, status: ClassReportStatus, studentId: string, subjectId: string, file: File, userId: string): Promise<void> {
+  static async add(reportId: string, status: ClassReportStatus, studentId: string, owner: GalleryOwner, file: File, userId: string): Promise<void> {
     if (!EDITABLE_STATUSES.includes(status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
     if (file.size === 0) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
     if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, ClassReportErrorMessage.PHOTO_TOO_BIG);
@@ -57,10 +87,10 @@ export class MidSemesterPhotoService {
         if (!EDITABLE_STATUSES.includes(current.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
         const existing = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
         const row = existing ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-        const count = await tx.classReportPhoto.count({ where: { student_report_id: row.id, subject_id: subjectId } });
+        const count = await tx.classReportPhoto.count({ where: { student_report_id: row.id, ...owner } });
         if (count >= LIMITS.MID_GALLERY_PHOTOS_MAX) throw new ResponseError(409, MidSemesterErrorMessage.GALLERY_FULL);
         await tx.classReportPhoto.create({
-          data: { student_report_id: row.id, subject_id: subjectId, uploaded_by_id: userId, original_name: cleanFileName(file.name), size_bytes: bytes.length, checksum_sha256: createHash("sha256").update(bytes).digest("hex"), storage_key: key, is_main: false },
+          data: { student_report_id: row.id, ...owner, uploaded_by_id: userId, original_name: cleanFileName(file.name), size_bytes: bytes.length, checksum_sha256: createHash("sha256").update(bytes).digest("hex"), storage_key: key, is_main: false },
         });
       });
     } catch (error) {
@@ -69,8 +99,8 @@ export class MidSemesterPhotoService {
     }
   }
 
-  private static async photoOf(reportId: string, studentId: string, subjectId: string, photoId: string) {
-    const photo = await prismaClient.classReportPhoto.findFirst({ where: { id: photoId, subject_id: subjectId, student_report: { report_id: reportId, student_id: studentId } }, select: { id: true, storage_key: true } });
+  private static async photoOf(reportId: string, studentId: string, owner: GalleryOwner, photoId: string) {
+    const photo = await prismaClient.classReportPhoto.findFirst({ where: { id: photoId, ...owner, student_report: { report_id: reportId, student_id: studentId } }, select: { id: true, storage_key: true } });
     if (!photo) throw new ResponseError(404, ClassReportErrorMessage.PHOTO_NOT_FOUND);
     return photo;
   }
@@ -82,7 +112,11 @@ export class MidSemesterPhotoService {
   }
 
   static async drop(reportId: string, status: ClassReportStatus, studentId: string, subjectId: string, photoId: string): Promise<void> {
-    const photo = await MidSemesterPhotoService.photoOf(reportId, studentId, subjectId, photoId);
+    await MidSemesterPhotoService.dropOf(reportId, status, studentId, { subject_id: subjectId }, photoId);
+  }
+
+  private static async dropOf(reportId: string, status: ClassReportStatus, studentId: string, owner: GalleryOwner, photoId: string): Promise<void> {
+    const photo = await MidSemesterPhotoService.photoOf(reportId, studentId, owner, photoId);
     if (!EDITABLE_STATUSES.includes(status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
     await prismaClient.classReportPhoto.delete({ where: { id: photo.id } });
     await mediaStorage.delete(photo.storage_key);
@@ -96,7 +130,11 @@ export class MidSemesterPhotoService {
   }
 
   static async read(reportId: string, studentId: string, subjectId: string, photoId: string): Promise<{ bytes: Uint8Array; contentType: string }> {
-    const photo = await MidSemesterPhotoService.photoOf(reportId, studentId, subjectId, photoId);
+    return MidSemesterPhotoService.readOf(reportId, studentId, { subject_id: subjectId }, photoId);
+  }
+
+  private static async readOf(reportId: string, studentId: string, owner: GalleryOwner, photoId: string): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const photo = await MidSemesterPhotoService.photoOf(reportId, studentId, owner, photoId);
     const bytes = await mediaStorage.get(photo.storage_key);
     if (!bytes) throw new ResponseError(404, ClassReportErrorMessage.PHOTO_NOT_FOUND);
     return { bytes, contentType: MEDIA_TYPE[IepAttachmentType.WEBP] };

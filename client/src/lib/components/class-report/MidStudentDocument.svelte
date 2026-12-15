@@ -4,11 +4,12 @@
   import MidHealthSection from "#lib/components/class-report/MidHealthSection.svelte";
   import MidMtssSection from "#lib/components/class-report/MidMtssSection.svelte";
   import MidActivityGallery from "#lib/components/class-report/MidActivityGallery.svelte";
+  import MidEventGallery from "#lib/components/class-report/MidEventGallery.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import { MidReportText, MidTextField, ReportReviewText } from "#lib/constants/class-report.ts";
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
-  import { midActivityItems, midSectionId } from "#lib/utils/mid-report.ts";
+  import { midActivityItems, midEventSectionId, midSectionId } from "#lib/utils/mid-report.ts";
   import { reportTrail } from "#lib/utils/class-report-review.ts";
   import { REPORT_TRAIL_ID, reportGroups } from "#lib/utils/class-report.ts";
 
@@ -27,6 +28,8 @@
     { field: MidTextField.CLOSING, label: MidReportText.CLOSING, required: false },
   ];
   const reviews = $derived(review.report?.reviews ?? []);
+  // Excellence: the events of the narrative, after the activities.
+  const events = $derived(student.events);
   const showPillar = (index: number) => index === 0 || activities[index - 1]!.pillar !== activities[index]!.pillar;
 </script>
 
@@ -54,8 +57,16 @@
       </IepDocSection>
   {/each}
 
+  {#each events as event, index (event.id)}
+    {#if index === 0}<h2 class="pillar">{MidReportText.EXCELLENCE}</h2>{/if}
+    <IepDocSection plain id={midEventSectionId(event.id)} number={activities.length + index + 5} title={event.title}>
+      {#if event.text.trim() !== ""}<p class="text">{event.text}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
+      <p class="sub">{MidReportText.GALLERY}</p>
+      <MidEventGallery {document} eventId={event.id} />
+    </IepDocSection>
+  {/each}
 
-  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + 5} title={ReportReviewText.TRAIL}>
+  <IepDocSection plain id={REPORT_TRAIL_ID} number={activities.length + events.length + 5} title={ReportReviewText.TRAIL}>
     <ReviewTrail steps={reportTrail(reviews)} empty={ReportReviewText.TRAIL_NONE} />
   </IepDocSection>
 

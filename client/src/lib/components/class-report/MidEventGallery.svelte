@@ -1,0 +1,20 @@
+<script lang="ts">
+  import MidGallery from "#lib/components/class-report/MidGallery.svelte";
+  import { deleteMidEventPhoto, uploadMidEventPhoto } from "#lib/api/class-report-api.ts";
+  import { midReportEventPhotoPath } from "#lib/constants/api.ts";
+  import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
+  import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
+
+  // The Gallery of the student in an event of the narrative (Excellence), added by the homeroom teacher by the door of the event.
+  let { document, eventId }: { document: MidDocumentState; eventId: string } = $props();
+
+  const event = () => document.student?.events.find((row) => row.id === eventId);
+  // svelte-ignore state_referenced_locally
+  const state = new MidGalleryState(document.classId, document.semesterId, document.studentId, { subjectId: eventId }, () => event()?.photos ?? [], () => event()?.can_write ?? false, (student) => document.applyStudent(student), document.kind, {
+    add: (file) => uploadMidEventPhoto(document.classId, document.semesterId, document.studentId, eventId, file, document.kind),
+    remove: (photoId) => deleteMidEventPhoto(document.classId, document.semesterId, document.studentId, eventId, photoId, document.kind),
+  });
+  const photos = $derived(event()?.photos ?? []);
+</script>
+
+<MidGallery {photos} photoState={state} editable={event()?.can_write ?? false} src={(photo) => midReportEventPhotoPath(document.classId, document.semesterId, document.studentId, eventId, photo.id, document.kind)} />
