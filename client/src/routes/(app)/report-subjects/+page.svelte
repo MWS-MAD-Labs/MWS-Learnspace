@@ -140,7 +140,7 @@
                   <li class="phase">
                     <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
                     <div class="reviewers">
-                      <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} showCount error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
+                      <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
                     </div>
                     <div class="phase-actions">
                       <IconButton label="{ReportScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveLevel} onclick={() => admin.removeLevel(index)} />

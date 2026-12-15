@@ -209,7 +209,9 @@ describe("the report subjects page", () => {
     expect(screen.getAllByText("Each level needs its own name")).toHaveLength(2);
     await userEvent.clear(screen.getByRole("textbox", { name: "Level 4" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Level 4" }), "Bridging Over");
-    expect(screen.getByText("13/40")).toBeInTheDocument();
+    // No count under the name: the rows stay even; the limit is still kept.
+    expect(screen.queryByText("13/40")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Level 4" })).toHaveAttribute("maxlength", "40");
     // The report type stays while something is unsaved.
     expect(screen.getByRole("button", { name: /Report Type of the Levels/ })).toBeDisabled();
 
