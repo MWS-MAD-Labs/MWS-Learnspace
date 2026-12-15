@@ -109,6 +109,8 @@ export class HolidayAdminState {
   async saveCommon() {
     if (!this.commonCanSave) return;
     const selected = this.commonItems.filter((item) => this.commonSelected.includes(item.id));
+    const names = selected.map((item) => item.name).join(", ");
+    if (!(await confirm.ask({ title: HolidayText.COMMON_SAVE_TITLE, message: `${names}: ${HolidayText.COMMON_SAVE_MESSAGE}`, confirmLabel: HolidayText.SAVE }))) return;
     this.commonSaving = true;
     this.commonRefusal = null;
     let items = this.items;
@@ -183,6 +185,7 @@ export class HolidayAdminState {
     if (!form) return;
     this.touched = { name: true, dates: true };
     if (!this.canSave) return;
+    if (!(await confirm.ask({ title: HolidayText.SAVE_TITLE, message: `${form.name.trim()}: ${HolidayText.SAVE_MESSAGE}`, confirmLabel: HolidayText.SAVE }))) return;
     this.saving = true;
     const body = toHolidayBody(form);
     const result = form.id ? await updateHoliday(form.id, body) : await createHoliday(body);

@@ -2,8 +2,11 @@ import { ClassNarrativeText, ObjectiveView } from "#lib/constants/class-narrativ
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { PageSize } from "#lib/constants/ui.ts";
 import { pageOf } from "#lib/utils/table.ts";
+import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import { CLEAR_KEYS, afterTyping, levelOfKey, moveCell, type GridCell } from "#lib/utils/class-narrative-grid.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+
+const DEFAULT_LEVELS = ["", "", ""];
 
 // The selection in the grid of one monthly subject, and what the keys do to it: a number puts a level, Delete clears it, the arrows move.
 export class ObjectiveGridState {
@@ -45,6 +48,13 @@ export class ObjectiveGridState {
 
   get nextCol(): number | null {
     return this.cell.col < this.objectives.length - 1 ? this.cell.col + 1 : null;
+  }
+
+  // The names of the levels of the scale of the subject, lowest first; the three general ones while the subject has no scale.
+  get levelNames(): readonly string[] {
+    const subject = this.narrative.narrative?.subjects.find((row) => row.subject_id === this.subjectId);
+    const names = subject ? levelNamesOf(subject) : [];
+    return names.length > 0 ? names : DEFAULT_LEVELS;
   }
 
   get objectives() {
@@ -98,7 +108,7 @@ export class ObjectiveGridState {
       return true;
     }
     if (disabled) return false;
-    const level = levelOfKey(key);
+    const level = levelOfKey(key, this.levelNames.length);
     if (level !== null) {
       this.setLevel(level);
       this.cell = afterTyping(this.cell, rows);

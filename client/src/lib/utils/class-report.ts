@@ -1,9 +1,10 @@
-import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, SCALE_LEVEL_NAMES, STATUS_LABEL, StudentReportText, type ReportScale } from "#lib/constants/class-report.ts";
+import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, STATUS_LABEL, StudentReportText } from "#lib/constants/class-report.ts";
 import { ClassNarrativeText, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, SUMMARY_PARTS, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import { BadgeTone, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
+import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import type { ReportOverview, ReportSection, StudentReport, StudentReportSubject } from "#lib/validation/class-report.ts";
@@ -30,7 +31,7 @@ export function monthLabel(month: string) {
   return `${MONTH_NAMES[number - 1]} ${year}`;
 }
 
-export const levelName = (scale: ReportScale, level: number) => SCALE_LEVEL_NAMES[scale][level - 1] ?? "";
+export const levelName = (names: readonly string[], level: number) => names[level - 1] ?? "";
 
 export const progressTone = (progress: ReportProgress) =>
   progress === ReportProgress.DONE ? BadgeTone.SUCCESS : progress === ReportProgress.PARTIAL ? BadgeTone.WARNING : BadgeTone.NEUTRAL;
@@ -221,25 +222,20 @@ export function reportStudentSections(student: StudentReport): NarrativeSection[
   ];
 }
 
-// The tone of each level of a scale, from the first steps to the top.
-const LEVEL_TONE: readonly BadgeTone[] = [BadgeTone.NEUTRAL, BadgeTone.INFO, BadgeTone.SUCCESS];
+// The tone of a level of a scale of `count` levels: the first steps, the middle, and the top.
+export const levelTone = (level: number, count: number) => (level >= count ? BadgeTone.SUCCESS : level <= 1 ? BadgeTone.NEUTRAL : BadgeTone.INFO);
 
 // The levels of a scale in one line: "1 Exploring · 2 Emerging · 3 Thriving".
-export const scaleLegend = (scale: ReportScale) => SCALE_LEVEL_NAMES[scale].map((name, index) => `${index + 1} ${name}`).join(" · ");
+export const scaleLegend = (names: readonly string[]) => names.map((name, index) => `${index + 1} ${name}`).join(" · ");
 
 // The objectives of a subject as a numbered list, each with the level the student reached, if one is marked.
-export function objectiveRows(entry: Pick<StudentReportSubject, "objectives" | "levels" | "scale">): { id: string; code: string; text: string; level: { label: string; tone: BadgeTone } | null }[] {
+export function objectiveRows(entry: Pick<StudentReportSubject, "objectives" | "levels" | "scale" | "level_names">): { id: string; code: string; text: string; level: { label: string; tone: BadgeTone } | null }[] {
+  const names = levelNamesOf(entry);
   return entry.objectives.map((objective, index) => {
     const level = entry.levels[objective.id];
-    return { id: objective.id, code: `O${index + 1}`, text: objective.text, level: level ? { label: `${level} ${SCALE_LEVEL_NAMES[entry.scale][level - 1]}`, tone: LEVEL_TONE[level - 1]! } : null };
+    return { id: objective.id, code: `O${index + 1}`, text: objective.text, level: level ? { label: `${level} ${levelName(names, level)}`, tone: levelTone(level, names.length) } : null };
   });
 }
-
-// The columns of the table of objectives of a subject: the objective, then a column for each level of its scale.
-export const levelColumns = (scale: ReportScale): TableColumn[] => [
-  { key: "objective", label: ClassReportText.OBJECTIVE },
-  ...SCALE_LEVEL_NAMES[scale].map((name, index) => ({ key: String(index + 1), label: name, align: TableAlignment.CENTER })),
-];
 
 // ---- The queue of a reviewer
 

@@ -1,4 +1,5 @@
 import { phaseSelect, ReviewChainService } from "./review-chain-service";
+import { SubjectScaleService } from "./subject-scale-service";
 import { ReportScaleService } from "./report-scale-service";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassReportErrorMessage, ReportScale, ReportSubjectSource } from "../constants/class-report";
@@ -77,11 +78,13 @@ export class ClassSubjectService {
     const writer = (row: { member_person_id: string; member_name: string }) => ({ person_id: row.member_person_id, name: row.member_name });
     const homeroomWriters = homeroom.filter((row) => row.role === TeacherRole.HOMEROOM).map(writer);
     const heldWriters = homeroom.map(writer);
+    const names = await SubjectScaleService.ofClass(classId);
     return [...subjects.values()].sort(byName).map((subject) => {
       const own = held.has(subject.id) ? undefined : writers.get(subject.id);
       const scale = scales.get(subject.id) ?? ReportScale.BEGINNER;
       const homeroom_held = held.has(subject.id);
-      return own ? { subject, scale, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own, homeroom_held } : { subject, scale, source: ReportSubjectSource.HOMEROOM, writers: homeroom_held ? heldWriters : homeroomWriters, homeroom_held };
+      const level_names = names[scale];
+      return own ? { subject, scale, level_names, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own, homeroom_held } : { subject, scale, level_names, source: ReportSubjectSource.HOMEROOM, writers: homeroom_held ? heldWriters : homeroomWriters, homeroom_held };
     });
   }
 
@@ -95,10 +98,10 @@ export class ClassSubjectService {
       select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true } } } } },
     });
     const subjects = await prismaClient.subject.findMany({ select: { id: true, name: true } });
-    const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_phases: phaseSelect, report_scales: { select: { kind: true, levels: true } } } });
+    const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_phases: phaseSelect, report_scales: { select: { kind: true, levels: true } }, subject_scales: { select: { scale: true, levels: true } } } });
     return {
       subjects: subjects.sort(byName),
-      units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.read(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT)).phases, chains: ReviewChainService.chains(unit.review_phases), scales: ReportScaleService.all(unit.report_scales) })).sort(byName),
+      units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.read(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT)).phases, chains: ReviewChainService.chains(unit.review_phases), scales: ReportScaleService.all(unit.report_scales), subject_scales: SubjectScaleService.all(unit.subject_scales) })).sort(byName),
       grades: grades
         .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, subjects: grade.subjects.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) }))
         .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),

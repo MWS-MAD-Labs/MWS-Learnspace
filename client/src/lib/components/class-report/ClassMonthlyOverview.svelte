@@ -30,8 +30,8 @@
 
 {#snippet legendRow()}
   <ul class="legend">
-    {#each legend as name, index (name)}
-      <li><span class="key level-{index}" aria-hidden="true"></span>{name}</li>
+    {#each legend as item (item.name)}
+      <li><span class="key tone-{item.tone ?? 'unmarked'}" aria-hidden="true"></span>{item.name}</li>
     {/each}
   </ul>
 {/snippet}
@@ -47,10 +47,10 @@
           <li class="row">
             <span class="name">{row.name}</span>
             <span class="bar" role="img" aria-label={row.aria}>
-              {#each row.shares as share, index (index)}
-                {#if share > 0}<span class="part level-{index}" style:width="{share}%"></span>{/if}
+              {#each row.parts as part, index (index)}
+                {#if part.share > 0}<span class="part tone-{part.tone}" style:width="{part.share}%"></span>{/if}
               {/each}
-              {#if row.notMarked > 0}<span class="part level-3"></span>{/if}
+              {#if row.notMarked > 0}<span class="part tone-unmarked"></span>{/if}
             </span>
             <span class="top">{row.top}</span>
           </li>
@@ -135,25 +135,25 @@
     height: 100%;
   }
 
-  .level-0 {
+  .tone-low {
     background: var(--color-level-low);
   }
 
-  .level-1 {
+  .tone-mid {
     background: var(--color-border-strong);
   }
 
-  .level-2 {
+  .tone-top {
     background: var(--color-primary);
   }
 
-  .level-3 {
+  .tone-unmarked {
     flex: 1;
     border: 1px dashed var(--color-border);
     box-sizing: border-box;
   }
 
-  .key.level-3 {
+  .key.tone-unmarked {
     flex: none;
     border-color: var(--color-border-strong);
   }

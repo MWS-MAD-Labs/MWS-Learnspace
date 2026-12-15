@@ -12,6 +12,7 @@ import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
 import { ClassReportReviewService } from "./class-report-review-service";
 import { ClassSubjectService } from "./class-subject-service";
+import { SubjectScaleService } from "./subject-scale-service";
 
 const monthStart = (month: string) => parseIsoDate(`${month}-01`);
 
@@ -74,6 +75,7 @@ export class ClassReportService {
     });
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true, subject_name: true, scale: true, focus: true, objectives: true, version: true, subject: { select: { pillar: true, homeroom_held: true } } } });
     const live = new Map((await ClassSubjectService.forClass(classId, principal)).map((row) => [row.subject.id, row]));
+    const names = await SubjectScaleService.forReport(classId, "MONTHLY", report.month);
     const writes = principal.user.permissions.includes(Permission.REPORT_WRITE) && EDITABLE_STATUSES.includes(report.status);
     const subjects = sections
       .map((section): ClassReportSectionResponse => {
@@ -83,6 +85,7 @@ export class ClassReportService {
           subject: { id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar },
           homeroom_held: section.subject.homeroom_held,
           scale: section.scale,
+          level_names: names[section.scale],
           focus: section.focus,
           objectives: section.objectives as unknown as ReportObjective[],
           version: section.version,

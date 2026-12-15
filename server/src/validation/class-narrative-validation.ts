@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
-import { ClassReportKind } from "../generated/prisma/client";
+import { ClassReportKind, ReportScale } from "../generated/prisma/client";
 import { IepNarrativeErrorMessage, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
 import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
@@ -133,6 +133,14 @@ export class ClassNarrativeValidation {
     .strict()
     .refine((value) => unique(value.levels.map((name) => name.toLowerCase())), { message: ClassNarrativeErrorMessage.SCALE_NAMES_REPEATED, path: ["levels"] });
 
+  static readonly SET_SUBJECT_SCALE = z
+    .object({
+      scale: z.enum(ReportScale, { error: ClassReportErrorMessage.INVALID_SCALE }),
+      levels: z.array(z.string().trim().min(1).max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX),
+    })
+    .strict()
+    .refine((value) => unique(value.levels.map((name) => name.toLowerCase())), { message: ClassNarrativeErrorMessage.SCALE_NAMES_REPEATED, path: ["levels"] });
+
   // The route also contains the normal narrative address (class id and month/semester).
   static readonly REVISION_ITEM_PARAMS = z.object({ review_id: z.uuid(), item_index: z.coerce.number().int().min(0).max(19) }).passthrough();
   static readonly REVISION_ITEM = z
@@ -151,3 +159,4 @@ export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.
 export type SetReviewPhasesRequest = z.infer<typeof ClassNarrativeValidation.SET_PHASES>;
 export type SaveNarrativeEventRequest = z.infer<typeof ClassNarrativeValidation.SAVE_EVENT>;
 export type SetReportScaleRequest = z.infer<typeof ClassNarrativeValidation.SET_SCALE>;
+export type SetSubjectScaleRequest = z.infer<typeof ClassNarrativeValidation.SET_SUBJECT_SCALE>;

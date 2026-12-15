@@ -1,8 +1,8 @@
 import { DEFAULT_SCALE, NarrativeKind, ReportScaleText } from "#lib/constants/class-narrative.ts";
-import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
+import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
-import type { ReportScaleSet, SetupGrade } from "#lib/validation/class-report.ts";
+import type { ReportScaleSet, SetupGrade, SubjectScaleSet } from "#lib/validation/class-report.ts";
 
 export enum SubjectColumn {
   SUBJECT = "subject",
@@ -85,6 +85,41 @@ export function scaleNameError(levels: readonly string[], index: number): string
   return levels.some((other, at) => at !== index && other.trim().toLowerCase() === name) ? ReportScaleText.REPEATED : undefined;
 }
 
-// Three or four levels, each named and each its own: what the server takes.
+// Three to six levels, each named and each its own: what the server takes.
 export const scaleValid = (levels: readonly string[]) =>
   levels.length >= LIMITS.SCALE_LEVELS_MIN && levels.length <= LIMITS.SCALE_LEVELS_MAX && levels.every((_, index) => scaleNameError(levels, index) === undefined);
+
+// The names of the levels of a subject scale of a unit: the saved ones, else the default three.
+export const savedSubjectScale = (scales: readonly SubjectScaleSet[], scale: ReportScale): string[] => [...(scales.find((row) => row.scale === scale)?.levels ?? SCALE_LEVEL_NAMES[scale])];
+
+// The scales a subject can be marked on, each with its levels: "Beginner Scale · Beginner, Developing, Achieved".
+export const scaleOptionsOf = (scales: readonly SubjectScaleSet[]) =>
+  Object.values(ReportScale).map((value) => ({ value, label: `${SCALE_LABEL[value]} · ${savedSubjectScale(scales, value).join(", ")}` }));
+
+// What a change of the names of a scale does, one line for each level: renamed, added or removed.
+export function levelChanges(before: readonly string[], after: readonly string[]): string[] {
+  const lines: string[] = [];
+  for (let index = 0; index < Math.max(before.length, after.length); index++) {
+    const was = before[index]?.trim();
+    const now = after[index]?.trim();
+    if (was !== undefined && now !== undefined && was !== now) lines.push(`${ReportSetupConfirmText.RENAMED} ${was} ${ReportSetupConfirmText.RENAMED_TO} ${now}.`);
+    else if (was === undefined && now !== undefined) lines.push(`${ReportSetupConfirmText.ADDED} ${now}.`);
+    else if (was !== undefined && now === undefined) lines.push(`${ReportSetupConfirmText.REMOVED} ${was}.`);
+  }
+  return lines;
+}
+
+// The question before the names of a scale are saved: what changes, then what it does to the reports.
+export const levelsMessage = (before: readonly string[], after: readonly string[], effect: string) => [...levelChanges(before, after), effect].join(" ");
+
+// How many subjects of a grade change: taken in, left out, or put on another scale.
+export function changedSubjectCount(saved: Readonly<Record<string, ReportScale>>, chosen: Readonly<Record<string, ReportScale>>) {
+  const ids = new Set([...Object.keys(saved), ...Object.keys(chosen)]);
+  return [...ids].filter((id) => saved[id] !== chosen[id]).length;
+}
+
+export const subjectsMessage = (count: number, where: string, effect: string) =>
+  `${count} ${count === 1 ? ReportSetupConfirmText.SUBJECT_CHANGED : ReportSetupConfirmText.SUBJECTS_CHANGED} ${where}. ${effect}`;
+
+export const chainMessage = (phases: number, kind: string, unit: string) =>
+  `${kind} ${ReportSetupConfirmText.CHAIN_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${phases === 1 ? ReportSetupConfirmText.CHAIN_PHASE : ReportSetupConfirmText.CHAIN_PHASES} ${ReportSetupConfirmText.CHAIN_EFFECT}`;

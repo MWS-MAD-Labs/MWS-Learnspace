@@ -13,10 +13,15 @@ const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAM
 const reportSubject = subject.extend({ pillar: z.enum(ReportPillar).nullable().default(null) });
 const writer = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) });
 
+// The names of the levels of the scale of a subject, lowest first; missing from what was kept before a unit could name them (`levelNamesOf`).
+const levelNames = z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX).optional();
+const objectiveLevel = z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX);
+
 export const reportSectionSchema = z.object({
   subject: reportSubject,
   homeroom_held: z.boolean().default(false),
   scale: z.enum(ReportScale),
+  level_names: levelNames,
   focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
   objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
   version: z.number().int().min(1),
@@ -94,9 +99,10 @@ export const studentReportResponseSchema = z.object({
         subject: reportSubject,
         homeroom_held: z.boolean().default(false),
         scale: z.enum(ReportScale),
+        level_names: levelNames,
         objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
         highlight: z.string().max(LIMITS.REPORT_TEXT_MAX),
-        levels: z.record(z.string(), z.number().int().min(1).max(3)),
+        levels: z.record(z.string(), objectiveLevel),
         version: z.number().int().min(0),
         can_write: z.boolean(),
       }),
@@ -121,11 +127,15 @@ export type ReviewCandidate = z.infer<typeof reviewCandidatesResponseSchema>["da
 const reportScale = z.object({ kind: z.enum(NarrativeKind), levels: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX) });
 export const reportScaleResponseSchema = z.object({ data: reportScale });
 export type ReportScaleSet = z.infer<typeof reportScale>;
+// The names of the levels of one subject scale in a unit, lowest first.
+const subjectScale = z.object({ scale: z.enum(ReportScale), levels: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX) });
+export const subjectScaleResponseSchema = z.object({ data: subjectScale });
+export type SubjectScaleSet = z.infer<typeof subjectScale>;
 
 export const gradeSetupResponseSchema = z.object({
   data: z.object({
     subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
-    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases })).max(Object.values(ReviewKind).length).default([]), scales: z.array(reportScale).max(Object.values(NarrativeKind).length).default([]) })).default([]),
+    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases })).max(Object.values(ReviewKind).length).default([]), scales: z.array(reportScale).max(Object.values(NarrativeKind).length).default([]), subject_scales: z.array(subjectScale).max(Object.values(ReportScale).length).default([]) })).default([]),
     grades: z
       .array(
         z.object({
@@ -206,9 +216,10 @@ export const reportProgressResponseSchema = z.object({
                 subject_id: z.uuid(),
                 name: z.string().max(LIMITS.SUBJECT_NAME_MAX),
                 scale: z.enum(ReportScale),
+                level_names: levelNames,
                 marked_students: z.number().int().min(0),
-                levels: z.tuple([z.number().int().min(0), z.number().int().min(0), z.number().int().min(0)]),
-                average: z.number().min(1).max(3).nullable(),
+                levels: z.array(z.number().int().min(0)).max(LIMITS.SCALE_LEVELS_MAX),
+                average: z.number().min(1).max(LIMITS.SCALE_LEVELS_MAX).nullable(),
               }),
             )
             .max(LIMITS.REPORT_SUBJECTS_MAX),
@@ -239,10 +250,11 @@ export const reportSheetResponseSchema = z.object({
         z.object({
           subject,
           scale: z.enum(ReportScale),
+          level_names: levelNames,
           focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
           objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
           highlight: z.string().max(LIMITS.REPORT_TEXT_MAX),
-          levels: z.record(z.string(), z.number().int().min(1).max(3)),
+          levels: z.record(z.string(), objectiveLevel),
         }),
       )
       .max(LIMITS.REPORT_SUBJECTS_MAX),

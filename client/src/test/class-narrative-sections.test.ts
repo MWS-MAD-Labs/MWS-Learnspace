@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { isSummaryKey, levelKey, levelOfSummaryKey, sectionUnit, subjectPagesOf, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsExcellence, showsSections, summaryLevelKey, summaryPagesOf, visibleSections } from "#lib/utils/class-narrative-sections.ts";
 import { draftOfSummary, levelName, summaryDoneProblemsOf, summaryRequestOf } from "#lib/utils/class-narrative.ts";
-import { ReportScale } from "#lib/constants/class-report.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
 const subject = (id: string, name: string, over: Record<string, unknown> = {}) => ({ subject_id: id, subject_name: name, homeroom_held: false, writers: [], focus: "", objectives: [], objective_levels: {}, version: 0, done: false, can_reopen: false, has_writer: true, can_write: false, groups: [], ...over });
@@ -112,9 +111,9 @@ describe("the general learning focus of the summary", () => {
 
 describe("the name of a level at an objective", () => {
   it("uses the words of the subject's scale, and the general name without one", () => {
-    expect([1, 2, 3].map((level) => levelName(ReportScale.EXPLORING, level))).toEqual(["Exploring", "Emerging", "Thriving"]);
-    expect([1, 2, 3].map((level) => levelName(ReportScale.BEGINNER, level))).toEqual(["Beginner", "Developing", "Achieved"]);
-    expect(levelName(null, 1)).toBe("Level 1 (Exploring or Beginner)");
+    expect([1, 2, 3].map((level) => levelName(["Exploring", "Emerging", "Thriving"], level))).toEqual(["Exploring", "Emerging", "Thriving"]);
+    expect([1, 2, 3].map((level) => levelName(["Beginner", "Developing", "Achieved"], level))).toEqual(["Beginner", "Developing", "Achieved"]);
+    expect(levelName([], 1)).toBe("Level 1 (Exploring or Beginner)");
   });
 });
 

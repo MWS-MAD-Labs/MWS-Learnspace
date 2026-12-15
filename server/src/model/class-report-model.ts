@@ -7,7 +7,7 @@ import type { ReviewChainResponse } from "./class-narrative-model";
 export type ReportWriterResponse = { person_id: string; name: string };
 
 // A subject of a class for its monthly report, the scale it is marked on, and who writes it: the subject teachers of the class for it, or its homeroom teachers.
-export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean };
+export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; level_names: string[]; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean };
 
 // A subject of a class as the Subjects tab shows it: the pillar it is under (none while Central has not placed it), who teaches it and as what.
 export type ClassSubjectListItem = {
@@ -23,10 +23,13 @@ export type GradeSubjectsResponse = { grade: { id: string; name: string; from_ce
 // The names of the levels of the narrative of one kind of report, lowest first.
 export type ReportScaleResponse = { kind: ClassReportKind; levels: string[] };
 
+// The names of the levels of one subject scale in a unit, lowest first.
+export type SubjectScaleResponse = { scale: ReportScale; levels: string[] };
+
 export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
   // The review chain and the scales of each unit the person sees.
-  units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"] }[]; scales: ReportScaleResponse[] }[];
+  units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"] }[]; scales: ReportScaleResponse[]; subject_scales: SubjectScaleResponse[] }[];
   grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
 };
 
@@ -39,6 +42,8 @@ export type ClassReportSectionResponse = {
   // The homeroom teachers hold the subject (such as PBL), written by them whatever subject teachers the class has.
   homeroom_held: boolean;
   scale: ReportScale;
+  // The names of the levels of the scale, lowest first: the unit's, or those the narrative was approved with.
+  level_names: string[];
   focus: string;
   objectives: ReportObjective[];
   version: number;
@@ -103,9 +108,10 @@ export type StudentReportSubjectResponse = {
   subject: { id: string; name: string; pillar: ReportPillar | null };
   homeroom_held: boolean;
   scale: ReportScale;
+  level_names: string[];
   objectives: ReportObjective[];
   highlight: string;
-  // { objectiveId: 1 to 3 }
+  // { objectiveId: level, 1 up to the number of names }
   levels: Record<string, number>;
   // 0 until something is written.
   version: number;
@@ -161,10 +167,11 @@ export type ReportProgressSubject = {
   subject_id: string;
   name: string;
   scale: ReportScale;
+  level_names: string[];
   // Students with at least one objective marked.
   marked_students: number;
-  // How many students stand at each level, the first to the third.
-  levels: [number, number, number];
+  // How many students stand at each level, lowest first, one for each name.
+  levels: number[];
   // The mean level of those students, null when none is marked.
   average: number | null;
 };
@@ -216,7 +223,8 @@ export type ClassReportSheetResponse = {
   status: ClassReportStatus;
   // Missing from the copies kept before the general focus existed.
   focus_general?: string;
-  subjects: { subject: { id: string; name: string }; scale: ReportScale; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];
+  // `level_names` is missing from the copies kept before a unit could name the levels: they used the default names.
+  subjects: { subject: { id: string; name: string }; scale: ReportScale; level_names?: string[]; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];
   // Missing from the copies kept before the highlights were one text for the student.
   highlights?: string;
   areas_of_growth: string;

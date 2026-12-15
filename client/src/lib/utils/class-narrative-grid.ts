@@ -1,15 +1,10 @@
-import { OBJECTIVE_LEVELS } from "#lib/constants/class-narrative.ts";
-import type { ReportScale } from "#lib/constants/class-report.ts";
 import { levelName, withoutLevel, type ObjectiveRow, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 
 // The grid of a monthly subject: a row for each student, a column for each objective, the level of the student in each cell.
 export type GridCell = { row: number; col: number };
 
-// What a cell may hold: the three levels of the scale. A cell without a level is not filled yet.
-export const CELL_LEVELS = OBJECTIVE_LEVELS;
-
-// The key that puts a level in a cell: 1, 2 and 3.
-export const levelOfKey = (key: string): number | null => (CELL_LEVELS.map(String).includes(key) ? Number(key) : null);
+// The key that puts a level in a cell: 1 up to the number of levels of the scale. A cell without a level is not filled yet.
+export const levelOfKey = (key: string, count: number): number | null => (/^[1-9]$/.test(key) && Number(key) <= count ? Number(key) : null);
 export const CLEAR_KEYS: readonly string[] = ["Backspace", "Delete"];
 
 export const objectiveCode = (index: number) => `O${index + 1}`;
@@ -50,15 +45,12 @@ export function setStudentLevel(draft: SubjectDraft, objectiveId: string, studen
 }
 
 // The words of a cell: the name of the level on the scale of the subject, or nothing yet.
-export const cellLabel = (level: number | undefined, scale: ReportScale | null, empty: string) => (level === undefined ? empty : levelName(scale, level));
-
-// How many bars of three a cell fills: its level, none when empty.
-export const cellBars = (level: number | undefined) => level ?? 0;
+export const cellLabel = (level: number | undefined, names: readonly string[], empty: string) => (level === undefined ? empty : levelName(names, level));
 
 // How many students are at each level of an objective, and how many have none, for the foot of its column.
-export function tallyOf(row: ObjectiveRow, students: readonly StudentRow[]) {
+export function tallyOf(row: ObjectiveRow, students: readonly StudentRow[], count: number) {
   const at = (level: number) => students.filter((student) => row.levels[student.id] === level).length;
-  return { levels: OBJECTIVE_LEVELS.map(at), missing: withoutLevel(row, students).length };
+  return { levels: Array.from({ length: count }, (_, index) => at(index + 1)), missing: withoutLevel(row, students).length };
 }
 
 // How many cells have a level, over the objectives that are written.
@@ -69,10 +61,10 @@ export function placedCount(draft: SubjectDraft, students: readonly StudentRow[]
 }
 
 // The buttons of a cell, in the order the keys name them.
-export const cellOptions = (scale: ReportScale | null) => CELL_LEVELS.map((level) => ({ level, text: String(level), word: levelName(scale, level) }));
+export const cellOptions = (names: readonly string[]) => names.map((_, index) => ({ level: index + 1, text: String(index + 1), word: levelName(names, index + 1) }));
 
 // The line above the grid that says what each button means.
-export const cellLegend = (scale: ReportScale | null) => cellOptions(scale).map((option) => `${option.text} ${option.word}`).join(" · ");
+export const cellLegend = (names: readonly string[]) => cellOptions(names).map((option) => `${option.text} ${option.word}`).join(" · ");
 
 // How many students have a level at every written objective.
 export function markedStudents(draft: SubjectDraft, students: readonly StudentRow[]) {

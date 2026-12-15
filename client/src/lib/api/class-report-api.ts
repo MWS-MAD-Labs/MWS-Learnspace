@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, classReportQueuePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, type ClassReportQueueQuery, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -67,6 +67,11 @@ export async function saveUnitSubjectScales(unitId: string, subjects: { subject_
 
 export async function saveReportScale(unitId: string, kind: string, levels: string[]): Promise<ChangeResult<true>> {
   return change(await putJsonWithRefresh(unitReportScalePath(unitId), { kind, levels }), [HttpStatus.OK], () => true as const);
+}
+
+// The names of the levels of a subject scale of a unit.
+export async function saveSubjectScale(unitId: string, scale: string, levels: string[]): Promise<ChangeResult<true>> {
+  return change(await putJsonWithRefresh(unitScaleLevelsPath(unitId), { scale, levels }), [HttpStatus.OK], () => true as const);
 }
 
 // The people who can be chosen as reviewers of a unit.

@@ -36,8 +36,11 @@ describe("the class page of a monthly report", () => {
   it("gives the narrative a badge, and numbers the objectives with the level reached in the words of the scale", () => {
     expect(narrativeBadge(NarrativeStatus.DRAFT)).toEqual({ label: "Writing", tone: BadgeTone.WARNING });
     expect(narrativeBadge(NarrativeStatus.APPROVED)).toEqual({ label: "Approved", tone: BadgeTone.SUCCESS });
-    expect(scaleLegend("EXPLORING" as never)).toBe("1 Exploring · 2 Emerging · 3 Thriving");
+    expect(scaleLegend(["Exploring", "Emerging", "Thriving"])).toBe("1 Exploring · 2 Emerging · 3 Thriving");
     const rows = objectiveRows({ scale: "EXPLORING" as never, levels: { o2: 2 }, objectives: [{ id: "o1", text: "Counts" }, { id: "o2", text: "Adds" }] });
     expect(rows).toEqual([{ id: "o1", code: "O1", text: "Counts", level: null }, { id: "o2", code: "O2", text: "Adds", level: { label: "2 Emerging", tone: BadgeTone.INFO } }]);
+    // A scale the unit named with five levels: the names it sent, the top one the success tone.
+    const five = objectiveRows({ scale: "BEGINNER" as never, level_names: ["Starting", "Beginner", "Developing", "Achieved", "Mastered"], levels: { o1: 5, o2: 3 }, objectives: [{ id: "o1", text: "Counts" }, { id: "o2", text: "Adds" }] });
+    expect(five.map((row) => row.level)).toEqual([{ label: "5 Mastered", tone: BadgeTone.SUCCESS }, { label: "3 Developing", tone: BadgeTone.INFO }]);
   });
 });

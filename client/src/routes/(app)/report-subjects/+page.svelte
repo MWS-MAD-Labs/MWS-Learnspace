@@ -4,7 +4,7 @@
   import { AddButton, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, ListPopover, MultiSelect, NavList, Page, PageHeader, Section, Select, Table, TextInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
-  import { ReportScale, ReportSubjectsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
+  import { ReportScale, ReportSubjectsText, SCALE_LABEL, SubjectScaleText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
@@ -17,7 +17,7 @@
   const admin = new ReportSubjectsAdminState();
   const kindOptions = Object.values(ReviewKind).map((value) => ({ value, label: REVIEW_KIND_LABEL[value] }));
   const scaleKindOptions = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
-  const scaleOptions = Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value] }));
+  const subjectScaleKinds = Object.values(ReportScale).map((value) => ({ value, label: SCALE_LABEL[value] }));
 
   onMount(() => {
     if (allowed) void admin.load();
@@ -53,7 +53,7 @@
                   {:else if column.key === UnitSubjectColumn.GRADES}
                     <ListPopover id="unit-grades-{subject.id}" label={String(subject.grades.length)} dialogLabel="{ReportSubjectsText.UNIT_GRADES}: {subject.name}" groups={[{ items: subject.grades.map((label) => ({ label })) }]} />
                   {:else}
-                    <div class="scale"><Select id="unit-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel placeholder={ReportSubjectsText.VARIES} options={scaleOptions} value={admin.unitChosen[subject.id] ?? ""} onchange={(value) => admin.setUnitScale(subject.id, value as ReportScale)} /></div>
+                    <div class="scale"><Select id="unit-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel placeholder={ReportSubjectsText.VARIES} options={admin.scaleOptions} value={admin.unitChosen[subject.id] ?? ""} onchange={(value) => admin.setUnitScale(subject.id, value as ReportScale)} /></div>
                   {/if}
                 {/snippet}
               </Table>
@@ -77,7 +77,7 @@
                     <Checkbox id="report-in-{subject.id}" label="{ReportSubjectsText.IN_REPORT}: {subject.name}" hideLabel checked={subject.id in admin.chosen} onchange={(on) => admin.toggle(subject.id, on)} />
                   {:else if column.key === SubjectColumn.SCALE}
                     {#if subject.id in admin.chosen}
-                      <div class="scale"><Select id="report-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel options={scaleOptions} value={admin.chosen[subject.id]} onchange={(value) => admin.setScale(subject.id, value)} /></div>
+                      <div class="scale"><Select id="report-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel options={admin.scaleOptions} value={admin.chosen[subject.id]} onchange={(value) => admin.setScale(subject.id, value)} /></div>
                     {:else}
                       <span class="muted-name">{ClassText.EMPTY_VALUE}</span>
                     {/if}
@@ -135,7 +135,7 @@
               <div class="kind">
                 <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
               </div>
-              <p class="muted">{ReportScaleText.APPLIES}</p>
+              <p class="muted">{ReportScaleText.HINT} {ReportScaleText.APPLIES}</p>
               <ol class="levels">
                 {#each admin.levels as name, index (index)}
                   <li class="level">
@@ -144,6 +144,27 @@
                       <IconButton label="{ReportScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveLevel} onclick={() => admin.removeLevel(index)} />
                     </div>
                     <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
+                  </li>
+                {/each}
+              </ol>
+            </Section>
+            <Section title="{SubjectScaleText.TITLE} · {admin.unit.name}">
+              {#snippet actions()}
+                <AddButton label={admin.canAddSubjectLevel ? SubjectScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddSubjectLevel} onclick={() => admin.addSubjectLevel()} />
+                <Button label={ReportSubjectsText.SAVE} ariaLabel={SubjectScaleText.SAVE} title={SubjectScaleText.SAVE} disabled={!admin.canSaveSubjectScale} loading={admin.savingSubjectScale} onclick={() => void admin.saveSubjectScale()} />
+              {/snippet}
+              <div class="kind">
+                <Select id="subject-scale" label={SubjectScaleText.SCALE_LABEL} hideLabel prefix={SubjectScaleText.SCALE} options={subjectScaleKinds} value={admin.subjectScale} disabled={admin.subjectScaleDirty} onchange={(value) => admin.showSubjectScale(value as ReportScale)} />
+              </div>
+              <p class="muted">{SubjectScaleText.HINT} {SubjectScaleText.APPLIES}</p>
+              <ol class="levels">
+                {#each admin.subjectLevels as name, index (index)}
+                  <li class="level">
+                    <div class="level-head">
+                      <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
+                      <IconButton label="{SubjectScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveSubjectLevel} onclick={() => admin.removeSubjectLevel(index)} />
+                    </div>
+                    <TextInput id="subject-level-{index}" label="{SCALE_LABEL[admin.subjectScale]}: {ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.subjectLevels, index)} oninput={(value) => admin.setSubjectLevelName(index, value)} />
                   </li>
                 {/each}
               </ol>
@@ -190,9 +211,10 @@
     min-width: 0;
   }
 
+  // Wide enough for the scale with the names of its levels.
   .scale {
     min-width: 11.25rem;
-    max-width: 15rem;
+    max-width: 28rem;
   }
 
   .muted-name {

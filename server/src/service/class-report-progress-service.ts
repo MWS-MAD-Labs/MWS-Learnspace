@@ -6,6 +6,7 @@ import type { ClassReportProgressResponse, ReportObjective, ReportProgressSubjec
 import { formatIsoDate } from "../utils/date";
 import { ClassAccessService } from "./class-access-service";
 import { StudentReportService } from "./student-report-service";
+import { SubjectScaleService } from "./subject-scale-service";
 
 const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -31,8 +32,10 @@ export class ClassReportProgressService {
     });
 
     // Where the narrative of each month stands and whether any of it is done, so a month that is being written shows it before it goes to the editor.
-    const narratives = await prismaClient.classNarrative.findMany({ where: { class_id: classId, kind: ClassReportKind.MONTHLY }, select: { month: true, status: true, summary_done_at: true, subjects: { select: { done_at: true } } } });
+    const narratives = await prismaClient.classNarrative.findMany({ where: { class_id: classId, kind: ClassReportKind.MONTHLY }, select: { month: true, status: true, summary_done_at: true, subject_scales: true, subjects: { select: { done_at: true } } } });
     const narrativeOf = new Map(narratives.map((row) => [formatIsoDate(row.month).slice(0, 7), row]));
+    // The names of the levels: those a month was approved with, else the ones of the unit now.
+    const unitNames = await SubjectScaleService.ofClass(classId);
 
     // The level of a student in a subject: the mean of the objectives marked, rounded; none when nothing is marked.
     const levelsOf = (report: (typeof reports)[number]) => {
@@ -54,12 +57,14 @@ export class ClassReportProgressService {
 
     const months = reports.map((report) => {
       const levels = levelsOf(report);
+      const names = SubjectScaleService.kept(narrativeOf.get(formatIsoDate(report.month).slice(0, 7))?.subject_scales) ?? unitNames;
       const subjects = report.subjects
         .map((section): ReportProgressSubject => {
           const means = [...(levels.get(section.subject_id)?.values() ?? [])];
-          const counts: [number, number, number] = [0, 0, 0];
-          for (const value of means) counts[Math.min(3, Math.max(1, Math.round(value))) - 1]! += 1;
-          return { subject_id: section.subject_id, name: section.subject_name, scale: section.scale, marked_students: means.length, levels: counts, average: means.length === 0 ? null : round2(mean(means)) };
+          const level_names = names[section.scale];
+          const counts = level_names.map(() => 0);
+          for (const value of means) counts[Math.min(level_names.length, Math.max(1, Math.round(value))) - 1]! += 1;
+          return { subject_id: section.subject_id, name: section.subject_name, scale: section.scale, level_names, marked_students: means.length, levels: counts, average: means.length === 0 ? null : round2(mean(means)) };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
       const key = formatIsoDate(report.month).slice(0, 7);

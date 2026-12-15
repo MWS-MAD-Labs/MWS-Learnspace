@@ -264,16 +264,17 @@ model IepWeek {
 // Units, grades, classes, subjects and teaching assignments come from the
 // class sync. Units, grades and subjects are never deleted.
 model Unit {
-  id            String            @id @default(uuid()) @db.Uuid
-  central_id    String            @unique @db.VarChar(64)
-  name          String            @db.VarChar(100)
-  grades        Grade[]
-  school_hours  SchoolHour[]
-  review_phases UnitReviewPhase[]
-  report_scales ReportScaleSet[]
-  synced_at     DateTime
-  created_at    DateTime          @default(now())
-  updated_at    DateTime          @updatedAt
+  id             String            @id @default(uuid()) @db.Uuid
+  central_id     String            @unique @db.VarChar(64)
+  name           String            @db.VarChar(100)
+  grades         Grade[]
+  school_hours   SchoolHour[]
+  review_phases  UnitReviewPhase[]
+  report_scales  ReportScaleSet[]
+  subject_scales SubjectScaleSet[]
+  synced_at      DateTime
+  created_at     DateTime          @default(now())
+  updated_at     DateTime          @updatedAt
 
   @@map("units")
 }
@@ -321,6 +322,22 @@ model ReportScaleSet {
 
   @@unique([unit_id, kind])
   @@map("report_scale_sets")
+}
+
+// The names of the levels of a subject scale in a unit, lowest first: three to six. A unit without one uses the default three of the scale.
+model SubjectScaleSet {
+  id            String      @id @default(uuid()) @db.Uuid
+  unit_id       String      @db.Uuid
+  unit          Unit        @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+  scale         ReportScale
+  // ["Beginner", "Developing", "Achieved"]: the name of level n is at n - 1.
+  levels        Json
+  updated_by_id String?     @db.Uuid
+  updated_at    DateTime    @updatedAt
+  created_at    DateTime    @default(now())
+
+  @@unique([unit_id, scale])
+  @@map("subject_scale_sets")
 }
 
 model UnitReviewPhaseReviewer {
@@ -2377,6 +2394,8 @@ model ClassNarrative {
   month           DateTime                 @db.Date
   // The names of the levels it was approved with; null while it is written, when it follows the scale of the unit.
   scale           Json?
+  // The names of the levels of each subject scale it was approved with, { BEGINNER: [...], EXPLORING: [...] }; null while it is written.
+  subject_scales  Json?
   semester_id     String?                  @db.Uuid
   semester        Semester?                @relation(fields: [semester_id], references: [id], onDelete: Restrict)
   status          ClassNarrativeStatus     @default(DRAFT)

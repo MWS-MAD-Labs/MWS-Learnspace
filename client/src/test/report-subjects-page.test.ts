@@ -1,9 +1,11 @@
 import { render, screen, within, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitSubjectScalesPath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
+import type { MockInstance } from "vitest";
+import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
 import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -29,10 +31,16 @@ const putBody = (fetchMock: ReturnType<typeof mockApi>) => {
 };
 
 describe("the report subjects page", () => {
+  // Every save asks first; the tests answer yes unless they say otherwise.
+  let ask: MockInstance<typeof confirm.ask>;
   beforeEach(() => {
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE] };
+    ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    ask.mockRestore();
+    vi.unstubAllGlobals();
+  });
 
   it("lists the grades by unit with their subject count, every subject with the ones of the grade ticked and their scale, and Save off until something changes", async () => {
     mockApi({ [ApiPath.GRADES]: [ok(setup([{ id: MATH, name: "Mathematics", scale: "EXPLORING" }]))] });
@@ -63,8 +71,13 @@ describe("the report subjects page", () => {
     render(Page);
     await userEvent.click(await screen.findByRole("checkbox", { name: "In Report: Art" }));
 
+    // It asks first, saying how many subjects change and what it does to the reports; No sends nothing.
+    ask.mockResolvedValueOnce(false);
     await userEvent.click(screen.getByRole("button", { name: "Save Subjects" }));
+    expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Save Subjects?", message: expect.stringMatching(/^1 subject changes in Grade 1\. Reports opened from now on follow this/) }));
+    expect((fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([, init]) => init?.method === "PUT")).toBe(false);
 
+    await userEvent.click(screen.getByRole("button", { name: "Save Subjects" }));
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: ART, scale: "BEGINNER" }] });
   });
 
@@ -100,9 +113,10 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("button", { name: "Save Scales for Every Grade" })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: /Scale: Mathematics/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "Beginner Scale" }));
+    await userEvent.click(await screen.findByRole("option", { name: /^Beginner Scale/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save Scales for Every Grade" }));
 
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Scales for Every Grade?", message: expect.stringMatching(/^1 subject changes in Elementary\./) }));
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: MATH, scale: "BEGINNER" }] });
   });
 
@@ -168,6 +182,8 @@ describe("the report subjects page", () => {
     expect(screen.queryByText("Phase 2")).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
+    // It says the narratives under review start again from Phase 1.
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Review Phases?", message: expect.stringMatching(/of Elementary are reviewed in 1 phase\. Every narrative of this report type under review now starts again from Phase 1/) }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "CLASS_REPORT", phases: [{ reviewer_ids: [ANA, BUDI] }] }));
   });
 
@@ -226,6 +242,31 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("button", { name: /Report Type of the Levels/ })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Save Levels" }));
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Levels?", message: expect.stringContaining("Added Bridging Over.") }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "MID_SEMESTER", levels: ["Exploring", "Emerging", "Thriving", "Bridging Over"] }));
+  });
+
+  it("shows what each scale holds where a subject is put on it, and names the levels of each subject scale of the unit", async () => {
+    const own = { ...setup([{ id: MATH, name: "Mathematics", scale: "BEGINNER" }]), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [], subject_scales: [{ scale: "BEGINNER", levels: ["Starting", "Beginner", "Developing", "Achieved"] }] }] };
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(own), ok(own)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitScaleLevelsPath(UNIT)]: [ok({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] })] });
+    render(Page);
+    // The scale of a subject says its levels; a scale the unit has not named has the default ones.
+    await userEvent.click(await screen.findByRole("button", { name: /Scale: Mathematics/ }));
+    expect(await screen.findByRole("option", { name: "Beginner Scale · Starting, Beginner, Developing, Achieved" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Exploring Scale · Exploring, Emerging, Thriving" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.getByRole("textbox", { name: "Beginner Scale: Level 4" })).toHaveValue("Achieved");
+    expect(screen.getByRole("button", { name: "Save Subject Scale" })).toBeDisabled();
+    await userEvent.clear(screen.getByRole("textbox", { name: "Beginner Scale: Level 3" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Beginner Scale: Level 3" }), "Growing");
+    await userEvent.click(screen.getByRole("button", { name: "Add Scale Level" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "Beginner Scale: Level 5" }), "Mastered");
+    // The scale stays while something is unsaved.
+    expect(screen.getByRole("button", { name: /Subject Scale of the Levels/ })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Subject Scale" }));
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Subject Scale?", message: expect.stringMatching(/^Renamed Developing to Growing\. Added Mastered\. Changes apply to reports still being written/) }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] }));
   });
 });

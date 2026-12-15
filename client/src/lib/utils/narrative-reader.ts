@@ -1,21 +1,24 @@
 import { NarrativeKind, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
-import { SCALE_LABEL, SCALE_LEVEL_NAMES, TrackerReport } from "#lib/constants/class-report.ts";
+import { SCALE_LABEL, TrackerReport } from "#lib/constants/class-report.ts";
 import { LevelTone } from "#lib/constants/ui.ts";
 import type { DistributionLevel } from "#lib/utils/level-distribution.ts";
+import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
 
-const TONES = [LevelTone.LOW, LevelTone.MID, LevelTone.HIGH] as const;
+// The tone of a level of a scale of `count` levels: the lowest, the ones between, and the top.
+const toneOf = (index: number, count: number) => (index === count - 1 ? LevelTone.HIGH : index === 0 ? LevelTone.LOW : LevelTone.MID);
 
 // The code of an objective in the order it is written: O1, O2, ...
 export const objectiveCode = (index: number) => `O${index + 1}`;
 
 // The students of the class at each level of an objective, for one bar.
 export function objectiveLevels(subject: NarrativeSubject, objectiveId: string, students: readonly { id: string; full_name: string }[]): DistributionLevel[] {
-  const names = subject.scale ? SCALE_LEVEL_NAMES[subject.scale] : (["1", "2", "3"] as const);
+  const own = levelNamesOf(subject);
+  const names = own.length > 0 ? own : ["1", "2", "3"];
   const levels = subject.objective_levels[objectiveId] ?? {};
   const at = (level: number) => students.filter((student) => levels[student.id] === level).map((student) => ({ label: student.full_name }));
-  return TONES.map((tone, index) => ({ key: String(index + 1), label: names[index]!, tone, students: at(index + 1) }));
+  return names.map((name, index) => ({ key: String(index + 1), label: name, tone: toneOf(index, names.length), students: at(index + 1) }));
 }
 
 // The line beside the name of a subject: who writes it, how many students, and its scale.

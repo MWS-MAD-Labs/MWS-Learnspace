@@ -1,10 +1,11 @@
 import { doneProblems, summaryProblems } from "./class-narrative-done";
 import { ReportFinalCheckService } from "./report-final-check-service";
+import { SubjectScaleService } from "./subject-scale-service";
 import { ReportScaleService } from "./report-scale-service";
 import { progressOf, seesAll, seesSummary, visibleSections, type NarrativeViewer } from "./class-narrative-visibility";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
-import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
@@ -80,7 +81,7 @@ export type NarrativeContext = {
   names: Map<string, { person_id: string; name: string }[]>;
   homeroom: string[];
   homeroomNames: { person_id: string; name: string }[];
-  sections: { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null }[];
+  sections: { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null; level_names: string[] | null }[];
   monthKey: Date;
   semesterId: string | null;
   period: string;
@@ -160,6 +161,7 @@ export class ClassNarrativeService {
         subject_name: section.subject_name,
         homeroom_held: section.homeroom_held,
         scale: section.scale,
+        level_names: section.level_names,
         focus: own?.focus ?? "",
         objectives: (own?.objectives ?? []) as unknown as ReportObjective[],
         objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>,
@@ -248,6 +250,9 @@ export class ClassNarrativeService {
     // The level of each student at each objective, kept by the id the objective has now.
     const objectiveLevels: Record<string, Record<string, number>> = {};
     const levelled = new Set<string>();
+    // A level is one of the scale of the subject, as the unit names it.
+    const top = section.level_names?.length ?? 0;
+    if (request.objectives.some((objective) => Object.values(objective.levels).some((level) => level > top))) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVE_LEVEL_NOT_IN_SCALE);
     request.objectives.forEach((objective, index) => {
       objectiveLevels[objectives[index]!.id] = objective.levels;
       for (const studentId of Object.keys(objective.levels)) levelled.add(studentId);
@@ -463,6 +468,8 @@ export class ClassNarrativeService {
       if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
       applied = await ClassNarrativeService.apply(narrative.id, context, principal.user.id);
     }
+    // The names of the subject scales of the unit now, kept with the narrative once it is approved.
+    const subjectScales = complete && last ? await SubjectScaleService.ofClass(context.classId) : null;
     await serializable(async (tx) => {
       const fresh = await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { status: true, version: true } });
       if (fresh.status !== ClassNarrativeStatus.EDITOR_REVIEW || fresh.version !== narrative.version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
@@ -471,7 +478,7 @@ export class ClassNarrativeService {
       const passing = complete && !last;
       const status = waiting || passing ? ClassNarrativeStatus.EDITOR_REVIEW : approve ? ClassNarrativeStatus.APPROVED : ClassNarrativeStatus.REVISION_REQUESTED;
       // Approved, it keeps the names of its levels whatever the unit names them later.
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status, review_phase: waiting ? phase : passing ? phase + 1 : 0, version: { increment: 1 }, ...(status === ClassNarrativeStatus.APPROVED ? { scale: context.scale } : {}) } });
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status, review_phase: waiting ? phase : passing ? phase + 1 : 0, version: { increment: 1 }, ...(status === ClassNarrativeStatus.APPROVED ? { scale: context.scale, ...(subjectScales ? { subject_scales: subjectScales } : {}) } : {}) } });
       if (approve) await tx.classNarrativeApproval.create({ data: { narrative_id: narrative.id, phase, user_id: principal.user.id } });
       else await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
       // Sent back, every subject is open to write again.
@@ -602,6 +609,7 @@ export class ClassNarrativeService {
       await ClassReportService.ensure(target.classId, target.key, principal);
       const context = await StudentReportService.open(target.classId, target.key, principal);
       const homeroomRows = await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true, member_name: true }, orderBy: { member_name: "asc" } });
+      const subjectNames = await SubjectScaleService.forReport(target.classId, target.kind, monthStart(target.key));
       const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, subject: { select: { homeroom_held: true } } }, orderBy: { subject_name: "asc" } });
       return {
         kind: target.kind,
@@ -612,7 +620,7 @@ export class ClassNarrativeService {
         names: context.names,
         homeroom: context.homeroom,
         homeroomNames: homeroomRows.map((row) => ({ person_id: row.member_person_id, name: row.member_name })),
-        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held, scale: row.scale })),
+        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held, scale: row.scale, level_names: subjectNames[row.scale] })),
         monthKey: monthStart(target.key),
         semesterId: null,
         period: monthLabel(target.key),
@@ -632,7 +640,7 @@ export class ClassNarrativeService {
       names: new Map(context.activities.map((row) => [row.subject.id, row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))])),
       homeroom,
       homeroomNames: [],
-      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, scale: null })),
+      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, scale: null, level_names: null })),
       monthKey: context.semester.start_date,
       semesterId: context.semester.id,
       period: context.semester.name,
@@ -689,7 +697,7 @@ export class ClassNarrativeService {
       const own: Record<string, number> = {};
       for (const objective of subject.objectives as unknown as ReportObjective[]) {
         const level = byObjective[objective.id]?.[studentId];
-        if (level !== undefined && (OBJECTIVE_LEVELS as readonly number[]).includes(level)) own[objective.id] = level;
+        if (level !== undefined && level >= 1) own[objective.id] = level;
       }
       levels.set(subject.subject_id, own);
     }

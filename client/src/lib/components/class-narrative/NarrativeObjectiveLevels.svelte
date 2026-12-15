@@ -3,20 +3,20 @@
   import { tick } from "svelte";
   import { ActionsMenu, AddButton, IconButton, Pagination } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
-  import type { ReportScale } from "#lib/constants/class-report.ts";
 import { ButtonVariant } from "#lib/constants/ui.ts";
   import { cellId, type ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
   import { cellLabel, cellLegend, cellOptions, objectiveCode, objectiveMarked } from "#lib/utils/class-narrative-grid.ts";
 
-  // The Levels tab of a monthly subject: one objective at a time with every student and the three levels. The arrows move between students (up, down)
+  // The Levels tab of a monthly subject: one objective at a time with every student and the levels of its scale. The arrows move between students (up, down)
   // and objectives (left, right), so a separate objective rail is not needed.
-  let { grid, scale, disabled }: { grid: ObjectiveGridState; scale: ReportScale | null; disabled: boolean } = $props();
+  let { grid, disabled }: { grid: ObjectiveGridState; disabled: boolean } = $props();
 
-  const options = $derived(cellOptions(scale));
+  const names = $derived(grid.levelNames);
+  const options = $derived(cellOptions(names));
   const col = $derived(grid.cell.col);
   const current = $derived(grid.objectives[col]);
   const marked = $derived(current ? objectiveMarked(current, grid.students) : null);
-  const label = (level: number | undefined) => cellLabel(level, scale, ClassNarrativeText.NO_LEVEL);
+  const label = (level: number | undefined) => cellLabel(level, names, ClassNarrativeText.NO_LEVEL);
 
   async function onkey(event: KeyboardEvent) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -47,7 +47,7 @@ import { ButtonVariant } from "#lib/constants/ui.ts";
         </div>
 
         <div class="legend">
-          <span>{cellLegend(scale)}</span>
+          <span>{cellLegend(names)}</span>
           <span class="legend-end">
             <span class="tally">{marked.marked} {NarrativeReaderText.OF} {marked.total} {ClassNarrativeText.MARKED}</span>
             {#if !disabled}

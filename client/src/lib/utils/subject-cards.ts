@@ -1,4 +1,5 @@
-import { ClassReportText, MidReportText, PeriodKind, ReportPillar, SCALE_LABEL, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+import { ClassReportText, MidReportText, PeriodKind, ReportPillar, SCALE_LABEL } from "#lib/constants/class-report.ts";
+import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import { classMidReportStudentRoute, classMonthlyReportStudentRoute, classNarrativeRoute } from "#lib/constants/routes.ts";
 import { midActivityItems, midActivityProgress, midSectionId } from "#lib/utils/mid-report.ts";
 import { reportSectionId, reportSubjectProgress, sectionReady } from "#lib/utils/class-report.ts";
@@ -35,7 +36,7 @@ export const monthlyCards = (sections: readonly ReportSection[], overview: Repor
     can_write: section.can_write,
     homeroom_held: section.homeroom_held,
     ready: { label: sectionReady(section) ? ClassReportText.FOCUS_SAVED : ClassReportText.FOCUS_NOT_SAVED, ok: sectionReady(section) },
-    scale: { label: SCALE_LABEL[section.scale], levels: SCALE_LEVEL_NAMES[section.scale] },
+    scale: { label: SCALE_LABEL[section.scale], levels: levelNamesOf(section) },
     writers: section.writers,
     progress: reportSubjectProgress(overview, section.subject.id),
     hrefOf: (studentId) => `${classMonthlyReportStudentRoute(classId, studentId, overview.month)}#${reportSectionId(section.subject.id)}`,

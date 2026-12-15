@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ClassReportStatus, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
+import { ClassReportStatus, ReportProgress, ReportRailStage } from "#lib/constants/class-report.ts";
 import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { draftObjectives, notReadyRows, subjectNeeds, levelName, levelsBody, monthLabel, monthRailRows, objectivesBody, progressTone, readMonth, shiftMonth, type MonthStand } from "#lib/utils/class-report.ts";
@@ -31,8 +31,8 @@ describe("class report months", () => {
 
 describe("class report levels and objectives", () => {
   it("names the levels of each scale", () => {
-    expect([1, 2, 3].map((level) => levelName(ReportScale.EXPLORING, level))).toEqual(["Exploring", "Emerging", "Thriving"]);
-    expect([1, 2, 3].map((level) => levelName(ReportScale.BEGINNER, level))).toEqual(["Beginner", "Developing", "Achieved"]);
+    expect([1, 2, 3].map((level) => levelName(["Exploring", "Emerging", "Thriving"], level))).toEqual(["Exploring", "Emerging", "Thriving"]);
+    expect([1, 2, 3].map((level) => levelName(["Beginner", "Developing", "Achieved"], level))).toEqual(["Beginner", "Developing", "Achieved"]);
   });
 
   it("tones the progress", () => {

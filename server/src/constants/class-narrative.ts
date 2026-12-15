@@ -1,3 +1,5 @@
+import { LIMITS } from "./limits";
+
 // The parts of a report a narrative writes for a group of students: the accomplishments of each subject in a Mid Semester or Semester report, and the highlights
 // and the parts of the homeroom teacher in a monthly report.
 export enum NarrativePart {
@@ -10,8 +12,8 @@ export enum NarrativePart {
   CLOSING = "closing",
 }
 
-// The level of a student at an objective of a monthly subject: the first, second or third of the scale of the subject.
-export const OBJECTIVE_LEVELS = [1, 2, 3] as const;
+// The level of a student at an objective of a monthly subject: one of the scale of the subject, which has three to six (`SCALE_LEVELS_MAX`).
+export const OBJECTIVE_LEVELS = Array.from({ length: LIMITS.SCALE_LEVELS_MAX }, (_, index) => index + 1);
 
 // The levels of the narrative when the unit has not named its own for the kind of report.
 export const DEFAULT_SCALE = ["Exploring", "Emerging", "Thriving"] as const;
@@ -31,11 +33,15 @@ export enum NarrativeRevisionStatus {
 
 export enum ClassNarrativeErrorMessage {
   LEVEL_NOT_IN_SCALE = "This level is not in the scale of the unit",
+  OBJECTIVE_LEVEL_NOT_IN_SCALE = "This level is not in the scale of the subject",
   // Followed by the class and how many other narratives, then MOVE_STUDENTS.
   SCALE_LEVEL_IN_USE = "A level taken away is still used in the narrative of",
   SCALE_LEVEL_IN_USE_MORE = "and",
   SCALE_LEVEL_IN_USE_OTHERS = "more",
   MOVE_STUDENTS = "Move its students to another level first.",
+  // Followed by the class and how many other narratives, then MOVE_OBJECTIVES.
+  SUBJECT_LEVEL_IN_USE = "A level taken away is still given at an objective in the narrative of",
+  MOVE_OBJECTIVES = "Give those students another level first.",
   EVENTS_ONLY_PERIOD = "Only a Mid Semester or Semester narrative has events",
   NOT_EVENT_WRITER = "Only the homeroom teacher writes the events",
   EVENT_NOT_FOUND = "Event not found",

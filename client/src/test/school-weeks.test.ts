@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { MockInstance } from "vitest";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { ApiPath, iepSemesterWeeksPath, iepWeekPath } from "#lib/constants/api.ts";
 import { ClassText, SchoolWeekText } from "#lib/constants/copy.ts";
 import { NAV_SECTIONS } from "#lib/constants/navigation.ts";
@@ -103,6 +105,13 @@ describe("the menu", () => {
 });
 
 describe("/school-weeks", () => {
+  // Changing the dates asks first; these tests answer yes.
+  let ask: MockInstance<typeof confirm.ask>;
+  beforeEach(() => {
+    ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+  });
+  afterEach(() => ask.mockRestore());
+
   it("lists the weeks of the semester that holds today, with their dates and what each closes", async () => {
     await open();
 
@@ -129,6 +138,11 @@ describe("/school-weeks", () => {
     await userEvent.clear(screen.getByLabelText(SchoolWeekText.START_LABEL));
     await userEvent.type(screen.getByLabelText(SchoolWeekText.START_LABEL), "2026-12-02");
     expect(save).toBeEnabled();
+    // It says the week beside it moves too; no sends nothing.
+    ask.mockResolvedValueOnce(false);
+    await userEvent.click(save);
+    expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ title: SchoolWeekText.SAVE_TITLE, message: SchoolWeekText.SAVE_MESSAGE }));
+    expect(calls(fetch, "PUT")).toHaveLength(0);
     await userEvent.click(save);
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));

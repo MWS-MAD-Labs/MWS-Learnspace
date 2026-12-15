@@ -420,6 +420,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(budiReport).toMatchObject({ highlights: "budi shone steadily.", closing: "Mine." });
     const after = await prismaClient.classReport.findUniqueOrThrow({ where: { id: report.id }, select: { status: true, delivery_state: true, focus_general: true } });
     expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED", focus_general: "This month the class explored enterprise." });
+    // The names of the subject scales are kept as they were when it was approved.
+    expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { subject_scales: true } })).subject_scales).toEqual({ BEGINNER: ["Beginner", "Developing", "Achieved"], EXPLORING: ["Exploring", "Emerging", "Thriving"] });
     // The Final Check: no student has a highlight photo yet, and the report waits for them before it goes.
     expect((await read()).delivery).toMatchObject({ state: "SCHEDULED", photos: { have: 0, total: 2 } });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);

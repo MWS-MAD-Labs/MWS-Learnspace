@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import type { MockInstance } from "vitest";
 import { ApiPath, holidayPath } from "#lib/constants/api.ts";
 import { ButtonLabel, HolidayText, RecapText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -114,6 +115,8 @@ describe("/holidays", () => {
     });
 
     it("previews fixed common holidays and adds the selected dates", async () => {
+      const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+      onTestFinished(() => ask.mockRestore());
       const common = [
         holidayItem({ id: "0c7e0000-0000-4000-8000-000000000011", name: "Independence Day", start_date: "2026-08-17", end_date: "2026-08-17" }),
         holidayItem({ id: "0c7e0000-0000-4000-8000-000000000012", name: "Christmas Day", start_date: "2026-12-25", end_date: "2026-12-25" }),
@@ -155,6 +158,13 @@ describe("/holidays", () => {
   });
 
   describe("adding", () => {
+    // Saving asks first; these tests answer yes.
+    let ask: MockInstance<typeof confirm.ask>;
+    beforeEach(() => {
+      ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    });
+    afterEach(() => ask.mockRestore());
+
     it("sends the holiday, shows it in the list, and tells the calendar", async () => {
       const fetch = mockApi({ ...YEARS, [LIST]: [ok([natal]), { status: 201, body: { data: idul } }] });
       renderAs();
@@ -163,6 +173,11 @@ describe("/holidays", () => {
       await userEvent.type(screen.getByLabelText(HolidayText.NAME_LABEL), "  Idul Fitri ");
       await setDate(HolidayText.START_LABEL, "2026-11-02");
       await setDate(HolidayText.END_LABEL, "2026-11-04");
+      // No to the question sends nothing; yes saves.
+      ask.mockResolvedValueOnce(false);
+      await userEvent.click(within(dialog()).getByRole("button", { name: HolidayText.SAVE }));
+      expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ title: HolidayText.SAVE_TITLE, message: `Idul Fitri: ${HolidayText.SAVE_MESSAGE}` }));
+      expect(calls(fetch, "POST")).toHaveLength(0);
       await userEvent.click(within(dialog()).getByRole("button", { name: HolidayText.SAVE }));
 
       await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
@@ -276,6 +291,13 @@ describe("/holidays", () => {
   });
 
   describe("changing", () => {
+    // Saving asks first; these tests answer yes.
+    let ask: MockInstance<typeof confirm.ask>;
+    beforeEach(() => {
+      ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    });
+    afterEach(() => ask.mockRestore());
+
     it("opens a holiday with its values, saves the change, and keeps one row for it", async () => {
       const fetch = mockApi({ ...YEARS, [LIST]: [ok([idul, natal])], [ITEM]: [ok(holidayItem({ name: "Lebaran" }))] });
       renderAs();

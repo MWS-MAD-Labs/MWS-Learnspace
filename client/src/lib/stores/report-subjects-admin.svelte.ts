@@ -1,11 +1,12 @@
-import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { NarrativeKind, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
-import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
+import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
+import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { changedScales, savedScale, scaleValid, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
+import { chainMessage, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
 import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
@@ -32,12 +33,17 @@ export class ReportSubjectsAdminState {
   scaleKind = $state<NarrativeKind>(NarrativeKind.MID_SEMESTER);
   levels = $state<string[]>([]);
   savingScale = $state(false);
+  // The names of the levels of one subject scale of the unit, lowest first.
+  subjectScale = $state<ReportScale>(ReportScale.BEGINNER);
+  subjectLevels = $state<string[]>([]);
+  savingSubjectScale = $state(false);
   // All Grades of a unit: the unit, and the scale chosen for each subject of its grades (null while they differ).
   unitId = $state("");
   unitChosen = $state<Record<string, ReportScale | null>>({});
   savingUnit = $state(false);
   readonly #unitBaseline = new Baseline(() => this.unitChosen);
   readonly #scaleBaseline = new Baseline(() => this.levels);
+  readonly #subjectScaleBaseline = new Baseline(() => this.subjectLevels);
   readonly #baseline = new Baseline(() => this.chosen);
   readonly #chainBaseline = new Baseline(() => this.phases);
 
@@ -76,6 +82,9 @@ export class ReportSubjectsAdminState {
 
   async saveUnit() {
     if (!this.canSaveUnit) return;
+    const count = changedScales(this.unitRows, this.unitChosen).length;
+    const sure = await confirm.ask({ title: ReportSetupConfirmText.UNIT_TITLE, message: subjectsMessage(count, this.unit?.name ?? "", ReportSetupConfirmText.UNIT_EFFECT), confirmLabel: ReportSetupConfirmText.SAVE });
+    if (!sure) return;
     this.savingUnit = true;
     this.refusal = null;
     const result = await saveUnitSubjectScales(this.unitId, changedScales(this.unitRows, this.unitChosen));
@@ -154,6 +163,8 @@ export class ReportSubjectsAdminState {
   async saveChain() {
     const unit = this.unit;
     if (!unit || !this.canSaveChain) return;
+    const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message: chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name), confirmLabel: ReportSetupConfirmText.SAVE });
+    if (!sure) return;
     this.savingChain = true;
     const result = await saveReviewChain(unit.id, this.kind, this.phases);
     this.savingChain = false;
@@ -200,11 +211,66 @@ export class ReportSubjectsAdminState {
   async saveScale() {
     const unit = this.unit;
     if (!unit || !this.canSaveScale) return;
+    const message = `${NARRATIVE_KIND_LABEL[this.scaleKind]}: ${levelsMessage(savedScale(unit.scales, this.scaleKind), this.levels, ReportScaleText.APPLIES)}`;
+    if (!(await confirm.ask({ title: ReportSetupConfirmText.LEVELS_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE }))) return;
     this.savingScale = true;
     const result = await saveReportScale(unit.id, this.scaleKind, this.levels.map((name) => name.trim()));
     this.savingScale = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReportScaleText.FAILED);
     toast.success(ReportScaleText.SAVED);
+    await this.load();
+  }
+
+  // The scales a subject of the unit can be marked on, each with the names of its levels.
+  get scaleOptions() {
+    return scaleOptionsOf(this.unit?.subject_scales ?? []);
+  }
+
+  // Shows the levels of the other subject scale; what was not saved is dropped, so the choice is offered only while nothing is changed.
+  showSubjectScale(scale: ReportScale) {
+    this.subjectScale = scale;
+    this.subjectLevels = savedSubjectScale(this.unit?.subject_scales ?? [], scale);
+    this.#subjectScaleBaseline.reset();
+  }
+
+  get subjectScaleDirty() {
+    return this.unit !== null && this.#subjectScaleBaseline.dirty;
+  }
+
+  get canAddSubjectLevel() {
+    return this.subjectLevels.length < LIMITS.SCALE_LEVELS_MAX;
+  }
+
+  get canRemoveSubjectLevel() {
+    return this.subjectLevels.length > LIMITS.SCALE_LEVELS_MIN;
+  }
+
+  get canSaveSubjectScale() {
+    return this.subjectScaleDirty && !this.savingSubjectScale && scaleValid(this.subjectLevels);
+  }
+
+  addSubjectLevel() {
+    if (this.canAddSubjectLevel) this.subjectLevels = [...this.subjectLevels, ""];
+  }
+
+  removeSubjectLevel(index: number) {
+    if (this.canRemoveSubjectLevel) this.subjectLevels = this.subjectLevels.filter((_, at) => at !== index);
+  }
+
+  setSubjectLevelName(index: number, name: string) {
+    this.subjectLevels = this.subjectLevels.map((row, at) => (at === index ? name.slice(0, LIMITS.SCALE_LEVEL_NAME_MAX) : row));
+  }
+
+  async saveSubjectScale() {
+    const unit = this.unit;
+    if (!unit || !this.canSaveSubjectScale) return;
+    const message = levelsMessage(savedSubjectScale(unit.subject_scales, this.subjectScale), this.subjectLevels, SubjectScaleText.APPLIES);
+    if (!(await confirm.ask({ title: ReportSetupConfirmText.SCALE_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE }))) return;
+    this.savingSubjectScale = true;
+    const result = await saveSubjectScale(unit.id, this.subjectScale, this.subjectLevels.map((name) => name.trim()));
+    this.savingSubjectScale = false;
+    if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : SubjectScaleText.FAILED);
+    toast.success(SubjectScaleText.SAVED);
     await this.load();
   }
 
@@ -292,6 +358,7 @@ export class ReportSubjectsAdminState {
     this.#baseline.reset();
     this.showKind(this.kind);
     this.showScale(this.scaleKind);
+    this.showSubjectScale(this.subjectScale);
     this.refusal = null;
   }
 
@@ -308,6 +375,9 @@ export class ReportSubjectsAdminState {
 
   async save() {
     if (!this.canSave || !this.setup) return;
+    const saved = Object.fromEntries((this.grade?.subjects ?? []).map((row) => [row.id, row.scale]));
+    const message = subjectsMessage(changedSubjectCount(saved, this.chosen), this.grade?.name ?? "", ReportSetupConfirmText.SUBJECTS_EFFECT);
+    if (!(await confirm.ask({ title: ReportSetupConfirmText.SUBJECTS_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE }))) return;
     this.saving = true;
     this.refusal = null;
     const result = await saveGradeSubjects(this.gradeId, { subjects: Object.entries(this.chosen).map(([subject_id, scale]) => ({ subject_id, scale })) });

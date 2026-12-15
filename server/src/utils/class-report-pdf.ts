@@ -70,16 +70,20 @@ function homeParts(sheet: ClassReportSheetResponse): Content {
   } as Content;
 }
 
-// The tables of objectives, one for each scale: a heading row with the names of its three levels, then each subject in a row of its own and under it
+// The tables of objectives, one for each scale: a heading row with the names of its levels, then each subject in a row of its own and under it
 // its objectives with the level of the student marked. The scale of the first levels comes first, as the school has it.
+const LEVEL_COLUMNS_WIDTH = 186;
+
 function objectiveTables(sheet: ClassReportSheetResponse): Content[] {
-  const widths = ["*", 62, 62, 62];
   const lines = (heavyTop: boolean) => ({ hLineWidth: (line: number) => (line === 0 && heavyTop ? 2 : 0.5), vLineWidth: () => 0.5, hLineColor: (line: number) => (line === 0 && heavyTop ? SCHOOL_COLOR : "#000000"), vLineColor: () => "#000000", paddingLeft: () => 5, paddingRight: () => 5, paddingTop: () => 3, paddingBottom: () => 3 });
   const bare = { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0 };
   return [ReportScale.EXPLORING, ReportScale.BEGINNER].flatMap((scale): Content[] => {
     const subjects = sheet.subjects.filter((entry) => entry.scale === scale && entry.objectives.length > 0);
     if (subjects.length === 0) return [];
-    const names = SCALE_LEVEL_NAMES[scale];
+    // The names the report was made with; a copy kept before a unit could name them has the default ones. The level columns share the width three had.
+    const names = subjects[0]!.level_names ?? SCALE_LEVEL_NAMES[scale];
+    const column = Math.floor(LEVEL_COLUMNS_WIDTH / names.length);
+    const widths = ["*", ...names.map(() => column)];
     const head: TableCell = { table: { widths, body: [[label("Learning Objectives"), ...names.map((name) => label(name, { alignment: "center" }))]] }, layout: lines(false) } as TableCell;
     // Each subject is one block that is never split, so its name stays with its objectives; it opens on a shaded row under a heavy line, so its objectives
     // are not read as those of the one before. The heading row comes again at the top of each page the table goes on to.
@@ -88,8 +92,8 @@ function objectiveTables(sheet: ClassReportSheetResponse): Content[] {
         table: {
           widths,
           body: [
-            [{ text: entry.subject.name, bold: true, colSpan: 4, color: SCHOOL_COLOR, fillColor: SUBJECT_FILL }, {}, {}, {}],
-            ...entry.objectives.map((objective): TableCell[] => [objective.text, ...names.map((_, level): TableCell => (entry.levels[objective.id] === level + 1 ? checkMark(62) : ""))]),
+            [{ text: entry.subject.name, bold: true, colSpan: names.length + 1, color: SCHOOL_COLOR, fillColor: SUBJECT_FILL }, ...names.map(() => ({}))],
+            ...entry.objectives.map((objective): TableCell[] => [objective.text, ...names.map((_, level): TableCell => (entry.levels[objective.id] === level + 1 ? checkMark(column) : ""))]),
           ],
         },
         layout: lines(index > 0),

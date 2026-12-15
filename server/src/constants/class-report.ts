@@ -28,8 +28,8 @@ export enum ReportLevel {
 // A student is flagged for attention when they stand at the first level in at least this many subjects of the month.
 export const ATTENTION_MIN_SUBJECTS = 2;
 
-// The names of the three levels of each scale, from the first to the third.
-export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly [string, string, string]> = {
+// The default names of the levels of each subject scale, lowest first; a unit may name its own (SubjectScaleSet).
+export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly string[]> = {
   EXPLORING: ["Exploring", "Emerging", "Thriving"],
   BEGINNER: ["Beginner", "Developing", "Achieved"],
 };

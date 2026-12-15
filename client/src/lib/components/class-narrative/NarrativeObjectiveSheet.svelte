@@ -51,7 +51,7 @@
       {#if grid.view === ObjectiveView.OBJECTIVES}
         <NarrativeObjectiveList {grid} {disabled} />
       {:else}
-        <NarrativeObjectiveLevels {grid} scale={subject.scale} {disabled} />
+        <NarrativeObjectiveLevels {grid} {disabled} />
       {/if}
       {#if missing.length > 0}
         <div class="before" role="status">

@@ -7,7 +7,7 @@ import { overviewColumns, OverviewSection } from "#lib/utils/class-overview.ts";
 import { attendanceRecap, recapStudent } from "./attendance-fixtures.ts";
 
 const SUBJECT = "5a1e0000-0000-4000-8000-000000000001";
-const month = (subjects: { scale: ReportScale; levels: [number, number, number] }[], students = 10) => ({
+const month = (subjects: { scale: ReportScale; level_names?: string[]; levels: number[] }[], students = 10) => ({
   month: "2026-12",
   status: "DRAFT",
   narrative_status: null,
@@ -20,15 +20,20 @@ describe("the cards of the class Overview", () => {
   it("divides each subject of the month among its levels and the students not marked yet, with how many stand at the top", () => {
     const [row] = distributionRows(month([{ scale: ReportScale.EXPLORING, levels: [2, 3, 4] }]));
 
-    expect(row!.shares.map(Math.round)).toEqual([20, 30, 40]);
+    expect(row!.parts.map((part) => Math.round(part.share))).toEqual([20, 30, 40]);
+    expect(row!.parts.map((part) => part.tone)).toEqual(["low", "mid", "top"]);
     expect(row!.notMarked).toBe(1);
     expect(row!.top).toBe("4 thriving");
     expect(row!.aria).toBe("Subject 0: 2 exploring, 3 emerging, 4 thriving, 1 not marked");
   });
 
   it("names the legend after the scale when every subject shares one, else by order", () => {
-    expect(distributionLegend(month([{ scale: ReportScale.EXPLORING, levels: [0, 0, 0] }]))).toEqual(["Exploring", "Emerging", "Thriving", "Not marked"]);
-    expect(distributionLegend(month([{ scale: ReportScale.EXPLORING, levels: [0, 0, 0] }, { scale: ReportScale.BEGINNER, levels: [0, 0, 0] }]))).toEqual(["First level", "Second level", "Third level", "Not marked"]);
+    const names = (legend: { name: string }[]) => legend.map((item) => item.name);
+    expect(names(distributionLegend(month([{ scale: ReportScale.EXPLORING, levels: [0, 0, 0] }])))).toEqual(["Exploring", "Emerging", "Thriving", "Not marked"]);
+    expect(names(distributionLegend(month([{ scale: ReportScale.EXPLORING, levels: [0, 0, 0] }, { scale: ReportScale.BEGINNER, levels: [0, 0, 0] }])))).toEqual(["Lowest level", "Middle levels", "Top level", "Not marked"]);
+    // A scale the unit named with five levels: each name, the ones between in the middle tone.
+    const five = distributionLegend(month([{ scale: ReportScale.BEGINNER, level_names: ["A", "B", "C", "D", "E"], levels: [0, 0, 0, 0, 0] }]));
+    expect(five.map((item) => item.tone)).toEqual(["low", "mid", "mid", "mid", "top", null]);
   });
 
   it("tells the mean rate of the month to one decimal against the month before, and the unexcused days", () => {

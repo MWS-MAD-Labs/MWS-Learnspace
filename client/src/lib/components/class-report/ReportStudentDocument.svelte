@@ -4,7 +4,8 @@
   import NarrativeLockNote from "#lib/components/class-report/NarrativeLockNote.svelte";
   import NarrativeTokenText from "#lib/components/class-narrative/NarrativeTokenText.svelte";
   import { Badge, IconButton } from "#lib/components/ui/index.ts";
-  import { ClassReportText, SCALE_LEVEL_NAMES, StudentReportText } from "#lib/constants/class-report.ts";
+  import { ClassReportText, SCALE_LABEL, StudentReportText } from "#lib/constants/class-report.ts";
+  import { levelNamesOf } from "#lib/utils/scale-levels.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend } from "#lib/utils/class-report.ts";
@@ -26,7 +27,7 @@
   const section = $derived(sections.find((row) => row.key === active));
   const around = $derived(neighbours(sections, active));
   const labelOf = (key: string | null) => sections.find((row) => row.key === key)?.label ?? "";
-  const kicker = $derived(subject ? `${ClassNarrativeText.SUBJECTS} · ${SCALE_LEVEL_NAMES[subject.scale][0]} ${StudentReportText.SCALE}` : (section?.group ?? ""));
+  const kicker = $derived(subject ? `${ClassNarrativeText.SUBJECTS} · ${SCALE_LABEL[subject.scale]}` : (section?.group ?? ""));
   const rows = $derived(subject ? objectiveRows(subject) : []);
   const summaryPart = $derived(active.startsWith(`${REPORT_SUMMARY_ID}:`) ? active.slice(REPORT_SUMMARY_ID.length + 1) : SUMMARY_PARTS[0]!);
   const summaryField = $derived(({ highlights: "highlights", accomplishments: "highlights", areas_of_growth: "areas_of_growth", goals_next_month: "goals_next_month", classroom_support: "classroom_support", parental_support: "parental_support", closing: "closing" } as const)[summaryPart as keyof typeof NARRATIVE_PART_LABEL] ?? "highlights");
@@ -61,7 +62,7 @@
         <p class="muted">{document.narrativeApproved ? ClassReportText.NO_OBJECTIVES : ClassNarrativeText.WAITING}</p>
       {:else}
         <div class="legend">
-          <span>{scaleLegend(subject.scale)}</span>
+          <span>{scaleLegend(levelNamesOf(subject))}</span>
           <span class="count">{rows.length} {rows.length === 1 ? StudentReportText.OBJECTIVE : StudentReportText.OBJECTIVES}</span>
         </div>
         <ol class="objectives" aria-label="{subject.subject.name}: {StudentReportText.OBJECTIVES_LABEL}">

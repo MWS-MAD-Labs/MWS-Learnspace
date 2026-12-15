@@ -8,7 +8,7 @@ import { ReportScale } from "#lib/constants/class-report.ts";
 import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { cellBars, cellLabel, cellLegend, cellOptions, levelOfKey, markedStudents, moveCell, objectiveCode, placedCount, setStudentLevel, tallyOf } from "#lib/utils/class-narrative-grid.ts";
+import { cellLabel, cellLegend, cellOptions, levelOfKey, markedStudents, moveCell, objectiveCode, placedCount, setStudentLevel, tallyOf } from "#lib/utils/class-narrative-grid.ts";
 import type { SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
@@ -22,7 +22,9 @@ const draft = (): SubjectDraft => ({ focus: "", groups: [], objectives: [{ id: "
 
 describe("the grid of a monthly subject", () => {
   it("reads the keys of the levels and moves like a spreadsheet, within the edges", () => {
-    expect(["1", "2", "3", "0", "4", "a"].map(levelOfKey)).toEqual([1, 2, 3, null, null, null]);
+    expect(["1", "2", "3", "0", "4", "a"].map((key) => levelOfKey(key, 3))).toEqual([1, 2, 3, null, null, null]);
+    // A scale of five levels takes 4 and 5, and no more.
+    expect(["4", "5", "6"].map((key) => levelOfKey(key, 5))).toEqual([4, 5, null]);
     expect(moveCell({ row: 0, col: 0 }, "ArrowUp", 3, 2)).toEqual({ row: 0, col: 0 });
     expect(moveCell({ row: 0, col: 0 }, "Enter", 3, 2)).toEqual({ row: 1, col: 0 });
     expect(moveCell({ row: 2, col: 1 }, "ArrowRight", 3, 2)).toEqual({ row: 2, col: 1 });
@@ -35,11 +37,10 @@ describe("the grid of a monthly subject", () => {
     const set = setStudentLevel(draft(), "o2", "a", 2);
     expect(set.objectives[1]!.levels).toEqual({ a: 2 });
     expect(setStudentLevel(set, "o2", "a", null).objectives[1]!.levels).toEqual({});
-    expect(cellLabel(3, ReportScale.EXPLORING, "No level")).toBe("Thriving");
-    expect(cellLabel(1, ReportScale.BEGINNER, "No level")).toBe("Beginner");
-    expect(cellLabel(undefined, ReportScale.BEGINNER, "No level")).toBe("No level");
-    expect([undefined, 1, 3].map(cellBars)).toEqual([0, 1, 3]);
-    expect(tallyOf(draft().objectives[0]!, [ANA, BUDI, CITRA])).toEqual({ levels: [1, 0, 1], missing: 1 });
+    expect(cellLabel(3, ["Exploring", "Emerging", "Thriving"], "No level")).toBe("Thriving");
+    expect(cellLabel(1, ["Beginner", "Developing", "Achieved"], "No level")).toBe("Beginner");
+    expect(cellLabel(undefined, ["Beginner", "Developing", "Achieved"], "No level")).toBe("No level");
+    expect(tallyOf(draft().objectives[0]!, [ANA, BUDI, CITRA], 3)).toEqual({ levels: [1, 0, 1], missing: 1 });
     expect(placedCount(draft(), [ANA, BUDI, CITRA])).toEqual({ placed: 2, total: 6 });
     // An objective with no text yet is not counted.
     expect(placedCount({ ...draft(), objectives: [...draft().objectives, { id: "o3", text: " ", levels: {} }] }, [ANA, BUDI, CITRA]).total).toBe(6);
@@ -90,7 +91,7 @@ describe("the selection in the grid", () => {
   it("is filled from the keyboard in the Levels tab: a student, then a number, then the next one has the focus; left and right change the objective", async () => {
     const state = narrativeState();
     const grid = new ObjectiveGridState(state, "s");
-    render(NarrativeObjectiveLevels, { grid, scale: ReportScale.EXPLORING, disabled: false });
+    render(NarrativeObjectiveLevels, { grid, disabled: false });
     const user = userEvent.setup();
     // One objective at a time: O1 first, its full text as the heading. The arrows replace the old objective rail.
     expect(screen.getByRole("heading", { name: /Count to 20/ })).toBeInTheDocument();
@@ -109,7 +110,7 @@ describe("the selection in the grid", () => {
   it("puts a level with the buttons of a student, clears it with the same button, and sets everyone to a level from the menu", async () => {
     const state = narrativeState();
     const grid = new ObjectiveGridState(state, "s");
-    render(NarrativeObjectiveLevels, { grid, scale: ReportScale.EXPLORING, disabled: false });
+    render(NarrativeObjectiveLevels, { grid, disabled: false });
     const user = userEvent.setup();
     const cell = () => screen.getAllByRole("radiogroup")[2]!;
     await user.click(within(cell()).getByRole("radio", { name: "Emerging" }));
@@ -129,7 +130,7 @@ describe("the selection in the grid", () => {
     const state = narrativeState();
     state.students = Array.from({ length: 12 }, (_, index) => ({ id: `s${index}`, full_name: `Student ${index + 1}` }));
     const grid = new ObjectiveGridState(state, "s");
-    render(NarrativeObjectiveLevels, { grid, scale: ReportScale.EXPLORING, disabled: false });
+    render(NarrativeObjectiveLevels, { grid, disabled: false });
     const user = userEvent.setup();
     expect(screen.getAllByRole("radiogroup")).toHaveLength(10);
     expect(screen.getByText("1 to 10 of 12")).toBeInTheDocument();
@@ -166,8 +167,8 @@ describe("the selection in the grid", () => {
   });
 
   it("names the buttons of a cell, the line that says what they mean, and counts the students marked at every objective", () => {
-    expect(cellOptions(ReportScale.EXPLORING).map((option) => option.text)).toEqual(["1", "2", "3"]);
-    expect(cellLegend(ReportScale.EXPLORING)).toBe("1 Exploring · 2 Emerging · 3 Thriving");
+    expect(cellOptions(["Exploring", "Emerging", "Thriving"]).map((option) => option.text)).toEqual(["1", "2", "3"]);
+    expect(cellLegend(["Exploring", "Emerging", "Thriving"])).toBe("1 Exploring · 2 Emerging · 3 Thriving");
     const students = [{ id: "a", full_name: "A" }, { id: "b", full_name: "B" }];
     const draft: SubjectDraft = { focus: "", groups: [], objectives: [{ id: "o1", text: "One", levels: { a: 1, b: 2 } }, { id: "o2", text: "Two", levels: { a: 3 } }, { id: "o3", text: " ", levels: {} }] };
     expect(markedStudents(draft, students)).toEqual({ marked: 1, total: 2 });

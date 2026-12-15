@@ -1,6 +1,5 @@
 import { FinalCheckKey, ClassNarrativeText, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { type ReportScale, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone, StepState } from "#lib/constants/ui.ts";
@@ -414,7 +413,7 @@ export const setObjectiveStudents = (draft: SubjectDraft, objectiveId: string, l
 });
 
 // The name of a level at an objective: the words of the subject's scale, or the general name when it has none.
-export const levelName = (scale: ReportScale | null, level: number): string => (scale ? SCALE_LEVEL_NAMES[scale][level - 1] : undefined) ?? NARRATIVE_LEVEL_NAME[level] ?? `${ClassNarrativeText.LEVEL} ${level}`;
+export const levelName = (names: readonly string[], level: number): string => names[level - 1] ?? NARRATIVE_LEVEL_NAME[level] ?? `${ClassNarrativeText.LEVEL} ${level}`;
 
 
 // Every student of the class at the objective goes to the level, whatever they had.

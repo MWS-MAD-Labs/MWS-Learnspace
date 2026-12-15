@@ -1,6 +1,7 @@
-import { ReportProgressText, SCALE_LEVEL_NAMES } from "#lib/constants/class-report.ts";
+import { ReportProgressText } from "#lib/constants/class-report.ts";
 import type { ClassProgress, ReportProgressMonth } from "#lib/validation/class-report.ts";
 import { monthLabel } from "./class-report.ts";
+import { levelNamesOf } from "./scale-levels.ts";
 
 // The colours the subjects take in turn, from the tokens of the brand.
 export const SUBJECT_COLORS = ["var(--color-primary)", "var(--color-info)", "var(--color-success)", "var(--color-warning)", "var(--color-danger)", "var(--color-text)", "var(--color-text-muted)"];
@@ -30,31 +31,48 @@ export function trendSeries(progress: ClassProgress): TrendSeries[] {
 
 export const monthsOfSeries = (series: readonly TrendSeries[]) => [...new Set(series.flatMap((row) => row.points.map((point) => point.month)))].sort();
 
+// The tone of a level in the bars: the lowest, the ones between, and the top of the scale.
+export enum LevelTone {
+  LOW = "low",
+  MID = "mid",
+  TOP = "top",
+}
+
+const toneOf = (index: number, count: number) => (index === count - 1 ? LevelTone.TOP : index === 0 ? LevelTone.LOW : LevelTone.MID);
+
 // One row of the distribution card: a subject, the share of the students of the month at each level and not marked, and how many stand at the top.
-export type DistributionRow = { subjectId: string; name: string; shares: [number, number, number]; notMarked: number; top: string; aria: string };
+export type DistributionRow = { subjectId: string; name: string; parts: { share: number; tone: LevelTone }[]; notMarked: number; top: string; aria: string };
 
 const percent = (count: number, total: number) => (total === 0 ? 0 : (count * 100) / total);
 
 export function distributionRows(month: ReportProgressMonth): DistributionRow[] {
   return month.subjects.map((subject) => {
-    const names = SCALE_LEVEL_NAMES[subject.scale];
+    const names = levelNamesOf(subject);
     const marked = subject.levels.reduce((sum, value) => sum + value, 0);
     const total = Math.max(month.students, marked);
     const notMarked = total - marked;
+    const last = subject.levels.length - 1;
     return {
       subjectId: subject.subject_id,
       name: subject.name,
-      shares: subject.levels.map((count) => percent(count, total)) as [number, number, number],
+      parts: subject.levels.map((count, index) => ({ share: percent(count, total), tone: toneOf(index, subject.levels.length) })),
       notMarked,
-      top: `${subject.levels[2]} ${names[2].toLowerCase()}`,
-      aria: `${subject.name}: ${subject.levels.map((count, index) => `${count} ${names[index]!.toLowerCase()}`).join(", ")}, ${notMarked} ${ReportProgressText.NOT_MARKED.toLowerCase()}`,
+      top: `${subject.levels[last] ?? 0} ${(names[last] ?? "").toLowerCase()}`,
+      aria: `${subject.name}: ${subject.levels.map((count, index) => `${count} ${(names[index] ?? "").toLowerCase()}`).join(", ")}, ${notMarked} ${ReportProgressText.NOT_MARKED.toLowerCase()}`,
     };
   });
 }
 
-// The names of the legend: those of the scale when every subject is marked on the same one, else first, second and third level.
-export function distributionLegend(month: ReportProgressMonth): string[] {
-  const scales = new Set(month.subjects.map((subject) => subject.scale));
-  const levels = scales.size === 1 ? [...SCALE_LEVEL_NAMES[[...scales][0]!]] : [ReportProgressText.LEVEL_FIRST, ReportProgressText.LEVEL_SECOND, ReportProgressText.LEVEL_THIRD];
-  return [...levels, ReportProgressText.NOT_MARKED];
+// The legend: the names of the scale when every subject has the same ones, else the lowest, the middle and the top level.
+export function distributionLegend(month: ReportProgressMonth): { name: string; tone: LevelTone | null }[] {
+  const all = new Set(month.subjects.map((subject) => levelNamesOf(subject).join("\u0000")));
+  const names = all.size === 1 ? levelNamesOf(month.subjects[0]!) : null;
+  const levels = names
+    ? names.map((name, index) => ({ name, tone: toneOf(index, names.length) }))
+    : [
+        { name: ReportProgressText.LEVEL_LOWEST, tone: LevelTone.LOW },
+        { name: ReportProgressText.LEVEL_MIDDLE, tone: LevelTone.MID },
+        { name: ReportProgressText.LEVEL_TOP, tone: LevelTone.TOP },
+      ];
+  return [...levels, { name: ReportProgressText.NOT_MARKED, tone: null }];
 }

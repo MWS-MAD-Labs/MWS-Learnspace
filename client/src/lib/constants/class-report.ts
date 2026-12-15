@@ -110,9 +110,8 @@ export enum ReportHomeroomField {
   CLOSING = "closing",
 }
 
-export const REPORT_LEVELS = [1, 2, 3] as const;
-
-export const SCALE_LEVEL_NAMES: Record<ReportScale, readonly [string, string, string]> = {
+// The default names of the levels of each subject scale, lowest first; a unit may name its own, sent as `level_names` (`levelNamesOf`).
+export const SCALE_LEVEL_NAMES: Record<ReportScale, readonly string[]> = {
   [ReportScale.EXPLORING]: ["Exploring", "Emerging", "Thriving"],
   [ReportScale.BEGINNER]: ["Beginner", "Developing", "Achieved"],
 };
@@ -165,6 +164,43 @@ export enum ReportSubjectsText {
   MERGED = "Merged.",
   MERGE_INTO_WORD = "will be merged into",
   MERGE_WARNING = "Its reports, grades and teacher assignments move to the subject that stays. This cannot be undone.",
+}
+
+// The levels of each subject scale of a unit: what a subject is marked on at each objective of the monthly report.
+export enum SubjectScaleText {
+  TITLE = "Subject Scales",
+  SCALE = "Scale",
+  SCALE_LABEL = "Subject Scale of the Levels",
+  HINT = "The levels a student reaches at each objective of a subject in the monthly report. Each subject of a grade is marked on one of these scales.",
+  APPLIES = "Changes apply to reports still being written. An approved report keeps the names it was approved with.",
+  ADD = "Add Scale Level",
+  REMOVE = "Remove Scale Level",
+  SAVE = "Save Subject Scale",
+  SAVED = "Subject scale saved",
+  FAILED = "The subject scale could not be saved",
+}
+
+// What a change to the setup of the reports does, said before it is saved.
+export enum ReportSetupConfirmText {
+  SUBJECTS_TITLE = "Save Subjects?",
+  SUBJECTS_CHANGED = "subjects change in",
+  SUBJECT_CHANGED = "subject changes in",
+  SUBJECTS_EFFECT = "Reports opened from now on follow this. A report already open keeps the scale each of its subjects had.",
+  UNIT_TITLE = "Save Scales for Every Grade?",
+  UNIT_EFFECT = "Every grade of the unit that has the subject takes the new scale. A report already open keeps the scale each of its subjects had.",
+  CHAIN_TITLE = "Save Review Phases?",
+  CHAIN_OF = "narratives of",
+  CHAIN_REVIEWED = "are reviewed in",
+  CHAIN_PHASES = "phases.",
+  CHAIN_PHASE = "phase.",
+  CHAIN_EFFECT = "Every narrative of this report type under review now starts again from Phase 1, and the approvals it had are cleared.",
+  LEVELS_TITLE = "Save Levels?",
+  SCALE_TITLE = "Save Subject Scale?",
+  ADDED = "Added",
+  REMOVED = "Removed",
+  RENAMED = "Renamed",
+  RENAMED_TO = "to",
+  SAVE = "Save",
 }
 
 // A scale is named once; its levels are shown one to a line wherever they are listed.
@@ -277,9 +313,9 @@ export enum ReportProgressText {
   TREND_LABEL = "Mean level of the class by subject and month",
   LEVEL = "Level",
   NOT_MARKED = "Not marked",
-  LEVEL_FIRST = "First level",
-  LEVEL_SECOND = "Second level",
-  LEVEL_THIRD = "Third level",
+  LEVEL_LOWEST = "Lowest level",
+  LEVEL_MIDDLE = "Middle levels",
+  LEVEL_TOP = "Top level",
   STUDENT_UNIT = "students",
   ATTENTION = "Needs Attention",
   LEGEND = "Subjects shown",

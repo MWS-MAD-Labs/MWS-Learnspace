@@ -7,6 +7,7 @@ import { hasWeekErrors, openingSemester, toWeekForm, weekFormErrors, weekIsFixed
 import type { Semester } from "#lib/validation/academic.ts";
 import type { IepCalendarWeek } from "#lib/validation/iep.ts";
 import { Baseline } from "./baseline.svelte.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 // State of /school-weeks: the weeks of one semester of the active year, and the form that moves the dates of one of them.
@@ -120,6 +121,7 @@ export class SchoolWeeksState {
     if (!form) return;
     this.touched = true;
     if (!this.canSave) return;
+    if (!(await confirm.ask({ title: SchoolWeekText.SAVE_TITLE, message: SchoolWeekText.SAVE_MESSAGE, confirmLabel: SchoolWeekText.SAVE }))) return;
     this.saving = true;
     const result = await updateIepWeek(form.id, { start_date: form.start, end_date: form.end });
     this.saving = false;

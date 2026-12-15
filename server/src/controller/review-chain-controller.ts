@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { ReportScaleService } from "../service/report-scale-service";
 import { ReviewChainService } from "../service/review-chain-service";
+import { SubjectScaleService } from "../service/subject-scale-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ClassNarrativeValidation } from "../validation/class-narrative-validation";
 import { Validation } from "../validation/validation";
@@ -16,6 +17,12 @@ export class ReviewChainController {
     const params = Validation.validate(ClassNarrativeValidation.UNIT_PARAMS, c.req.param());
     const request = Validation.validate(ClassNarrativeValidation.SET_SCALE, await c.req.json().catch(() => null));
     return c.json({ data: await ReportScaleService.set(params.id, request, c.get("principal")) });
+  }
+
+  static async setSubjectScale(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassNarrativeValidation.UNIT_PARAMS, c.req.param());
+    const request = Validation.validate(ClassNarrativeValidation.SET_SUBJECT_SCALE, await c.req.json().catch(() => null));
+    return c.json({ data: await SubjectScaleService.set(params.id, request, c.get("principal")) });
   }
 
   static async candidates(c: Context<{ Variables: AuthVariables }>) {

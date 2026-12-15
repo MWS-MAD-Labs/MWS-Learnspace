@@ -12,6 +12,7 @@ import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { fillTokens, monthLabel, tokenValues } from "../utils/narrative-tokens";
 import { ClassSubjectService } from "./class-subject-service";
 import { ClassAccessService } from "./class-access-service";
+import { SubjectScaleService } from "./subject-scale-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 const HOMEROOM_TEXTS = ["highlights", "areas_of_growth", "goals_next_month", "classroom_support", "parental_support", "closing"] as const;
@@ -139,6 +140,7 @@ export class StudentReportService {
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
       select: { highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
     });
+    const levelNames = await SubjectScaleService.forReportId(context.reportId);
     const subjects = sections
       .map((section): StudentReportSubjectResponse => {
         const own = row?.subjects.find((subject) => subject.subject_id === section.subject_id);
@@ -146,6 +148,7 @@ export class StudentReportService {
           subject: { id: section.subject_id, name: section.subject_name, pillar: section.subject.pillar },
           homeroom_held: section.subject.homeroom_held,
           scale: section.scale,
+          level_names: levelNames[section.scale],
           objectives: section.objectives as unknown as ReportObjective[],
           highlight: own?.highlight ?? "",
           levels: (own?.levels ?? {}) as Record<string, number>,
