@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
-import { isSummaryKey, levelOfSummaryKey, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsSections, showsWords, summaryLevelKey, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+import { isSummaryKey, levelKey, levelOfSummaryKey, sectionUnit, subjectPagesOf, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsSections, summaryLevelKey, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 import { draftOfSummary, levelName, summaryDoneProblemsOf, summaryRequestOf } from "#lib/utils/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -54,15 +54,6 @@ describe("the levels and the words of a section", () => {
     expect(pickLevel([3, 1], null)).toBe(1);
     expect(pickLevel([], 2)).toBeNull();
   });
-
-  it("offers the words only to who writes a text for groups: a level of the summary, or any subject of a period report", () => {
-    expect(showsWords(summaryLevelKey(3), false, true)).toBe(true);
-    expect(showsWords(SUMMARY_KEY, false, true)).toBe(false);
-    expect(showsWords(summaryLevelKey(3), false, false)).toBe(false);
-    expect(showsWords("math", false, true)).toBe(false);
-    expect(showsWords("math", true, true)).toBe(true);
-    expect(showsWords("math", true, false)).toBe(false);
-  });
 });
 
 describe("the pages of the homeroom summary", () => {
@@ -92,12 +83,12 @@ describe("the pages of the homeroom summary", () => {
 });
 
 describe("who reads a section", () => {
-  it("is who neither writes it nor may reopen it; the review stands beside every section, but under a semester subject being written, whose Words sit beside it", () => {
+  it("is who neither writes it nor may reopen it; the review stands beside every section, the level pages of a semester subject too", () => {
     expect([readsOnly({ can_write: false, can_reopen: false }), readsOnly({ can_write: true, can_reopen: false }), readsOnly({ can_write: false, can_reopen: true })]).toEqual([true, false, false]);
     const read = narrative([subject("m", "Math"), subject("b", "Bahasa", { can_write: true })]);
-    expect([reviewBeside(read, SUMMARY_KEY, false), reviewBeside(read, summaryLevelKey(2), false), reviewBeside(read, "m", false), reviewBeside(read, "b", false), reviewBeside(read, "m", true), reviewBeside(read, "b", true)]).toEqual([true, true, true, true, true, false]);
-    expect(reviewBeside(narrative([], summary({ can_write: true })), SUMMARY_KEY, false)).toBe(true);
-    expect(reviewBeside(narrative([], null), SUMMARY_KEY, false)).toBe(false);
+    expect([reviewBeside(read, SUMMARY_KEY), reviewBeside(read, summaryLevelKey(2)), reviewBeside(read, "m"), reviewBeside(read, "b"), reviewBeside(read, "b:4")]).toEqual([true, true, true, true, true]);
+    expect(reviewBeside(narrative([], summary({ can_write: true })), SUMMARY_KEY)).toBe(true);
+    expect(reviewBeside(narrative([], null), SUMMARY_KEY)).toBe(false);
   });
 
   it("reads the levels of the summary from the highest, with their students and how many parts are written", () => {
@@ -176,5 +167,33 @@ describe("the page of Student Edits among the sections", async () => {
     expect(sectionStatus(last).label).toBe("");
     expect(pickSection(sections, null)).toBe("m");
     expect(sectionsOf(narrative).some((row) => row.key === EDITS_KEY)).toBe(false);
+  });
+});
+
+describe("the pages of a Mid Semester or Semester subject", () => {
+  const period = (overrides: object = {}) => ({ ...narrative([subject("m", "Math", { can_write: true, ...overrides })], null), scale: ["Exploring", "Emerging", "Thriving", "Bridging Over"] }) as unknown as ClassNarrative;
+  const pages = { m: { focus: "Counting.", levels: [{ level: 4, count: 2, started: true }] } };
+
+  it("is the Subject Summary, then every level of the scale of the unit from the highest, under the name of the subject", () => {
+    const rows = sectionsOf(period(), undefined, undefined, pages);
+    expect(rows.map((row) => [row.key, row.label, row.group, row.hint ?? ""])).toEqual([
+      ["m", "Subject Summary", "Math", ""],
+      ["m:4", "Level 4", "Math", "Bridging Over"],
+      ["m:3", "Level 3", "Math", "Thriving"],
+      ["m:2", "Level 2", "Math", "Emerging"],
+      ["m:1", "Level 1", "Math", "Exploring"],
+    ]);
+    expect(rows.find((row) => row.key === "m:4")).toMatchObject({ count: 2, started: true });
+  });
+
+  it("shows who reads it only the levels with words", () => {
+    expect(sectionsOf(period({ can_write: false }), undefined, undefined, pages).map((row) => row.key)).toEqual(["m", "m:4"]);
+  });
+
+  it("names the subject and the level of a page", () => {
+    expect(levelKey("m", 4)).toBe("m:4");
+    expect(sectionUnit("m:4")).toEqual({ unit: "m", level: 4 });
+    expect(sectionUnit("m")).toEqual({ unit: "m", level: null });
+    expect(Object.keys(subjectPagesOf(period(), () => ({ focus: "", objectives: [], groups: [] }), []))).toEqual(["m"]);
   });
 });

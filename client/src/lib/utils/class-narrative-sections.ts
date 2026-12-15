@@ -17,6 +17,13 @@ export function levelOfSummaryKey(key: string): number | null {
 }
 export const isSummaryKey = (key: string) => key === SUMMARY_KEY || levelOfSummaryKey(key) !== null;
 
+// A subject of a Mid Semester or Semester report is written the same way: its Subject Summary under its id, then a page for each level, under "<id>:<level>".
+export const levelKey = (unitKey: string, level: number) => `${unitKey}:${level}`;
+export function sectionUnit(key: string): { unit: string; level: number | null } {
+  const [unit, level] = key.split(":");
+  return { unit: unit ?? "", level: level !== undefined && /^\d+$/.test(level) ? Number(level) : null };
+}
+
 // What the draft of the summary holds for its pages: the focus, and each level with how many students it takes and whether anything is written.
 export type SummaryPages = { focus: string; levels: { level: number; count: number; started: boolean }[] };
 
@@ -27,21 +34,38 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
   const summary = narrative.summary;
   if (!summary) return [];
   const base = { own: summary.can_write, done: summary.done, writer: "", group: ClassNarrativeText.SUMMARY_TITLE };
-  // Keep every level visible even before students are assigned. The level page is
-  // where the homeroom writer chooses students and enters the report parts.
-  const levels = narrative.scale.map((_, index) => pages.levels.find((row) => row.level === index + 1) ?? { level: index + 1, count: 0, started: false });
-  // Writers need empty level pages to assign students and start writing. Readers and reviewers only see levels that actually have narrative text.
-  const visibleLevels = summary.can_write ? levels : levels.filter((row) => row.started);
   return [
     { ...base, key: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, started: pages.focus.trim() !== "", writer: writerOf(summary.writers) },
-    ...visibleLevels.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: summaryLevelKey(row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: narrative.scale[row.level - 1], started: row.started, count: row.count })),
+    ...levelSections(base, SUMMARY_KEY, narrative.scale, pages, summary.can_write),
   ];
 }
 
-// `edits` is how many parts are written for one student; given, the page of Student Edits comes last.
-export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number): NarrativeSection[] => [
+// The level pages of a unit, from the highest. Every level is kept for who writes it, to choose students and start writing; who reads it sees only the
+// levels with words.
+function levelSections(base: Omit<NarrativeSection, "key" | "label" | "started">, unitKey: string, scale: readonly string[], pages: SummaryPages, canWrite: boolean): NarrativeSection[] {
+  const levels = scale.map((_, index) => pages.levels.find((row) => row.level === index + 1) ?? { level: index + 1, count: 0, started: false });
+  const visible = canWrite ? levels : levels.filter((row) => row.started);
+  return visible.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: levelKey(unitKey, row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: scale[row.level - 1], started: row.started, count: row.count }));
+}
+
+// A subject of a Mid Semester or Semester report: its Subject Summary, then its levels, under the name of the subject.
+function periodSubjectSections(narrative: ClassNarrative, subject: ClassNarrative["subjects"][number], pages: SummaryPages): NarrativeSection[] {
+  const base = { own: subject.can_write || subject.can_reopen, done: subject.done, writer: "", group: subject.subject_name };
+  return [
+    { ...base, key: subject.subject_id, label: ClassNarrativeText.SUBJECT_SUMMARY, started: pages.focus.trim() !== "", writer: writerOf(subject.writers) },
+    ...levelSections(base, subject.subject_id, narrative.scale, pages, subject.can_write),
+  ];
+}
+
+// `edits` is how many parts are written for one student; given, the page of Student Edits comes last. `subjectPages`: given for a Mid Semester or
+// Semester narrative, whose subjects are written page by page.
+export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number, subjectPages?: Record<string, SummaryPages>): NarrativeSection[] => [
   ...summarySections(narrative, pages),
-  ...narrative.subjects.map((subject) => ({ key: subject.subject_id, label: subject.subject_name, own: subject.can_write || subject.can_reopen, done: subject.done, started: subject.version > 0, writer: writerOf(subject.writers) })),
+  ...narrative.subjects.flatMap((subject) => {
+    const own = subjectPages?.[subject.subject_id];
+    if (own) return periodSubjectSections(narrative, subject, own);
+    return [{ key: subject.subject_id, label: subject.subject_name, own: subject.can_write || subject.can_reopen, done: subject.done, started: subject.version > 0, writer: writerOf(subject.writers) }];
+  }),
   ...(edits === undefined ? [] : [{ key: EDITS_KEY, label: ClassNarrativeText.EDITS_TITLE, own: false, done: false, started: edits > 0, writer: "", group: ClassNarrativeText.EDITS_GROUP, count: edits, plain: true }]),
 ];
 
@@ -79,6 +103,10 @@ export function pickLevel(levels: readonly number[], chosen: number | null): num
 
 // The words about the student are for the texts written for groups: the levels of the homeroom summary, and every subject of a Mid Semester or Semester report.
 export const showsWords = (key: string, period: boolean, canWrite: boolean) => canWrite && (levelOfSummaryKey(key) !== null || period);
+
+// The pages of every subject of a Mid Semester or Semester narrative, as their drafts hold them now.
+export const subjectPagesOf = (narrative: ClassNarrative, draft: (subjectId: string) => SubjectDraft, students: readonly StudentRow[]): Record<string, SummaryPages> =>
+  Object.fromEntries(narrative.subjects.map((subject) => [subject.subject_id, summaryPagesOf(draft(subject.subject_id), students)]));
 
 // The pages of the summary as the draft holds them now, so a level added before Save already has its page.
 export const summaryPagesOf = (draft: SubjectDraft, students: readonly StudentRow[]): SummaryPages => ({
@@ -134,11 +162,9 @@ export const summaryLevelRows = (draft: SubjectDraft, students: readonly Student
     total: parts.length,
   }));
 
-// The review (progress, what happens next, the trail) sits in the panel beside the summary and the subjects for everyone. It stays under the page only
-// where the card already has a column of its own beside the text: the Words of a semester subject being written.
-export function reviewBeside(narrative: ClassNarrative, key: string, period: boolean): boolean {
+// The review (progress, what happens next, the trail) sits in the panel beside every page, as in the monthly narrative.
+export function reviewBeside(narrative: ClassNarrative, key: string): boolean {
   if (isSummaryKey(key)) return narrative.summary !== null;
   if (key === EDITS_KEY) return narrative.summary === null || readsOnly(narrative.summary);
-  const subject = narrative.subjects.find((row) => row.subject_id === key);
-  return subject !== undefined && (!period || readsOnly(subject));
+  return narrative.subjects.some((row) => row.subject_id === sectionUnit(key).unit);
 }

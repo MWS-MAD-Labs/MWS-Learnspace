@@ -1,13 +1,13 @@
 <script lang="ts">
   import { Button } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 
   // What the writer of a subject or of the summary may do with it: Save and Mark as Done while it is written, Reopen once it is done.
   let { state, unitKey, unit, doneLabel, saveLevel }: { state: ClassNarrativeState; unitKey: string; unit: { done: boolean; can_write: boolean; can_reopen: boolean }; doneLabel: string; saveLevel?: number | null } = $props();
 
-  const saveProblem = $derived(unitKey === SUMMARY_KEY && saveLevel != null ? state.summaryLevelProblem(saveLevel) : null);
+  const saveProblem = $derived(state.pagedLevels(unitKey) && saveLevel != null ? state.summaryLevelProblem(saveLevel, unitKey) : null);
 </script>
 
 {#if unit.can_write || unit.can_reopen}

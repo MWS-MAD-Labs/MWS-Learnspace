@@ -43,11 +43,12 @@ export const readKind = (value: string | null): NarrativeKind => Object.values(N
 
 export const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX);
 
-export function draftOf(subject: NarrativeSubject): SubjectDraft {
+// `levels`: given for a Mid Semester or Semester subject, which has a page for every level of the scale, as the homeroom summary has.
+export function draftOf(subject: NarrativeSubject, levels?: readonly number[]): SubjectDraft {
   return {
     focus: subject.focus,
     objectives: subject.objectives.map((row) => ({ ...row, levels: { ...(subject.objective_levels[row.id] ?? {}) } })),
-    groups: groupsOf(subject.groups),
+    groups: levels ? summaryGroups(subject.groups, levels) : groupsOf(subject.groups),
   };
 }
 
@@ -67,13 +68,13 @@ const requestGroups = (draft: SubjectDraft) =>
 
 export const summaryRequestOf = (draft: SubjectDraft, version: number) => ({ expected_version: version, focus_general: draft.focus.trim(), groups: requestGroups(draft) });
 
-// What is sent: a part with no words is left out, and the words are trimmed.
+// What is sent: a part with no words is left out, and the words are trimmed. A level page no student is in yet is not sent.
 export function requestOf(draft: SubjectDraft, version: number): NarrativeSaveBody {
   return {
     expected_version: version,
     focus: draft.focus.trim(),
     objectives: draft.objectives.filter((row) => row.text.trim() !== "").map((row) => ({ id: row.id, text: row.text.trim(), levels: row.levels })),
-    groups: requestGroups(draft),
+    groups: requestGroups(draft).filter((group) => group.is_rest || group.student_ids.length > 0),
   };
 }
 
@@ -450,7 +451,8 @@ export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonl
   if (target.scope === "SUMMARY") return ClassNarrativeText.FOCUS;
   if (target.scope === "SUMMARY_PART") return target.part ? `${ClassNarrativeText.LEVEL} ${target.level ?? ""} · ${NARRATIVE_PART_LABEL[target.part]}` : `${ClassNarrativeText.LEVEL} ${target.level ?? ""}`;
   const subject = subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? ClassNarrativeText.SUBJECT;
-  return target.scope === "SUBJECT_PART" && target.part ? `${subject} · ${NARRATIVE_PART_LABEL[target.part]}` : subject;
+  const level = target.level === undefined ? "" : ` · ${ClassNarrativeText.LEVEL} ${target.level}`;
+  return target.scope === "SUBJECT_PART" && target.part ? `${subject}${level} · ${NARRATIVE_PART_LABEL[target.part]}` : `${subject}${level}`;
 }
 
 // The points of one revision request with their own words, where they stand, and what the writer asked; an older request kept one comment for all.

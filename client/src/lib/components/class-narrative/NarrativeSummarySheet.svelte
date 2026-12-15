@@ -61,7 +61,7 @@
   {/snippet}
   {#snippet main()}
     {#if group}
-      {#key group.level}<NarrativeSummaryLevel state={narrativeState} {group} {disabled} {reader} done={summary.done && revisionParts.length === 0} revisionMode={revisionLevels.length > 0} revisionParts={revisionLevels.find((row) => row.level === group.level)?.parts ?? []} {missing} />{/key}
+      {#key group.level}<NarrativeSummaryLevel state={narrativeState} {group} {disabled} {reader} canResolve={summary.can_write} done={summary.done && revisionParts.length === 0} revisionMode={revisionLevels.length > 0} revisionParts={revisionLevels.find((row) => row.level === group.level)?.parts ?? []} {missing} />{/key}
     {:else if reading}
       <div class="main">
         {#if level === null}<NarrativeRevisionNotice narrativeState={narrativeState} level={level} canResolve={summary.can_write} text={draft.focus} textAreaId="narrative-focus-general" />{/if}

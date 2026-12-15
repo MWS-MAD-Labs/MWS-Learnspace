@@ -116,6 +116,7 @@ export enum NarrativeDoneProblem {
   TEXT_MISSING = "TEXT_MISSING",
   LEVELS_MISSING = "LEVELS_MISSING",
   SUMMARY_LEVELS_MISSING = "SUMMARY_LEVELS_MISSING",
+  LEVEL_NOT_IN_SCALE = "LEVEL_NOT_IN_SCALE",
 }
 
 export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
@@ -126,7 +127,13 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.TEXT_MISSING]: "Fill every text of every level",
   [NarrativeDoneProblem.LEVELS_MISSING]:
     "Give every student a level at every objective",
-  [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING]: "Complete Levels 1, 2, and 3",
+  [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING]: "Complete every level",
+  [NarrativeDoneProblem.LEVEL_NOT_IN_SCALE]: "Move the students of a level the unit no longer has",
+};
+
+// What a Mid Semester or Semester subject still needs, where it differs from the homeroom summary.
+export const SUBJECT_DONE_TEXT: Partial<Record<NarrativeDoneProblem, string>> = {
+  [NarrativeDoneProblem.NO_FOCUS]: "Write the Subject Summary",
 };
 
 export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
@@ -182,6 +189,10 @@ export enum ClassNarrativeText {
   SUBJECT_PLACEHOLDER = "Subject",
   SUBJECT_INSERT = "Insert",
   FOCUS = "Learning Focus",
+  SUBJECT_SUMMARY = "Subject Summary",
+  SUBJECT_SUMMARY_NONE = "No subject summary written yet.",
+  SUBJECT_SUMMARY_LABEL = "What the class learned in this subject",
+  SUBJECT_SUMMARY_KICKER = "Same for the whole class",
   FOCUS_MONTH_HINT = "One text for the whole class: a general paragraph, then a paragraph for each subject.",
   SECTION = "Section",
   PREVIOUS = "Previous",

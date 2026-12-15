@@ -11,20 +11,22 @@
 
   // One level of the homeroom summary: who is in it, then one part at a time. Once the writer is done, the result reads as one student's report in the
   // main space rather than as disabled fields. A reviewer still sees the source text with its changing words marked.
-  type Props = { state: ClassNarrativeState; group: GroupDraft; disabled: boolean; reader: boolean; done?: boolean; revisionMode?: boolean; revisionParts?: readonly NarrativePart[]; missing: readonly NarrativeDoneProblem[] };
-  let { state: store, group: initial, disabled, reader, done = false, revisionMode = false, revisionParts = [], missing }: Props = $props();
+  // `unitKey` and `parts`: the homeroom summary by default, or a Mid Semester or Semester subject with its five parts.
+  type Props = { state: ClassNarrativeState; group: GroupDraft; disabled: boolean; reader: boolean; done?: boolean; revisionMode?: boolean; revisionParts?: readonly NarrativePart[]; missing: readonly NarrativeDoneProblem[]; unitKey?: string; parts?: readonly NarrativePart[]; canResolve?: boolean };
+  let { state: store, group: initial, disabled, reader, done = false, revisionMode = false, revisionParts = [], missing, unitKey = SUMMARY_KEY, parts = SUMMARY_PARTS, canResolve = false }: Props = $props();
 
   const level = $derived(initial.level);
-  const group = $derived(store.draft(SUMMARY_KEY).groups.find((row) => row.level === level) ?? initial);
-  const id = (suffix: string) => `narrative-summary-${level}-${suffix}`;
-  let part = $state<NarrativePart>(SUMMARY_PARTS[0]!);
+  const group = $derived(store.draft(unitKey).groups.find((row) => row.level === level) ?? initial);
+  const id = (suffix: string) => `narrative-${unitKey === SUMMARY_KEY ? "summary" : unitKey}-${level}-${suffix}`;
+  // svelte-ignore state_referenced_locally
+  let part = $state<NarrativePart>(parts[0]!);
   let previewFor = $state<string | null>(null);
-  const options = $derived(store.summaryStudentOptions(group.level));
-  const members = $derived(group.is_rest ? store.students.filter((student) => !store.draft(SUMMARY_KEY).groups.some((row) => !row.is_rest && row.student_ids.includes(student.id))) : store.students.filter((student) => group.student_ids.includes(student.id)));
+  const options = $derived(store.summaryStudentOptions(group.level, unitKey));
+  const members = $derived(group.is_rest ? store.students.filter((student) => !store.draft(unitKey).groups.some((row) => !row.is_rest && row.student_ids.includes(student.id))) : store.students.filter((student) => group.student_ids.includes(student.id)));
   const shown = $derived(members.find((student) => student.id === previewFor) ?? members[0]);
-  const left = $derived(store.leftOut(SUMMARY_KEY));
+  const left = $derived(store.leftOut(unitKey));
   const partDisabled = $derived(disabled || (revisionMode && !revisionParts.includes(part)));
-  const tabs = $derived(SUMMARY_PARTS.map((value) => ({ value, label: NARRATIVE_PART_LABEL[value], dot: !partDisabled && group.texts[value].trim() === "" })));
+  const tabs = $derived(parts.map((value) => ({ value, label: NARRATIVE_PART_LABEL[value], dot: !partDisabled && group.texts[value].trim() === "" })));
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
   let selection = $state<{ start: number; end: number } | null>(null);
   const rememberSelection = (event: FocusEvent) => {
@@ -35,7 +37,7 @@
     const current = group.texts[part];
     const range = selection ?? { start: current.length, end: current.length };
     const next = `${current.slice(0, range.start)}${token}${current.slice(range.end)}`;
-    store.setText(SUMMARY_KEY, group.level, part, next);
+    store.setText(unitKey, group.level, part, next);
     const caret = range.start + token.length;
     selection = { start: caret, end: caret };
     requestAnimationFrame(() => {
@@ -52,9 +54,9 @@
     { value: "everyone", label: ClassNarrativeText.EVERYONE },
     { value: "selected", label: ClassNarrativeText.SELECTED_STUDENTS },
   ];
-  const setScope = (value: string) => void store.setSummaryScope(group.level, value === "everyone");
-  const scopeProblem = $derived(store.summaryLevelProblem(group.level));
-  const everyoneCount = $derived(group.is_rest ? store.restCount(SUMMARY_KEY) : 0);
+  const setScope = (value: string) => void store.setSummaryScope(group.level, value === "everyone", unitKey);
+  const scopeProblem = $derived(store.summaryLevelProblem(group.level, unitKey));
+  const everyoneCount = $derived(group.is_rest ? store.restCount(unitKey) : 0);
   const used = $derived(group.is_rest || group.student_ids.length > 0);
 </script>
 
@@ -68,7 +70,7 @@
         <SegmentedControl id={id("scope")} legend={ClassNarrativeText.STUDENT_SCOPE} options={scopes} value={scope} onchange={setScope} />
         {#if !group.is_rest}
           <div class="choose">
-            <MultiSelect id={id("students")} label={ClassNarrativeText.STUDENTS} hideLabel placeholder={ClassNarrativeText.PICK_STUDENTS} manyLabel={ClassNarrativeText.STUDENTS} {disabled} {options} values={group.student_ids} onchange={(values) => void store.setSummaryStudents(group.level, values)} />
+            <MultiSelect id={id("students")} label={ClassNarrativeText.STUDENTS} hideLabel placeholder={ClassNarrativeText.PICK_STUDENTS} manyLabel={ClassNarrativeText.STUDENTS} {disabled} {options} values={group.student_ids} onchange={(values) => void store.setSummaryStudents(group.level, values, unitKey)} />
           </div>
         {/if}
         {#if group.is_rest && everyoneCount > 0}<p class="scope-note">{everyoneCount} {everyoneCount === 1 ? ClassNarrativeText.STUDENT.toLowerCase() : ClassNarrativeText.STUDENTS.toLowerCase()} {everyoneCount === 1 ? ClassNarrativeText.CURRENTLY_IN_LEVEL : ClassNarrativeText.CURRENTLY_IN_LEVEL_MANY}</p>{/if}
@@ -81,7 +83,7 @@
       <TabList id={id("parts")} label={ClassNarrativeText.PARTS} {tabs} value={part} onchange={(value) => (part = value)} />
       {#key part}
       <div role="tabpanel" class="panel-body" aria-labelledby="{id('parts')}-{part}">
-        <NarrativeRevisionNotice narrativeState={store} level={level} part={part} canResolve={store.unit(SUMMARY_KEY)?.can_write === true} text={text} textAreaId={id(part)} />
+        <NarrativeRevisionNotice narrativeState={store} subjectId={unitKey === SUMMARY_KEY ? null : unitKey} level={level} part={part} {canResolve} text={text} textAreaId={id(part)} />
         {#if reader}
           {#if text.trim() === ""}
             <p class="muted">{ClassNarrativeText.PREVIEW_NOTHING}</p>
@@ -107,7 +109,7 @@
             {/if}
           </div>
         {:else}
-          <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} disabled={partDisabled} autoGrow normalizeParagraphPaste rows={4} maxlength={partMax(part)} value={text} onblur={rememberSelection} oninput={(value) => store.setText(SUMMARY_KEY, group.level, part, value)}>
+          <Textarea id={id(part)} label={NARRATIVE_PART_LABEL[part]} disabled={partDisabled} autoGrow normalizeParagraphPaste rows={4} maxlength={partMax(part)} value={text} onblur={rememberSelection} oninput={(value) => store.setText(unitKey, group.level, part, value)}>
             {#snippet action()}
               {#if !partDisabled}<ActionsMenu id={id(`${part}-words`)} label="{ClassNarrativeText.INSERT_WORD} {NARRATIVE_PART_LABEL[part]}" text={ClassNarrativeText.INSERT_WORD} icon={Braces} items={tokens.map((item) => ({ label: item.label, action: () => insert(item.token) }))} />{/if}
             {/snippet}

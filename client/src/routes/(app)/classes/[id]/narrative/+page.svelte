@@ -5,9 +5,9 @@
   import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
   import NarrativeRevisionDialog from "#lib/components/class-narrative/NarrativeRevisionDialog.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
+  import NarrativeSubjectSheet from "#lib/components/class-narrative/NarrativeSubjectSheet.svelte";
   import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
-  import NarrativeWordsDialog from "#lib/components/class-narrative/NarrativeWordsDialog.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
@@ -23,7 +23,7 @@
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
   import { narrativeMonths, readKind, revisionLabel, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
-  import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, showsSections, showsWords, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+  import { isSummaryKey, levelOfSummaryKey, neighbours, reviewBeside, pickSection, sectionOptions, sectionsOf, sectionUnit, showsSections, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   const classId = $derived(page.params.id ?? "");
   const kind = $derived(readKind(page.url.searchParams.get("kind")));
@@ -38,11 +38,14 @@
   const loaded = $derived(state?.narrative != null);
   const months = $derived(narrativeMonths(month).filter((value) => value <= month).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
-  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0) : []);
+  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const around = $derived(neighbours(sections, active));
-  const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active, period) : false);
-  const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === active));
+  const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active) : false);
+  // A page of a subject: the subject, and the level for a level page of a Mid Semester or Semester one.
+  const activeUnit = $derived(sectionUnit(active));
+  const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === activeUnit.unit));
+  const periodLabel = $derived(semesters?.semesters.find((row) => row.id === semesters?.semesterId)?.name ?? "");
   const revisionOptions = $derived.by(() => {
     const options: { value: string; label: string; target: NarrativeRevisionTarget }[] = [];
     const summary = state?.narrative?.summary;
@@ -55,7 +58,10 @@
     }
     for (const subject of state?.narrative?.subjects ?? []) {
       options.push({ value: `subject-${subject.subject_id}`, label: subject.subject_name, target: { scope: "SUBJECT", subject_id: subject.subject_id } });
-      if (period) for (const part of PERIOD_PARTS) options.push({ value: `subject-${subject.subject_id}-${part}`, label: `${subject.subject_name} · ${NARRATIVE_PART_LABEL[part]}`, target: { scope: "SUBJECT_PART", subject_id: subject.subject_id, part } });
+      if (period)
+        for (const group of subject.groups)
+          for (const part of PERIOD_PARTS.filter((value) => (group.texts[value] ?? "").trim() !== ""))
+            options.push({ value: `subject-${subject.subject_id}-${group.level}-${part}`, label: `${subject.subject_name} · Level ${group.level} · ${NARRATIVE_PART_LABEL[part]}`, target: { scope: "SUBJECT_PART", subject_id: subject.subject_id, level: group.level, part } });
     }
     return options;
   });
@@ -67,6 +73,11 @@
       const part = group && SUMMARY_PARTS.find((value) => group.texts[value]?.trim() !== "");
       return part ? { scope: "SUMMARY_PART", level, part } : { scope: "SUMMARY" };
     }
+    if (activeSubject && activeUnit.level !== null) {
+      const group = activeSubject.groups.find((row) => row.level === activeUnit.level);
+      const part = group && PERIOD_PARTS.find((value) => (group.texts[value] ?? "").trim() !== "");
+      if (part) return { scope: "SUBJECT_PART", subject_id: activeSubject.subject_id, level: activeUnit.level, part };
+    }
     return activeSubject ? { scope: "SUBJECT", subject_id: activeSubject.subject_id } : { scope: "SUMMARY" };
   });
   const revisionSourceTextForActive = $derived.by(() => {
@@ -77,6 +88,9 @@
       const group = state.draft(SUMMARY_KEY).groups.find((row) => row.level === level);
       const part = revisionTargetForActive.part;
       return part ? group?.texts[part] ?? "" : "";
+    }
+    if (activeSubject && revisionTargetForActive.scope === "SUBJECT_PART" && revisionTargetForActive.part) {
+      return state.draft(activeSubject.subject_id).groups.find((row) => row.level === activeUnit.level)?.texts[revisionTargetForActive.part] ?? "";
     }
     return activeSubject ? state.draft(activeSubject.subject_id).focus : "";
   });
@@ -116,10 +130,6 @@
   {#if state?.narrative}
     <NarrativeReviewPanel {state} {beside} />
   {/if}
-{/snippet}
-
-{#snippet words()}
-  <NarrativeWordsDialog />
 {/snippet}
 
 <Page>
@@ -162,8 +172,10 @@
             <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
           {:else if active === EDITS_KEY && edits}
             <NarrativeEditsSheet {state} {edits} nav={steps} />
+          {:else if activeSubject && period}
+            {#key active}<NarrativeSubjectSheet {state} subject={activeSubject} level={activeUnit.level} period={periodLabel} nav={steps} />{/key}
           {:else if activeSubject}
-            {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={steps} aside={showsWords(active, period, activeSubject.can_write) ? words : undefined} />{/key}
+            {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} nav={steps} />{/key}
           {/if}
         </div>
       </div>

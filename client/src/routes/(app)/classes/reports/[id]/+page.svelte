@@ -5,7 +5,7 @@
   import NarrativeObjectiveReader from "#lib/components/class-narrative/NarrativeObjectiveReader.svelte";
   import NarrativeRevisionList from "#lib/components/class-narrative/NarrativeRevisionList.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
-  import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
+  import NarrativeSubjectSheet from "#lib/components/class-narrative/NarrativeSubjectSheet.svelte";
   import NarrativeSummarySheet from "#lib/components/class-narrative/NarrativeSummarySheet.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
   import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
@@ -22,7 +22,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
   import { narrativeSteps, narrativeTrail, readKind } from "#lib/utils/class-narrative.ts";
-  import { isSummaryKey, levelOfSummaryKey, pickSection, sectionsOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+  import { isSummaryKey, levelOfSummaryKey, pickSection, sectionsOf, sectionUnit, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
   import { canTrackReports } from "#lib/utils/report-tracker.ts";
 
   // The narrative of one class as a reviewer reads it, from the tracker: the sections on the left, the one open in the middle, what happens next and the trail on
@@ -38,9 +38,10 @@
   const reader = $derived(new NarrativeReaderState(classId, kind, month));
   const allowed = $derived(canTrackReports(session.user?.permissions ?? []));
 
-  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students)) : []);
+  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), undefined, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
-  const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === active));
+  const activeUnit = $derived(sectionUnit(active));
+  const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === activeUnit.unit));
   const semesterName = $derived(semesters?.semesters.find((row) => row.id === semesters?.semesterId)?.name ?? "");
   const eyebrow = $derived(`${NARRATIVE_KIND_LABEL[kind]} ${NarrativeReaderText.REPORT} · ${period ? semesterName : monthLabel(month)}`);
   const view = (target: string, section?: string) => classNarrativeReaderRoute(target, { kind, month, ...(period ? { semester: semesters?.semesterId ?? "" } : {}), section });
@@ -106,7 +107,7 @@
           {:else if activeSubject && !period}
             <NarrativeObjectiveReader subject={activeSubject} students={state.students} />
           {:else if activeSubject}
-            {#key activeSubject.subject_id}<NarrativeSubjectCard {state} subject={activeSubject} />{/key}
+            {#key active}<NarrativeSubjectSheet {state} subject={activeSubject} level={activeUnit.level} period={semesterName} />{/key}
           {/if}
         </div>
         <aside class="review" aria-label={NarrativeReaderText.REVIEW}>

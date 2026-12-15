@@ -10,7 +10,7 @@ import { addGroup, availableFor, scaleLevels, doneProblemsOf, draftOf, draftOfSu
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
-import type { ClassNarrative, NarrativeReview, RevisionReplyTo } from "#lib/validation/class-narrative.ts";
+import type { ClassNarrative, NarrativeReview, NarrativeSubject, RevisionReplyTo } from "#lib/validation/class-narrative.ts";
 
 // The narrative of one class and month: what each subject wrote, kept as drafts until saved, and what the person may do with it as a whole.
 export class ClassNarrativeState {
@@ -74,7 +74,7 @@ export class ClassNarrativeState {
     const drafts = narrative.can_decide ? readRevisionDrafts(this.classId, this.kind, this.month, narrative.version) : { items: [], dropped: false };
     this.revisionItems = drafts.items;
     if (drafts.dropped) toast.info(ClassNarrativeText.REVISION_DRAFTS_DROPPED);
-    this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, draftOf(subject)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary, scaleLevels(narrative.scale))] as const] : [])]);
+    this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, this.draftOfSubject(subject, narrative.scale)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary, scaleLevels(narrative.scale))] as const] : [])]);
     this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
   }
 
@@ -85,6 +85,16 @@ export class ClassNarrativeState {
 
   get levels(): number[] {
     return scaleLevels(this.narrative?.scale);
+  }
+
+  // A Mid Semester or Semester subject has a page for every level of the scale, as the homeroom summary has.
+  private draftOfSubject(subject: NarrativeSubject, scale: readonly string[]) {
+    return draftOf(subject, isPeriodKind(this.kind) ? scaleLevels(scale) : undefined);
+  }
+
+  // The units written level page by level page: the homeroom summary and every Mid Semester or Semester subject.
+  pagedLevels(key: string) {
+    return key === SUMMARY_KEY || isPeriodKind(this.kind);
   }
 
   draft(subjectId: string): SubjectDraft {
@@ -120,40 +130,41 @@ export class ClassNarrativeState {
   setStudents = (subjectId: string, level: number, ids: string[]) => this.edit(subjectId, (draft) => setStudents(draft, level, ids));
   toggleStudent = (subjectId: string, level: number, studentId: string, on: boolean) => this.edit(subjectId, (draft) => toggleStudent(draft, level, studentId, on));
 
-  setSummaryScope(level: number, everyone: boolean) {
-    const draft = this.draft(SUMMARY_KEY);
+  // Everyone or Selected Students on a level page, of the summary (the default) or of a Mid Semester or Semester subject.
+  setSummaryScope(level: number, everyone: boolean, key: string = SUMMARY_KEY) {
+    const draft = this.draft(key);
     const group = draft.groups.find((row) => row.level === level);
     if (!group || group.is_rest === everyone) return;
     if (!everyone) {
-      this.edit(SUMMARY_KEY, (current) => setSummarySelected(current, level, this.students));
+      this.edit(key, (current) => setSummarySelected(current, level, this.students));
       return;
     }
-    this.edit(SUMMARY_KEY, (current) => setSummaryEveryone(current, level));
+    this.edit(key, (current) => setSummaryEveryone(current, level));
   }
 
-  setSummaryStudents(level: number, ids: string[]) {
+  setSummaryStudents(level: number, ids: string[], key: string = SUMMARY_KEY) {
     const selected = new Set(ids);
     const everyone = this.students.length > 0 && this.students.every((student) => selected.has(student.id));
     if (everyone) {
-      this.edit(SUMMARY_KEY, (current) => setSummaryEveryone(current, level));
+      this.edit(key, (current) => setSummaryEveryone(current, level));
       return;
     }
-    const draft = this.draft(SUMMARY_KEY);
+    const draft = this.draft(key);
     const current = draft.groups.find((group) => group.level === level)?.student_ids ?? [];
     const newlyMoved = ids.filter((id) => !current.includes(id));
     const fromOtherLevels = newlyMoved.filter((id) => draft.groups.some((group) => group.level !== level && (group.is_rest || group.student_ids.includes(id))));
     if (fromOtherLevels.length > 0) {
-      this.edit(SUMMARY_KEY, (value) => moveSummaryStudents(value, level, ids, this.students));
+      this.edit(key, (value) => moveSummaryStudents(value, level, ids, this.students));
       return;
     }
-    this.edit(SUMMARY_KEY, (value) => setStudents(value, level, ids));
+    this.edit(key, (value) => setStudents(value, level, ids));
   }
 
-  summaryMoveConfirmation() {
-    const taken = this.#taken[SUMMARY_KEY];
+  summaryMoveConfirmation(key: string = SUMMARY_KEY) {
+    const taken = this.#taken[key];
     if (!taken) return null;
     const before = JSON.parse(taken) as SubjectDraft;
-    const after = this.draft(SUMMARY_KEY);
+    const after = this.draft(key);
     const moves = summaryMoves(before, after, this.students);
     if (moves.length === 0) return null;
     const groups = moves.map(({ from, to, names }) => {
@@ -173,15 +184,16 @@ export class ClassNarrativeState {
 
   problems(subjectId: string): NarrativeProblem[] {
     const problems = problemsOf(this.draft(subjectId));
-    return subjectId === SUMMARY_KEY ? problems.filter((problem) => problem !== NarrativeProblem.GROUP_WITHOUT_STUDENTS) : problems;
+    // A level page no student is in yet is not sent.
+    return this.pagedLevels(subjectId) ? problems.filter((problem) => problem !== NarrativeProblem.GROUP_WITHOUT_STUDENTS) : problems;
   }
 
   available(subjectId: string, level: number) {
     return availableFor(this.draft(subjectId), level, this.students);
   }
 
-  summaryStudentOptions(level: number) {
-    const draft = this.draft(SUMMARY_KEY);
+  summaryStudentOptions(level: number, key: string = SUMMARY_KEY) {
+    const draft = this.draft(key);
     return this.students.map((student) => {
       const at = draft.groups.find((group) => group.student_ids.includes(student.id)) ?? draft.groups.find((group) => group.is_rest);
       return { value: student.id, label: student.full_name, hint: at && at.level !== level ? `${ClassNarrativeText.LEVEL} ${at.level}` : undefined };
@@ -197,23 +209,23 @@ export class ClassNarrativeState {
   }
 
   // Save is off until there is something to save and nothing the server would refuse.
-  summaryLevelProblem(level: number): string | null {
-    const group = this.draft(SUMMARY_KEY).groups.find((row) => row.level === level);
+  summaryLevelProblem(level: number, key: string = SUMMARY_KEY): string | null {
+    const group = this.draft(key).groups.find((row) => row.level === level);
     if (!group) return ClassNarrativeText.SELECT_STUDENT_FIRST;
-    if (group.is_rest) return this.restCount(SUMMARY_KEY) > 0 ? null : ClassNarrativeText.EVERYONE_EMPTY;
+    if (group.is_rest) return this.restCount(key) > 0 ? null : ClassNarrativeText.EVERYONE_EMPTY;
     return group.student_ids.length > 0 ? null : ClassNarrativeText.SELECT_STUDENT_FIRST;
   }
 
   canSave(subjectId: string, level?: number | null) {
     const subject = this.unit(subjectId);
-    const pageReady = subjectId !== SUMMARY_KEY || level == null || this.summaryLevelProblem(level) === null;
+    const pageReady = !this.pagedLevels(subjectId) || level == null || this.summaryLevelProblem(level, subjectId) === null;
     return !!subject?.can_write && !subject.done && this.saving === null && this.changed(subjectId) && this.problems(subjectId).length === 0 && pageReady;
   }
 
   async save(subjectId: string, level?: number | null) {
     const subject = this.unit(subjectId);
     if (!subject || !this.canSave(subjectId, level)) return;
-    const moves = subjectId === SUMMARY_KEY ? this.summaryMoveConfirmation() : null;
+    const moves = this.pagedLevels(subjectId) ? this.summaryMoveConfirmation(subjectId) : null;
     if (moves && !(await confirm.ask(moves))) return;
     this.saving = subjectId;
     const result = subjectId === SUMMARY_KEY ? await saveNarrativeSummary(this.classId, this.month, summaryRequestOf(this.draft(subjectId), subject.version), this.kind) : await saveNarrativeSubject(this.classId, this.month, subjectId, requestOf(this.draft(subjectId), subject.version), this.kind);
@@ -221,7 +233,7 @@ export class ClassNarrativeState {
     if (result.status === LoadStatus.OK) {
       // Only this subject is replaced: what others are writing in other cards stays.
       const own = result.data.subjects.find((row) => row.subject_id === subjectId);
-      const fresh = subjectId === SUMMARY_KEY ? (result.data.summary ? draftOfSummary(result.data.summary, scaleLevels(result.data.scale)) : null) : own ? draftOf(own) : null;
+      const fresh = subjectId === SUMMARY_KEY ? (result.data.summary ? draftOfSummary(result.data.summary, scaleLevels(result.data.scale)) : null) : own ? this.draftOfSubject(own, result.data.scale) : null;
       this.narrative = result.data;
       if (fresh) {
         this.drafts[subjectId] = fresh;
