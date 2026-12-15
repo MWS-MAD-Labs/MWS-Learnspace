@@ -2375,6 +2375,8 @@ model ClassNarrative {
   kind            ClassReportKind          @default(MONTHLY)
   // The first day of the month, or of the semester for a Mid Semester or Semester report.
   month           DateTime                 @db.Date
+  // The names of the levels it was approved with; null while it is written, when it follows the scale of the unit.
+  scale           Json?
   semester_id     String?                  @db.Uuid
   semester        Semester?                @relation(fields: [semester_id], references: [id], onDelete: Restrict)
   status          ClassNarrativeStatus     @default(DRAFT)

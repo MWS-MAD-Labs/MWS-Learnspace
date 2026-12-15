@@ -106,6 +106,14 @@ describe("the report subjects page", () => {
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: MATH, scale: "BEGINNER" }] });
   });
 
+  it("offers no more levels past six, and says why", async () => {
+    const six = ["One", "Two", "Three", "Four", "Five", "Six"];
+    mockApi({ [ApiPath.GRADES]: [ok({ ...setup(), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [], scales: [{ kind: "MID_SEMESTER", levels: six }] }] })], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])] });
+    render(Page);
+    expect(await screen.findByRole("textbox", { name: "Level 6" })).toHaveValue("Six");
+    expect(screen.getByRole("button", { name: "The most levels a scale has is 6" })).toBeDisabled();
+  });
+
   it("merges a subject into another one after saying which goes into which, and reloads the subjects", async () => {
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup()), ok({ subjects: [{ id: MATH, name: "Mathematics" }], grades: setup().grades })], [subjectMergePath(ART)]: [ok({})] });
     render(Page);
@@ -200,8 +208,10 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("button", { name: "Save Levels" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove Level: 1" })).toBeDisabled();
 
+    expect(screen.getByText(/An approved narrative keeps the levels it was approved with/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add Level" }));
-    expect(screen.getByRole("button", { name: "Add Level" })).toBeDisabled();
+    // Up to six levels.
+    expect(screen.getByRole("button", { name: "Add Level" })).toBeEnabled();
     // A level without a name, or with the name of another, cannot be saved.
     expect(screen.getByText("Name this level")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Levels" })).toBeDisabled();

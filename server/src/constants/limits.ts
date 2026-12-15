@@ -32,7 +32,7 @@ export const LIMITS = {
   EVENT_TITLE_MAX: 80,
   EVENT_TEXT_MAX: 4000,
   SCALE_LEVELS_MIN: 3,
-  SCALE_LEVELS_MAX: 4,
+  SCALE_LEVELS_MAX: 6,
   SCALE_LEVEL_NAME_MAX: 40,
   NARRATIVE_STUDENTS_MAX: 100,
   // Why a part was written for one student and not taken from the narrative.

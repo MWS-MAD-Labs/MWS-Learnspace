@@ -139,6 +139,8 @@ describe("the events of a Mid Semester narrative", () => {
     const done = await call("POST", `${base()}/events/${event!.id}/done`, homeroom);
     expect(done.body.data!.status).toBe("EDITOR_REVIEW");
     expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: done.body.data!.version }, EDITOR)).status).toBe(200);
+    // Approved, it keeps the names of its levels whatever the unit calls them later.
+    expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MID_SEMESTER" }, select: { scale: true, status: true } }))).toEqual({ status: "APPROVED", scale: ["Exploring", "Emerging", "Thriving"] });
     const kept = await call<MidStudentReportResponse>("GET", `${report()}/students/${ana}`, homeroom);
     // The Gallery of the event stays open to the homeroom teacher after approval, for the Final Check.
     expect(kept.body.data!.events).toMatchObject([{ id: event!.id, title: "Independence Day", can_write: true }]);

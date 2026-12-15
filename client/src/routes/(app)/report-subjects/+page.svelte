@@ -129,12 +129,13 @@
             </Section>
             <Section title="{ReportScaleText.TITLE} · {admin.unit.name}">
               {#snippet actions()}
-                <AddButton label={ReportScaleText.ADD} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
+                <AddButton label={admin.canAddLevel ? ReportScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
                 <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportScaleText.SAVE} title={ReportScaleText.SAVE} disabled={!admin.canSaveScale} loading={admin.savingScale} onclick={() => void admin.saveScale()} />
               {/snippet}
               <div class="kind">
                 <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
               </div>
+              <p class="muted">{ReportScaleText.APPLIES}</p>
               <ol class="levels">
                 {#each admin.levels as name, index (index)}
                   <li class="level">
@@ -222,26 +223,22 @@
     background: var(--color-surface-card);
   }
 
-  // The levels side by side, lowest first, each its name over its input; two a row on a narrow screen.
+  // The levels side by side, lowest first, each its name over its input; as many a row as fit, three to six in all.
   .levels {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
     gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
-
-    @include below-desktop {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 
   .level {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-1);
     min-width: 0;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-3) var(--space-3);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
@@ -252,6 +249,12 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2);
+    margin-right: calc(var(--space-2) * -1);
+
+    .phase-name {
+      width: auto;
+      min-height: 0;
+    }
   }
 
   .phase-name {

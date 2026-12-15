@@ -520,6 +520,8 @@ export enum ReportScaleText {
   FAILED = "The levels could not be saved",
   EMPTY_NAME = "Name this level",
   REPEATED = "Each level needs its own name",
+  APPLIES = "Changes apply to the narratives still being written. An approved narrative keeps the levels it was approved with.",
+  MAX_REACHED = "The most levels a scale has is",
 }
 
 // The words of the reader of a narrative, where the reviewer reads every section of a class without writing.

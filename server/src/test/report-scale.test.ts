@@ -68,11 +68,11 @@ describe("the levels of the narrative of a unit", () => {
     expect((await saveMath(4)).status).toBe(400);
   });
 
-  it("takes three or four names, each its own, only from who manages the reports", async () => {
+  it("takes three to six names, each its own, only from who manages the reports", async () => {
     const four = ["Exploring", "Emerging", "Thriving", "Bridging Over"];
     expect((await call("PUT", scaleUrl(), homeroom, WRITER, { kind: "MID_SEMESTER", levels: four })).status).toBe(403);
     expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: ["A", "B"] })).status).toBe(400);
-    expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: [...four, "E"] })).status).toBe(400);
+    expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: [...four, "E", "F", "G"] })).status).toBe(400);
     expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: ["A", "a", "B"] })).status).toBe(400);
     expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: ["A", "B", "x".repeat(41)] })).status).toBe(400);
     expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "WEEKLY", levels: four })).status).toBe(400);
@@ -88,5 +88,23 @@ describe("the levels of the narrative of a unit", () => {
     const saved = await saveMath(4);
     expect(saved.status).toBe(200);
     expect(saved.body.data!.subjects.find((row) => row.subject_id === math)!.groups).toMatchObject([{ level: 4, is_rest: true }]);
+  });
+
+  it("takes six levels, and takes none away while a narrative being written still has students at it", async () => {
+    const six = ["One", "Two", "Three", "Four", "Five", "Six"];
+    expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: six })).status).toBe(200);
+    expect((await call<ClassNarrativeResponse>("GET", narrative(), homeroom, WRITER)).body.data!.scale).toEqual(six);
+    const refused = await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: ["One", "Two", "Three"] });
+    expect(refused.status).toBe(409);
+    expect(refused.body.errors).toContain("Class 1a");
+    // Down to the level still used is fine.
+    expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: six.slice(0, 4) })).status).toBe(200);
+  });
+
+  it("keeps the names an approved narrative was approved with, and lets the unit take away the levels only it used", async () => {
+    const kept = ["Exploring", "Emerging", "Thriving", "Bridging Over"];
+    await prismaClient.classNarrative.updateMany({ where: { class_id: classId, kind: "MID_SEMESTER" }, data: { scale: kept } });
+    expect((await call("PUT", scaleUrl(), manager, MANAGER, { kind: "MID_SEMESTER", levels: ["A", "B", "C"] })).status).toBe(200);
+    expect((await call<ClassNarrativeResponse>("GET", narrative(), homeroom, WRITER)).body.data!.scale).toEqual(kept);
   });
 });

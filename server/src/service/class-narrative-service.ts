@@ -470,7 +470,8 @@ export class ClassNarrativeService {
       const waiting = approve && !complete;
       const passing = complete && !last;
       const status = waiting || passing ? ClassNarrativeStatus.EDITOR_REVIEW : approve ? ClassNarrativeStatus.APPROVED : ClassNarrativeStatus.REVISION_REQUESTED;
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status, review_phase: waiting ? phase : passing ? phase + 1 : 0, version: { increment: 1 } } });
+      // Approved, it keeps the names of its levels whatever the unit names them later.
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status, review_phase: waiting ? phase : passing ? phase + 1 : 0, version: { increment: 1 }, ...(status === ClassNarrativeStatus.APPROVED ? { scale: context.scale } : {}) } });
       if (approve) await tx.classNarrativeApproval.create({ data: { narrative_id: narrative.id, phase, user_id: principal.user.id } });
       else await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
       // Sent back, every subject is open to write again.
@@ -615,7 +616,7 @@ export class ClassNarrativeService {
         monthKey: monthStart(target.key),
         semesterId: null,
         period: monthLabel(target.key),
-        scale: await ReportScaleService.forClass(target.classId, target.kind),
+        scale: await ClassNarrativeService.scaleOf(target.classId, target.kind, monthStart(target.key)),
         schedule: (today) => ClassReportDeliveryService.scheduled(target.key, today),
       };
     }
@@ -635,9 +636,15 @@ export class ClassNarrativeService {
       monthKey: context.semester.start_date,
       semesterId: context.semester.id,
       period: context.semester.name,
-      scale: await ReportScaleService.forClass(target.classId, target.kind),
+      scale: await ClassNarrativeService.scaleOf(target.classId, target.kind, context.semester.start_date),
       schedule: (today) => ClassReportDeliveryService.scheduledOn(formatIsoDate(context.semester.period_end), today),
     };
+  }
+
+  // The names of the levels of a narrative: those it was approved with, else the scale of the unit now.
+  static async scaleOf(classId: string, kind: ClassReportKind, monthKey: Date): Promise<string[]> {
+    const kept = (await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: classId, kind, month: monthKey } }, select: { scale: true } }))?.scale;
+    return Array.isArray(kept) && kept.length > 0 && kept.every((name) => typeof name === "string") ? (kept as string[]) : ReportScaleService.forClass(classId, kind);
   }
 
   static async load(narrativeId: string) {

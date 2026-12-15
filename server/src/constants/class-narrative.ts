@@ -31,6 +31,11 @@ export enum NarrativeRevisionStatus {
 
 export enum ClassNarrativeErrorMessage {
   LEVEL_NOT_IN_SCALE = "This level is not in the scale of the unit",
+  // Followed by the class and how many other narratives, then MOVE_STUDENTS.
+  SCALE_LEVEL_IN_USE = "A level taken away is still used in the narrative of",
+  SCALE_LEVEL_IN_USE_MORE = "and",
+  SCALE_LEVEL_IN_USE_OTHERS = "more",
+  MOVE_STUDENTS = "Move its students to another level first.",
   EVENTS_ONLY_PERIOD = "Only a Mid Semester or Semester narrative has events",
   NOT_EVENT_WRITER = "Only the homeroom teacher writes the events",
   EVENT_NOT_FOUND = "Event not found",

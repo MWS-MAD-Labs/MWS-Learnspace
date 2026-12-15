@@ -1,5 +1,6 @@
-import { DEFAULT_SCALE } from "../constants/class-narrative";
-import { ClassReportKind } from "../generated/prisma/client";
+import { ClassNarrativeErrorMessage, DEFAULT_SCALE } from "../constants/class-narrative";
+import { ResponseError } from "../error/response-error";
+import { ClassReportKind, Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReportScaleResponse } from "../model/class-report-model";
@@ -33,6 +34,14 @@ export class ReportScaleService {
 
   static async set(unitId: string, request: SetReportScaleRequest, principal: AuthPrincipal): Promise<ReportScaleResponse> {
     await ReviewChainService.unitInScope(unitId, principal);
+    // Fewer levels: none taken away may still hold students in a narrative being written. An approved one keeps its own names.
+    const open = { kind: request.kind, scale: { equals: Prisma.DbNull }, class: { grade: { unit_id: unitId } } };
+    const used = await prismaClient.classNarrativeGroup.findMany({ where: { level: { gt: request.levels.length }, narrative: open }, select: { narrative_id: true, narrative: { select: { class: { select: { name: true } } } } }, distinct: ["narrative_id"], orderBy: { narrative_id: "asc" } });
+    if (used.length > 0) {
+      const others = used.length - 1;
+      const more = others > 0 ? ` ${ClassNarrativeErrorMessage.SCALE_LEVEL_IN_USE_MORE} ${others} ${ClassNarrativeErrorMessage.SCALE_LEVEL_IN_USE_OTHERS}` : "";
+      throw new ResponseError(409, `${ClassNarrativeErrorMessage.SCALE_LEVEL_IN_USE} ${used[0]!.narrative.class.name}${more}. ${ClassNarrativeErrorMessage.MOVE_STUDENTS}`);
+    }
     const data = { levels: request.levels, updated_by_id: principal.user.id };
     await prismaClient.reportScaleSet.upsert({ where: { unit_id_kind: { unit_id: unitId, kind: request.kind } }, create: { unit_id: unitId, kind: request.kind, ...data }, update: data });
     return { kind: request.kind, levels: request.levels };
