@@ -7,7 +7,7 @@
   import { toast } from "#lib/stores/toast.svelte.ts";
   import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
 
-  let { narrativeState, level = null, part = null, subjectId = null, text = "", textAreaId = "", canResolve = false }: { narrativeState: ClassNarrativeState; level?: number | null; part?: NarrativeRevisionTarget["part"] | null; subjectId?: string | null; text?: string; textAreaId?: string; canResolve?: boolean } = $props();
+  let { narrativeState, level = null, part = null, subjectId = null, eventId = null, text = "", textAreaId = "", canResolve = false }: { narrativeState: ClassNarrativeState; level?: number | null; part?: NarrativeRevisionTarget["part"] | null; subjectId?: string | null; eventId?: string | null; text?: string; textAreaId?: string; canResolve?: boolean } = $props();
   let expanded = $state(true);
   let unclearId = $state<string | null>(null);
   let unclearNote = $state("");
@@ -18,7 +18,7 @@
     const drafts = narrativeState.narrative?.can_decide === true
       ? narrativeState.revisionItems.map((item, index) => ({ id: `draft:${index}`, target: item.target, comment: item.comment, status: NarrativeRevisionStatus.OPEN, question: undefined, reviewId: "", draft: true, index }))
       : [];
-    return [...items, ...drafts].filter(({ target, status }) => (narrativeState.narrative?.can_decide === true || status !== NarrativeRevisionStatus.RESOLVED) && (target.scope === "GENERAL" || target.scope === "SUMMARY" ? level === null && subjectId === null : target.scope === "SUMMARY_PART" ? subjectId === null && target.level === level && (part === null || target.part === part) : (target.scope === "SUBJECT" || target.scope === "SUBJECT_PART") && target.subject_id === subjectId && (target.scope !== "SUBJECT_PART" || ((target.level === undefined || target.level === level) && (part === null || target.part === part)))));
+    return [...items, ...drafts].filter(({ target, status }) => (narrativeState.narrative?.can_decide === true || status !== NarrativeRevisionStatus.RESOLVED) && (target.scope === "EVENT" ? target.event_id === eventId : eventId !== null ? false : target.scope === "GENERAL" || target.scope === "SUMMARY" ? level === null && subjectId === null : target.scope === "SUMMARY_PART" ? subjectId === null && target.level === level && (part === null || target.part === part) : (target.scope === "SUBJECT" || target.scope === "SUBJECT_PART") && target.subject_id === subjectId && (target.scope !== "SUBJECT_PART" || ((target.level === undefined || target.level === level) && (part === null || target.part === part)))));
   });
   const locate = (quote: string) => {
     if (!textAreaId) {

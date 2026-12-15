@@ -10,13 +10,19 @@ export enum NarrativePart {
 }
 
 export type NarrativeRevisionTarget = {
-  scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART";
+  scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT";
   subject_id?: string;
+  event_id?: string;
   level?: number;
   part?: NarrativePart;
   selected_text?: string;
   source_text?: string;
 };
+
+// The page of an event of a Mid Semester or Semester narrative is "event:<id>", the key the progress gives it too.
+export const EVENT_KEY = "event";
+export const eventKey = (id: string) => `${EVENT_KEY}:${id}`;
+export const eventOfKey = (key: string): string | null => (key.startsWith(`${EVENT_KEY}:`) ? key.slice(EVENT_KEY.length + 1) : null);
 
 export const NARRATIVE_REVISION_SCOPE_LABEL = {
   GENERAL: "General narrative",
@@ -24,6 +30,7 @@ export const NARRATIVE_REVISION_SCOPE_LABEL = {
   SUMMARY_PART: "Summary point",
   SUBJECT: "Subject",
   SUBJECT_PART: "Subject point",
+  EVENT: "Excellence",
 } as const;
 
 // The three reports a narrative is for: each has its own, and they may differ.
@@ -190,6 +197,22 @@ export enum ClassNarrativeText {
   SUBJECT_INSERT = "Insert",
   FOCUS = "Learning Focus",
   SUBJECT_SUMMARY = "Subject Summary",
+  EXCELLENCE = "Excellence",
+  EVENT_ADD = "Add Event",
+  EVENT_ADD_TITLE = "Add an Event",
+  EVENT_NAME = "Event",
+  EVENT_NAME_HINT = "Independence Day",
+  EVENT_TEXT = "What the class did, for every student",
+  EVENT_TEXT_NONE = "No narrative written yet.",
+  EVENT_TEXT_MISSING = "Write the narrative of the event",
+  EVENT_KICKER = "Excellence · Same for the whole class",
+  EVENT_ADDED = "Event added",
+  EVENT_REMOVE = "Delete Event",
+  EVENT_REMOVE_TITLE = "Delete Event",
+  EVENT_REMOVE_MESSAGE = "Its narrative is deleted with it.",
+  EVENT_REMOVED = "Event deleted",
+  EVENT_CREATE = "Add",
+  EVENT_CANCEL = "Cancel",
   SUBJECT_SUMMARY_NONE = "No subject summary written yet.",
   SUBJECT_SUMMARY_LABEL = "What the class learned in this subject",
   SUBJECT_SUMMARY_KICKER = "Same for the whole class",

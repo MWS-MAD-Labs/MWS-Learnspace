@@ -27,6 +27,10 @@ export const LIMITS = {
   // The groups of a subject in a narrative, one for each level, and the students one group names: a class is far smaller.
   NARRATIVE_GROUPS_MAX: 4,
   // The levels of the narrative of a unit for one kind of report: three or four names, such as Exploring, Emerging, Thriving and Bridging Over.
+  // The events of a Mid Semester or Semester narrative (Independence Day): how many, and the length of the name and of the one text of each.
+  NARRATIVE_EVENTS_MAX: 10,
+  EVENT_TITLE_MAX: 80,
+  EVENT_TEXT_MAX: 4000,
   SCALE_LEVELS_MIN: 3,
   SCALE_LEVELS_MAX: 4,
   SCALE_LEVEL_NAME_MAX: 40,

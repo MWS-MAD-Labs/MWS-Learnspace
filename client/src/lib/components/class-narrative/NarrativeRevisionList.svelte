@@ -9,7 +9,7 @@
   // `bare`: inside a tab of its own, without the heading and the rule above.
   let { state: narrativeState, bare = false }: { state: ClassNarrativeState; bare?: boolean } = $props();
 
-  const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? []));
+  const rounds = $derived(revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? [], narrativeState.narrative?.events ?? []));
   type Point = (typeof rounds)[number]["points"][number];
   let opened = $state<Point | null>(null);
   const TONE: Record<NarrativeRevisionStatus, BadgeTone> = { [NarrativeRevisionStatus.OPEN]: BadgeTone.WARNING, [NarrativeRevisionStatus.RESOLVED]: BadgeTone.SUCCESS, [NarrativeRevisionStatus.UNCLEAR]: BadgeTone.INFO, [NarrativeRevisionStatus.REPLIED]: BadgeTone.INFO, [NarrativeRevisionStatus.CLOSED]: BadgeTone.NEUTRAL };

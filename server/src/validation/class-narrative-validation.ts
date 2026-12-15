@@ -71,9 +71,9 @@ export class ClassNarrativeValidation {
   static params(kind: ClassReportKind) {
     const key = kind === ClassReportKind.MONTHLY ? z.object({ month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }) : z.object({ semester_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SEMESTER_ID) });
     return key
-      .extend({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(), student_id: z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID).optional(), review_id: z.uuid().optional(), item_index: z.coerce.number().int().min(0).max(19).optional() })
+      .extend({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(), student_id: z.uuid(ClassNarrativeErrorMessage.INVALID_STUDENT_ID).optional(), review_id: z.uuid().optional(), item_index: z.coerce.number().int().min(0).max(19).optional(), event_id: z.uuid(ClassNarrativeErrorMessage.INVALID_EVENT_ID).optional() })
       .strict()
-      .transform((value) => ({ id: value.id, key: "month" in value ? value.month : (value as { semester_id: string }).semester_id, subject_id: value.subject_id, student_id: value.student_id }));
+      .transform((value) => ({ id: value.id, key: "month" in value ? value.month : (value as { semester_id: string }).semester_id, subject_id: value.subject_id, student_id: value.student_id, event_id: value.event_id }));
   }
 
   static readonly CLASS_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID) }).strict();
@@ -83,7 +83,7 @@ export class ClassNarrativeValidation {
 
   // The editor sends it back with the reason, or approves it with no words.
   static readonly DECIDE = z
-    .object({ command: z.enum(ClassReportCommand), comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""), expected_version: z.number().int().min(1), target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }).optional(), targets: z.array(z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() })).max(20).optional(), revision_items: z.array(z.object({ target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART"]), subject_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }), comment: z.string().trim().min(1).max(LIMITS.REPORT_COMMENT_MAX), reply_to: z.object({ review_id: z.uuid(), item_index: z.number().int().min(0).max(19) }).strict().optional() })).max(20).optional() })
+    .object({ command: z.enum(ClassReportCommand), comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""), expected_version: z.number().int().min(1), target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART", "EVENT"]), subject_id: z.uuid().optional(), event_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }).optional(), targets: z.array(z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART", "EVENT"]), subject_id: z.uuid().optional(), event_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() })).max(20).optional(), revision_items: z.array(z.object({ target: z.object({ scope: z.enum(["GENERAL", "SUMMARY", "SUMMARY_PART", "SUBJECT", "SUBJECT_PART", "EVENT"]), subject_id: z.uuid().optional(), event_id: z.uuid().optional(), level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX).optional(), part: z.enum(NarrativePart).optional(), selected_text: z.string().trim().max(800).optional(), source_text: z.string().max(600).optional() }), comment: z.string().trim().min(1).max(LIMITS.REPORT_COMMENT_MAX), reply_to: z.object({ review_id: z.uuid(), item_index: z.number().int().min(0).max(19) }).strict().optional() })).max(20).optional() })
     .strict()
     .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
 
@@ -117,6 +117,13 @@ export class ClassNarrativeValidation {
 
   static readonly UNIT_PARAMS = z.object({ id: z.uuid() }).strict();
 
+  // An event of a Mid Semester or Semester narrative: its name, and the one text for every student, which may wait until Done.
+  static readonly SAVE_EVENT = z
+    .object({ expected_version: z.number().int().min(0), title: z.string().trim().min(1).max(LIMITS.EVENT_TITLE_MAX), text: z.string().trim().max(LIMITS.EVENT_TEXT_MAX).default("") })
+    .strict();
+
+  static readonly EVENT_PARAMS = z.object({ event_id: z.uuid(ClassNarrativeErrorMessage.INVALID_EVENT_ID) }).passthrough();
+
   // The names of the levels of a unit for one kind of report, lowest first.
   static readonly SET_SCALE = z
     .object({
@@ -142,4 +149,5 @@ export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DEC
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;
 export type SetReviewPhasesRequest = z.infer<typeof ClassNarrativeValidation.SET_PHASES>;
+export type SaveNarrativeEventRequest = z.infer<typeof ClassNarrativeValidation.SAVE_EVENT>;
 export type SetReportScaleRequest = z.infer<typeof ClassNarrativeValidation.SET_SCALE>;

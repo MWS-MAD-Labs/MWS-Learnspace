@@ -1,4 +1,4 @@
-import { ClassNarrativeText, EDITS_KEY, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -66,6 +66,7 @@ export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { fo
     if (own) return periodSubjectSections(narrative, subject, own);
     return [{ key: subject.subject_id, label: subject.subject_name, own: subject.can_write || subject.can_reopen, done: subject.done, started: subject.version > 0, writer: writerOf(subject.writers) }];
   }),
+  ...narrative.events.map((event) => ({ key: eventKey(event.id), label: event.title, own: event.can_write || event.can_reopen, done: event.done, started: event.text.trim() !== "", writer: "", group: ClassNarrativeText.EXCELLENCE })),
   ...(edits === undefined ? [] : [{ key: EDITS_KEY, label: ClassNarrativeText.EDITS_TITLE, own: false, done: false, started: edits > 0, writer: "", group: ClassNarrativeText.EDITS_GROUP, count: edits, plain: true }]),
 ];
 
@@ -166,5 +167,6 @@ export const summaryLevelRows = (draft: SubjectDraft, students: readonly Student
 export function reviewBeside(narrative: ClassNarrative, key: string): boolean {
   if (isSummaryKey(key)) return narrative.summary !== null;
   if (key === EDITS_KEY) return narrative.summary === null || readsOnly(narrative.summary);
+  if (eventOfKey(key) !== null) return true;
   return narrative.subjects.some((row) => row.subject_id === sectionUnit(key).unit);
 }

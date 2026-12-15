@@ -2380,6 +2380,7 @@ model ClassNarrative {
   created_by_id   String                   @db.Uuid
   created_by      User                     @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
   subjects        ClassNarrativeSubject[]
+  events          ClassNarrativeEvent[]
   groups          ClassNarrativeGroup[]
   reviews         ClassNarrativeReview[]
   approvals       ClassNarrativeApproval[]
@@ -2410,6 +2411,26 @@ model ClassNarrativeSubject {
 
   @@unique([narrative_id, subject_id])
   @@map("class_narrative_subjects")
+}
+
+// An event of the school year in a Mid Semester or Semester narrative (Independence Day), written by the homeroom teacher: one text for every student,
+// with no level. The photos of each student at it go to the Gallery of the report.
+model ClassNarrativeEvent {
+  id            String         @id @default(uuid()) @db.Uuid
+  narrative_id  String         @db.Uuid
+  narrative     ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  title         String         @db.VarChar(80)
+  text          String         @default("") @db.VarChar(4000)
+  position      Int
+  version       Int            @default(1)
+  // When the homeroom teacher marked it as done; the narrative goes to the editor once every subject and every event is.
+  done_at       DateTime?
+  updated_by_id String?        @db.Uuid
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+
+  @@index([narrative_id])
+  @@map("class_narrative_events")
 }
 
 // The words for one group of students in a subject, by the level of the group. `is_rest` holds the students not named in another group of the subject.

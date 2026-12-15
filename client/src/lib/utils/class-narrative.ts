@@ -252,14 +252,14 @@ const answerOf = (point: { closed?: { by: string } | undefined; replied_in?: str
       ? { answer: `${ClassNarrativeText.REPLIED_IN} ${ClassNarrativeText.REVISION_NUMBER} ${roundOf.get(point.replied_in) ?? ""}`.trim() }
       : {};
 
-export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = []) {
+export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = [], events: readonly { id: string; title: string }[] = []) {
   const rounds = revisionNumbers(reviews);
   const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.map((entry, index) => {
     const points = entry.decision === REVISION_REQUESTED ? pointsOf(entry) : [];
     return {
       // A revision request lists its points, each with what the writer asked, instead of all its words run together.
-      points: points.map((point) => ({ label: revisionLabel(point.target, subjects), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}), ...answerOf(point, roundOf) })),
+      points: points.map((point) => ({ label: revisionLabel(point.target, subjects, events), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}), ...answerOf(point, roundOf) })),
       key: `${entry.created_at}-${index}`,
       what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
       who: entry.actor_name,
@@ -446,8 +446,9 @@ export const unclearLeftMessage = (count: number) => `${count} unclear ${count =
 export const sendRevisionMessage = (count: number) => `${count} revision ${count === 1 ? "point goes" : "points go"} back to the teachers, and the narrative returns to them for changes.`;
 
 // What a revision point is about, in words: the summary, one part of a level, or a subject and its part.
-export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[]): string {
+export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = []): string {
   if (target.scope === "GENERAL") return ClassNarrativeText.WHOLE_NARRATIVE;
+  if (target.scope === "EVENT") return `${ClassNarrativeText.EXCELLENCE} · ${events.find((row) => row.id === target.event_id)?.title ?? ""}`;
   if (target.scope === "SUMMARY") return ClassNarrativeText.FOCUS;
   if (target.scope === "SUMMARY_PART") return target.part ? `${ClassNarrativeText.LEVEL} ${target.level ?? ""} · ${NARRATIVE_PART_LABEL[target.part]}` : `${ClassNarrativeText.LEVEL} ${target.level ?? ""}`;
   const subject = subjects.find((row) => row.subject_id === target.subject_id)?.subject_name ?? ClassNarrativeText.SUBJECT;
@@ -462,7 +463,7 @@ const pointsOf = (review: NarrativeReview) =>
 
 // Every point of every revision request, each with its own words, grouped by request from the newest. Older requests kept one comment for all their
 // targets, so that comment stands for each of them.
-export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[]) {
+export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = []) {
   const rounds = revisionNumbers(reviews);
   const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.flatMap((review, index) => {
@@ -470,7 +471,7 @@ export function revisionRequestsOf(reviews: readonly NarrativeReview[], subjects
     if (round === null || round === undefined) return [];
     const points = pointsOf(review);
     if (points.length === 0) return [];
-    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
+    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects, events), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
   });
 }
 

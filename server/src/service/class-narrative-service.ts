@@ -11,7 +11,7 @@ import { ResponseError } from "../error/response-error";
 import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, type ReportScale, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeRevisionQuestion, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
+import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeEventResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeRevisionQuestion, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { fillTokens, monthLabel, tokenValues, type TokenValues } from "../utils/narrative-tokens";
@@ -26,7 +26,7 @@ import { MidSemesterReportService } from "./mid-semester-report-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { StudentReportService } from "./student-report-service";
 
-type Tx = Parameters<Parameters<typeof serializable>[0]>[0];
+export type Tx = Parameters<Parameters<typeof serializable>[0]>[0];
 const TARGETED_REVISION_PREFIX = "__TARGETED_REVISION__";
 type EncodedRevisionItem = Omit<NarrativeRevisionItem, "comment"> & { comment?: string };
 const encodeRevisionComment = (comment: string, targets: NarrativeReviewTarget[] | undefined, items?: EncodedRevisionItem[]) => targets && targets.length > 0 ? `${TARGETED_REVISION_PREFIX}${JSON.stringify(items ? { comment: "", items } : { comment, targets })}` : comment;
@@ -50,12 +50,12 @@ const decodeRevisionComment = (comment: string): { comment: string; targets?: Na
     return { comment };
   }
 };
-const revisionItems = (comment: string) => {
+export const revisionItems = (comment: string) => {
   const decoded = decodeRevisionComment(comment);
   return decoded.items ?? decoded.targets?.map((target) => ({ target, status: NarrativeRevisionStatus.OPEN })) ?? [];
 };
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
-const WRITABLE: ClassNarrativeStatus[] = [ClassNarrativeStatus.DRAFT, ClassNarrativeStatus.REVISION_REQUESTED];
+export const WRITABLE: ClassNarrativeStatus[] = [ClassNarrativeStatus.DRAFT, ClassNarrativeStatus.REVISION_REQUESTED];
 export const HOMEROOM_PARTS = [NarrativePart.AREAS_OF_GROWTH, NarrativePart.GOALS_NEXT_MONTH, NarrativePart.CLASSROOM_SUPPORT, NarrativePart.PARENTAL_SUPPORT, NarrativePart.CLOSING] as const;
 // The parts of the homeroom summary of a monthly narrative.
 export const SUMMARY_PARTS = [NarrativePart.HIGHLIGHTS, ...HOMEROOM_PARTS] as const;
@@ -189,6 +189,19 @@ export class ClassNarrativeService {
             .filter((group) => group.subject_id === null)
             .map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id).map((member) => member.student_id), texts: group.texts as Texts })),
         };
+    const homeroomPeriod = isPeriod(context.kind) && homeroomWrites;
+    const eventNeedsRevision = (eventId: string) => status !== ClassNarrativeStatus.REVISION_REQUESTED || legacyRevision || revisionTargets.some((target) => target.scope === "EVENT" && target.event_id === eventId);
+    const events: NarrativeEventResponse[] = narrative && isPeriod(context.kind)
+      ? (await prismaClient.classNarrativeEvent.findMany({ where: { narrative_id: narrative.id }, orderBy: { position: "asc" }, select: { id: true, title: true, text: true, version: true, done_at: true } })).map((row) => ({
+          id: row.id,
+          title: row.title,
+          text: row.text,
+          version: row.version,
+          done: row.done_at !== null,
+          can_write: writable && homeroomPeriod,
+          can_reopen: row.done_at !== null && (pullable || (writable && eventNeedsRevision(row.id))) && homeroomPeriod,
+        }))
+      : [];
     const viewer: NarrativeViewer = {
       personId: principal.claims.sub,
       reviewer: ReviewChainService.isReviewer(chain, principal.user.id, permissions),
@@ -202,8 +215,10 @@ export class ClassNarrativeService {
       scale: context.scale,
       summary: summary && seesSummary(viewer) ? summary : null,
       sees_all: seesAll(viewer),
-      progress: progressOf(subjects, summary),
+      progress: progressOf(subjects, summary, events),
       subjects: visibleSections(subjects, context.writers, viewer),
+      events,
+      can_add_event: homeroomPeriod && writable && events.length < LIMITS.NARRATIVE_EVENTS_MAX,
       can_decide: holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions),
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note, photos } : null,
@@ -295,12 +310,14 @@ export class ClassNarrativeService {
   }
 
   // The narrative goes to the editor by itself once every subject that has a writer is done, and, for a monthly one with a homeroom teacher, the homeroom summary too.
-  private static async submitWhenDone(tx: Tx, narrative: { id: string; version: number }, context: NarrativeContext, userId: string): Promise<boolean> {
+  static async submitWhenDone(tx: Tx, narrative: { id: string; version: number }, context: NarrativeContext, userId: string): Promise<boolean> {
     const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true } });
     const done = new Set(rows.filter((row) => row.done_at !== null).map((row) => row.subject_id));
     const needed = context.sections.filter((section) => (context.writers.get(section.subject_id) ?? []).length > 0);
     const summary = isPeriod(context.kind) || context.homeroom.length === 0 ? true : (await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { summary_done_at: true } })).summary_done_at !== null;
     if (needed.some((section) => !done.has(section.subject_id)) || !summary) return false;
+    // Every event of a Mid Semester or Semester narrative is done too.
+    if ((await tx.classNarrativeEvent.count({ where: { narrative_id: narrative.id, done_at: null } })) > 0) return false;
     const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
     if (latestRevision && decodeRevisionComment(latestRevision.comment).items?.some((item) => item.status === NarrativeRevisionStatus.OPEN)) return false;
     // With no one to write anything there is nothing to send.
@@ -388,7 +405,7 @@ export class ClassNarrativeService {
   }
 
   // Before the editor decides, a writer may pull it back: the narrative is a draft again and only the part the writer reopens is open.
-  private static async pullBack(tx: Tx, narrative: { id: string; status: ClassNarrativeStatus; version: number }, userId: string) {
+  static async pullBack(tx: Tx, narrative: { id: string; status: ClassNarrativeStatus; version: number }, userId: string) {
     const pulling = narrative.status === ClassNarrativeStatus.EDITOR_REVIEW;
     if (!pulling && !WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
     if (!pulling) return;
@@ -461,6 +478,9 @@ export class ClassNarrativeService {
         if (subjectIds.length === 0 && targets.length === 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
         else if (subjectIds.length > 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, subject_id: { in: subjectIds } }, data: { done_at: null } });
         if (resetSummary) await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
+        const eventIds = [...new Set(targets.filter((target) => target.scope === "EVENT").map((target) => target.event_id).filter((id): id is string => id !== undefined))];
+        if (targets.length === 0) await tx.classNarrativeEvent.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
+        else if (eventIds.length > 0) await tx.classNarrativeEvent.updateMany({ where: { narrative_id: narrative.id, id: { in: eventIds } }, data: { done_at: null } });
       }
       const targets = request.targets ?? (request.target ? [request.target] : undefined);
       const items = request.revision_items?.map((item) => ({ target: item.target, comment: item.comment, status: NarrativeRevisionStatus.OPEN }));

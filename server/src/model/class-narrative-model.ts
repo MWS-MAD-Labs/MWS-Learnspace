@@ -6,6 +6,9 @@ export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_
 
 export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
+// An event of a Mid Semester or Semester narrative: its name and one text for every student, written by the homeroom teacher.
+export type NarrativeEventResponse = { id: string; title: string; text: string; version: number; done: boolean; can_write: boolean; can_reopen: boolean };
+
 // The homeroom summary of a monthly narrative: the highlights and the parts of the homeroom teacher, written for groups of students; null for a Mid Semester or Semester narrative.
 export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; revision_parts: NarrativePart[]; revision_levels: { level: number; parts: NarrativePart[] }[]; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
@@ -25,6 +28,10 @@ export type ClassNarrativeResponse = {
   // The names of the levels of the unit for this kind of report, lowest first: level n is at n - 1.
   scale: string[];
   subjects: NarrativeSubjectResponse[];
+  // The events of a Mid Semester or Semester narrative, in order; empty for a monthly one.
+  events: NarrativeEventResponse[];
+  // Whether the person may add an event: the homeroom teacher, while the narrative is written and has room for one.
+  can_add_event: boolean;
   can_decide: boolean;
   // The phases the narrative goes through with the editor, and the one that holds it now (null when it is not with the editor).
   review: { phases: ReviewPhaseResponse[]; phase: number | null };
@@ -33,7 +40,7 @@ export type ClassNarrativeResponse = {
   delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null } | null;
 };
 
-export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART"; subject_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
+export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT"; subject_id?: string; event_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
 // `question`: what the writer asked when the point was unclear, kept apart from the editor's words.
 export type NarrativeRevisionQuestion = { text: string; by: string; at: string };
 // `closed`: who closed an unclear point; `replied_in`: the revision request that answered it.

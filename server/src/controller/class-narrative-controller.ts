@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { ClassReportKind } from "../generated/prisma/client";
 import { ClassNarrativeEditService } from "../service/class-narrative-edit-service";
+import { ClassNarrativeEventService } from "../service/class-narrative-event-service";
 import { ClassNarrativeService, type NarrativeTarget } from "../service/class-narrative-service";
 import type { AuthVariables } from "../type/hono-context";
 import { Validation } from "../validation/validation";
@@ -9,9 +10,9 @@ import { ClassNarrativeValidation } from "../validation/class-narrative-validati
 type C = Context<{ Variables: AuthVariables }>;
 
 // The narrative of a month is addressed by its month, that of a Mid Semester or a Semester report by its semester; the kind is set by the route.
-export const narrativeTarget = (kind: ClassReportKind) => (c: C): NarrativeTarget & { subject_id?: string; student_id?: string } => {
+export const narrativeTarget = (kind: ClassReportKind) => (c: C): NarrativeTarget & { subject_id?: string; student_id?: string; event_id?: string } => {
   const params = Validation.validate(ClassNarrativeValidation.params(kind), c.req.param());
-  return { kind, classId: params.id, key: params.key, ...(params.subject_id ? { subject_id: params.subject_id } : {}), ...(params.student_id ? { student_id: params.student_id } : {}) };
+  return { kind, classId: params.id, key: params.key, ...(params.subject_id ? { subject_id: params.subject_id } : {}), ...(params.student_id ? { student_id: params.student_id } : {}), ...(params.event_id ? { event_id: params.event_id } : {}) };
 };
 
 export class ClassNarrativeController {
@@ -42,6 +43,32 @@ export class ClassNarrativeController {
   reopen = async (c: C) => {
     const target = this.target(c);
     return c.json({ data: await ClassNarrativeService.reopen(target, target.subject_id!, c.get("principal")) });
+  };
+
+  addEvent = async (c: C) => {
+    const request = Validation.validate(ClassNarrativeValidation.SAVE_EVENT, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeEventService.add(this.target(c), request, c.get("principal")) });
+  };
+
+  saveEvent = async (c: C) => {
+    const target = this.target(c);
+    const request = Validation.validate(ClassNarrativeValidation.SAVE_EVENT, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeEventService.save(target, target.event_id!, request, c.get("principal")) });
+  };
+
+  removeEvent = async (c: C) => {
+    const target = this.target(c);
+    return c.json({ data: await ClassNarrativeEventService.remove(target, target.event_id!, c.get("principal")) });
+  };
+
+  eventDone = async (c: C) => {
+    const target = this.target(c);
+    return c.json({ data: await ClassNarrativeEventService.markDone(target, target.event_id!, c.get("principal")) });
+  };
+
+  eventReopen = async (c: C) => {
+    const target = this.target(c);
+    return c.json({ data: await ClassNarrativeEventService.reopen(target, target.event_id!, c.get("principal")) });
   };
 
   saveSummary = async (c: C) => {

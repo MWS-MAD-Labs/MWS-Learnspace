@@ -76,6 +76,11 @@ for (const [kind, base] of narrativeBases) {
   classRouter.put(`${base}/narrative/subjects/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSubject);
   classRouter.post(`${base}/narrative/subjects/:subject_id/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.done);
   classRouter.post(`${base}/narrative/subjects/:subject_id/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.reopen);
+  classRouter.post(`${base}/narrative/events`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.addEvent);
+  classRouter.put(`${base}/narrative/events/:event_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveEvent);
+  classRouter.delete(`${base}/narrative/events/:event_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.removeEvent);
+  classRouter.post(`${base}/narrative/events/:event_id/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.eventDone);
+  classRouter.post(`${base}/narrative/events/:event_id/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.eventReopen);
   classRouter.put(`${base}/narrative/summary`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSummary);
   classRouter.post(`${base}/narrative/summary/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.summaryDone);
   classRouter.post(`${base}/narrative/summary/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.summaryReopen);

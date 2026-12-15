@@ -31,6 +31,12 @@ export enum NarrativeRevisionStatus {
 
 export enum ClassNarrativeErrorMessage {
   LEVEL_NOT_IN_SCALE = "This level is not in the scale of the unit",
+  EVENTS_ONLY_PERIOD = "Only a Mid Semester or Semester narrative has events",
+  NOT_EVENT_WRITER = "Only the homeroom teacher writes the events",
+  EVENT_NOT_FOUND = "Event not found",
+  EVENTS_FULL = "This narrative has as many events as it can",
+  EVENT_DONE = "Reopen the event before changing it",
+  INVALID_EVENT_ID = "Invalid event id",
   SCALE_NAMES_REPEATED = "Each level needs its own name",
   PHASE_EMPTY = "A review phase needs at least one reviewer",
   REVIEWER_REPEATED = "A reviewer can be in only one phase, once",
@@ -86,4 +92,6 @@ export enum NarrativeDoneProblem {
   SUMMARY_LEVELS_MISSING = "SUMMARY_LEVELS_MISSING",
   // A group is at a level the scale of the unit no longer has.
   LEVEL_NOT_IN_SCALE = "LEVEL_NOT_IN_SCALE",
+  // An event has no words yet.
+  EVENT_TEXT_MISSING = "EVENT_TEXT_MISSING",
 }

@@ -119,7 +119,7 @@
           <NarrativeRevisionList {state} />
           <section aria-labelledby="reader-trail">
             <h3 id="reader-trail">{ClassNarrativeText.TRAIL}</h3>
-            <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative?.review.phases.length ?? 1, state.narrative?.subjects ?? [])} empty={ClassNarrativeText.TRAIL_NONE} fill />
+            <ReviewTrail steps={narrativeTrail(state.reviews, state.narrative?.review.phases.length ?? 1, state.narrative?.subjects ?? [], state.narrative?.events ?? [])} empty={ClassNarrativeText.TRAIL_NONE} fill />
           </section>
         </aside>
       </div>

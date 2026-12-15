@@ -1,8 +1,8 @@
-import { closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
+import { addNarrativeEvent, markEventDone, removeNarrativeEvent, reopenEvent, saveNarrativeEvent, closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ClassNarrativeText, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeRevisionStatus, NarrativeStatus, SUMMARY_KEY, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, eventKey, NarrativeCommand, NarrativeDoneProblem, NarrativeKind, NarrativeProblem, NarrativeRevisionStatus, NarrativeStatus, SUMMARY_KEY, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -33,6 +33,9 @@ export class ClassNarrativeState {
   readonly maxComment = LIMITS.REPORT_COMMENT_MAX;
   // What each draft was when it was loaded or saved, to tell what changed.
   #taken = $state<Record<string, string>>({});
+  // The events of a Mid Semester or Semester narrative as they are being written, by id, and as they were read.
+  eventDrafts = $state<Record<string, { title: string; text: string }>>({});
+  #eventTaken = $state<Record<string, string>>({});
 
   // `month` is the month of a monthly report, or the semester of a Mid Semester or a Semester report.
   constructor(
@@ -76,6 +79,8 @@ export class ClassNarrativeState {
     if (drafts.dropped) toast.info(ClassNarrativeText.REVISION_DRAFTS_DROPPED);
     this.drafts = Object.fromEntries([...narrative.subjects.map((subject) => [subject.subject_id, this.draftOfSubject(subject, narrative.scale)] as const), ...(narrative.summary ? [[SUMMARY_KEY, draftOfSummary(narrative.summary, scaleLevels(narrative.scale))] as const] : [])]);
     this.#taken = Object.fromEntries(Object.entries(this.drafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
+    this.eventDrafts = Object.fromEntries(narrative.events.map((event) => [event.id, { title: event.title, text: event.text }]));
+    this.#eventTaken = Object.fromEntries(Object.entries(this.eventDrafts).map(([id, draft]) => [id, JSON.stringify(draft)]));
   }
 
   // The names of the levels of the unit for this report, lowest first, and their numbers.
@@ -459,6 +464,113 @@ export class ClassNarrativeState {
       toast.success(status === NarrativeRevisionStatus.RESOLVED ? "Revision marked as addressed." : "Revision marked as unclear.");
       await this.load();
     } else toast.error("message" in result ? result.message : result.status === LoadStatus.NOT_FOUND ? "The revision could not be found." : result.status === LoadStatus.FORBIDDEN ? "You cannot update this revision." : "The revision could not be updated.");
+  }
+
+  event(id: string) {
+    return this.narrative?.events.find((row) => row.id === id);
+  }
+
+  eventDraft(id: string) {
+    return this.eventDrafts[id] ?? { title: "", text: "" };
+  }
+
+  setEvent(id: string, change: Partial<{ title: string; text: string }>) {
+    if (this.event(id)?.done) return;
+    this.eventDrafts[id] = { ...this.eventDraft(id), ...change };
+  }
+
+  eventChanged(id: string) {
+    return JSON.stringify(this.eventDraft(id)) !== this.#eventTaken[id];
+  }
+
+  // Save needs a change and a name; Done needs it saved, with words, and no open revision point on it.
+  canSaveEvent(id: string) {
+    const event = this.event(id);
+    return !!event?.can_write && !event.done && this.saving === null && this.eventChanged(id) && this.eventDraft(id).title.trim() !== "";
+  }
+
+  canMarkEventDone(id: string) {
+    const event = this.event(id);
+    return !!event?.can_write && !event.done && !this.eventChanged(id) && event.text.trim() !== "" && !this.working && this.saving === null && !this.hasOpenEventRevision(id);
+  }
+
+  hasOpenEventRevision(id: string) {
+    const review = this.reviews.find((entry) => entry.decision === "REVISION_REQUESTED");
+    return (review?.items ?? []).some((item) => item.status === NarrativeRevisionStatus.OPEN && item.target.scope === "EVENT" && item.target.event_id === id);
+  }
+
+  // Whoever writes the events: the homeroom teacher of a Mid Semester or Semester narrative still being written.
+  get canAddEvent() {
+    return !!this.narrative?.can_add_event && !this.working;
+  }
+
+  // Adds an event by its name and gives its page.
+  async addEvent(title: string): Promise<string | null> {
+    if (!this.canAddEvent || title.trim() === "") return null;
+    this.working = true;
+    const before = new Set(this.narrative?.events.map((row) => row.id));
+    const result = await addNarrativeEvent(this.classId, this.month, { expected_version: 0, title: title.trim(), text: "" }, this.kind);
+    this.working = false;
+    if (result.status !== LoadStatus.OK) {
+      toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
+      return null;
+    }
+    this.take(result.data);
+    toast.success(ClassNarrativeText.EVENT_ADDED);
+    return result.data.events.find((row) => !before.has(row.id))?.id ?? null;
+  }
+
+  async saveEvent(id: string) {
+    const event = this.event(id);
+    if (!event || !this.canSaveEvent(id)) return;
+    this.saving = eventKey(id);
+    const draft = this.eventDraft(id);
+    const result = await saveNarrativeEvent(this.classId, this.month, id, { expected_version: event.version, title: draft.title.trim(), text: draft.text.trim() }, this.kind);
+    this.saving = null;
+    if (result.status === LoadStatus.OK) {
+      this.narrative = result.data;
+      const fresh = result.data.events.find((row) => row.id === id);
+      if (fresh) {
+        this.eventDrafts[id] = { title: fresh.title, text: fresh.text };
+        this.#eventTaken[id] = JSON.stringify(this.eventDrafts[id]);
+      }
+      toast.success(ClassNarrativeText.SAVED);
+      return;
+    }
+    toast.error("message" in result ? result.message : ClassNarrativeText.FAILED);
+    if (result.status === LoadStatus.CONFLICT) await this.load();
+  }
+
+  async markEventDone(id: string) {
+    if (!this.canMarkEventDone(id)) return;
+    if (this.isLastRequired(eventKey(id)) && !(await confirm.ask({ title: ClassNarrativeText.LAST_DONE_TITLE, message: ClassNarrativeText.LAST_DONE_MESSAGE, confirmLabel: ClassNarrativeText.LAST_DONE_CONFIRM }))) return;
+    await this.settle(async () => {
+      const result = await markEventDone(this.classId, this.month, id, this.kind);
+      return result.status === LoadStatus.OK ? { ok: true as const } : result;
+    }, ClassNarrativeText.MARKED_DONE);
+  }
+
+  async reopenEvent(id: string) {
+    if (!this.event(id)?.can_reopen || this.working) return;
+    if (this.narrative?.status === NarrativeStatus.EDITOR_REVIEW && !(await confirm.ask({ title: ClassNarrativeText.REOPEN_PULL_TITLE, message: ClassNarrativeText.REOPEN_PULL_MESSAGE, confirmLabel: ClassNarrativeText.REOPEN_PULL_CONFIRM }))) return;
+    await this.settle(async () => {
+      const result = await reopenEvent(this.classId, this.month, id, this.kind);
+      return result.status === LoadStatus.OK ? { ok: true as const } : result;
+    }, ClassNarrativeText.REOPENED);
+  }
+
+  // Taking an event away takes its words with it, so it asks first.
+  async removeEvent(id: string): Promise<boolean> {
+    const event = this.event(id);
+    if (!event?.can_write || this.working) return false;
+    if (!(await confirm.ask({ title: ClassNarrativeText.EVENT_REMOVE_TITLE, message: `${event.title}. ${ClassNarrativeText.EVENT_REMOVE_MESSAGE}`, confirmLabel: ClassNarrativeText.EVENT_REMOVE }))) return false;
+    let removed = false;
+    await this.settle(async () => {
+      const result = await removeNarrativeEvent(this.classId, this.month, id, this.kind);
+      removed = result.status === LoadStatus.OK;
+      return removed ? { ok: true as const } : result;
+    }, ClassNarrativeText.EVENT_REMOVED);
+    return removed;
   }
 
   private async settle(run: () => Promise<{ ok: true } | { status: LoadStatus; message?: string }>, done: string) {

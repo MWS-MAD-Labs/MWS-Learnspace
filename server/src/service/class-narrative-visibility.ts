@@ -15,10 +15,13 @@ export function visibleSections<T extends { subject_id: string }>(sections: read
 export function progressOf(
   subjects: readonly { subject_id: string; subject_name: string; writers: { name: string }[]; has_writer: boolean; done: boolean }[],
   summary: { writers: { name: string }[]; has_writer: boolean; done: boolean } | null,
+  // The events of a Mid Semester or Semester narrative, each written by the homeroom teacher.
+  events: readonly { id: string; title: string; done: boolean }[] = [],
 ): { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] } {
   const needed = [
     ...subjects.filter((row) => row.has_writer).map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name), done: row.done })),
     ...(summary?.has_writer ? [{ key: "summary", name: "Homeroom Summary", writers: summary.writers.map((writer) => writer.name), done: summary.done }] : []),
+    ...events.map((row) => ({ key: `event:${row.id}`, name: row.title, writers: [], done: row.done })),
   ];
   return { done: needed.filter((row) => row.done).length, total: needed.length, pending: needed.filter((row) => !row.done).map(({ key, name, writers }) => ({ key, name, writers })) };
 }

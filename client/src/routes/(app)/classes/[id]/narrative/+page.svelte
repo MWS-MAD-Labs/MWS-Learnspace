@@ -6,6 +6,8 @@
   import NarrativeRevisionDialog from "#lib/components/class-narrative/NarrativeRevisionDialog.svelte";
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeSubjectSheet from "#lib/components/class-narrative/NarrativeSubjectSheet.svelte";
+  import NarrativeEventAdd from "#lib/components/class-narrative/NarrativeEventAdd.svelte";
+  import NarrativeEventSheet from "#lib/components/class-narrative/NarrativeEventSheet.svelte";
   import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
@@ -13,7 +15,7 @@
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, EDITS_KEY, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -45,6 +47,7 @@
   // A page of a subject: the subject, and the level for a level page of a Mid Semester or Semester one.
   const activeUnit = $derived(sectionUnit(active));
   const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === activeUnit.unit));
+  const activeEvent = $derived(state?.narrative?.events.find((row) => row.id === eventOfKey(active)));
   const periodLabel = $derived(semesters?.semesters.find((row) => row.id === semesters?.semesterId)?.name ?? "");
   const revisionOptions = $derived.by(() => {
     const options: { value: string; label: string; target: NarrativeRevisionTarget }[] = [];
@@ -56,6 +59,7 @@
         for (const part of writtenParts) options.push({ value: `summary-${group.level}-${part}`, label: `Summary · Level ${group.level} · ${NARRATIVE_PART_LABEL[part]}`, target: { scope: "SUMMARY_PART", level: group.level, part } });
       }
     }
+    for (const event of state?.narrative?.events ?? []) options.push({ value: `event-${event.id}`, label: `Excellence · ${event.title}`, target: { scope: "EVENT", event_id: event.id } });
     for (const subject of state?.narrative?.subjects ?? []) {
       options.push({ value: `subject-${subject.subject_id}`, label: subject.subject_name, target: { scope: "SUBJECT", subject_id: subject.subject_id } });
       if (period)
@@ -67,6 +71,7 @@
   });
   const revisionTargetForActive = $derived.by((): NarrativeRevisionTarget => {
     if (active === SUMMARY_KEY) return { scope: "SUMMARY" };
+    if (activeEvent) return { scope: "EVENT", event_id: activeEvent.id };
     const level = levelOfSummaryKey(active);
     if (level !== null) {
       const group = state?.narrative?.summary?.groups.find((row) => row.level === level);
@@ -83,6 +88,7 @@
   const revisionSourceTextForActive = $derived.by(() => {
     if (!state) return "";
     if (active === SUMMARY_KEY) return state.draft(SUMMARY_KEY).focus;
+    if (activeEvent) return state.eventDraft(activeEvent.id).text;
     const level = levelOfSummaryKey(active);
     if (level !== null) {
       const group = state.draft(SUMMARY_KEY).groups.find((row) => row.level === level);
@@ -146,6 +152,7 @@
       <div class="group">
       <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
       {#if waitingFor(state.narrative.review)}<span class="muted">{waitingFor(state.narrative.review)}</span>{/if}
+      {#if state.narrative.can_add_event}<NarrativeEventAdd {state} onadded={(id) => open(eventKey(id))} />{/if}
       </div>
     {/if}
   </div>
@@ -172,6 +179,8 @@
             <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
           {:else if active === EDITS_KEY && edits}
             <NarrativeEditsSheet {state} {edits} nav={steps} />
+          {:else if activeEvent}
+            {#key activeEvent.id}<NarrativeEventSheet {state} event={activeEvent} period={periodLabel} nav={steps} onremoved={() => open("")} />{/key}
           {:else if activeSubject && period}
             {#key active}<NarrativeSubjectSheet {state} subject={activeSubject} level={activeUnit.level} period={periodLabel} nav={steps} />{/key}
           {:else if activeSubject}
@@ -192,7 +201,7 @@
   target={state.revisionTarget}
   comment={state.comment}
   selectedText={state.revisionSelectedText}
-  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target, state.narrative?.subjects ?? []), comment: item.comment }))}
+  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target, state.narrative?.subjects ?? [], state.narrative?.events ?? []), comment: item.comment }))}
   maxLength={state.maxComment}
   refusal={state.refusal}
   saving={state.working}

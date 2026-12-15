@@ -1,12 +1,12 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
+import { classNarrativeEventPath, classNarrativeEventsPath, classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import type { NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
+import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
 
 const parse = (body: unknown): ClassNarrative | null => classNarrativeResponseSchema.safeParse(body).data?.data ?? null;
 
@@ -40,6 +40,29 @@ export async function reopenNarrative(classId: string, key: string, subjectId: s
 
 export async function saveNarrativeSummary(classId: string, key: string, body: { expected_version: number; focus_general: string; groups: NarrativeSaveBody["groups"] }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
   return change(await putJsonWithRefresh(classNarrativeSummaryPath(classId, key, kind), body), [HttpStatus.OK], parse);
+}
+
+// The events of a Mid Semester or Semester narrative, written by the homeroom teacher.
+export type NarrativeEventBody = { expected_version: number; title: string; text: string };
+
+export async function addNarrativeEvent(classId: string, key: string, body: NarrativeEventBody, kind: NarrativeKind): Promise<ChangeResult<ClassNarrative>> {
+  return change(await postJsonWithRefresh(classNarrativeEventsPath(classId, key, kind), body), [HttpStatus.OK], parse);
+}
+
+export async function saveNarrativeEvent(classId: string, key: string, eventId: string, body: NarrativeEventBody, kind: NarrativeKind): Promise<ChangeResult<ClassNarrative>> {
+  return change(await putJsonWithRefresh(classNarrativeEventPath(classId, key, eventId, kind), body), [HttpStatus.OK], parse);
+}
+
+export async function removeNarrativeEvent(classId: string, key: string, eventId: string, kind: NarrativeKind): Promise<ChangeResult<ClassNarrative>> {
+  return change(await deleteJsonWithRefresh(classNarrativeEventPath(classId, key, eventId, kind)), [HttpStatus.OK], parse);
+}
+
+export async function markEventDone(classId: string, key: string, eventId: string, kind: NarrativeKind): Promise<ChangeResult<ClassNarrative>> {
+  return change(await postJsonWithRefresh(`${classNarrativeEventPath(classId, key, eventId, kind)}/done`, {}), [HttpStatus.OK], parse);
+}
+
+export async function reopenEvent(classId: string, key: string, eventId: string, kind: NarrativeKind): Promise<ChangeResult<ClassNarrative>> {
+  return change(await postJsonWithRefresh(`${classNarrativeEventPath(classId, key, eventId, kind)}/reopen`, {}), [HttpStatus.OK], parse);
 }
 
 export async function markSummaryDone(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {
