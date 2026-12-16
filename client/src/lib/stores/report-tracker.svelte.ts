@@ -32,8 +32,8 @@ export class ReportTrackerState {
     initialSort: null,
   });
   readonly stats = $derived(trackerStats(this.items));
-  // Every class of a year shares its semester; the first one names the columns.
-  readonly columns = $derived(trackerColumns(this.month, this.items.find((item) => item.semester)?.semester ?? null));
+  // Every class of a year has the same report in a month; the first one names the column.
+  readonly columns = $derived(trackerColumns(this.month, this.items[0] ?? null));
   readonly gradeOptions = $derived([...new Set(this.items.map((item) => item.class.grade_name))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
   readonly unitOptions = $derived([...new Set(this.items.map((item) => item.class.unit_name).filter((unit): unit is string => unit !== null))].sort());
   readonly gradeChoices = $derived(trackerChoiceOptions(ClassTableText.ALL_GRADES, this.gradeOptions));

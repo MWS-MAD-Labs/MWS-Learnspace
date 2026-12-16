@@ -1,15 +1,14 @@
 <script lang="ts">
   import { Badge, Button, Checkbox, EmptyState, ErrorState, FilterBar, InlineLoader, ListPopover, Pagination, PeriodStepper, Select, StatRow, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ReportTrackerText, TrackerReport } from "#lib/constants/class-report.ts";
+  import { ReportTrackerText } from "#lib/constants/class-report.ts";
   import { ClassTableText, ClassText, LayoutText, ListText } from "#lib/constants/copy.ts";
   import { classRoute } from "#lib/constants/routes.ts";
   import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportTrackerState } from "#lib/stores/report-tracker.svelte.ts";
-  import { approvalKey, approvalOf, PICK_COLUMN, rowApprovals, TRACKER_LABEL, TRACKER_TONE, trackerCell, trackerHref, trackerState, trackerTip } from "#lib/utils/report-tracker.ts";
+  import { approvalKey, approvalOf, PICK_COLUMN, REPORT_COLUMN, rowApprovals, TRACKER_LABEL, TRACKER_TONE, trackerHref, trackerState, trackerTip } from "#lib/utils/report-tracker.ts";
 
   let { tracker }: { tracker: ReportTrackerState } = $props();
-  const reports = Object.values(TrackerReport) as string[];
 </script>
 
 <div class="tracker">
@@ -73,21 +72,18 @@
             {:else}
               {ClassText.EMPTY_VALUE}
             {/if}
-          {:else if reports.includes(column.key)}
-            {@const found = trackerCell(row, column.key as TrackerReport)}
-            {#if found}
-              {@const state = trackerState(found)}
-              {@const approval = approvalOf(row, column.key as TrackerReport, tracker.month)}
-              {@const failure = approval ? tracker.failures[approvalKey(approval)] : undefined}
-              <span class="cell">
-              <a class="status" href={trackerHref(row, column.key as TrackerReport, tracker.month)} title={trackerTip(found)} aria-label="{ReportTrackerText.OPEN}: {row.class.name}, {column.label}, {TRACKER_LABEL[state]}">
+          {:else if column.key === REPORT_COLUMN}
+            {@const state = trackerState(row.report)}
+            {@const approval = approvalOf(row, tracker.month)}
+            {@const failure = approval ? tracker.failures[approvalKey(approval)] : undefined}
+            <span class="cell">
+              <a class="status" href={trackerHref(row, tracker.month)} title={trackerTip(row.report)} aria-label="{ReportTrackerText.OPEN}: {row.class.name}, {column.label}, {TRACKER_LABEL[state]}">
                 <Badge label={TRACKER_LABEL[state]} tone={TRACKER_TONE[state]} />
               </a>
-                {#if failure}
-                  <span title={failure}><Badge label={ReportTrackerText.NOT_APPROVED} tone={BadgeTone.DANGER} /></span>
-                {/if}
-              </span>
-            {/if}
+              {#if failure}
+                <span title={failure}><Badge label={ReportTrackerText.NOT_APPROVED} tone={BadgeTone.DANGER} /></span>
+              {/if}
+            </span>
           {/if}
         {/snippet}
         {#snippet footer()}

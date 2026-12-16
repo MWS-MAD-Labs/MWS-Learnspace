@@ -113,6 +113,7 @@ export enum ClassReportErrorMessage {
   INVALID_PHOTO_ID = "Invalid photo id",
   COMMENT_REQUIRED = "A reason is required to send the report back",
   VERSION_CONFLICT = "The data changed, reload and try again",
+  PERIOD_MONTH = "This month has the Mid Semester or Semester report instead of a monthly one",
   STUDENT_NOT_IN_CLASS = "The student is not in this class",
   NOT_HOMEROOM = "Only the homeroom teacher of the class writes this",
   INVALID_STUDENT_ID = "Invalid student id",

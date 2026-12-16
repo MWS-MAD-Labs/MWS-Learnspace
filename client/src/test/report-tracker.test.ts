@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClassFilterValue } from "#lib/constants/academic.ts";
 import { classReportTrackerPath, narrativesApprovePath } from "#lib/constants/api.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
-import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerReport, TrackerState } from "#lib/constants/class-report.ts";
+import { NarrativeKind, NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerState } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { approvalOf, classesViews, rowApprovals, filterTracker, trackerColumns, trackerHref, trackerState, trackerStats, trackerTip, viewOfPath } from "#lib/utils/report-tracker.ts";
@@ -23,13 +23,15 @@ const { session } = await import("#lib/stores/session.svelte.ts");
 const SEMESTER = { id: "5e3a0000-0000-4000-8000-000000000001", name: "Semester 1" };
 const empty: ReportTrackerCell = { narrative_status: null, delivery_state: null, send_on: null, progress: null, review: null };
 const cell = (overrides: Partial<ReportTrackerCell>): ReportTrackerCell => ({ ...empty, ...overrides });
-const item = (n: number, monthly: Partial<ReportTrackerCell>, extra: Partial<ReportTrackerItem> = {}): ReportTrackerItem => ({
+const item = (n: number, report: Partial<ReportTrackerCell>, extra: Partial<ReportTrackerItem> = {}): ReportTrackerItem => ({
   class: { id: `7c1e0000-0000-4000-8000-00000000000${n}`, name: `Grade ${n} Alpha`, grade_name: `Grade ${n}`, unit_name: n < 7 ? "Primary" : "Junior High" },
   homeroom: [{ person_id: `p${n}`, name: `Teacher ${n}` }],
-  semester: SEMESTER,
-  reports: { monthly: cell(monthly), mid_semester: empty, semester: empty },
+  kind: NarrativeKind.MONTHLY,
+  semester: null,
+  report: cell(report),
   ...extra,
 });
+const mid = { kind: NarrativeKind.MID_SEMESTER, semester: SEMESTER };
 
 describe("the badge of a report in the tracker", () => {
   it.each([
@@ -58,19 +60,21 @@ describe("the badge of a report in the tracker", () => {
 });
 
 describe("the columns, links, counts and filters of the tracker", () => {
-  it("names the month and the semester, and leaves the semester out when the month has none", () => {
-    expect(trackerColumns("2026-12", SEMESTER).map((column) => column.label)).toEqual(["Select", "Class", "Homeroom", "Monthly · December", "Mid Semester 1", "Semester 1"]);
-    expect(trackerColumns("2026-06", null).map((column) => column.label)).toEqual(["Select", "Class", "Homeroom", "Monthly · June"]);
+  it("names the one report of the month: the monthly one by its month, a Mid Semester or Semester one by its semester", () => {
+    expect(trackerColumns("2026-11", item(1, {})).map((column) => column.label)).toEqual(["Select", "Class", "Homeroom", "Monthly · November"]);
+    expect(trackerColumns("2026-09", item(1, {}, mid)).at(-1)!.label).toBe("Mid Semester 1");
+    expect(trackerColumns("2026-12", item(1, {}, { kind: NarrativeKind.SEMESTER, semester: SEMESTER })).at(-1)!.label).toBe("Semester 1");
+    expect(trackerColumns("2026-06", null).at(-1)!.label).toBe("Monthly · June");
   });
 
-  it("opens the narrative of the class for that report", () => {
-    const row = item(1, {});
-    expect(trackerHref(row, TrackerReport.MONTHLY, "2026-12")).toBe(`/classes/reports/${row.class.id}?kind=MONTHLY&month=2026-12`);
-    expect(trackerHref(row, TrackerReport.MID_SEMESTER, "2026-12")).toBe(`/classes/reports/${row.class.id}?kind=MID_SEMESTER&semester=${SEMESTER.id}&month=2026-12`);
-    expect(trackerHref(row, TrackerReport.SEMESTER, "2026-12")).toBe(`/classes/reports/${row.class.id}?kind=SEMESTER&semester=${SEMESTER.id}&month=2026-12`);
+  it("opens the narrative of the class for the report of the month", () => {
+    const monthly = item(1, {});
+    expect(trackerHref(monthly, "2026-11")).toBe(`/classes/reports/${monthly.class.id}?kind=MONTHLY&month=2026-11`);
+    const period = item(1, {}, mid);
+    expect(trackerHref(period, "2026-09")).toBe(`/classes/reports/${period.class.id}?kind=MID_SEMESTER&semester=${SEMESTER.id}&month=2026-09`);
   });
 
-  it("counts the monthly reports, and every report waiting for the person", () => {
+  it("counts the reports of the month, and those waiting for the person", () => {
     const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: 3 };
     const items = [
       item(1, { narrative_status: NarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT }),
@@ -79,10 +83,9 @@ describe("the columns, links, counts and filters of the tracker", () => {
       item(4, { narrative_status: NarrativeStatus.DRAFT }),
       item(5, {}),
     ];
-    items[4]!.reports.mid_semester = cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting });
     expect(trackerStats(items).map((stat) => [stat.label, stat.value, stat.change])).toEqual([
       ["Sent", "1", "of 5 classes this month"],
-      ["Waiting for You", "2", "1 in Editor Review"],
+      ["Waiting for You", "1", "1 in Editor Review"],
       ["Writing", "2", "1 sent back for revision"],
       ["Not Started", "1", undefined],
     ]);
@@ -100,15 +103,13 @@ describe("the columns, links, counts and filters of the tracker", () => {
 describe("the narratives of the tracker approved together", () => {
   const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: 4 };
 
-  it("takes only a narrative waiting for this reviewer, by the month or by the semester", () => {
-    const row = item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting });
-    row.reports.mid_semester = cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 9 } });
-    row.reports.semester = cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, waiting_for_me: false } });
-    expect(approvalOf(row, TrackerReport.MONTHLY, "2026-12")).toEqual({ class_id: row.class.id, kind: "MONTHLY", key: "2026-12", expected_version: 4 });
-    expect(approvalOf(row, TrackerReport.MID_SEMESTER, "2026-12")).toEqual({ class_id: row.class.id, kind: "MID_SEMESTER", key: SEMESTER.id, expected_version: 9 });
-    expect(approvalOf(row, TrackerReport.SEMESTER, "2026-12")).toBeNull();
-    expect(approvalOf(item(2, { narrative_status: NarrativeStatus.DRAFT }), TrackerReport.MONTHLY, "2026-12")).toBeNull();
-    expect(rowApprovals(row, "2026-12").map((approval) => approval.kind)).toEqual(["MONTHLY", "MID_SEMESTER"]);
+  it("takes the narrative of the month when it waits for this reviewer, by the month or by the semester", () => {
+    const monthly = item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting });
+    expect(approvalOf(monthly, "2026-11")).toEqual({ class_id: monthly.class.id, kind: "MONTHLY", key: "2026-11", expected_version: 4 });
+    const period = item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 9 } }, mid);
+    expect(approvalOf(period, "2026-09")).toEqual({ class_id: period.class.id, kind: "MID_SEMESTER", key: SEMESTER.id, expected_version: 9 });
+    expect(approvalOf(item(3, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, waiting_for_me: false } }), "2026-11")).toBeNull();
+    expect(rowApprovals(item(4, { narrative_status: NarrativeStatus.DRAFT }), "2026-11")).toEqual([]);
   });
 });
 
@@ -153,7 +154,7 @@ describe("/classes/reports", () => {
     renderAs([Permission.USE, Permission.REPORT_MANAGE]);
 
     const table = await screen.findByRole("table", { name: ReportTrackerText.CAPTION });
-    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual(["Select All", "Class", "Homeroom", "Monthly · December", "Mid Semester 1", "Semester 1"]);
+    expect(within(table).getAllByRole("columnheader").map((header) => header.textContent?.trim())).toEqual(["Select All", "Class", "Homeroom", "Monthly · December"]);
     const writing = within(table).getByRole("link", { name: /Grade 1 Alpha, Monthly · December, Writing/ });
     expect(writing).toHaveAttribute("title", "5 of 8 subjects done");
     expect(writing).toHaveAttribute("href", `/classes/reports/${rows[0]!.class.id}?kind=MONTHLY&month=2026-12`);
@@ -166,7 +167,6 @@ describe("/classes/reports", () => {
   it("ticks a class at the left to approve what waits in it, together after a confirmation, and marks one that was not", async () => {
     const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: 4 };
     const first = [item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting }), item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 6 } }), item(3, { narrative_status: NarrativeStatus.DRAFT })];
-    first[1]!.reports.mid_semester = cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 8 } });
     const after = [item(1, { narrative_status: NarrativeStatus.APPROVED }), first[1]!, first[2]!];
     const fetch = mockApi({
       [classReportTrackerPath("2026-12")]: [ok({ month: "2026-12", items: first }), ok({ month: "2026-12", items: after })],
@@ -174,7 +174,6 @@ describe("/classes/reports", () => {
         ok([
           { class_id: first[0]!.class.id, kind: "MONTHLY", key: "2026-12", approved: true, error: null },
           { class_id: first[1]!.class.id, kind: "MONTHLY", key: "2026-12", approved: false, error: "Every student needs a formal photo" },
-          { class_id: first[1]!.class.id, kind: "MID_SEMESTER", key: SEMESTER.id, approved: false, error: "Every student needs a formal photo" },
         ]),
       ],
     });
@@ -199,11 +198,10 @@ describe("/classes/reports", () => {
       items: [
         { class_id: first[0]!.class.id, kind: "MONTHLY", key: "2026-12", expected_version: 4 },
         { class_id: first[1]!.class.id, kind: "MONTHLY", key: "2026-12", expected_version: 6 },
-        { class_id: first[1]!.class.id, kind: "MID_SEMESTER", key: SEMESTER.id, expected_version: 8 },
       ],
     });
     expect(await screen.findByRole("link", { name: /Grade 1 Alpha, Monthly · December, Approved/ })).toBeInTheDocument();
-    expect(screen.getAllByTitle("Every student needs a formal photo")).toHaveLength(2);
+    expect(screen.getAllByTitle("Every student needs a formal photo")).toHaveLength(1);
     expect(screen.getByRole("checkbox", { name: "Select Grade 1 Alpha" })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: "Select Grade 2 Alpha" })).not.toBeChecked();
   });

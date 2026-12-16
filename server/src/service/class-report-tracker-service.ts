@@ -6,20 +6,18 @@ import type { ClassReportTrackerCell, ClassReportTrackerResponse } from "../mode
 import { formatIsoDate } from "../utils/date";
 import type { ClassReportTrackerQuery } from "../validation/class-report-validation";
 import { ClassNarrativeParts } from "./class-narrative-parts";
+import { ReportMonthService } from "./report-month-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { UnitScopeService } from "./unit-scope-service";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
-const monthEnd = (month: string) => {
-  const start = monthStart(month);
-  return new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
-};
 const EMPTY: ClassReportTrackerCell = { narrative_status: null, delivery_state: null, send_on: null, progress: null, review: null };
 const WRITING: readonly ClassNarrativeStatus[] = [ClassNarrativeStatus.DRAFT, ClassNarrativeStatus.REVISION_REQUESTED];
 const byText = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
 
 export class ClassReportTrackerService {
-  // Every active class in the reach of the person, with where its monthly report of the month and the two reports of the semester of that month stand.
+  // Every active class in the reach of the person, with where the one report of the month stands: the Mid Semester or Semester report in the month its
+  // period ends, the monthly report otherwise.
   static async tracker(query: ClassReportTrackerQuery, principal: AuthPrincipal): Promise<ClassReportTrackerResponse> {
     const scope = await UnitScopeService.of(principal);
     const classes = await prismaClient.class.findMany({
@@ -29,21 +27,11 @@ export class ClassReportTrackerService {
     if (classes.length === 0) return { month: query.month, items: [] };
     const ids = classes.map((klass) => klass.id);
     const start = monthStart(query.month);
-    const end = monthEnd(query.month);
 
-    // The semester of each year that the month falls in; the first one when the month runs into two.
-    const semesters = await prismaClient.semester.findMany({
-      where: { academic_year_id: { in: [...new Set(classes.map((klass) => klass.academic_year_id))] }, start_date: { lte: end }, end_date: { gte: start } },
-      select: { id: true, name: true, academic_year_id: true },
-      orderBy: { position: "asc" },
-    });
-    const semesterOf = new Map<string, { id: string; name: string }>();
-    for (const semester of semesters) if (!semesterOf.has(semester.academic_year_id)) semesterOf.set(semester.academic_year_id, { id: semester.id, name: semester.name });
-    const semesterIds = [...new Set([...semesterOf.values()].map((semester) => semester.id))];
-
+    const periods = await ReportMonthService.periodsOf([...new Set(classes.map((klass) => klass.academic_year_id))], query.month);
     const reportWhere = {
       class_id: { in: ids },
-      OR: [{ kind: ClassReportKind.MONTHLY, month: start }, { kind: { in: [ClassReportKind.MID_SEMESTER, ClassReportKind.SEMESTER] }, semester_id: { in: semesterIds } }],
+      OR: [{ kind: ClassReportKind.MONTHLY, month: start }, ...[...periods.values()].map((period) => ({ kind: period.kind, semester_id: period.semester.id }))],
     };
     const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, status: true, review_phase: true, summary_done_at: true, version: true } });
     const reports = await prismaClient.classReport.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, delivery_state: true, send_on: true } });
@@ -101,16 +89,13 @@ export class ClassReportTrackerService {
 
     const items = [];
     for (const klass of classes) {
-      const semester = semesterOf.get(klass.academic_year_id) ?? null;
+      const period = periods.get(klass.academic_year_id) ?? null;
       items.push({
         class: { id: klass.id, name: klass.name, grade_name: klass.grade.name, unit_name: klass.grade.unit?.name ?? null },
         homeroom: homeroom.filter((row) => row.class_id === klass.id).map((row) => ({ person_id: row.member_person_id, name: row.member_name })),
-        semester,
-        reports: {
-          monthly: await cell(klass, ClassReportKind.MONTHLY, null),
-          mid_semester: semester ? await cell(klass, ClassReportKind.MID_SEMESTER, semester.id) : null,
-          semester: semester ? await cell(klass, ClassReportKind.SEMESTER, semester.id) : null,
-        },
+        kind: period?.kind ?? ClassReportKind.MONTHLY,
+        semester: period?.semester ?? null,
+        report: await cell(klass, period?.kind ?? ClassReportKind.MONTHLY, period?.semester.id ?? null),
       });
     }
     // Unit first (classes without one last), then grade, then class, as the list of classes.

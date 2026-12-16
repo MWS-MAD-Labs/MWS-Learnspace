@@ -129,3 +129,21 @@ export function schoolYearMonths(year: { start_date: string; end_date: string | 
   const count = year.end_date ? Math.max(1, (Number(year.end_date.slice(0, 4)) - Number(first.slice(0, 4))) * 12 + Number(year.end_date.slice(5, 7)) - Number(first.slice(5, 7)) + 1) : 12;
   return Array.from({ length: count }, (_, index) => addCalendarMonthsClamped(`${first}-01`, index).slice(0, 7));
 }
+
+// The months a Mid Semester or Semester report takes the place of the monthly one: the month the first half of a semester ends, and the month it ends.
+export const periodMonthsOf = (year: { semesters: readonly { end_date: string; half_end_date: string | null }[] } | null): string[] =>
+  [...new Set((year?.semesters ?? []).flatMap((semester) => [...(semester.half_end_date ? [semester.half_end_date.slice(0, 7)] : []), semester.end_date.slice(0, 7)]))].sort();
+
+// A month that has a monthly report: the one asked for, or the last one before it when a Mid Semester or Semester report takes its place.
+export function monthlyMonth(month: string, periodMonths: readonly string[]): string {
+  let at = month;
+  while (periodMonths.includes(at)) at = shiftMonth(`${at}-01`, -1).slice(0, 7);
+  return at;
+}
+
+// The next or the previous month that has a monthly report.
+export function stepMonthly(month: string, step: 1 | -1, periodMonths: readonly string[]): string {
+  let at = shiftMonth(`${month}-01`, step).slice(0, 7);
+  while (periodMonths.includes(at)) at = shiftMonth(`${at}-01`, step).slice(0, 7);
+  return at;
+}

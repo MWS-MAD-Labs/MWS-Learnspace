@@ -242,15 +242,15 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
 
   it("is marked failed with why when no guardian can read it, and is sent by hand once there is one", async () => {
     await prismaClient.guardian.updateMany({ where: { student_id: { in: [ana, budi] } }, data: { is_active: false } });
-    const approved = await approvedMonth("2026-09");
+    const approved = await approvedMonth("2026-06");
 
     expect(await ClassReportDeliveryService.run(approved.delivery!.send_on!)).toBe(0);
 
-    const failed = await report("2026-09");
+    const failed = await report("2026-06");
     expect(failed.delivery).toMatchObject({ state: ClassReportDeliveryState.FAILED, can_send: true });
     expect(failed.delivery!.note).toContain("guardian");
     await prismaClient.guardian.updateMany({ where: { student_id: { in: [ana, budi] } }, data: { is_active: true } });
-    const put = await call<ClassReportResponse>("PUT", `${base("2026-09")}/delivery`, await signIn(homeroom), { action: "SEND_NOW", expected_version: failed.version });
+    const put = await call<ClassReportResponse>("PUT", `${base("2026-06")}/delivery`, await signIn(homeroom), { action: "SEND_NOW", expected_version: failed.version });
     expect(put.body.data!.delivery!.state).toBe(ClassReportDeliveryState.SENT);
   });
 

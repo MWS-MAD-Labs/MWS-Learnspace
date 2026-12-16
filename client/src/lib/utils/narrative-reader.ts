@@ -1,5 +1,5 @@
 import { NarrativeKind, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
-import { SCALE_LABEL, TrackerReport } from "#lib/constants/class-report.ts";
+import { SCALE_LABEL } from "#lib/constants/class-report.ts";
 import { LevelTone } from "#lib/constants/ui.ts";
 import type { DistributionLevel } from "#lib/utils/level-distribution.ts";
 import { levelNamesOf } from "#lib/utils/scale-levels.ts";
@@ -27,11 +27,9 @@ export function subjectMeta(subject: NarrativeSubject, students: number): string
   return [`${NarrativeReaderText.WRITTEN_BY} ${writers}`, `${students} ${NarrativeReaderText.STUDENTS}`, ...(subject.scale ? [SCALE_LABEL[subject.scale]] : [])].join(" · ");
 }
 
-const TRACKER_OF: Record<NarrativeKind, TrackerReport> = { [NarrativeKind.MONTHLY]: TrackerReport.MONTHLY, [NarrativeKind.MID_SEMESTER]: TrackerReport.MID_SEMESTER, [NarrativeKind.SEMESTER]: TrackerReport.SEMESTER };
-
 // The classes whose narrative of this kind waits for the person, in the order of the tracker, and where this class stands among them.
 export function reviewQueue(items: readonly ReportTrackerItem[], kind: NarrativeKind, classId: string) {
-  const waiting = items.filter((item) => item.reports[TRACKER_OF[kind]]?.review?.waiting_for_me);
+  const waiting = items.filter((item) => item.kind === kind && item.report.review?.waiting_for_me);
   const index = waiting.findIndex((item) => item.class.id === classId);
   const previous = index > 0 ? waiting[index - 1]! : null;
   const next = index >= 0 ? (waiting[index + 1] ?? null) : (waiting[0] ?? null);

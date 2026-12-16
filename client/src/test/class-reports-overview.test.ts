@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/svelte";
+import { cleanup, render, screen } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, classReportOverviewPath, classReportPath, midReportOverviewPath, midReportPath } from "#lib/constants/api.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -91,20 +91,15 @@ describe("the reports running for a class", () => {
       expect(asked(fetch, "semester-reports")).toBe(false);
     });
 
-    it("offers the Mid Semester report first in the month its period ends, and the monthly one behind the switch", async () => {
+    it("offers only the Mid Semester report in the month its period ends: that month has no monthly one", async () => {
       const month = at("2026-09-10");
-      routes(month, midRoutes(midReport));
+      const fetchMock = routes(month, midRoutes(midReport));
       render(Card);
 
       expect(await screen.findByRole("link", { name: "Mid Semester Report · Semester 1" })).toBeInTheDocument();
       expect(screen.getByText("Sends on 5 Dec")).toBeInTheDocument();
-      expect(screen.getByRole("radio", { name: "Mid Semester" })).toBeChecked();
-      // The monthly report is still written in that month.
-      await fireEvent.click(screen.getByRole("radio", { name: "Monthly" }));
-      expect(await screen.findByRole("link", { name: "Monthly Report · September" })).toBeInTheDocument();
-      expect(document.querySelector(".count")!.textContent).toBe("1 of 2 students done");
-      expect(within(screen.getByRole("link", { name: /^Mathematics/ }).closest("li")!).getByText("1")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /^Mid Semester Report/ })).toBeNull();
+      expect(screen.queryByRole("radio", { name: "Monthly" })).toBeNull();
+      expect(fetchMock.mock.calls.map(([url]) => String(url)).some((url) => url.includes("/monthly-reports/2026-09"))).toBe(false);
     });
 
     it("keeps the Mid Semester report after its month while it is not sent, and drops it once sent", async () => {

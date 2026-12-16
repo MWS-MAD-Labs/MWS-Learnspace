@@ -28,7 +28,7 @@ const signIn = (person: TestPerson, permissions: Permission[]) => {
   return hubCookie(person);
 };
 
-async function tracker(person: TestPerson, permissions: Permission[], search = "?month=2026-12") {
+async function tracker(person: TestPerson, permissions: Permission[], search = "?month=2026-11") {
   const res = await web.request(`/api/class-reports/tracker${search}`, { headers: { cookie: await signIn(person, permissions) } });
   return { status: res.status, body: (await res.json()) as { data?: ClassReportTrackerResponse; errors?: string } };
 }
@@ -64,25 +64,25 @@ describe("the tracker of the reports of every class", () => {
     unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: idOf("Class 1a") }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
     // The monthly report of 1b is opened by its homeroom teacher, which gives it its subjects.
     FakeCentral.grant(homeroomB.sub, { permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] });
-    expect((await web.request(`/api/classes/${idOf("Class 1b")}/monthly-reports/2026-12`, { headers: { cookie: await hubCookie(homeroomB) } })).status).toBe(200);
+    expect((await web.request(`/api/classes/${idOf("Class 1b")}/monthly-reports/2026-11`, { headers: { cookie: await hubCookie(homeroomB) } })).status).toBe(200);
     const subjectId = async (name: string) => (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject(name) }, select: { id: true } })).id;
     semesterId = (await findTestYears())[0]!.semesters[0]!.id;
     await tracker(coordinator, COORDINATOR);
     const by = (await prismaClient.user.findFirstOrThrow({ where: { email: coordinator.email }, select: { id: true } })).id;
-    const december = new Date("2026-12-01T00:00:00.000Z");
+    const november = new Date("2026-11-01T00:00:00.000Z");
     const semesterStart = new Date("2026-07-13T00:00:00.000Z");
-    monthlyA = (await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MONTHLY, month: december, status: ClassNarrativeStatus.EDITOR_REVIEW, review_phase: 1, created_by_id: by } })).id;
+    monthlyA = (await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MONTHLY, month: november, status: ClassNarrativeStatus.EDITOR_REVIEW, review_phase: 1, created_by_id: by } })).id;
     await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MID_SEMESTER, month: semesterStart, semester_id: semesterId, status: ClassNarrativeStatus.APPROVED, created_by_id: by } });
     await prismaClient.classReport.create({ data: { class_id: idOf("Class 1a"), kind: ClassReportKind.MID_SEMESTER, month: semesterStart, semester_id: semesterId, status: ClassReportStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: new Date("2026-10-05T00:00:00.000Z"), created_by_id: by } });
-    const monthlyB = await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: december, status: ClassNarrativeStatus.DRAFT, created_by_id: by } });
+    const monthlyB = await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: november, status: ClassNarrativeStatus.DRAFT, created_by_id: by } });
     await prismaClient.classNarrativeSubject.create({ data: { narrative_id: monthlyB.id, subject_id: await subjectId("Math"), done_at: new Date() } });
     await prismaClient.classNarrativeSubject.create({ data: { narrative_id: monthlyB.id, subject_id: await subjectId("Art") } });
     await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MID_SEMESTER, month: semesterStart, semester_id: semesterId, status: ClassNarrativeStatus.REVISION_REQUESTED, created_by_id: by } });
     await tracker(principal, PRINCIPAL);
     const phases = [[by], [await userId(principal)]];
     for (const [position, ids] of phases.entries()) await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_REPORT", position, updated_by_id: by, reviewers: { create: ids.map((user_id) => ({ user_id })) } } });
-    // Another month of 1b is not in December.
-    await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: new Date("2026-11-01T00:00:00.000Z"), status: ClassNarrativeStatus.APPROVED, created_by_id: by } });
+    // Another month of 1b is not in November.
+    await prismaClient.classNarrative.create({ data: { class_id: idOf("Class 1b"), kind: ClassReportKind.MONTHLY, month: new Date("2026-10-01T00:00:00.000Z"), status: ClassNarrativeStatus.APPROVED, created_by_id: by } });
   });
 
   afterAll(async () => {
@@ -92,67 +92,75 @@ describe("the tracker of the reports of every class", () => {
     await people.cleanup();
   });
 
-  it("gives each class its monthly report of the month and the two reports of its semester, with the homeroom teachers", async () => {
+  it("gives each class the one report of the month, with the homeroom teachers: the monthly one in a month of its own", async () => {
     const { status, body } = await tracker(coordinator, COORDINATOR);
     expect(status).toBe(200);
-    expect(body.data!.month).toBe("2026-12");
+    expect(body.data!.month).toBe("2026-11");
     const items = await ownItems(body.data);
     expect(items.map((item) => item.class.name)).toEqual(["Class 1a", "Class 1b", "Class 1c"]);
     const a = byName(items, "Class 1a");
     expect(a.class).toMatchObject({ grade_name: "Grade 1", unit_name: "Primary" });
     expect(a.homeroom).toHaveLength(1);
     expect(byName(items, "Class 1c").homeroom).toEqual([]);
-    expect(a.semester).toEqual({ id: semesterId, name: "Semester 1" });
-    expect(a.reports.monthly).toMatchObject({ narrative_status: ClassNarrativeStatus.EDITOR_REVIEW, delivery_state: null, send_on: null, progress: null });
-    expect(a.reports.mid_semester).toEqual({ narrative_status: ClassNarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: "2026-10-05", progress: null, review: null });
-    expect(a.reports.semester).toEqual(EMPTY);
-    expect(byName(items, "Class 1b").reports.monthly).toMatchObject({ narrative_status: ClassNarrativeStatus.DRAFT, review: null });
-    expect(byName(items, "Class 1c").reports).toEqual({ monthly: EMPTY, mid_semester: EMPTY, semester: EMPTY });
+    expect(a).toMatchObject({ kind: ClassReportKind.MONTHLY, semester: null });
+    expect(a.report).toMatchObject({ narrative_status: ClassNarrativeStatus.EDITOR_REVIEW, delivery_state: null, send_on: null, progress: null });
+    expect(byName(items, "Class 1b").report).toMatchObject({ narrative_status: ClassNarrativeStatus.DRAFT, review: null });
+    expect(byName(items, "Class 1c").report).toEqual(EMPTY);
+  });
+
+  it("gives the Mid Semester report in the month the first half ends, and the Semester report in the month the semester ends", async () => {
+    const mid = await ownItems((await tracker(coordinator, COORDINATOR, "?month=2026-09")).body.data);
+    expect(byName(mid, "Class 1a")).toMatchObject({ kind: ClassReportKind.MID_SEMESTER, semester: { id: semesterId, name: "Semester 1" } });
+    expect(byName(mid, "Class 1a").report).toEqual({ narrative_status: ClassNarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: "2026-10-05", progress: null, review: null });
+    // A Mid Semester narrative has no summary.
+    expect(byName(mid, "Class 1b").report.progress).toEqual({ done: 0, total: 3 });
+    const end = await ownItems((await tracker(coordinator, COORDINATOR, "?month=2026-12")).body.data);
+    expect(byName(end, "Class 1a")).toMatchObject({ kind: ClassReportKind.SEMESTER, semester: { id: semesterId } });
+    expect(byName(end, "Class 1a").report).toEqual(EMPTY);
   });
 
   it("counts every subject with a writer, including Passion, and the monthly homeroom summary", async () => {
     const b = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1b");
     // Math and Art, and the summary of the homeroom teacher; Math is done.
-    expect(b.reports.monthly.progress).toEqual({ done: 1, total: 4 });
-    // A Mid Semester narrative has no summary.
-    expect(b.reports.mid_semester!.progress).toEqual({ done: 0, total: 3 });
+    expect(b.report.progress).toEqual({ done: 1, total: 4 });
   });
 
   it("tells the phase with the editor, who in it has still to approve, and whether it waits for the person asking", async () => {
-    const forPrincipal = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!;
+    const forPrincipal = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").report.review!;
     expect(forPrincipal).toMatchObject({ phase: 1, phases: 2, waiting_for_me: true, version: expect.any(Number) });
     expect(forPrincipal.reviewers.map((reviewer) => reviewer.id)).toEqual([await userId(principal)]);
-    expect(byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").reports.monthly.review!.waiting_for_me).toBe(false);
+    expect(byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").report.review!.waiting_for_me).toBe(false);
   });
 
   it("no longer waits for a reviewer who approved, and with no phases set waits for whoever manages reports", async () => {
     await prismaClient.classNarrativeApproval.create({ data: { narrative_id: monthlyA, phase: 1, user_id: await userId(principal) } });
-    const approved = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!;
+    const approved = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").report.review!;
     expect(approved).toMatchObject({ reviewers: [], waiting_for_me: false });
     await prismaClient.classNarrativeApproval.deleteMany({ where: { narrative_id: monthlyA } });
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
-    const fallback = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").reports.monthly.review!;
+    const fallback = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").report.review!;
     expect(fallback).toEqual({ phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: expect.any(Number) });
-    expect(byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!.waiting_for_me).toBe(false);
+    expect(byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").report.review!.waiting_for_me).toBe(false);
   });
 
   it("reads another month by its own narratives", async () => {
-    const items = await ownItems((await tracker(principal, PRINCIPAL, "?month=2026-11")).body.data);
-    expect(byName(items, "Class 1b").reports.monthly.narrative_status).toBe(ClassNarrativeStatus.APPROVED);
-    expect(byName(items, "Class 1a").reports.monthly).toEqual(EMPTY);
+    const items = await ownItems((await tracker(principal, PRINCIPAL, "?month=2026-10")).body.data);
+    expect(byName(items, "Class 1b").report.narrative_status).toBe(ClassNarrativeStatus.APPROVED);
+    expect(byName(items, "Class 1a").report).toEqual(EMPTY);
   });
 
-  it("has no semester reports for a month outside every semester of the year", async () => {
-    const items = await ownItems((await tracker(coordinator, COORDINATOR, "?month=2026-06")).body.data);
-    expect(byName(items, "Class 1a").semester).toBeNull();
-    expect(byName(items, "Class 1a").reports.mid_semester).toBeNull();
-    expect(byName(items, "Class 1a").reports.semester).toBeNull();
+  it("takes the second semester for its own months", async () => {
+    expect(byName(await ownItems((await tracker(coordinator, COORDINATOR, "?month=2027-02")).body.data), "Class 1a")).toMatchObject({ kind: ClassReportKind.MONTHLY, semester: null });
+    expect(byName(await ownItems((await tracker(coordinator, COORDINATOR, "?month=2027-03")).body.data), "Class 1a")).toMatchObject({ kind: ClassReportKind.MID_SEMESTER, semester: { name: "Semester 2" } });
   });
 
-  it("takes the second semester for a month in it", async () => {
-    const items = await ownItems((await tracker(coordinator, COORDINATOR, "?month=2027-02")).body.data);
-    expect(byName(items, "Class 1a").semester?.name).toBe("Semester 2");
-    expect(byName(items, "Class 1a").reports.mid_semester).toEqual(EMPTY);
+  it("opens no monthly report in the month of a Mid Semester or Semester report", async () => {
+    const classId = (await findTestClasses()).find((row) => row.name === "Class 1b")!.id;
+    for (const month of ["2026-09", "2026-12"]) {
+      const res = await web.request(`/api/classes/${classId}/monthly-reports/${month}`, { headers: { cookie: await signIn(homeroomB, [Permission.REPORT_READ, Permission.REPORT_WRITE]) } });
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { errors: string }).errors).toBe(ClassReportErrorMessage.PERIOD_MONTH);
+    }
   });
 
   it("shows only the classes in the unit of the reviewer", async () => {

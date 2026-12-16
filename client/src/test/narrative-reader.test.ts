@@ -18,7 +18,7 @@ const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject =>
   ...overrides,
 });
 const item = (id: string, name: string, waiting: boolean | null): ReportTrackerItem =>
-  ({ class: { id, name, grade_name: "Grade 1", unit_name: "Primary" }, homeroom: [], semester: null, reports: { monthly: { narrative_status: "EDITOR_REVIEW", delivery_state: null, send_on: null, progress: null, review: waiting === null ? null : { phase: 0, phases: 1, reviewers: [], waiting_for_me: waiting } }, mid_semester: null, semester: null } }) as ReportTrackerItem;
+  ({ class: { id, name, grade_name: "Grade 1", unit_name: "Primary" }, homeroom: [], kind: "MONTHLY", semester: null, report: { narrative_status: "EDITOR_REVIEW", delivery_state: null, send_on: null, progress: null, review: waiting === null ? null : { phase: 0, phases: 1, reviewers: [], waiting_for_me: waiting, version: 1 } } }) as ReportTrackerItem;
 
 describe("the reader of a narrative", () => {
   it("puts the students of the class at each of the three levels of an objective, and leaves out who has none yet", () => {

@@ -21,15 +21,17 @@
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
   import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { monthSteps, sendNowAction } from "#lib/utils/class-monthly-page.ts";
-  import { readMonth, shiftMonth } from "#lib/utils/class-report.ts";
+  import { readMonth } from "#lib/utils/class-report.ts";
+  import { monthlyMonth, stepMonthly } from "#lib/utils/school-date.ts";
 
   // The monthly report of a class: the month and what may be done with it on top, every student with the narrative and their photos on the left, and beside
   // them the review of the narrative, with the delivery to the guardians once it is approved.
   const classId = $derived(page.params.id ?? "");
-  const month = $derived(readMonth(page.url.searchParams.get("month")));
+  // A month of a Mid Semester or Semester report has no monthly one: the last monthly month before it opens instead.
+  const month = $derived(monthlyMonth(readMonth(page.url.searchParams.get("month")), schoolYear.periodMonths));
   const review = new ClassReportReviewState();
   const report = $derived(new ClassReportState(classId, month));
-  const steps = $derived(monthSteps(month, schoolYear.months, readMonth(null)));
+  const steps = $derived(monthSteps(month, schoolYear.months, monthlyMonth(readMonth(null), schoolYear.periodMonths)));
   const overview = $derived(report.overview);
   const firstStudent = $derived(overview?.students[0]?.id ?? null);
   const narrative = $derived(new ClassNarrativeState(classId, month));
@@ -44,10 +46,10 @@
     const current = report;
     // What the report says changes when it is sent or sent back.
     void review.changes;
-    untrack(() => void current.load());
+    if (schoolYear.loaded) untrack(() => void current.load());
   });
   $effect(() => {
-    void review.point(classId, month);
+    if (schoolYear.loaded) void review.point(classId, month);
   });
   $effect(() => {
     void schoolYear.load();
@@ -55,7 +57,7 @@
   $effect(() => {
     const current = narrative;
     void review.changes;
-    untrack(() => void current.load());
+    if (schoolYear.loaded) untrack(() => void current.load());
   });
 </script>
 
@@ -65,7 +67,7 @@
       {month}
       canPrevious={steps.canPrevious}
       canNext={steps.canNext}
-      onmonth={(step) => goto(keepView(classMonthlyReportRoute(classId, shiftMonth(month, step)), asked, view), { replaceState: true })}
+      onmonth={(step) => goto(keepView(classMonthlyReportRoute(classId, stepMonthly(month, step, schoolYear.periodMonths)), asked, view), { replaceState: true })}
       {review}
       guardianHref={firstStudent ? classMonthlyReportGuardianRoute(classId, firstStudent, month) : null}
       {sendNow}

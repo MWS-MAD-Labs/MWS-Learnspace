@@ -1,3 +1,4 @@
+import { ReportMonthService } from "./report-month-service";
 import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, ReportSubjectSource } from "../constants/class-report";
 import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
@@ -32,6 +33,9 @@ export class ClassReportService {
     await ClassAccessService.assertCanSee(classId, principal);
     const subjects = await ClassSubjectService.forClass(classId, principal);
     const first = monthStart(month);
+    // The month of a Mid Semester or Semester report has no monthly one; one made before this rule still opens.
+    const existing = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
+    if (!existing && (await ReportMonthService.periodOfClass(classId, month))) throw new ResponseError(409, ClassReportErrorMessage.PERIOD_MONTH);
     await serializable(async (tx) => {
       const found = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
       const report = found ?? (await tx.classReport.create({ data: { class_id: classId, month: first, created_by_id: principal.user.id }, select: { id: true } }));

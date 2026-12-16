@@ -22,7 +22,7 @@ const homeroom = people.create("nar-homeroom");
 const artTeacher = people.create("nar-art");
 const editor = people.create("nar-editor");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
-const MONTH = "2026-09";
+const MONTH = "2026-10";
 
 const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
   FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });
@@ -332,7 +332,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const { id: _id, created_at: _created, updated_at: _updated, ...row } = await prismaClient.teachingAssignment.findFirstOrThrow({ where: { class_id: classId, role: TeacherRole.HOMEROOM } });
     const added = await prismaClient.teachingAssignment.create({ data: { ...row, role: TeacherRole.SUPPORTING_HOMEROOM, member_person_id: editor.sub, member_central_id: "nar-editor-teaches", member_email: editor.email, member_name: "Editor" } });
     const asEditor = async () => (await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!;
-    const waiting = async () => (await call<{ items: { class: { id: string }; reports: { monthly: { review: { waiting_for_me: boolean } | null } } }[] }>("GET", `/api/class-reports/tracker?month=${MONTH}`, editor, undefined, EDITOR)).body.data!.items.find((item) => item.class.id === classId)!.reports.monthly.review!.waiting_for_me;
+    const waiting = async () => (await call<{ items: { class: { id: string }; report: { review: { waiting_for_me: boolean } | null } }[] }>("GET", `/api/class-reports/tracker?month=${MONTH}`, editor, undefined, EDITOR)).body.data!.items.find((item) => item.class.id === classId)!.report.review!.waiting_for_me;
     try {
       expect(await asEditor()).toMatchObject({ status: "EDITOR_REVIEW", can_decide: false, teaches_class: true });
       const refused = await decide("APPROVE");

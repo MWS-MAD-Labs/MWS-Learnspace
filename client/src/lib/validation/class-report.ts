@@ -188,8 +188,9 @@ export const reportTrackerResponseSchema = z.object({
         z.object({
           class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX), grade_name: z.string().max(LIMITS.GRADE_NAME_MAX), unit_name: z.string().max(LIMITS.UNIT_NAME_MAX).nullable() }),
           homeroom: z.array(z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.ROSTER_LIST_MAX),
+          kind: z.enum(NarrativeKind),
           semester: z.object({ id: z.uuid(), name: z.string().max(LIMITS.SEMESTER_NAME_MAX) }).nullable(),
-          reports: z.object({ monthly: trackerCell, mid_semester: trackerCell.nullable(), semester: trackerCell.nullable() }),
+          report: trackerCell,
         }),
       )
       .max(LIMITS.OVERVIEW_CLASSES_MAX),

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { schoolYear } from "#lib/stores/school-year.svelte.ts";
 import { classNarrativePath, classReportDecisionPath, classReportOverviewPath, classReportPath, classReportPublicationsPath, classReportStudentPath, classReportSubmitPath } from "#lib/constants/api.ts";
 import { canReviewReports, reportTrail, reviewerStages } from "#lib/utils/class-report-review.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -37,6 +38,13 @@ const posted = (fetchMock: ReturnType<typeof mockApi>) => {
   const call = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "POST")!;
   return { url: String(call[0]), body: JSON.parse(String(call[1]!.body)) };
 };
+
+
+// The months of the school year are known: the page opens the month asked for.
+beforeEach(() => {
+  schoolYear.loaded = true;
+  schoolYear.periodMonths = [];
+});
 
 describe("the review of the monthly report on the page of the class", () => {
   beforeEach(() => {

@@ -694,13 +694,6 @@ export enum TrackerState {
   SENT = "SENT",
 }
 
-// The report a column of the tracker holds.
-export enum TrackerReport {
-  MONTHLY = "monthly",
-  MID_SEMESTER = "mid_semester",
-  SEMESTER = "semester",
-}
-
 // The two views of the Classes page.
 export enum ClassesView {
   CLASSES = "classes",

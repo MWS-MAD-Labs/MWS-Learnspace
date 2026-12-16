@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { schoolYear } from "#lib/stores/school-year.svelte.ts";
 import { classNarrativePath, classNarrativeReviewsPath, classNarrativesPath, classReportDeliveryPath, classReportOverviewPath, classReportProgressPath, classReportPublicationsPath, classReportPath, classReportStudentPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -64,6 +65,13 @@ const routes = (canWrite: boolean) => ({
   [classNarrativesPath(CLASS_ID)]: [ok([])],
 });
 
+
+// The months of the school year are known: the page opens the month asked for.
+beforeEach(() => {
+  schoolYear.loaded = true;
+  schoolYear.periodMonths = [];
+});
+
 describe("the monthly report tab of a class", () => {
   beforeEach(() => {
     session.user = validMe();
@@ -83,6 +91,18 @@ describe("the monthly report tab of a class", () => {
     expect(screen.queryByRole("table", { name: "Subjects of the class" })).toBeNull();
     expect(screen.queryByText("Trend")).toBeNull();
     expect(row.getByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}`);
+  });
+
+  it("opens the last monthly month in place of one that has the Mid Semester or Semester report", async () => {
+    schoolYear.periodMonths = ["2026-12"];
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=2026-12`);
+    const fetchMock = mockApi(routes(true));
+    render(ReportPage);
+
+    await screen.findByRole("table", { name: "What is written for each student" });
+    const asked = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(asked.some((url) => url.includes("/monthly-reports/2026-11"))).toBe(true);
+    expect(asked.some((url) => url.includes("/monthly-reports/2026-12"))).toBe(false);
   });
 
   it("shows the first eight students until All Students opens the rest", async () => {

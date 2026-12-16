@@ -1,6 +1,6 @@
 import { ClassFilterValue } from "#lib/constants/academic.ts";
 import { NarrativeKind, NarrativeStatus } from "#lib/constants/class-narrative.ts";
-import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerReport, TrackerState } from "#lib/constants/class-report.ts";
+import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerState } from "#lib/constants/class-report.ts";
 import { ClassesViewText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { classNarrativeReaderRoute, classRoute, Route } from "#lib/constants/routes.ts";
@@ -74,38 +74,37 @@ export function trackerTip(cell: ReportTrackerCell): string {
 }
 
 export const PICK_COLUMN = "pick";
+export const REPORT_COLUMN = "report";
 
-// The columns: a tick to approve the class with others, the class, its homeroom teachers, the monthly report of the month, and the two of its semester when the month is in one.
-export function trackerColumns(month: string, semester: { name: string } | null): TableColumn[] {
-  const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? monthLabel(month);
+// The name of the one report of the month: the monthly one by its month, or the Mid Semester or Semester report of its semester.
+export function trackerReportLabel(month: string, kind: NarrativeKind, semester: { name: string } | null): string {
+  if (kind === NarrativeKind.MID_SEMESTER && semester) return `${ReportTrackerText.MID} ${semester.name}`;
+  if (kind === NarrativeKind.SEMESTER && semester) return semester.name;
+  return `${ReportTrackerText.MONTHLY} · ${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? monthLabel(month)}`;
+}
+
+// The columns: a tick to approve the class with others, the class, its homeroom teachers, and the one report of the month.
+export function trackerColumns(month: string, first: Pick<ReportTrackerItem, "kind" | "semester"> | null): TableColumn[] {
   return [
     { key: PICK_COLUMN, label: ReportTrackerText.SELECT, accessibleLabel: ReportTrackerText.SELECT, width: "2.5rem" },
     { key: "class", label: ReportTrackerText.CLASS, sortable: true },
     { key: "homeroom", label: ReportTrackerText.HOMEROOM },
-    { key: TrackerReport.MONTHLY, label: `${ReportTrackerText.MONTHLY} · ${name}` },
-    ...(semester
-      ? [
-          { key: TrackerReport.MID_SEMESTER, label: `${ReportTrackerText.MID} ${semester.name}` },
-          { key: TrackerReport.SEMESTER, label: semester.name },
-        ]
-      : []),
+    { key: REPORT_COLUMN, label: trackerReportLabel(month, first?.kind ?? NarrativeKind.MONTHLY, first?.semester ?? null) },
   ];
 }
 
-// The narrative of the class for that report, where it is read and reviewed.
-export function trackerHref(item: ReportTrackerItem, report: TrackerReport, month: string): string {
-  if (report === TrackerReport.MONTHLY) return classNarrativeReaderRoute(item.class.id, { kind: NarrativeKind.MONTHLY, month });
+// The narrative of the class for the report of the month, where it is read and reviewed.
+export function trackerHref(item: ReportTrackerItem, month: string): string {
+  if (item.kind === NarrativeKind.MONTHLY) return classNarrativeReaderRoute(item.class.id, { kind: NarrativeKind.MONTHLY, month });
   if (!item.semester) return classRoute(item.class.id);
-  return classNarrativeReaderRoute(item.class.id, { kind: report === TrackerReport.MID_SEMESTER ? NarrativeKind.MID_SEMESTER : NarrativeKind.SEMESTER, semester: item.semester.id, month });
+  return classNarrativeReaderRoute(item.class.id, { kind: item.kind, semester: item.semester.id, month });
 }
 
-export const trackerCell = (item: ReportTrackerItem, report: TrackerReport): ReportTrackerCell | null => item.reports[report];
-
-// The four counts above the table, for the monthly report of the month; Waiting for You counts every report that waits for the person.
+// The four counts above the table, for the report of the month.
 export function trackerStats(items: readonly ReportTrackerItem[]) {
-  const states = items.map((item) => trackerState(item.reports.monthly));
+  const states = items.map((item) => trackerState(item.report));
   const count = (...wanted: TrackerState[]) => states.filter((state) => wanted.includes(state)).length;
-  const waiting = items.flatMap((item) => [item.reports.monthly, item.reports.mid_semester, item.reports.semester]).filter((cell) => cell?.review?.waiting_for_me).length;
+  const waiting = items.filter((item) => item.report.review?.waiting_for_me).length;
   return [
     { label: ReportTrackerText.SENT, value: String(count(TrackerState.SENT)), change: `${ReportTrackerText.OF} ${items.length} ${ReportTrackerText.CLASSES_THIS_MONTH}` },
     { label: ReportTrackerText.WAITING_FOR_YOU, value: String(waiting), change: `${count(TrackerState.EDITOR_REVIEW)} ${ReportTrackerText.IN_EDITOR_REVIEW}` },
@@ -116,13 +115,13 @@ export function trackerStats(items: readonly ReportTrackerItem[]) {
 
 export type TrackerFilters = { grade: string; unit: string; status: string };
 
-// The classes that match the filters; the status is the one of the monthly report.
+// The classes that match the filters; the status is the one of the report of the month.
 export const filterTracker = (items: readonly ReportTrackerItem[], filters: TrackerFilters) =>
   items.filter(
     (item) =>
       (filters.grade === ClassFilterValue.ALL || item.class.grade_name === filters.grade) &&
       (filters.unit === ClassFilterValue.ALL || (item.class.unit_name ?? "") === filters.unit) &&
-      (filters.status === ClassFilterValue.ALL || trackerState(item.reports.monthly) === filters.status),
+      (filters.status === ClassFilterValue.ALL || trackerState(item.report) === filters.status),
   );
 
 
@@ -130,23 +129,20 @@ const allOption = (label: string) => ({ value: ClassFilterValue.ALL as string, l
 export const trackerStatusOptions = () => [allOption(ReportTrackerText.ALL_STATUSES), ...Object.values(TrackerState).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
 export const trackerChoiceOptions = (allLabel: string, values: readonly string[]) => [allOption(allLabel), ...values.map((value) => ({ value, label: value }))];
 
-const KIND_OF: Record<TrackerReport, NarrativeKind> = { [TrackerReport.MONTHLY]: NarrativeKind.MONTHLY, [TrackerReport.MID_SEMESTER]: NarrativeKind.MID_SEMESTER, [TrackerReport.SEMESTER]: NarrativeKind.SEMESTER };
-
 export type TrackerApproval = { class_id: string; kind: NarrativeKind; key: string; expected_version: number };
 
-// A narrative of the tracker that waits for this reviewer, to approve with others; a monthly one by the month, the others by the semester.
-export function approvalOf(item: ReportTrackerItem, report: TrackerReport, month: string): TrackerApproval | null {
-  const review = trackerCell(item, report)?.review;
+// The narrative of the month of a class when it waits for this reviewer, to approve with others; a monthly one by the month, the others by the semester.
+export function approvalOf(item: ReportTrackerItem, month: string): TrackerApproval | null {
+  const review = item.report.review;
   if (!review?.waiting_for_me) return null;
-  const key = report === TrackerReport.MONTHLY ? month : item.semester?.id;
-  return key ? { class_id: item.class.id, kind: KIND_OF[report], key, expected_version: review.version } : null;
+  const key = item.kind === NarrativeKind.MONTHLY ? month : item.semester?.id;
+  return key ? { class_id: item.class.id, kind: item.kind, key, expected_version: review.version } : null;
 }
 
-// Every narrative of one class waiting for this reviewer: one tick approves them all.
-export const rowApprovals = (item: ReportTrackerItem, month: string) =>
-  Object.values(TrackerReport)
-    .map((report) => approvalOf(item, report, month))
-    .filter((approval): approval is TrackerApproval => approval !== null);
+export const rowApprovals = (item: ReportTrackerItem, month: string): TrackerApproval[] => {
+  const approval = approvalOf(item, month);
+  return approval ? [approval] : [];
+};
 
 export const approvalKey = (approval: { class_id: string; kind: string; key: string }) => `${approval.class_id}:${approval.kind}:${approval.key}`;
 

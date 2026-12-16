@@ -19,7 +19,7 @@ const manager = people.create("subject-scale-manager");
 const outsider = people.create("subject-scale-outside");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
 const MANAGER = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
-const MONTH = "2026-09";
+const MONTH = "2026-10";
 const DEFAULT = ["Beginner", "Developing", "Achieved"];
 
 async function call<T>(method: "GET" | "PUT", url: string, person: TestPerson, permissions: Permission[], body?: unknown) {
