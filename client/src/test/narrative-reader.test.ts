@@ -61,7 +61,7 @@ describe("the way of a narrative to the families as a short list", async () => {
   const { StepState } = await import("#lib/constants/ui.ts");
   const { NarrativeStatus } = await import("#lib/constants/class-narrative.ts");
   const base = {
-    summary: null, sees_all: true, sections: [], token_gaps: [], progress: { done: 1, total: 2, pending: [{ key: "t", name: "Art", writers: ["Ayu"] }] }, version: 1, scale: ["Exploring", "Emerging", "Thriving"], events: [], can_add_event: false, can_decide: true, delivery: null,
+    summary: null, sees_all: true, sections: [], token_gaps: [], can_return: false, progress: { done: 1, total: 2, pending: [{ key: "t", name: "Art", writers: ["Ayu"] }] }, version: 1, scale: ["Exploring", "Emerging", "Thriving"], events: [], can_add_event: false, can_decide: true, delivery: null,
     subjects: [subject({ done: true }), subject({ subject_id: "t", done: false })],
     review: { phases: [{ position: 0, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Hendra Gunawan", approved: false }] }, { position: 1, reviewers: [{ id: "5b000000-0000-4000-8000-000000000002", name: "Yosef Hartono", approved: false }] }], phase: null },
   };

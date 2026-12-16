@@ -1,5 +1,5 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classNarrativeEventPath, classNarrativeEventsPath, classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
+import { classNarrativeReturnPath, classNarrativeEventPath, classNarrativeEventsPath, classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import type { NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
@@ -80,6 +80,11 @@ export async function decideNarrative(classId: string, key: string, body: { comm
     const result = narrativeApplyResponseSchema.safeParse(parsed);
     return result.success ? { applied: result.data.data } : null;
   });
+}
+
+// An approved narrative back to its writers, with the reason.
+export async function returnNarrative(classId: string, key: string, body: { reason: string; expected_version: number }, kind: NarrativeKind): Promise<ChangeResult<ClassNarrative>> {
+  return change(await postJsonWithRefresh(classNarrativeReturnPath(classId, key, kind), body), [HttpStatus.OK], parse);
 }
 
 export async function resolveNarrativeRevision(classId: string, key: string, reviewId: string, itemIndex: number, body: { status: NarrativeRevisionStatus.RESOLVED | NarrativeRevisionStatus.UNCLEAR; note?: string }, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<true>> {

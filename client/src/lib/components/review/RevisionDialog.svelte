@@ -7,6 +7,8 @@
     id: string;
     title: string;
     commentLabel: string;
+    // What happens once it is sent, above the reason.
+    message?: string;
     closeLabel: string;
     confirmLabel: string;
     open: boolean;
@@ -21,7 +23,7 @@
     onclose: () => void;
   };
 
-  let { id, title, commentLabel, closeLabel, confirmLabel, open, comment, maxLength, error, refusal = null, saving, canSubmit, oncomment, onsubmit, onclose }: Props = $props();
+  let { id, title, commentLabel, message, closeLabel, confirmLabel, open, comment, maxLength, error, refusal = null, saving, canSubmit, oncomment, onsubmit, onclose }: Props = $props();
 </script>
 
 <Dialog {id} {title} {open} {onclose}>
@@ -33,6 +35,7 @@
       onsubmit();
     }}
   >
+    {#if message}<p class="message">{message}</p>{/if}
     <Textarea id="{id}-comment" label={commentLabel} maxlength={maxLength} value={comment} {error} oninput={oncomment} />
     {#if refusal}
       <p class="refusal" role="alert">{refusal}</p>
@@ -45,6 +48,7 @@
 </Dialog>
 
 <style lang="scss">
+  .message { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
   .fields {
     display: flex;
     flex-direction: column;

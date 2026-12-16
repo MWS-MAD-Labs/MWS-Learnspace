@@ -28,6 +28,8 @@ export type ClassNarrativeResponse = {
   sections: { key: string; name: string; writers: string[] }[];
   // For a reviewer while it waits: the words of the text a student has nothing for, by part of the narrative.
   token_gaps: { student_id: string; student_name: string; section: string; token: string }[];
+  // An approved narrative this person may send back to draft.
+  can_return: boolean;
   status: ClassNarrativeStatus | null;
   version: number;
   // The names of the levels of the unit for this kind of report, lowest first: level n is at n - 1.

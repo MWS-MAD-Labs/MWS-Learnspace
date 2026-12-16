@@ -2,7 +2,10 @@
   import { untrack } from "svelte";
   import NarrativeRevisionList from "./NarrativeRevisionList.svelte";
   import ReviewTrail from "#lib/components/review/ReviewTrail.svelte";
-  import { ListPopover, StepList, TabList } from "#lib/components/ui/index.ts";
+  import RevisionDialog from "#lib/components/review/RevisionDialog.svelte";
+  import { Button, ListPopover, StepList, TabList } from "#lib/components/ui/index.ts";
+  import { LIMITS } from "#lib/constants/limits.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { ClassNarrativeText, isPeriodKind, NarrativeReaderText, NarrativeStatus, ReviewPanelTab } from "#lib/constants/class-narrative.ts";
   import { ReportReviewText } from "#lib/constants/class-report.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -71,6 +74,9 @@
           <h3 id="narrative-next">{ClassNarrativeText.NEXT_TITLE}</h3>
           <StepList {steps} label={ClassNarrativeText.NEXT_CAPTION} />
         </section>
+        {#if narrative.narrative.can_return}
+          <div class="return"><Button label={ClassNarrativeText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} disabled={narrative.working} onclick={() => narrative.openReturn()} /></div>
+        {/if}
       {:else if tab === ReviewPanelTab.REVISIONS}
         <NarrativeRevisionList state={narrative} bare />
       {:else}
@@ -81,9 +87,26 @@
       {/if}
     </div>
   </aside>
+  <RevisionDialog
+    id="narrative-return"
+    title={ClassNarrativeText.BACK_TO_DRAFT}
+    message={ClassNarrativeText.RETURN_MESSAGE}
+    commentLabel={ClassNarrativeText.RETURN_REASON}
+    closeLabel={ClassNarrativeText.CLOSE}
+    confirmLabel={ClassNarrativeText.BACK_TO_DRAFT}
+    open={narrative.returning}
+    comment={narrative.returnReason}
+    maxLength={LIMITS.NARRATIVE_RETURN_REASON_MAX}
+    saving={narrative.working}
+    canSubmit={narrative.canSubmitReturn}
+    oncomment={(value) => (narrative.returnReason = value)}
+    onsubmit={() => void narrative.returnToDraft()}
+    onclose={() => narrative.closeReturn()}
+  />
 {/if}
 
 <style lang="scss">
+  .return { display: flex; justify-content: flex-end; }
   .review {
     display: flex;
     flex-direction: column;

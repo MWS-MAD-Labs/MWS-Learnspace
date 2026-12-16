@@ -87,6 +87,11 @@ export class ClassNarrativeValidation {
     .strict()
     .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
 
+  // An approved narrative back to its writers: why, and the version it was read at.
+  static readonly RETURN = z
+    .object({ reason: z.string().trim().min(1, ClassNarrativeErrorMessage.RETURN_REASON_REQUIRED).max(LIMITS.NARRATIVE_RETURN_REASON_MAX), expected_version: z.number().int().min(1) })
+    .strict();
+
   // Why a part is written for one student: the part then keeps its words when the narrative is approved again.
   // One part of one student, written on its own with the reason; the highlight names the subject.
   static readonly EDIT = z
@@ -154,6 +159,7 @@ export class ClassNarrativeValidation {
 export type SaveNarrativeSubjectRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUBJECT>;
 export type SaveNarrativeSummaryRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUMMARY>;
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
+export type ReturnNarrativeRequest = z.infer<typeof ClassNarrativeValidation.RETURN>;
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;
 export type SetReviewPhasesRequest = z.infer<typeof ClassNarrativeValidation.SET_PHASES>;

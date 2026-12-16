@@ -167,4 +167,52 @@ describe.each([
     expect((await call("PUT", `${base()}/students/${ana}/custom`, homeroom, { field: "areas_of_growth", subject_id: math, text: "Late.", reason: "Late." })).status).toBe(409);
   });
 
+  it("goes back to draft from a reviewer with a reason, every part open again, the report a draft, and what the guardians have stays until it is sent again", async () => {
+    const narrativeOf = async (person: TestPerson, permissions: Permission[] = WRITER) => (await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, person, undefined, permissions)).body.data!;
+    const reportRow = () => prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { id: true, status: true, version: true, delivery_state: true, send_on: true, reviews: { select: { decision: true, comment: true } } } });
+    // The photos the report needs before it is sent, kept as rows only: the narrative is what this reads.
+    const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+    for (const row of await prismaClient.studentReport.findMany({ where: { report_id: (await reportRow()).id }, select: { id: true } })) {
+      for (const slot of ["FORMAL", "SIGNATURE"] as const) {
+        await prismaClient.classReportPhoto.create({ data: { student_report_id: row.id, uploaded_by_id: uploader.id, original_name: "p.webp", size_bytes: 1, checksum_sha256: "0".repeat(64), storage_key: `test/${kind}/${row.id}/${slot}`, slot } });
+      }
+    }
+    for (const student of [ana, budi]) await prismaClient.guardian.create({ data: { central_id: `nar-${kind}-${student}`, student_id: student, full_name: "Wali Murid", email: `wali.${kind.toLowerCase()}.${student.slice(0, 8)}@parents.example.com`, relationship: "GUARDIAN", synced_at: new Date() } });
+    const sent = await call("PUT", `${base()}/delivery`, editor, { action: "SEND_NOW", expected_version: (await reportRow()).version }, EDITOR);
+    expect(sent.status).toBe(200);
+    const published = await prismaClient.classReportPublication.findMany({ where: { report_id: (await reportRow()).id, status: "PUBLISHED" }, select: { id: true } });
+    expect(published).toHaveLength(2);
+
+    const approved = await narrativeOf(editor, EDITOR);
+    expect(approved).toMatchObject({ status: "APPROVED", can_return: true });
+    expect((await narrativeOf(artTeacher)).can_return).toBe(false);
+    const back = (person: TestPerson, body: unknown, permissions: Permission[] = EDITOR) => call<ClassNarrativeResponse>("POST", `${base()}/narrative/return`, person, body, permissions);
+    expect((await back(artTeacher, { reason: "Redo.", expected_version: approved.version }, WRITER)).status).toBe(403);
+    expect((await back(editor, { reason: "  ", expected_version: approved.version })).status).toBe(400);
+    expect((await back(editor, { reason: "Redo.", expected_version: approved.version - 1 })).status).toBe(409);
+    const returned = await back(editor, { reason: "Dance needs the new photos.", expected_version: approved.version });
+    expect(returned.status).toBe(200);
+    expect(returned.body.data).toMatchObject({ status: "DRAFT", can_return: false });
+    expect(returned.body.data!.subjects.every((row) => !row.done)).toBe(true);
+    expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { scale: true } })).scale).toBeNull();
+    const report = await reportRow();
+    expect(report).toMatchObject({ status: "DRAFT", delivery_state: null, send_on: null });
+    expect(report.reviews).toContainEqual({ decision: "DIRECTOR_REVISION_REQUESTED", comment: "Dance needs the new photos." });
+    const trail = (await call<{ decision: string; comment: string }[]>("GET", `${base()}/narrative/reviews`, editor, undefined, EDITOR)).body.data!;
+    expect(trail[0]).toMatchObject({ decision: "RETURNED_TO_DRAFT", comment: "Dance needs the new photos." });
+    expect((await back(editor, { reason: "Again.", expected_version: returned.body.data!.version })).status).toBe(409);
+    // The guardians keep what they were sent.
+    expect(await prismaClient.classReportPublication.count({ where: { id: { in: published.map((row) => row.id) }, status: "PUBLISHED" } })).toBe(2);
+
+    // Done again, approved and sent again: the new words take the place of the old.
+    const markDone = (person: TestPerson, subject: string) => call("POST", `${base()}/narrative/subjects/${subject}/done`, person);
+    expect((await markDone(homeroom, math)).status).toBe(200);
+    expect((await markDone(artTeacher, art)).status).toBe(200);
+    expect((await markDone(artTeacher, dance)).status).toBe(200);
+    expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: (await narrativeOf(editor, EDITOR)).version }, EDITOR)).status).toBe(200);
+    expect((await call("PUT", `${base()}/delivery`, editor, { action: "SEND_NOW", expected_version: (await reportRow()).version }, EDITOR)).status).toBe(200);
+    expect(await prismaClient.classReportPublication.count({ where: { id: { in: published.map((row) => row.id) }, status: "SUPERSEDED" } })).toBe(2);
+    expect(await prismaClient.classReportPublication.count({ where: { report_id: report.id, status: "PUBLISHED" } })).toBe(2);
+  });
+
 });

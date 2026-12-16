@@ -1,5 +1,5 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
-import { addNarrativeEvent, markEventDone, removeNarrativeEvent, reopenEvent, saveNarrativeEvent, closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
+import { returnNarrative, addNarrativeEvent, markEventDone, removeNarrativeEvent, reopenEvent, saveNarrativeEvent, closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { SvelteSet } from "svelte/reactivity";
 import { LoadStatus } from "#lib/constants/academic.ts";
@@ -623,6 +623,36 @@ export class ClassNarrativeState {
       return removed ? { ok: true as const } : result;
     }, ClassNarrativeText.EVENT_REMOVED);
     return removed;
+  }
+
+  // Back to Draft: an approved narrative back to its writers, with the reason.
+  returning = $state(false);
+  returnReason = $state("");
+
+  get canSubmitReturn() {
+    const reason = this.returnReason.trim();
+    return !this.working && reason.length > 0 && reason.length <= LIMITS.NARRATIVE_RETURN_REASON_MAX;
+  }
+
+  openReturn() {
+    if (!this.narrative?.can_return) return;
+    this.returnReason = "";
+    this.returning = true;
+  }
+
+  closeReturn() {
+    this.returning = false;
+  }
+
+  async returnToDraft() {
+    const narrative = this.narrative;
+    if (!narrative?.can_return || !this.canSubmitReturn) return;
+    await this.settle(async () => {
+      const result = await returnNarrative(this.classId, this.month, { reason: this.returnReason.trim(), expected_version: narrative.version }, this.kind);
+      if (result.status !== LoadStatus.OK) return result;
+      this.returning = false;
+      return { ok: true as const };
+    }, ClassNarrativeText.RETURNED);
   }
 
   private async settle(run: () => Promise<{ ok: true } | { status: LoadStatus; message?: string }>, done: string) {

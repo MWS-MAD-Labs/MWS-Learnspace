@@ -477,6 +477,7 @@ export const classNarrativeSummaryPath = (classId: string, key: string, kind: Na
 export const classNarrativeSummaryDonePath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeSummaryPath(classId, key, kind)}/done`;
 export const classNarrativeSummaryReopenPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeSummaryPath(classId, key, kind)}/reopen`;
 export const classNarrativeDecisionPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/decision`;
+export const classNarrativeReturnPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/return`;
 export const classNarrativeEditsPath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/custom-edits`;
 export const classNarrativeCustomPath = (classId: string, key: string, studentId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/students/${encodeURIComponent(studentId)}/custom`;
 export const classNarrativeResetPath = (classId: string, key: string, studentId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeCustomPath(classId, key, studentId, kind)}/reset`;

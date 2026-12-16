@@ -2381,6 +2381,8 @@ enum ClassNarrativeDecision {
   WITHDRAWN
   // The editor sent back parts written for single students: they went back to the words of the narrative.
   EDIT_REVISION_REQUESTED
+  // A reviewer sent an approved narrative back to its writers, with the reason.
+  RETURNED_TO_DRAFT
 }
 
 model ClassNarrative {

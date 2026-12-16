@@ -10,7 +10,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, type ReportScale, TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, Prisma, type ReportScale, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeEventResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeRevisionQuestion, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
@@ -18,7 +18,7 @@ import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
 import { fillTokens, leftTokens, monthLabel, tokenValues, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
-import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SaveNarrativeSummaryRequest } from "../validation/class-narrative-validation";
+import type { DecideNarrativeRequest, ReturnNarrativeRequest, SaveNarrativeSubjectRequest, SaveNarrativeSummaryRequest } from "../validation/class-narrative-validation";
 import { ClassReportService } from "./class-report-service";
 import { ClassAccessService } from "./class-access-service";
 import { ClassReportDeliveryService } from "./class-report-delivery-service";
@@ -228,6 +228,7 @@ export class ClassNarrativeService {
       events,
       can_add_event: homeroomPeriod && writable && events.length < LIMITS.NARRATIVE_EVENTS_MAX,
       can_decide: canDecide,
+      can_return: status === ClassNarrativeStatus.APPROVED && ClassNarrativeService.mayReturn(chain, principal),
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note, photos, checks } : null,
     };
@@ -522,6 +523,34 @@ export class ClassNarrativeService {
       }
     });
     return applied;
+  }
+
+  // An approved narrative back to its writers, with the reason: every part open again, the levels of the unit again, the report a draft and its sending called
+  // off. What the guardians already have stays theirs until the report is approved and sent again.
+  static async returnToDraft(target: NarrativeTarget, request: ReturnNarrativeRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
+    const context = await ClassNarrativeService.context(target, principal);
+    if (!ClassNarrativeService.mayReturn(await ReviewChainService.forClass(target.classId), principal)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
+    await serializable(async (tx) => {
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
+      if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
+      if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (narrative.status !== ClassNarrativeStatus.APPROVED) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_APPROVED);
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 }, scale: Prisma.DbNull, subject_scales: Prisma.DbNull, summary_done_at: null } });
+      await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
+      await tx.classNarrativeEvent.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
+      await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
+      await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.RETURNED_TO_DRAFT, comment: request.reason, narrative_version: narrative.version + 1, actor_id: principal.user.id } });
+      const report = await tx.classReport.findUnique({ where: { id: context.reportId }, select: { version: true } });
+      if (!report) return;
+      await tx.classReportReview.create({ data: { report_id: context.reportId, decision: ClassReportDecision.DIRECTOR_REVISION_REQUESTED, comment: request.reason, report_version: report.version + 1, actor_id: principal.user.id } });
+      await tx.classReport.update({ where: { id: context.reportId }, data: { status: ClassReportStatus.DRAFT, version: { increment: 1 }, ...ClassReportDeliveryService.cleared() } });
+    });
+    return ClassNarrativeService.get(target, principal);
+  }
+
+  // A reviewer of the unit, or one who manages reports, may send an approved narrative back.
+  static mayReturn(chain: ReviewChain, principal: AuthPrincipal) {
+    return principal.user.permissions.includes(Permission.REPORT_MANAGE) || ReviewChainService.isReviewer(chain, principal.user.id, principal.user.permissions);
   }
 
   // Where every narrative of the class stands, for the pickers of the month and the semester: the month ("2026-11") of a monthly one, the semester of the others.

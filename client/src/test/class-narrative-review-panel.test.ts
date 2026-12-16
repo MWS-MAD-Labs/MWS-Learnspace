@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
 import { NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
+import { classNarrativeReturnPath } from "#lib/constants/api.ts";
+import { mockApi } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
@@ -113,5 +115,37 @@ describe("the review panel of a narrative", () => {
 
     expect(screen.queryByText(/Missing Details/)).toBeNull();
     expect(state.decisionBlocked).toBe(false);
+  });
+
+  describe("Back to Draft", () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("is offered on an approved narrative to who may send it back, and asks why in a dialog that says what the guardians keep", async () => {
+      const fetchMock = mockApi({ [classNarrativeReturnPath("class", "2026-12")]: [{ status: 409, body: { errors: "Busy" } }] });
+      const state = stateOf("APPROVED", []);
+      state.narrative = { ...state.narrative!, can_return: true, version: 4 } as unknown as ClassNarrative;
+      render(NarrativeReviewPanel, { state });
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole("button", { name: "Back to Draft" }));
+      const dialog = screen.getByRole("dialog", { name: "Back to Draft" });
+      expect(dialog).toHaveTextContent("Guardians keep the report they were sent until it is approved and sent again.");
+      const submit = () => [...dialog.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Back to Draft")!;
+      expect(submit()).toBeDisabled();
+      await user.type(screen.getByRole("textbox", { name: "Why it goes back" }), "Dance needs new photos.");
+      expect(dialog).toHaveTextContent("23/500");
+      expect(submit()).toBeEnabled();
+      await user.click(submit());
+
+      const post = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([url]) => String(url).endsWith("/return"))!;
+      expect(JSON.parse(String(post[1]!.body))).toEqual({ reason: "Dance needs new photos.", expected_version: 4 });
+    });
+
+    it("is not offered to who may not send it back, nor before it is approved", () => {
+      const approved = stateOf("APPROVED", []);
+      approved.narrative = { ...approved.narrative!, can_return: false } as unknown as ClassNarrative;
+      render(NarrativeReviewPanel, { state: approved });
+      expect(screen.queryByRole("button", { name: "Back to Draft" })).toBeNull();
+    });
   });
 });

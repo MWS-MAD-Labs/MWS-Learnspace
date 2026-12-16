@@ -231,7 +231,7 @@ export function narrativeMonthOptions(selected: string, schoolMonths: readonly s
   return [...new Set([...base.filter((value) => value <= current), selected])].sort();
 }
 
-const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back" };
+const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back", RETURNED_TO_DRAFT: "Returned to Draft" };
 
 // Who the narrative waits for: the phase that holds it and how many of its reviewers approved; null when it is not with the editor or a lone reviewer decides it.
 export function waitingFor(review: ClassNarrative["review"]): string | null {

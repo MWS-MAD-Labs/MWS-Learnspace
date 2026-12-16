@@ -20,6 +20,7 @@ describe("who a narrative waits for", () => {
     expect(narrativeTrail(trail).map((row) => row.what)).toEqual(["Revision 2 Requested", "Sent to Editor", "Revision 1 Requested", "Sent to Editor"]);
     expect(narrativeTrail([entry("APPROVED", 0), entry("SUBMITTED", null)], 2).map((row) => row.what)).toEqual(["Approved (Phase 1)", "Sent to Editor"]);
     expect(narrativeTrail([entry("APPROVED", 0)]).map((row) => row.what)).toEqual(["Approved"]);
+    expect(narrativeTrail([entry("RETURNED_TO_DRAFT", null), entry("APPROVED", 0)]).map((row) => row.what)).toEqual(["Returned to Draft", "Approved"]);
   });
 });
 

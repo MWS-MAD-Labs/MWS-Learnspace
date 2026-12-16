@@ -42,6 +42,7 @@ export const LIMITS = {
   REVIEWERS_PER_PHASE_MAX: 10,
   REVIEW_CANDIDATES_MAX: 500,
   REPORT_COMMENT_MAX: 2000,
+  NARRATIVE_RETURN_REASON_MAX: 500,
   REPORT_PHOTOS_MAX: 7,
   MID_GALLERY_PHOTOS_MAX: 6,
   // The health a report keeps: height and weight as a person may measure them.

@@ -86,6 +86,11 @@ export class ClassNarrativeController {
     return c.json({ data: await ClassNarrativeService.decide(target, request, c.get("principal")) });
   };
 
+  returnToDraft = async (c: C) => {
+    const request = Validation.validate(ClassNarrativeValidation.RETURN, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeService.returnToDraft(this.target(c), request, c.get("principal")) });
+  };
+
   reviews = async (c: C) => c.json({ data: await ClassNarrativeService.reviews(this.target(c), c.get("principal")) });
 
   resolveRevision = async (c: C) => {

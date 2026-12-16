@@ -69,6 +69,8 @@ export enum ClassNarrativeErrorMessage {
   NOT_STARTED = "This narrative cannot be marked as done before its month or semester starts",
   NOT_EDITABLE = "The narrative is with the editor or approved and cannot be changed",
   NOT_WAITING = "The narrative is not waiting for the editor",
+  NOT_APPROVED = "Only an approved narrative goes back to draft",
+  RETURN_REASON_REQUIRED = "A reason is required to send the narrative back to draft",
   SUBJECT_DONE = "This subject is marked as done: reopen it to change it",
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
   NOT_READY = "The subject is not complete yet: the learning focus, the objectives, every student in a group and the words of every group are needed",
