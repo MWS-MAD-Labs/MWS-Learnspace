@@ -490,7 +490,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0, unset: true });
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(false);
     const unset = await as(editor, EDITOR, "APPROVE");
-    expect([unset.status, unset.body.errors]).toEqual([409, "No review phases are set for this report type in this unit yet. Ask whoever manages reports to set them in Report Subjects"]);
+    expect([unset.status, unset.body.errors]).toEqual([409, "No review phases are set for this report type in this unit yet. Ask whoever manages reports to set them in Report Setup"]);
     expect((await as(vice, VICE, "REQUEST_REVISION", "Redo.")).status).toBe(409);
     expect((await read()).status).toBe("EDITOR_REVIEW");
     await setReviewPhases(classId, "MONTHLY", [editor]);
