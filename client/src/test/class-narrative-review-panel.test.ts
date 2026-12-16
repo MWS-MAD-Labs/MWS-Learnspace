@@ -3,11 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
 import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
-import { NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
+import { PeriodKind } from "#lib/constants/class-report.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
-import { classNarrativeReturnPath } from "#lib/constants/api.ts";
-import { mockApi } from "./academic-fixtures.ts";
+import { classNarrativeReturnPath, midReportPath } from "#lib/constants/api.ts";
+import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
@@ -19,6 +20,38 @@ const stateOf = (status: string, pending: { key: string; name: string; writers: 
 };
 
 describe("the review panel of a narrative", () => {
+  it("follows a Mid Semester narrative to the guardians as a monthly one: the email, with Resend, and who read it", async () => {
+    const CLASS = "6d000000-0000-4000-8000-000000000001";
+    const SEMESTER = "6d000000-0000-4000-8000-000000000002";
+    mockApi({
+      [midReportPath(CLASS, SEMESTER, PeriodKind.MID_SEMESTER)]: [
+        ok({
+          id: "6d000000-0000-4000-8000-000000000003",
+          class: { id: CLASS, name: "Kindergarten A" },
+          semester: { id: SEMESTER, name: "Semester 1", position: 1, start_date: "2026-07-01", mid_date: "2026-09-30" },
+          status: "APPROVED",
+          version: 4,
+          pillars: [],
+          can_send: false,
+          can_submit: false,
+          can_review: false,
+          not_ready_students: 0,
+          reviews: [],
+          delivery: { state: "SENT", send_on: "2026-09-30", sent_at: "2026-09-30T02:00:00.000Z", guardian_count: 8, acknowledged_count: 3, notice_waiting: 1, note: null, can_send: false },
+          can_resend: true,
+        }),
+      ],
+    });
+    const state = new ClassNarrativeState(CLASS, SEMESTER, NarrativeKind.MID_SEMESTER);
+    state.narrative = { status: "APPROVED", version: 5, summary: null, sees_all: true, progress: { done: 9, total: 9, pending: [] }, subjects: [], can_decide: false, review: { phases: [], phase: null }, delivery: { state: "SENT", send_on: "2026-09-30", note: null, photos: null, checks: null } } as unknown as ClassNarrative;
+    render(NarrativeReviewPanel, { state });
+
+    expect(await screen.findByText("Email Notice")).toBeInTheDocument();
+    expect(screen.getByText("Read by Parents")).toBeInTheDocument();
+    expect(screen.getByText(/3 of 8/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resend" })).toBeInTheDocument();
+  });
+
   it("starts with the progress, then who it waits for and the auto-send note, then what happens next once", () => {
     render(NarrativeReviewPanel, { state: stateOf("DRAFT", [{ key: "english", name: "English", writers: ["Guru Mapel TK Ayu"] }]) });
 
