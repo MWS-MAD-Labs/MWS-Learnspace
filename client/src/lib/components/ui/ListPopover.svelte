@@ -53,13 +53,13 @@
 </button>
 {#if open}
   <div {id} bind:this={panel} class="panel" role="dialog" aria-label={dialogLabel} use:floating={{ trigger: () => trigger }}>
-    {#each groups as group (group.title ?? "all")}
+    {#each groups as group, groupIndex (groupIndex)}
       <section>
         {#if group.title}
           <p class="group">{group.title} <span class="count">{group.items.length}</span></p>
         {/if}
         <ul>
-          {#each group.items as item (item.label)}
+          {#each group.items as item, itemIndex (itemIndex)}
             <li>
               <span class="item">{item.label}</span>
               {#if item.hint}<span class="hint">{item.hint}</span>{/if}

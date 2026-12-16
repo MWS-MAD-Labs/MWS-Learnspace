@@ -103,6 +103,14 @@ describe("ListPopover", () => {
     expect(items2()).toEqual(["Support Supports students of this class"]);
     expect(screen.getByRole("button", { name: "2 Assignments" })).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("lists two items of the same name, such as one subject in two classes", async () => {
+    render(ListPopover, { id: "same", label: "2 Subjects", dialogLabel: "Subjects", groups: [{ items: [{ label: "Science", hint: "Grade 1A" }, { label: "Science", hint: "Grade 1B" }] }] });
+
+    await userEvent.click(screen.getByRole("button", { name: "2 Subjects" }));
+
+    expect(items2()).toEqual(["Science Grade 1A", "Science Grade 1B"]);
+  });
 });
 
 async function vi_waitForFocus(element: HTMLElement) {

@@ -398,10 +398,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // Only a reviewer of the phase that holds the narrative may decide.
     expect((await as(principal, PRINCIPAL, "APPROVE")).status).toBe(403);
     expect((await as(homeroom, WRITER, "APPROVE")).status).toBe(403);
-    // The photos are reviewed with the words: nobody approves while a student has no highlight photo.
-    const short = await as(editor, EDITOR, "APPROVE");
-    expect([short.status, short.body.errors]).toEqual([409, "Every student needs at least one highlight photo before the narrative is approved"]);
-    await seedReportPhotos(classId, "MONTHLY");
+    // The photos are the audit before the last phase: the first phase approves the words while a student has no highlight photo.
     // The phase passes only when both reviewers approved, and nobody approves twice.
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(200);
     expect(await read()).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 0 } });
@@ -418,6 +415,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // Those of the earlier phase have no say in the next one.
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(403);
     expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { status: true } })).status).not.toBe("APPROVED");
+    // The last phase, the sign-off, waits for the photos.
+    const short = await as(principal, PRINCIPAL, "APPROVE");
+    expect([short.status, short.body.errors]).toEqual([409, "Every student needs at least one highlight photo before the narrative is approved"]);
+    await seedReportPhotos(classId, "MONTHLY");
     // The last phase sends it back to the writers, to start again from the first phase with no approvals left.
     expect((await as(principal, PRINCIPAL, "REQUEST_REVISION", "Redo.")).status).toBe(200);
     expect(await read()).toMatchObject({ status: "REVISION_REQUESTED", review: { phase: null } });

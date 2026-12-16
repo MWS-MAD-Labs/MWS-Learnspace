@@ -378,11 +378,16 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
   const checks = finalChecks(delivery);
   const counted = inReview || approved;
   const short = counted && checks.some((check) => check.have < check.total) && delivery?.state !== "SENT";
-  const check = delivery?.state === "SENT" || (counted && checks.length > 0 && !short)
+  // Before the last phase the check only says how far the photos are; it is the step at hand from the sign-off on.
+  const lastPhase = phases.at(-1)!.position;
+  const reached = approved || (inReview && (narrative.review.phase ?? 0) >= lastPhase);
+  const check = delivery?.state === "SENT" || (reached && checks.length > 0 && !short)
     ? { state: StepState.DONE, meta: NarrativeStepText.CHECKED }
     : short
-      ? { state: StepState.CURRENT, meta: checkMeta(checks.filter((check) => check.have < check.total)) }
-      : { state: StepState.OPEN, meta: NarrativeStepText.IN_REVIEW };
+      ? { state: reached ? StepState.CURRENT : StepState.OPEN, meta: checkMeta(checks.filter((check) => check.have < check.total)) }
+      : counted && checks.length > 0
+        ? { state: StepState.OPEN, meta: NarrativeStepText.CHECKED }
+        : { state: StepState.OPEN, meta: NarrativeStepText.IN_REVIEW };
   const finalCheck = withFinalCheck ? [{ key: "final-check", label: NarrativeStepText.FINAL_CHECK, ...check }] : [];
   const sent = delivery?.state === "SENT"
     ? { state: StepState.DONE, meta: delivery.send_on ? `${NarrativeStepText.SENT_ON} ${shortDateLabel(delivery.send_on)}` : undefined }
@@ -391,7 +396,8 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
       : approved && short && delivery?.send_on && delivery.send_on <= todayIn(SCHOOL_TIME_ZONE)
         ? { state: StepState.OPEN, meta: NarrativeStepText.WAITING_FOR_PHOTOS }
         : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
-  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...finalCheck, ...reviewSteps, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
+  // The Final Check is the audit before the last phase, the sign-off.
+  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps.slice(0, -1), ...finalCheck, ...reviewSteps.slice(-1), { key: "sent", label: NarrativeStepText.SENT, ...sent }];
 }
 
 const STATUS_WORD: Record<string, string> = { DRAFT: "Draft", EDITOR_REVIEW: "Editor Review", REVISION_REQUESTED: "Revision Requested", APPROVED: "Approved" };

@@ -324,8 +324,15 @@ export class ClassNarrativeState {
     return photosShort(this.narrative?.delivery ?? null);
   }
 
+  // The narrative is at the last phase of its review, the sign-off: the photos are checked only there.
+  get atLastPhase() {
+    const review = this.narrative?.review;
+    if (!review) return false;
+    return review.phases.length <= 1 || review.phase === review.phases.length - 1;
+  }
+
   get decisionBlocked() {
-    return this.unclearLeft > 0 || ((this.tokenGaps.length > 0 || this.photosShort) && this.revisionItems.length === 0);
+    return this.unclearLeft > 0 || ((this.tokenGaps.length > 0 || (this.photosShort && this.atLastPhase)) && this.revisionItems.length === 0);
   }
 
   canReopen(subjectId: string) {

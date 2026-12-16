@@ -85,10 +85,19 @@ describe("the way of a narrative to the families as a short list", async () => {
     const steps = (status: Parameters<typeof narrativeSteps>[0]["status"], delivery: { state: string; send_on: string; note: null; photos: { have: number; total: number } } | null) =>
       narrativeSteps({ ...base, status, delivery } as Parameters<typeof narrativeSteps>[0], [], true).find((step) => step.key === "final-check");
     expect(steps(NarrativeStatus.DRAFT, null)).toMatchObject({ label: "Final Check", state: StepState.OPEN, meta: "During review" });
-    // The photos are reviewed with the words: counted while it waits for the reviewers, and the step comes before theirs.
-    expect(steps(NarrativeStatus.EDITOR_REVIEW, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 0, total: 2 } })).toMatchObject({ state: StepState.CURRENT, meta: "Photos 0 of 2" });
-    const keys = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW } as Parameters<typeof narrativeSteps>[0], [], true).map((step) => step.key);
-    expect(keys.indexOf("final-check")).toBeLessThan(keys.indexOf("phase-0"));
+    // The photos are the audit before the last phase, the sign-off: counted from the review on, the step at hand only from the last phase.
+    const photos = { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 0, total: 2 } };
+    expect(steps(NarrativeStatus.EDITOR_REVIEW, photos)).toMatchObject({ state: StepState.OPEN, meta: "Photos 0 of 2" });
+    const atSignOff = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, delivery: { ...photos, checks: null }, review: { ...base.review, phase: 1 } } as Parameters<typeof narrativeSteps>[0], [], true);
+    expect(atSignOff.find((step) => step.key === "final-check")).toMatchObject({ state: StepState.CURRENT, meta: "Photos 0 of 2" });
+    expect(atSignOff.map((step) => step.key)).toEqual(["written", "phase-0", "final-check", "phase-1", "sent"]);
+    const named = { ...base.review, phases: base.review.phases.map((phase, at) => ({ ...phase, name: at === 1 ? "Principal Sign-off" : null })) };
+    expect(narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: named } as Parameters<typeof narrativeSteps>[0], [], true).map((step) => step.label)).toEqual(["Written by the Teachers", "Review, Phase 1", "Final Check", "Principal Sign-off", "Sent to Parents"]);
+    // One phase: the check comes before it, as it always did.
+    const single = { phases: [{ position: 0, name: null, reviewers: [] }], phase: 0 };
+    const one = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, delivery: { ...photos, checks: null }, review: single } as Parameters<typeof narrativeSteps>[0], [], true);
+    expect(one.map((step) => step.key)).toEqual(["written", "final-check", "phase-0", "sent"]);
+    expect(one[1]).toMatchObject({ state: StepState.CURRENT });
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 1, total: 2 } })).toMatchObject({ state: StepState.CURRENT, meta: "Photos 1 of 2" });
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 2, total: 2 } })).toMatchObject({ state: StepState.DONE, meta: "All checked" });
     // Its day came while photos are missing: it waits, and says so.

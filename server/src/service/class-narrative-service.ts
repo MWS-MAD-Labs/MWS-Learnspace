@@ -479,8 +479,8 @@ export class ClassNarrativeService {
     if ((await ClassNarrativeService.unclearLeft(narrative.id, replying)) > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.UNCLEAR_PENDING);
     // A word of the text a student has nothing for would reach the guardians as it is written.
     if (approve && (await ClassNarrativeService.tokenGaps(narrative.id, context)).length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.TOKENS_MISSING);
-    // The photos are reviewed with the words: every one the report needs is there before anyone approves.
-    if (approve && (await ReportFinalCheckService.short(context.reportId))) throw new ResponseError(409, isPeriod(context.kind) ? ClassNarrativeErrorMessage.PERIOD_PHOTOS_MISSING : ClassNarrativeErrorMessage.PHOTOS_MISSING);
+    // The photos are the audit before the last phase, the sign-off: earlier phases review the words only.
+    if (approve && last && (await ReportFinalCheckService.short(context.reportId))) throw new ResponseError(409, isPeriod(context.kind) ? ClassNarrativeErrorMessage.PERIOD_PHOTOS_MISSING : ClassNarrativeErrorMessage.PHOTOS_MISSING);
     let applied: NarrativeApplyResponse | null = null;
     if (complete && last) {
       if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);

@@ -119,6 +119,15 @@ describe("the review panel of a narrative", () => {
     expect(screen.getByText("Formal Photos 1 of 2")).toBeInTheDocument();
   });
 
+  it("lets an earlier phase approve with a photo missing: the photos hold only the last phase, the sign-off", () => {
+    const state = stateOf("EDITOR_REVIEW", []);
+    const phases = [{ position: 0, name: null, reviewers: [] }, { position: 1, name: "Principal Sign-off", reviewers: [] }];
+    state.narrative = { ...state.narrative!, can_decide: true, token_gaps: [], review: { phases, phase: 0 }, delivery: { state: null, send_on: null, note: null, photos: null, checks: [{ key: "FORMAL", have: 1, total: 2 }] } } as unknown as ClassNarrative;
+    expect([state.atLastPhase, state.decisionBlocked]).toEqual([false, false]);
+    state.narrative = { ...state.narrative!, review: { phases, phase: 1 } } as unknown as ClassNarrative;
+    expect([state.atLastPhase, state.decisionBlocked]).toEqual([true, true]);
+  });
+
   it("shows nothing of the missing details to who does not decide", () => {
     const state = stateOf("EDITOR_REVIEW", []);
     state.narrative = { ...state.narrative!, can_decide: false, token_gaps: [{ student_id: "a1", student_name: "Budi Santoso", section: "Dance", token: "{mother}" }] } as unknown as ClassNarrative;
