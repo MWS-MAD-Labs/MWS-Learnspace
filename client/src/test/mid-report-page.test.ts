@@ -54,8 +54,8 @@ const report = (extra = {}) => ({
 const overview = {
   activities: [{ id: DANCE, name: "Dance", pillar: "PASSION" }, { id: MATH, name: "Math", pillar: "INTELLECT" }],
   students: [
-    { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", activities: { [DANCE]: "DONE", [MATH]: "PARTIAL" } },
-    { id: BUDI, full_name: "Budi Santoso", nick_name: "Budi", activities: { [DANCE]: "EMPTY", [MATH]: "EMPTY" } },
+    { id: ANA, nis: "1001", full_name: "Ana Lestari", nick_name: "Ana", activities: { [DANCE]: "DONE", [MATH]: "PARTIAL" }, photos: { formal: true, signature: false, gallery: { [DANCE]: 2, [MATH]: 1 } } },
+    { id: BUDI, nis: null, full_name: "Budi Santoso", nick_name: "Budi", activities: { [DANCE]: "EMPTY", [MATH]: "EMPTY" }, photos: { formal: false, signature: false, gallery: {} } },
   ],
 };
 const studentActivity = (id: string, name: string, canWrite: boolean, extra = {}) => ({ subject: { id, name }, learning_focus: "", accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: canWrite, photos: [], ...extra });
@@ -101,40 +101,31 @@ describe("the Mid Semester tab of a class", () => {
     goto.mockReset();
   });
 
-  it("shows every student against every activity under its pillar, each student a link to the document of the semester, with the semesters beside it", async () => {
+  it("shows one row for each student like Monthly: NIS, the name as the link, the narrative, the formal and signature photos, the Gallery out of 6, and the status", async () => {
     mockApi(routes());
     render(ClassPage);
 
     expect(await screen.findByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}`);
-    expect(screen.getAllByText("Dance").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Passion").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Intellect").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Done")).toHaveLength(1);
-    expect(screen.getByRole("complementary", { name: "Semesters" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Semester 2/ }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}`, { replaceState: true });
+    const table = screen.getByRole("table", { name: "What is written for each student" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent?.trim())).toEqual(["NIS", "Student", "Narrative", "Formal Photo", "Signature", "Gallery", "Status"]);
+    const ana = within(table).getByRole("row", { name: /Ana Lestari/ });
+    expect(within(ana).getByText("1001")).toBeInTheDocument();
+    expect(within(ana).getByText("3/6")).toBeInTheDocument();
+    expect(within(ana).getByText("Not Completed")).toBeInTheDocument();
+    const budi = within(table).getByRole("row", { name: /Budi Santoso/ });
+    expect(within(budi).getByText("0/6")).toBeInTheDocument();
+    // Only the names are links.
+    expect(within(table).getAllByRole("link")).toHaveLength(2);
   });
 
-  it("has a card for each activity with who writes it and links assigned activities to Narrative", async () => {
+  it("steps to the next semester from the controls above the table", async () => {
     mockApi(routes());
     render(ClassPage);
 
-    expect(await screen.findByText("1 of 2 students written")).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: "Write in Narrative" });
-    expect(links.map((link) => link.getAttribute("href"))).toContain(`/classes/${CLASS_ID}/narrative?kind=MID_SEMESTER&semester=${SEMESTER}&section=${DANCE}`);
-    expect(screen.getByText(/written in the Narrative tab/)).toBeInTheDocument();
-  });
-
-  it("folds the pillars when the class has many activities, keeps the ones the person writes open, and shows the rest with its button", async () => {
-    const many = Array.from({ length: 14 }, (_, index) => activity(`5c000000-0000-4000-8000-${String(index).padStart(12, "0")}`, `Activity ${index}`, { can_write: index === 0 }));
-    mockApi({ ...routes(), [midReportPath(CLASS_ID, SEMESTER)]: [ok(report({ pillars: [{ pillar: "INTELLECT", activities: many }] }))] });
-    render(ClassPage);
-
-    expect(await screen.findByRole("button", { name: /^Yours/ })).toHaveAttribute("aria-expanded", "true");
-    const pillar = screen.getByRole("button", { name: /^Intellect/ });
-    expect(pillar).toHaveAttribute("aria-expanded", "false");
-    await userEvent.click(pillar);
-    expect(await screen.findByText("Activity 7")).toBeInTheDocument();
+    await screen.findByRole("link", { name: "Ana Lestari" });
+    await userEvent.click(screen.getByRole("button", { name: "Next Semester" }));
+    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}`, { replaceState: true });
+    expect(screen.getByRole("link", { name: "Guardian View" })).toBeInTheDocument();
   });
 
   it("says so when no semester of the year has a mid semester date", async () => {
@@ -150,20 +141,34 @@ describe("the document of a student for the Mid Semester report", () => {
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] };
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}`);
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    goto.mockReset();
+  });
+  const at = (section: string) => pageState.url.searchParams.set("section", section);
 
-  it("reads as numbered sections under the pillars, with what is not written said so and the gallery of each activity", async () => {
+  it("lists every section in the rail like Monthly and shows the one picked, the formal photo first", async () => {
     mockApi(routes());
     render(StudentPage);
 
     expect(await screen.findByRole("heading", { name: "Ana Lestari" })).toBeInTheDocument();
-    // The activity the person writes is first, under Yours; the rest sit under their pillars.
-    expect(screen.getByRole("heading", { name: "Yours" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Intellect" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Dance/ })).toBeInTheDocument();
-    expect(screen.getByText("Fractions.")).toBeInTheDocument();
-    expect(screen.getAllByText("0 of 4 photos")).toHaveLength(2);
-    expect(screen.getAllByText("Waiting for the narrative").length).toBeGreaterThan(4);
+    const rail = within(screen.getByRole("navigation", { name: "Sections" }));
+    expect(rail.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual(["Formal Photo", "Signature", "Health", "MTSS", "Dance", "Math", "Trail"]);
+    expect(rail.getByRole("button", { name: "Formal Photo" })).toHaveAttribute("aria-current", "true");
+    expect(screen.queryByRole("heading", { name: /Dance/ })).toBeNull();
+    await userEvent.click(rail.getByRole("button", { name: "Dance" }));
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}&section=mid-activity-${DANCE}`, { replaceState: true });
+  });
+
+  it("shows an activity with what is not written said so and its gallery counted against the whole student", async () => {
+    at(`mid-activity-${DANCE}`);
+    mockApi(routes());
+    render(StudentPage);
+
+    expect(await screen.findByRole("heading", { name: /Dance/ })).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "Learning Focus" })).toHaveTextContent("Waiting for the narrative");
+    await userEvent.click(screen.getByRole("tab", { name: "Gallery" }));
+    expect(screen.getByText("0 of 6 photos")).toBeInTheDocument();
   });
 
   it("ends with Excellence: each event of the narrative, its words for the student or waiting for them, and the Gallery of the student in it", async () => {
@@ -171,15 +176,16 @@ describe("the document of a student for the Mid Semester report", () => {
       { id: "e1000000-0000-4000-8000-000000000001", title: "Independence Day", text: "Ana raised the flag.", photos: [{ id: "f1000000-0000-4000-8000-000000000001", name: "flag.jpg" }], can_write: true },
       { id: "e1000000-0000-4000-8000-000000000002", title: "Book Week", text: "", photos: [], can_write: true },
     ];
+    at(`mid-event-${events[0]!.id}`);
     mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok(student(true, { events }))] });
     render(StudentPage);
 
     expect(await screen.findByRole("heading", { name: "Excellence" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Independence Day/ })).toBeInTheDocument();
     expect(screen.getByText("Ana raised the flag.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: /Book Week/ })).toBeInTheDocument();
-    expect(screen.getByText("1 of 4 photos")).toBeInTheDocument();
-    expect(screen.getAllByText("0 of 4 photos")).toHaveLength(3);
+    // The Gallery is one for the whole student: the photo of this event counts in it.
+    expect(screen.getByText("1 of 6 photos")).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Book Week" })).toBeInTheDocument();
   });
 
   it("has no Excellence when the narrative has no event", async () => {
@@ -224,6 +230,7 @@ describe("the document of a student for the Mid Semester report", () => {
   });
 
   it("shows Narrative text read-only for every pillar", async () => {
+    at(`mid-activity-${DANCE}`);
     mockApi(routes());
     render(StudentPage);
     await screen.findByRole("heading", { name: /Dance/ });
@@ -231,18 +238,18 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("leads to the report as the family reads it by the eye, and the page has no download of its own", async () => {
+  it("leads to the report as the family reads it by one link, and the page has no download of its own", async () => {
     mockApi(routes());
     render(StudentPage);
 
-    await userEvent.click(await screen.findByRole("button", { name: "View" }));
-
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
+    expect(await screen.findByRole("link", { name: "Guardian View" })).toHaveAttribute("href", `/classes/${CLASS_ID}/mid-semester/students/${ANA}/guardian-view?semester=${SEMESTER}`);
+    expect(screen.getAllByRole("link", { name: /Guardian View|View as Guardian/ })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
     expect(download).not.toHaveBeenCalled();
   });
 
   it("carries no long notes under the photo and the gallery, and shows the MTSS to look at with the way to the interventions", async () => {
+    at("mid-mtss");
     mockApi(routes());
     render(StudentPage);
 
@@ -255,21 +262,12 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByRole("link", { name: "Open Interventions" })).toHaveAttribute("href", `/classes/${CLASS_ID}/interventions`);
   });
 
-  it("has no second button for the family look: the eye is the one way", async () => {
-    mockApi(routes());
-    render(StudentPage);
-    await screen.findByRole("button", { name: "View" });
-
-    expect(screen.queryByRole("button", { name: "View as Guardian" })).toBeNull();
-  });
-
-  it("shows how the report goes to the guardians, sends it now when the person may, and says who has read it", async () => {
+  it("sends the approved report now from the class page once every student has the formal, signature and Excellence photos", async () => {
     const approved = report({ status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-12-01", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } });
     const sent = report({ status: "APPROVED", delivery: { state: "SENT", send_on: "2026-12-01", sent_at: "2026-12-01T03:00:00.000Z", guardian_count: 2, acknowledged_count: 0, note: null, can_send: false } });
-    const fetchMock = mockApi({ ...routes(), [midReportPath(CLASS_ID, SEMESTER)]: [ok(approved), ok(approved), ok(sent), ok(sent)], [midReportDeliveryPath(CLASS_ID, SEMESTER)]: [ok(sent)] });
+    const ready = { ...overview, students: overview.students.map((row) => ({ ...row, photos: { formal: true, signature: true, gallery: {} } })) };
+    const fetchMock = mockApi({ ...routes(), [midReportOverviewPath(CLASS_ID, SEMESTER)]: [ok(ready)], [midReportPath(CLASS_ID, SEMESTER)]: [ok(approved), ok(approved), ok(sent), ok(sent)], [midReportDeliveryPath(CLASS_ID, SEMESTER)]: [ok(sent)] });
     render(ClassPage);
-
-    expect((await screen.findAllByText("Delivery to Guardians")).length).toBeGreaterThan(0);
     const ask = vi.spyOn(confirm, "ask").mockResolvedValue(true);
     await userEvent.click(await screen.findByRole("button", { name: "Send Now" }));
     ask.mockRestore();
@@ -281,12 +279,14 @@ describe("the document of a student for the Mid Semester report", () => {
     mockApi(routes());
     render(StudentPage);
 
-    expect(await screen.findByText("Formal Photo")).toBeInTheDocument();
-    expect(screen.getByText("Signature Photo")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Formal Photo/ })).toBeInTheDocument();
     expect(screen.queryByText("Main Photo")).toBeNull();
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Signature" }));
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}&section=mid-signature-photo`, { replaceState: true });
   });
 
   it("does not expose a direct text editor for any activity", async () => {
+    at(`mid-activity-${DANCE}`);
     mockApi(routes());
     render(StudentPage);
 
@@ -330,19 +330,20 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(JSON.parse(String(post[1]!.body))).toEqual({ expected_version: 1 });
   });
 
-  it("shows the health of the student with its measures, days away and vaccines, and the part for the main photo", async () => {
+  it("shows the health of the student with its measures, days away and vaccines", async () => {
+    at("mid-health");
     mockApi(routes());
     render(StudentPage);
     await screen.findByText("Info Related to Health");
     expect(screen.getByText("150 cm")).toBeInTheDocument();
     expect(screen.getByText("17.8")).toBeInTheDocument();
     expect(screen.getByText("Polio")).toBeInTheDocument();
-    expect(screen.getByText("Signature Photo")).toBeInTheDocument();
     expect(screen.getByText("Wears glasses.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Upload|Add Photo/ })).toBeNull();
   });
 
   it("shows the health of every report of the year in one table, this one marked, with the change from the report before", async () => {
+    at("mid-health");
     const S2 = "a2000000-0000-4000-8000-000000000002";
     const row = (semester: string, position: number, kind: string, height: number | null, weight: number | null, current = false) => ({ semester_id: semester, semester_name: `Semester ${position}`, position, kind, height_cm: height, weight_kg: weight, bmi: null, current });
     const history = [row(SEMESTER, 1, "MID_SEMESTER", 148, 39), row(SEMESTER, 1, "SEMESTER", 150, 40, true), row(S2, 2, "MID_SEMESTER", null, null), row(S2, 2, "SEMESTER", null, null)];
@@ -360,6 +361,7 @@ describe("the document of a student for the Mid Semester report", () => {
   });
 
   it("changes the health in a dialog: Save only after a change, and only with measures that can be", async () => {
+    at("mid-health");
     const base = student(true);
     mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_write: true, history: [] } })] });
     render(StudentPage);
@@ -378,6 +380,7 @@ describe("the document of a student for the Mid Semester report", () => {
   });
 
   it("offers no change of the health to one who may not write it", async () => {
+    at("mid-health");
     mockApi(routes(false));
     render(StudentPage);
     await screen.findByText("Info Related to Health");
@@ -386,6 +389,7 @@ describe("the document of a student for the Mid Semester report", () => {
   });
 
   it("shows no way to add the main photo to one who is not the homeroom teacher", async () => {
+    at("mid-health");
     mockApi(routes(false));
     render(StudentPage);
     await screen.findByText("Info Related to Health");

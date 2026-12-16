@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentPath } from "#lib/constants/api.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
@@ -41,7 +42,7 @@ const report = {
   pillars: [{ pillar: "INTELLECT", activities: [{ subject: { id: MATH, name: "Math" }, homeroom_held: false, can_write: true, learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers: [{ person_id: "p1", name: "Teacher One" }] }] }],
   ...review,
 };
-const overview = { activities: [{ id: MATH, name: "Math", pillar: "INTELLECT" }], students: [{ id: ANA, full_name: "Ana Lestari", nick_name: "Ana", activities: { [MATH]: "PARTIAL" } }] };
+const overview = { activities: [{ id: MATH, name: "Math", pillar: "INTELLECT" }], students: [{ id: ANA, nis: "1001", full_name: "Ana Lestari", nick_name: "Ana", activities: { [MATH]: "PARTIAL" }, photos: { formal: false, signature: false, gallery: {} } }] };
 const around = { [ApiPath.CLASSES]: [ok([klass])], [ApiPath.ACADEMIC_YEARS]: [ok([YEAR])] };
 
 describe("the Semester Report tab of a class", () => {
@@ -64,17 +65,17 @@ describe("the Semester Report tab of a class", () => {
 
     expect(await screen.findByRole("link", { name: "Ana Lestari" })).toHaveAttribute("href", `/classes/${CLASS_ID}/semester/students/${ANA}?semester=${SEMESTER}`);
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/semester-reports/") && !String(url).includes("/mid-semester-reports/"))).toBe(true);
-    expect(screen.getByRole("link", { name: "Write in Narrative" })).toHaveAttribute("href", `/classes/${CLASS_ID}/narrative?kind=SEMESTER&semester=${SEMESTER}&section=${MATH}`);
+    expect(screen.getByText("0/6")).toBeInTheDocument();
   });
 
-  it("lists every semester of the year, also one with no mid semester date", async () => {
+  it("steps to every semester of the year, also one with no mid semester date", async () => {
     const noMid = { ...YEAR, semesters: [YEAR.semesters[0]!, { ...YEAR.semesters[1]!, half_end_date: null }] };
     mockApi({ [ApiPath.CLASSES]: [ok([klass])], [ApiPath.ACADEMIC_YEARS]: [ok([noMid])], [midReportPath(CLASS_ID, SEMESTER, KIND)]: [ok(report)], [midReportOverviewPath(CLASS_ID, SEMESTER, KIND)]: [ok(overview)] });
     render(ClassPage);
 
     await screen.findByRole("link", { name: "Ana Lestari" });
-    expect(screen.getByRole("button", { name: /Semester 2/ })).toBeInTheDocument();
-    expect(SECOND).not.toBe(SEMESTER);
+    await userEvent.click(screen.getByRole("button", { name: "Next Semester" }));
+    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/semester?semester=${SECOND}`, { replaceState: true });
   });
 
   it("opens the document of a student by the Semester paths", async () => {
