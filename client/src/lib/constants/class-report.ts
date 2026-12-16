@@ -723,6 +723,7 @@ export enum ReportTrackerText {
   PHASE = "Phase",
   WAITING_FOR = "Waiting for",
   WAITING_FOR_EDITOR = "Waiting for the editor",
+  NO_REVIEW_PHASES_TIP = "No review phases set",
   WAITING_FOR_YOU_TIP = "Waiting for you",
   SENT_BACK_TIP = "Sent back to the teachers",
   SENDS_ON = "Sends on",

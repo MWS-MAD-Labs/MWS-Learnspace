@@ -80,6 +80,7 @@ export class ClassReportTrackerService {
         review = {
           phase,
           phase_name: chain.phases[phase]?.name ?? null,
+          unset: chain.fallback,
           phases: ReviewChainService.count(chain),
           reviewers: (chain.phases[phase]?.reviewers ?? []).filter((reviewer) => !approved.has(reviewer.id)),
           waiting_for_me: !classTeachers.has(userId) && ReviewChainService.may(chain, phase, userId, permissions) && !approved.has(userId) && ReviewChainService.pending(chain, phase, approved) > 0,

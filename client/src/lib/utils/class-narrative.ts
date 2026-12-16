@@ -256,11 +256,15 @@ export function reviewPhaseRole(kind: ReviewKind, position: number, count: numbe
 export const fitsRole = (candidate: { can_review: boolean; can_sign_off: boolean }, role: ReviewPhaseRole | null) =>
   role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidate.can_sign_off : candidate.can_review);
 
+// The note of a narrative that waits with the editor while the unit has no review phases for its report.
+export const reviewUnsetNote = (narrative: Pick<ClassNarrative, "status" | "review"> | null) =>
+  narrative?.status === NarrativeStatus.EDITOR_REVIEW && narrative.review.unset ? ClassNarrativeText.NO_REVIEW_PHASES : null;
+
 // What a review phase is called: its name, or its number.
 export const phaseLabel = (position: number, name?: string | null) => name?.trim() || `${ReviewChainText.PHASE} ${position + 1}`;
 
 // Who the narrative waits for: the phase that holds it and how many of its reviewers approved; null when it is not with the editor or a lone reviewer decides it.
-export function waitingFor(review: ClassNarrative["review"]): string | null {
+export function waitingFor(review: Pick<ClassNarrative["review"], "phases" | "phase">): string | null {
   if (review.phase === null) return null;
   const phase = review.phases.find((row) => row.position === review.phase);
   if (!phase || (review.phases.length < 2 && phase.reviewers.length < 2)) return null;
@@ -392,7 +396,9 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
     const state = approved || (inReview && narrative.review.phase !== null && phase.position < narrative.review.phase) ? StepState.DONE : inReview && (narrative.review.phase ?? 0) === phase.position ? StepState.CURRENT : StepState.OPEN;
     const label = phase.name?.trim() || (phases.length === 1 ? NarrativeStepText.EDITOR : `${NarrativeStepText.PHASE} ${phase.position + 1}`);
     const names = phase.reviewers.map((row) => row.name);
-    return { key: `phase-${phase.position}`, label, ...(names.length > 0 ? { meta: namesOf(names) } : {}), state };
+    // With no phases set for the report, nobody decides yet: the step says so.
+    const meta = narrative.review.unset ? NarrativeStepText.NOBODY : names.length > 0 ? namesOf(names) : undefined;
+    return { key: `phase-${phase.position}`, label, ...(meta ? { meta } : {}), state };
   });
   const delivery = narrative.delivery;
   const checks = finalChecks(delivery);

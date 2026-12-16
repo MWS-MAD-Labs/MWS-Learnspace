@@ -16,7 +16,7 @@ import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, me
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent, findTestStudents } from "./student-fixtures";
 import { seedReportPhotos } from "./narrative-seed";
-import { createPersonTracker, type TestPerson } from "./test-utils";
+import { createPersonTracker, setReviewPhases, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const homeroom = people.create("nar-homeroom");
@@ -94,6 +94,9 @@ describe("the narrative of a class: written, checked by the editor, and put into
     math = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Math") } })).id;
     art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") } })).id;
     await call("GET", root(), homeroom);
+    // The editor reviews the monthly narratives of the unit.
+    await call("GET", root(), editor, undefined, EDITOR);
+    await setReviewPhases(classId, "MONTHLY", [editor]);
   });
 
   afterAll(async () => {
@@ -482,11 +485,16 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("GET", `/api/units/${unitId}/review-candidates?kind=NOPE`, editor, undefined, EDITOR)).status).toBe(400);
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } });
     await call("PUT", chain, editor, phases([editorId]), EDITOR);
-    // A unit with no phases has one, held by whoever manages reports, and one approval passes it.
+    // A unit with no phases for the report decides nothing on it until they are set: the narrative waits with the editor.
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
-    expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0 });
+    expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0, unset: true });
+    expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(false);
+    const unset = await as(editor, EDITOR, "APPROVE");
+    expect([unset.status, unset.body.errors]).toEqual([409, "No review phases are set for this report type in this unit yet. Ask whoever manages reports to set them in Report Subjects"]);
+    expect((await as(vice, VICE, "REQUEST_REVISION", "Redo.")).status).toBe(409);
+    expect((await read()).status).toBe("EDITOR_REVIEW");
+    await setReviewPhases(classId, "MONTHLY", [editor]);
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(true);
-    expect((await as(vice, VICE, "APPROVE")).status).toBe(403);
   });
 
   it("when approved is put into every student, except a part written for a student with a reason, and schedules the report", async () => {
@@ -543,6 +551,10 @@ describe("the phases of a narrative without the teachers of its class", () => {
     const without = ReviewChainService.excluding(chain, new Set(["a"]));
     expect(ReviewChainService.may(without, 0, "a", [])).toBe(false);
     expect(ReviewChainService.pending(without, 0, new Set(["b"]))).toBe(0);
+  });
+
+  it("lets nobody decide while the unit has no phases for the report", () => {
+    expect(ReviewChainService.may({ fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
   });
 
   it("hands a phase whose every reviewer teaches the class to whoever manages reports, one approval enough", () => {

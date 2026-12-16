@@ -12,7 +12,7 @@ import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, me
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent, findTestStudents } from "./student-fixtures";
 import { seedReportPhotos } from "./narrative-seed";
-import { createPersonTracker, type TestPerson } from "./test-utils";
+import { createPersonTracker, setReviewPhases, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const homeroom = people.create("nar-homeroom");
@@ -84,6 +84,9 @@ describe.each([
       dance = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Dance") } })).id;
     }
     await call("GET", base(), homeroom);
+    // The editor reviews the narratives of the report.
+    await call("GET", base(), editor, undefined, EDITOR);
+    await setReviewPhases(classId, kind as "MID_SEMESTER" | "SEMESTER", [editor]);
   });
 
   afterAll(async () => {
@@ -163,6 +166,7 @@ describe.each([
     await call("GET", `${base()}/narrative`, head, undefined, HEAD);
     const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { email: person.email }, select: { id: true } })).id;
     const [editorId, headId, other] = [await idOf(editor), await idOf(head), await idOf(homeroom)];
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_REPORT", "CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
     await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_REPORT", position: 0, reviewers: { create: [{ user_id: other }] } } });
     // Each report has its own chain: the other one names someone else and has no say here.
     const own = kind === "MID_SEMESTER" ? "CLASS_MID_SEMESTER" : "CLASS_SEMESTER";
@@ -181,6 +185,7 @@ describe.each([
     await seedReportPhotos(classId, kind as "MID_SEMESTER" | "SEMESTER");
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: signing.version }, HEAD);
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_REPORT", "CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
+    await setReviewPhases(classId, kind as "MID_SEMESTER" | "SEMESTER", [editor]);
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 1, too_long: 0 });
     expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });

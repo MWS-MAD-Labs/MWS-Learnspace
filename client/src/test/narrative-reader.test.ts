@@ -63,7 +63,7 @@ describe("the way of a narrative to the families as a short list", async () => {
   const base = {
     summary: null, sees_all: true, sections: [], token_gaps: [], can_return: false, teaches_class: false, progress: { done: 1, total: 2, pending: [{ key: "t", name: "Art", writers: ["Ayu"] }] }, version: 1, scale: ["Exploring", "Emerging", "Thriving"], events: [], can_add_event: false, can_decide: true, delivery: null,
     subjects: [subject({ done: true }), subject({ subject_id: "t", done: false })],
-    review: { phases: [{ position: 0, name: null, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Hendra Gunawan", approved: false }] }, { position: 1, name: null, reviewers: [{ id: "5b000000-0000-4000-8000-000000000002", name: "Yosef Hartono", approved: false }] }], phase: null },
+    review: { phases: [{ position: 0, name: null, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Hendra Gunawan", approved: false }] }, { position: 1, name: null, reviewers: [{ id: "5b000000-0000-4000-8000-000000000002", name: "Yosef Hartono", approved: false }] }], phase: null, unset: false },
   };
 
   it("is at the teachers while it is written, then at each phase of the review, then sent", () => {
@@ -94,10 +94,13 @@ describe("the way of a narrative to the families as a short list", async () => {
     const named = { ...base.review, phases: base.review.phases.map((phase, at) => ({ ...phase, name: at === 1 ? "Principal Sign-off" : null })) };
     expect(narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: named } as Parameters<typeof narrativeSteps>[0], [], true).map((step) => step.label)).toEqual(["Written by the Teachers", "Review, Phase 1", "Final Check", "Principal Sign-off", "Sent to Parents"]);
     // One phase: the check comes before it, as it always did.
-    const single = { phases: [{ position: 0, name: null, reviewers: [] }], phase: 0 };
+    const single = { phases: [{ position: 0, name: null, reviewers: [] }], phase: 0, unset: false };
     const one = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, delivery: { ...photos, checks: null }, review: single } as Parameters<typeof narrativeSteps>[0], [], true);
     expect(one.map((step) => step.key)).toEqual(["written", "final-check", "phase-0", "sent"]);
     expect(one[1]).toMatchObject({ state: StepState.CURRENT });
+    // With no phases set for the report, the review step says nobody decides yet.
+    const unset = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: { ...single, unset: true } } as Parameters<typeof narrativeSteps>[0], [], true);
+    expect(unset.find((step) => step.key === "phase-0")).toMatchObject({ label: "Editor Review", meta: "No reviewer set" });
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 1, total: 2 } })).toMatchObject({ state: StepState.CURRENT, meta: "Photos 1 of 2" });
     expect(steps(NarrativeStatus.APPROVED, { state: "SCHEDULED", send_on: "2099-12-31", note: null, photos: { have: 2, total: 2 } })).toMatchObject({ state: StepState.DONE, meta: "All checked" });
     // Its day came while photos are missing: it waits, and says so.

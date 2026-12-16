@@ -49,3 +49,14 @@ export async function seedPhoto(planId: string, week: string, month = true): Pro
     data: { evidence_id: evidence.id, student_id: evidence.student_id, uploaded_by_id: evidence.author_id, original_name: "work.webp", content_type: "WEBP", size_bytes: bytes.length, checksum_sha256: randomUUID().replaceAll("-", "").repeat(2), storage_key },
   });
 }
+
+// Sets the review phases of the unit of a class for one kind of report: each group the people of one phase, who must have signed in once.
+export async function setReviewPhases(classId: string, kind: "MONTHLY" | "MID_SEMESTER" | "SEMESTER", ...groups: TestPerson[][]): Promise<void> {
+  const reviewKind = { MONTHLY: "CLASS_REPORT", MID_SEMESTER: "CLASS_MID_SEMESTER", SEMESTER: "CLASS_SEMESTER" } as const;
+  const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
+  await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: reviewKind[kind] } });
+  for (const [position, people] of groups.entries()) {
+    const users = await prismaClient.user.findMany({ where: { email: { in: people.map((person) => person.email) } }, select: { id: true } });
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: reviewKind[kind], position, reviewers: { create: users.map((user) => ({ user_id: user.id })) } } });
+  }
+}

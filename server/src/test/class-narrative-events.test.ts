@@ -14,7 +14,7 @@ import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent } from "./student-fixtures";
-import { createPersonTracker, type TestPerson } from "./test-utils";
+import { createPersonTracker, setReviewPhases, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const homeroom = people.create("event-homeroom");
@@ -64,6 +64,8 @@ describe("the events of a Mid Semester narrative", () => {
     art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") } })).id;
     ana = (await prismaClient.student.findFirstOrThrow({ where: { full_name: "Ana Lestari", class_id: classId } })).id;
     await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, homeroom);
+    await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, editor, undefined, EDITOR);
+    await setReviewPhases(classId, "MID_SEMESTER", [editor]);
   });
 
   afterAll(async () => {

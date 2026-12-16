@@ -20,6 +20,18 @@ const stateOf = (status: string, pending: { key: string; name: string; writers: 
 };
 
 describe("the review panel of a narrative", () => {
+  it("says nobody can approve while the unit has no review phases for the report, only while it waits with the editor", () => {
+    const state = stateOf("EDITOR_REVIEW", []);
+    state.narrative = { ...state.narrative!, review: { phases: [], phase: 0, unset: true } } as unknown as ClassNarrative;
+    const { unmount } = render(NarrativeReviewPanel, { state });
+    expect(screen.getByRole("status")).toHaveTextContent("No review phases are set for this report yet");
+    unmount();
+    const draft = stateOf("DRAFT", []);
+    draft.narrative = { ...draft.narrative!, review: { phases: [], phase: null, unset: true } } as unknown as ClassNarrative;
+    render(NarrativeReviewPanel, { state: draft });
+    expect(screen.queryByText(/No review phases are set/)).toBeNull();
+  });
+
   it("follows a Mid Semester narrative to the guardians as a monthly one: the email, with Resend, and who read it", async () => {
     const CLASS = "6d000000-0000-4000-8000-000000000001";
     const SEMESTER = "6d000000-0000-4000-8000-000000000002";

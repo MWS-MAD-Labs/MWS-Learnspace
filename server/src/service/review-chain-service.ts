@@ -13,7 +13,7 @@ import { UnitScopeService } from "./unit-scope-service";
 
 type Phases = ReviewChainResponse["phases"];
 
-// The phases of a unit; a unit without any has one phase held by whoever has report.manage (fallback).
+// The phases of a unit; a unit without any for a class report (fallback) has nobody who may decide until they are set.
 export type ReviewChain = { fallback: boolean; phases: Phases };
 
 const FALLBACK: ReviewChain = { fallback: true, phases: [] };
@@ -66,7 +66,8 @@ export class ReviewChainService {
   // A reviewer also keeps the permission of the phase: report.manage or report.review to review, report.approve to sign off. A sign-off with nobody left
   // falls to whoever has report.approve.
   static may(chain: ReviewChain, phase: number, userId: string, permissions: readonly string[]) {
-    const held = chain.fallback ? undefined : chain.phases[phase];
+    if (chain.fallback) return false;
+    const held = chain.phases[phase];
     const reviewers = held?.reviewers ?? [];
     if (reviewers.length === 0) return permissions.includes(held?.role === ReviewPhaseRole.SIGN_OFF ? Permission.REPORT_APPROVE : Permission.REPORT_MANAGE);
     return reviewers.some((reviewer) => reviewer.id === userId) && (!held?.role || holdsRole(held.role, permissions));

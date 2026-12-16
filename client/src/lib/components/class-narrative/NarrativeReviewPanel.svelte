@@ -9,7 +9,7 @@
   import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { reviewStateOf } from "#lib/stores/mid-report-driver.ts";
   import { classDeliveryAfter } from "#lib/utils/class-report-review.ts";
-  import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs, tokenGapGroups } from "#lib/utils/class-narrative.ts";
+  import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs, reviewUnsetNote, tokenGapGroups } from "#lib/utils/class-narrative.ts";
 
   // The one review panel of a narrative, the same for who writes and who reviews: how many required sections are done above, then a tab each for what
   // happens next, the revisions asked, and the trail. `beside`: the panel stands next to the sheet, as tall as it, and scrolls.
@@ -28,6 +28,7 @@
   const steps = $derived(narrative.narrative ? [...narrativeSteps(narrative.narrative, narrative.reviews, true), ...after] : []);
 
   const waiting = $derived(narrativeWaiting(narrative.progress.pending ?? []));
+  const unsetNote = $derived(reviewUnsetNote(narrative.narrative));
   const gaps = $derived(tokenGapGroups(narrative.tokenGaps));
   const writable = $derived(narrative.narrative?.status === null || narrative.narrative?.status === NarrativeStatus.DRAFT || narrative.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
   const tabs = $derived(reviewPanelTabs(narrative.reviews, narrative.narrative?.subjects ?? [], narrative.revisionsNeedYou));
@@ -52,8 +53,9 @@
             </div>
           </div>
         {/if}
-        {#if waiting || writable}
+        {#if waiting || writable || unsetNote}
           <div class="status">
+            {#if unsetNote}<p class="note" role="status">{unsetNote}</p>{/if}
             {#if waiting}
               <div class="waiting">
                 {#if waiting.direct}

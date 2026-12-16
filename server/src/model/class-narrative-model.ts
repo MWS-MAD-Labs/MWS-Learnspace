@@ -43,7 +43,7 @@ export type ClassNarrativeResponse = {
   can_decide: boolean;
   teaches_class: boolean;
   // The phases the narrative goes through with the editor, and the one that holds it now (null when it is not with the editor).
-  review: { phases: ReviewPhaseResponse[]; phase: number | null };
+  review: { phases: ReviewPhaseResponse[]; phase: number | null; unset: boolean };
   // Where the delivery of the reports to the guardians stands once they exist; null before.
   // `photos`: for an approved monthly report, how many active students have a highlight photo, all of them needed before it is sent.
   delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null; checks: FinalCheck[] | null } | null;
