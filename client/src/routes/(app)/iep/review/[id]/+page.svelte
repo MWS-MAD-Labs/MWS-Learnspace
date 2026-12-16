@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ChevronLeft } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -53,7 +54,6 @@
   <section class="page">
     <header class="bar">
       <div class="title">
-        <a class="back" href={IEP_STUDENTS_TAB}>{IepReviewText.BACK_TO_LIST}</a>
         <h1>{IepReviewText.TITLE}{#if design}: {design.student.full_name}{/if}</h1>
         {#if design?.plan}
           <p class="meta">
@@ -65,18 +65,21 @@
           </p>
         {/if}
       </div>
-      {#if design}
-        <div class="actions">
-          {#if status === IepPlanStatus.READY}
-            <Button label={IepText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={student.saving} onclick={() => student.setReadiness(IepReadiness.DRAFT)} />
-          {:else if status === IepPlanStatus.DRAFT}
-            <Button label={IepText.MARK_READY} size={ButtonSize.COMPACT} loading={review.marking} disabled={!review.canMark} onclick={mark} />
-          {/if}
-          {#if design.version > 0}
-            <Button label={IepReviewText.ADD_NOTE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => student.openNote(null)} />
-          {/if}
-        </div>
-      {/if}
+      <div class="end">
+        {#if design}
+          <div class="actions">
+            {#if status === IepPlanStatus.READY}
+              <Button label={IepText.BACK_TO_DRAFT} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} loading={student.saving} onclick={() => student.setReadiness(IepReadiness.DRAFT)} />
+            {:else if status === IepPlanStatus.DRAFT}
+              <Button label={IepText.MARK_READY} size={ButtonSize.COMPACT} loading={review.marking} disabled={!review.canMark} onclick={mark} />
+            {/if}
+            {#if design.version > 0}
+              <Button label={IepReviewText.ADD_NOTE} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} onclick={() => student.openNote(null)} />
+            {/if}
+          </div>
+        {/if}
+        <a class="back" href={IEP_STUDENTS_TAB}><ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />{IepReviewText.BACK_TO_LIST}</a>
+      </div>
     </header>
 
     {#if student.status === LoadStatus.LOADING}
@@ -138,10 +141,30 @@
     gap: var(--space-2);
   }
 
+  .end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  // As the Back of every page header: at the right of the title row, quiet.
   .back {
-    color: var(--color-primary);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--color-text-muted);
     font-size: var(--text-sm);
-    font-weight: 600;
+    text-decoration: none;
+    @include transition(color);
+
+    &:hover {
+      color: var(--color-text);
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
   }
 
   h1 {

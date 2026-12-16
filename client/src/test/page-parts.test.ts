@@ -90,6 +90,11 @@ describe("PageHeader", () => {
     expect(back).toHaveAttribute("href", "/classes");
     expect(back).toHaveAttribute("title", "Back to Classes");
     expect(back).toHaveTextContent("Classes");
+    // At the right end of the row of the title, after the actions, not above the title.
+    const title = screen.getByRole("heading", { level: 1, name: "Grade 1 Alpha" });
+    expect(title.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(back.closest(".end")).not.toBeNull();
+    expect(back.closest(".end")!.lastElementChild).toBe(back);
     expect(screen.getByText("Primary · Grade 1")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Grade 1 Alpha" })).toBeInTheDocument();
     expect(container.querySelector(".rule")).toHaveAttribute("aria-hidden", "true");

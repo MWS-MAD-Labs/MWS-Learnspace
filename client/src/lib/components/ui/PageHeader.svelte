@@ -18,22 +18,23 @@
   let { title, back, eyebrow, meta, actions }: Props = $props();
 </script>
 
+<!-- Back sits at the right end of the row of the title, on the line of the title. -->
 <header class="page-header">
-  {#if back}
-    <a href={back.href} class="back" aria-label={back.label} title={back.label}>
-      <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />{back.text}
-    </a>
-  {/if}
   <div class="row">
     <div class="heading">
       {#if eyebrow}<p class="eyebrow">{eyebrow}</p>{/if}
       <h1>{title}</h1>
       <span class="rule" aria-hidden="true"></span>
     </div>
-    {#if meta || actions}
+    {#if meta || actions || back}
       <div class="end">
         {#if meta}<p class="meta">{meta}</p>{/if}
         {#if actions}<div class="actions">{@render actions()}</div>{/if}
+        {#if back}
+          <a href={back.href} class="back" aria-label={back.label} title={back.label}>
+            <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />{back.text}
+          </a>
+        {/if}
       </div>
     {/if}
   </div>
@@ -49,7 +50,8 @@
   .back {
     display: inline-flex;
     align-items: center;
-    align-self: flex-start;
+    // Level with the title, above the short rule under it.
+    margin-bottom: calc(3px + var(--space-2));
     gap: 0.375rem;
     color: var(--color-text-muted);
     font-size: var(--text-sm);
