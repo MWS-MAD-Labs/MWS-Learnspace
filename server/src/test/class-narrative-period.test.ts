@@ -159,7 +159,12 @@ describe.each([
     const short = await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
     expect([short.status, short.body.errors]).toEqual([409, "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is approved"]);
     await seedReportPhotos(classId, kind as "MID_SEMESTER" | "SEMESTER");
+    // The monthly chain of the unit names someone else: the Mid Semester and Semester reports go by their own chain, none here, so the editor decides.
+    const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
+    const other = (await prismaClient.user.findFirstOrThrow({ where: { email: homeroom.email }, select: { id: true } })).id;
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_REPORT", position: 0, reviewers: { create: [{ user_id: other }] } } });
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "CLASS_REPORT" } });
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 1, too_long: 0 });
     expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });

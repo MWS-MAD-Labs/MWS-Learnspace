@@ -1,4 +1,4 @@
-import { IepNarrativePart, IepReportType, ReviewKind } from "../generated/prisma/client";
+import { ClassReportKind, IepNarrativePart, IepReportType, ReviewKind } from "../generated/prisma/client";
 
 // The documents whose review a unit sets phases for, and the cards of an IEP narrative: both live in the schema.
 export { IepNarrativePart, ReviewKind } from "../generated/prisma/client";
@@ -8,7 +8,11 @@ export type NarrativeReportType = Exclude<IepReportType, typeof IepReportType.WE
 export const isNarrativeReport = (type: IepReportType): type is NarrativeReportType => type !== IepReportType.WEEKLY;
 
 // The documents a unit sets the review phases of: the weekly report is not one of them.
-export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
+export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_PERIOD, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
+
+// The chain a class report is reviewed by: the monthly report has its own, the Mid Semester and Semester reports share one.
+export const classReviewKind = (kind: ClassReportKind) => (kind === ClassReportKind.MONTHLY ? ReviewKind.CLASS_REPORT : ReviewKind.CLASS_PERIOD);
+export const isClassReviewKind = (kind: ReviewKind) => kind === ReviewKind.CLASS_REPORT || kind === ReviewKind.CLASS_PERIOD;
 
 export const IEP_REVIEW_KIND: Record<NarrativeReportType, ReviewKind> = {
   [IepReportType.MONTHLY]: ReviewKind.IEP_MONTHLY,

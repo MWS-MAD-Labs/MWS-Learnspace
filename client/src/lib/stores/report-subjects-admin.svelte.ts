@@ -27,6 +27,8 @@ export class ReportSubjectsAdminState {
   // Which document the phases are of, and its phases.
   kind = $state<ReviewKind>(ReviewKind.CLASS_REPORT);
   phases = $state<string[][]>([]);
+  // The name of each phase, empty for a numbered one.
+  names = $state<string[]>([]);
   candidates = $state<ReviewCandidate[]>([]);
   savingChain = $state(false);
   // The names of the levels of the unit for one kind of report, lowest first.
@@ -45,7 +47,7 @@ export class ReportSubjectsAdminState {
   readonly #scaleBaseline = new Baseline(() => this.levels);
   readonly #subjectScaleBaseline = new Baseline(() => this.subjectLevels);
   readonly #baseline = new Baseline(() => this.chosen);
-  readonly #chainBaseline = new Baseline(() => this.phases);
+  readonly #chainBaseline = new Baseline(() => [this.phases, this.names.map((name) => name.trim())]);
 
   readonly grade = $derived(this.setup?.grades.find((row) => row.id === this.gradeId) ?? null);
   // The subjects of the grade are Central's: they are shown, and only their scale is chosen.
@@ -116,6 +118,7 @@ export class ReportSubjectsAdminState {
   showKind(kind: ReviewKind) {
     this.kind = kind;
     this.phases = this.savedPhases.map((phase) => phase.reviewers.map((row) => row.id));
+    this.names = this.savedPhases.map((phase) => phase.name ?? "");
     this.#chainBaseline.reset();
     void this.loadCandidates();
   }
@@ -126,7 +129,7 @@ export class ReportSubjectsAdminState {
 
   // Every phase has a reviewer, and there is a phase: what the server needs.
   get canSaveChain() {
-    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids) => ids.length > 0);
+    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids) => ids.length > 0) && this.names.every((name) => name.trim().length <= LIMITS.REVIEW_PHASE_NAME_MAX);
   }
 
   // Whether a phase is left without a reviewer, so the page says so.
@@ -141,11 +144,14 @@ export class ReportSubjectsAdminState {
   }
 
   addPhase() {
-    if (this.canAddPhase) this.phases = [...this.phases, []];
+    if (!this.canAddPhase) return;
+    this.phases = [...this.phases, []];
+    this.names = [...this.names, ""];
   }
 
   removePhase(index: number) {
     this.phases = this.phases.filter((_, at) => at !== index);
+    this.names = this.names.filter((_, at) => at !== index);
   }
 
   movePhase(index: number, step: -1 | 1) {
@@ -154,6 +160,13 @@ export class ReportSubjectsAdminState {
     const next = [...this.phases];
     [next[index], next[to]] = [next[to]!, next[index]!];
     this.phases = next;
+    const names = [...this.names];
+    [names[index], names[to]] = [names[to] ?? "", names[index] ?? ""];
+    this.names = names;
+  }
+
+  setName(index: number, name: string) {
+    this.names = this.phases.map((_, at) => (at === index ? name.slice(0, LIMITS.REVIEW_PHASE_NAME_MAX) : (this.names[at] ?? "")));
   }
 
   setReviewers(index: number, ids: string[]) {
@@ -166,7 +179,7 @@ export class ReportSubjectsAdminState {
     const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message: chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name), confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingChain = true;
-    const result = await saveReviewChain(unit.id, this.kind, this.phases);
+    const result = await saveReviewChain(unit.id, this.kind, this.phases.map((reviewer_ids, at) => ({ name: this.names[at] ?? "", reviewer_ids })));
     this.savingChain = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
     toast.success(ReviewChainText.SAVED);

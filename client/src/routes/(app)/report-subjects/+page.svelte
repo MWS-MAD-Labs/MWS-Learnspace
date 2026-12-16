@@ -101,7 +101,18 @@
               <ol class="phases">
                 {#each admin.phases as ids, index (index)}
                   <li class="phase">
-                    <span class="phase-name">{ReviewChainText.PHASE} {index + 1}</span>
+                    <div class="phase-title">
+                      <TextInput
+                        id="review-phase-name-{index}"
+                        label="{ReviewChainText.NAME}: {ReviewChainText.PHASE} {index + 1}"
+                        hideLabel
+                        placeholder="{ReviewChainText.PHASE} {index + 1}"
+                        value={admin.names[index] ?? ""}
+                        maxlength={LIMITS.REVIEW_PHASE_NAME_MAX}
+                        showCount
+                        oninput={(value) => admin.setName(index, value)}
+                      />
+                    </div>
                     <div class="reviewers">
                       <span class="muted" aria-hidden="true">{ReviewChainText.REVIEWERS}</span>
                       <MultiSelect
@@ -273,6 +284,11 @@
       width: auto;
       min-height: 0;
     }
+  }
+
+  .phase-title {
+    flex: none;
+    width: 14rem;
   }
 
   .phase-name {

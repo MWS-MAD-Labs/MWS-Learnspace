@@ -139,7 +139,7 @@ describe("the tracker of the reports of every class", () => {
     await prismaClient.classNarrativeApproval.deleteMany({ where: { narrative_id: monthlyA } });
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
     const fallback = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").report.review!;
-    expect(fallback).toEqual({ phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: expect.any(Number) });
+    expect(fallback).toEqual({ phase: 0, phase_name: null, phases: 1, reviewers: [], waiting_for_me: true, version: expect.any(Number) });
     expect(byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").report.review!.waiting_for_me).toBe(false);
   });
 

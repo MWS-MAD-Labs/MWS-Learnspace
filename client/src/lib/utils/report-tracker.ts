@@ -63,7 +63,7 @@ export function trackerTip(cell: ReportTrackerCell): string {
   else if (state === TrackerState.REVISION) parts.push(ReportTrackerText.SENT_BACK_TIP, progressText(cell));
   else if (state === TrackerState.EDITOR_REVIEW) {
     const review = cell.review;
-    if (review && review.phases > 1) parts.push(`${ReportTrackerText.PHASE} ${review.phase + 1} ${ReportTrackerText.OF} ${review.phases}`);
+    if (review && (review.phases > 1 || review.phase_name)) parts.push(review.phase_name || `${ReportTrackerText.PHASE} ${review.phase + 1} ${ReportTrackerText.OF} ${review.phases}`);
     if (review?.waiting_for_me) parts.push(ReportTrackerText.WAITING_FOR_YOU_TIP);
     else parts.push(review && review.reviewers.length > 0 ? `${ReportTrackerText.WAITING_FOR} ${review.reviewers.map((reviewer) => reviewer.name).join(", ")}` : ReportTrackerText.WAITING_FOR_EDITOR);
   } else if (state === TrackerState.APPROVED) parts.push(cell.send_on ? `${ReportTrackerText.SENDS_ON} ${fullDateLabel(cell.send_on)}` : TRACKER_LABEL[state]);

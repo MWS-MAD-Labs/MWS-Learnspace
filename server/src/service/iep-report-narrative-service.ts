@@ -92,7 +92,7 @@ export class IepReportNarrativeService {
 
   // The phases with who approved: all of those before the one that holds the narrative, those of the held one that did, none after it.
   private static phases(chain: ReviewChain, holding: number | null, approved: ReadonlySet<string>): ReviewPhaseResponse[] {
-    return chain.phases.map((phase) => ({ position: phase.position, reviewers: phase.reviewers.map((row) => ({ ...row, approved: holding !== null && (phase.position < holding || (phase.position === holding && approved.has(row.id))) })) }));
+    return chain.phases.map((phase) => ({ position: phase.position, name: phase.name ?? null, reviewers: phase.reviewers.map((row) => ({ ...row, approved: holding !== null && (phase.position < holding || (phase.position === holding && approved.has(row.id))) })) }));
   }
 
   private static async assertWriter(context: Context) {

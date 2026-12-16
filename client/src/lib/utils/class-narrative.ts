@@ -236,6 +236,9 @@ export function narrativeMonthOptions(selected: string, schoolMonths: readonly s
 
 const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back", RETURNED_TO_DRAFT: "Returned to Draft" };
 
+// What a review phase is called: its name, or its number.
+export const phaseLabel = (position: number, name?: string | null) => name?.trim() || `${ReviewChainText.PHASE} ${position + 1}`;
+
 // Who the narrative waits for: the phase that holds it and how many of its reviewers approved; null when it is not with the editor or a lone reviewer decides it.
 export function waitingFor(review: ClassNarrative["review"]): string | null {
   if (review.phase === null) return null;
@@ -243,7 +246,7 @@ export function waitingFor(review: ClassNarrative["review"]): string | null {
   if (!phase || (review.phases.length < 2 && phase.reviewers.length < 2)) return null;
   const approved = phase.reviewers.filter((row) => row.approved).length;
   const progress = phase.reviewers.length > 1 ? ` (${approved} of ${phase.reviewers.length} approved)` : "";
-  return `${ReviewChainText.WAITING_FOR} ${ReviewChainText.PHASE} ${review.phase + 1}${progress}`;
+  return `${ReviewChainText.WAITING_FOR} ${phaseLabel(review.phase, phase.name)}${progress}`;
 }
 
 // The number of each revision request (Revision 1, Revision 2), counted from the oldest: the reviews come newest first.
@@ -262,7 +265,9 @@ const answerOf = (point: { closed?: { by: string } | undefined; replied_in?: str
       ? { answer: `${ClassNarrativeText.REPLIED_IN} ${ClassNarrativeText.REVISION_NUMBER} ${roundOf.get(point.replied_in) ?? ""}`.trim() }
       : {};
 
-export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = [], events: readonly { id: string; title: string }[] = [], students: readonly StudentRow[] = []) {
+export function narrativeTrail(reviews: readonly NarrativeReview[], phases: number | readonly { position: number; name?: string | null }[] = 1, subjects: readonly { subject_id: string; subject_name: string }[] = [], events: readonly { id: string; title: string }[] = [], students: readonly StudentRow[] = []) {
+  const phaseCount = typeof phases === "number" ? phases : phases.length;
+  const nameOf = (position: number) => (typeof phases === "number" ? null : phases.find((row) => row.position === position)?.name);
   const rounds = revisionNumbers(reviews);
   const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.map((entry, index) => {
@@ -271,7 +276,7 @@ export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount =
       // A revision request lists its points, each with what the writer asked, instead of all its words run together.
       points: points.map((point) => ({ label: revisionLabel(point.target, subjects, events, [], students), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}), ...answerOf(point, roundOf) })),
       key: `${entry.created_at}-${index}`,
-      what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
+      what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${phaseLabel(entry.phase, nameOf(entry.phase))})` : ""}`,
       who: entry.actor_name,
       when: formatSchoolDateTime(entry.created_at, SCHOOL_TIME_ZONE),
       comment: points.length > 0 ? undefined : entry.comment,
@@ -362,10 +367,10 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
   const written = inReview || approved
     ? { state: StepState.DONE, meta: submitted ? dayOf(submitted.created_at) : undefined }
     : { state: StepState.CURRENT, meta: status === NarrativeStatus.REVISION_REQUESTED ? NarrativeStepText.REVISION : `${doneCount} ${NarrativeStepText.DONE_OF} ${totalCount} ${NarrativeStepText.SUBJECTS_DONE}` };
-  const phases = narrative.review.phases.length > 0 ? narrative.review.phases : [{ position: 0, reviewers: [] }];
+  const phases = narrative.review.phases.length > 0 ? narrative.review.phases : [{ position: 0, name: null, reviewers: [] }];
   const reviewSteps = phases.map((phase) => {
     const state = approved || (inReview && narrative.review.phase !== null && phase.position < narrative.review.phase) ? StepState.DONE : inReview && (narrative.review.phase ?? 0) === phase.position ? StepState.CURRENT : StepState.OPEN;
-    const label = phases.length === 1 ? NarrativeStepText.EDITOR : `${NarrativeStepText.PHASE} ${phase.position + 1}`;
+    const label = phase.name?.trim() || (phases.length === 1 ? NarrativeStepText.EDITOR : `${NarrativeStepText.PHASE} ${phase.position + 1}`);
     const names = phase.reviewers.map((row) => row.name);
     return { key: `phase-${phase.position}`, label, ...(names.length > 0 ? { meta: namesOf(names) } : {}), state };
   });

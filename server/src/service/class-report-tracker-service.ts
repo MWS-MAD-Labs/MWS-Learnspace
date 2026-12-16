@@ -6,6 +6,7 @@ import type { ClassReportTrackerCell, ClassReportTrackerResponse } from "../mode
 import { formatIsoDate } from "../utils/date";
 import type { ClassReportTrackerQuery } from "../validation/class-report-validation";
 import { ClassNarrativeParts } from "./class-narrative-parts";
+import { classReviewKind } from "../constants/iep-narrative";
 import { ReportMonthService } from "./report-month-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { UnitScopeService } from "./unit-scope-service";
@@ -51,10 +52,11 @@ export class ClassReportTrackerService {
     const key = (classId: string, kind: ClassReportKind, semesterId: string | null) => `${classId}:${kind}:${kind === ClassReportKind.MONTHLY ? "" : (semesterId ?? "")}`;
     const narrativeOf = new Map(narratives.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
     const reportOf = new Map(reports.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
-    const chains = new Map<string | null, ReviewChain>();
-    const chainOf = async (unitId: string | null) => {
-      if (!chains.has(unitId)) chains.set(unitId, await ReviewChainService.forUnit(unitId));
-      return chains.get(unitId)!;
+    const chains = new Map<string, ReviewChain>();
+    const chainOf = async (unitId: string | null, kind: ClassReportKind) => {
+      const key = `${unitId ?? ""}:${classReviewKind(kind)}`;
+      if (!chains.has(key)) chains.set(key, await ReviewChainService.forUnit(unitId, classReviewKind(kind)));
+      return chains.get(key)!;
     };
     const { id: userId, permissions } = principal.user;
 
@@ -72,11 +74,12 @@ export class ClassReportTrackerService {
       }
       if (narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW) {
         const classTeachers = teachers.get(klass.id) ?? new Set<string>();
-        const chain = ReviewChainService.excluding(await chainOf(klass.grade.unit_id), classTeachers);
+        const chain = ReviewChainService.excluding(await chainOf(klass.grade.unit_id, kind), classTeachers);
         const phase = ReviewChainService.current(chain, narrative.review_phase);
         const approved = new Set(approvals.filter((row) => row.narrative_id === narrative.id && row.phase === phase).map((row) => row.user_id));
         review = {
           phase,
+          phase_name: chain.phases[phase]?.name ?? null,
           phases: ReviewChainService.count(chain),
           reviewers: (chain.phases[phase]?.reviewers ?? []).filter((reviewer) => !approved.has(reviewer.id)),
           waiting_for_me: !classTeachers.has(userId) && ReviewChainService.may(chain, phase, userId, permissions) && !approved.has(userId) && ReviewChainService.pending(chain, phase, approved) > 0,

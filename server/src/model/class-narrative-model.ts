@@ -14,8 +14,8 @@ export type NarrativeEventResponse = { id: string; title: string; text: string; 
 export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; revision_parts: NarrativePart[]; revision_levels: { level: number; parts: NarrativePart[] }[]; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 // A phase of the review of a unit and who reviews in it; approved is set while a narrative is in that phase or past it.
-export type ReviewPhaseResponse = { position: number; reviewers: { id: string; name: string; approved: boolean }[] };
-export type ReviewChainResponse = { unit_id: string; kind: ReviewKind; phases: { position: number; reviewers: { id: string; name: string }[] }[] };
+export type ReviewPhaseResponse = { position: number; name: string | null; reviewers: { id: string; name: string; approved: boolean }[] };
+export type ReviewChainResponse = { unit_id: string; kind: ReviewKind; phases: { position: number; name: string | null; reviewers: { id: string; name: string }[] }[] };
 export type ReviewCandidateResponse = { id: string; name: string };
 
 export type ClassNarrativeResponse = {

@@ -8,10 +8,12 @@ const reviewer = (n: number, approved = false) => ({ id: `1a000000-0000-4000-800
 
 describe("who a narrative waits for", () => {
   it("names the phase and how many of its reviewers approved, only when more than one person or phase is involved", () => {
-    expect(waitingFor({ phases: [{ position: 0, reviewers: [reviewer(1)] }], phase: 0 })).toBeNull();
-    expect(waitingFor({ phases: [{ position: 0, reviewers: [reviewer(1)] }, { position: 1, reviewers: [reviewer(2)] }], phase: null })).toBeNull();
-    expect(waitingFor({ phases: [{ position: 0, reviewers: [reviewer(1)] }, { position: 1, reviewers: [reviewer(2)] }], phase: 1 })).toBe("Waiting for Phase 2");
-    expect(waitingFor({ phases: [{ position: 0, reviewers: [reviewer(1, true), reviewer(2)] }], phase: 0 })).toBe("Waiting for Phase 1 (1 of 2 approved)");
+    expect(waitingFor({ phases: [{ position: 0, name: null, reviewers: [reviewer(1)] }], phase: 0 })).toBeNull();
+    expect(waitingFor({ phases: [{ position: 0, name: null, reviewers: [reviewer(1)] }, { position: 1, name: null, reviewers: [reviewer(2)] }], phase: null })).toBeNull();
+    expect(waitingFor({ phases: [{ position: 0, name: null, reviewers: [reviewer(1)] }, { position: 1, name: null, reviewers: [reviewer(2)] }], phase: 1 })).toBe("Waiting for Phase 2");
+    expect(waitingFor({ phases: [{ position: 0, name: null, reviewers: [reviewer(1, true), reviewer(2)] }], phase: 0 })).toBe("Waiting for Phase 1 (1 of 2 approved)");
+    // A named phase goes by its name, in the wait and in the trail.
+    expect(waitingFor({ phases: [{ position: 0, name: null, reviewers: [reviewer(1)] }, { position: 1, name: "Principal Sign-off", reviewers: [reviewer(2)] }], phase: 1 })).toBe("Waiting for Principal Sign-off");
   });
 
   it("numbers each revision request in the trail, and names the phase only when the review has more than one", () => {
@@ -20,6 +22,7 @@ describe("who a narrative waits for", () => {
     expect(narrativeTrail(trail).map((row) => row.what)).toEqual(["Revision 2 Requested", "Sent to Editor", "Revision 1 Requested", "Sent to Editor"]);
     expect(narrativeTrail([entry("APPROVED", 0), entry("SUBMITTED", null)], 2).map((row) => row.what)).toEqual(["Approved (Phase 1)", "Sent to Editor"]);
     expect(narrativeTrail([entry("APPROVED", 0)]).map((row) => row.what)).toEqual(["Approved"]);
+    expect(narrativeTrail([entry("APPROVED", 1), entry("APPROVED", 0)], [{ position: 0, name: null }, { position: 1, name: "Principal Sign-off" }]).map((row) => row.what)).toEqual(["Approved (Principal Sign-off)", "Approved (Phase 1)"]);
     expect(narrativeTrail([entry("RETURNED_TO_DRAFT", null), entry("APPROVED", 0)]).map((row) => row.what)).toEqual(["Returned to Draft", "Approved"]);
   });
 });

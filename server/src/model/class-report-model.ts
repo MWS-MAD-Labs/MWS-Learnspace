@@ -188,7 +188,7 @@ export type ClassReportTrackerCell = {
   delivery_state: ClassReportDeliveryState | null;
   send_on: string | null;
   progress: { done: number; total: number } | null;
-  review: { phase: number; phases: number; reviewers: { id: string; name: string }[]; waiting_for_me: boolean; version: number } | null;
+  review: { phase: number; phase_name: string | null; phases: number; reviewers: { id: string; name: string }[]; waiting_for_me: boolean; version: number } | null;
 };
 
 // One class in the tracker with the one report of the month: the Mid Semester or Semester report in the month its period ends (`semester` names it),

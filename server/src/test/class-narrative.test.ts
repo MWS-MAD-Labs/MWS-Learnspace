@@ -443,6 +443,16 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const both = await call<{ kind: string }>("PUT", chain, editor, phases([editorId, viceId]), EDITOR);
     expect(both.status).toBe(200);
     expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
+    // The Mid Semester and Semester reports have their own chain, with named phases, such as the sign-off of the principal: setting it leaves the
+    // monthly narrative with the editor where it is.
+    const before = await read();
+    const period = await call<{ kind: string; phases: { name: string | null; reviewers: { id: string }[] }[] }>("PUT", chain, editor, { kind: "CLASS_PERIOD", phases: [{ reviewer_ids: [viceId] }, { name: "  Principal Sign-off ", reviewer_ids: [principalId] }] }, EDITOR);
+    expect(period.status).toBe(200);
+    expect(period.body.data!.phases.map((phase) => [phase.name, phase.reviewers.map((row) => row.id)])).toEqual([[null, [viceId]], ["Principal Sign-off", [principalId]]]);
+    expect((await call("PUT", chain, editor, { kind: "CLASS_PERIOD", phases: [{ name: "x".repeat(41), reviewer_ids: [viceId] }] }, EDITOR)).status).toBe(400);
+    expect(await read()).toMatchObject({ status: before.status, version: before.version, review: { phase: before.review.phase } });
+    expect((await read()).review.phases.map((phase) => phase.name)).toEqual([null]);
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "CLASS_PERIOD" } });
     const iepCandidates = await call<{ id: string }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_MONTHLY`, editor, undefined, EDITOR);
     expect(iepCandidates.body.data!.map((row) => row.id)).toContain(viceId);
     expect(iepCandidates.body.data!.map((row) => row.id)).not.toContain(homeroomId);
@@ -451,7 +461,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     await call("PUT", chain, editor, phases([editorId]), EDITOR);
     // A unit with no phases has one, held by whoever manages reports, and one approval passes it.
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
-    expect((await read()).review).toEqual({ phases: [{ position: 0, reviewers: [] }], phase: 0 });
+    expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0 });
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(true);
     expect((await as(vice, VICE, "APPROVE")).status).toBe(403);
   });
@@ -504,7 +514,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
 });
 
 describe("the phases of a narrative without the teachers of its class", () => {
-  const chain = { fallback: false, phases: [{ position: 0, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, reviewers: [{ id: "c", name: "C" }] }] };
+  const chain = { fallback: false, phases: [{ position: 0, name: null, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Principal Sign-off", reviewers: [{ id: "c", name: "C" }] }] };
 
   it("leaves a teacher out of the phase it reviews in, so the phase waits only for the others", () => {
     const without = ReviewChainService.excluding(chain, new Set(["a"]));

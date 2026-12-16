@@ -30,6 +30,7 @@ export const LIMITS = {
   CORRECTION_REASON_MAX: 300,
   NARRATIVE_CUSTOM_REASON_MAX: 300,
   REVIEW_PHASES_MAX: 5,
+  REVIEW_PHASE_NAME_MAX: 40,
   // The levels of the narrative of a unit for one kind of report: three or four names.
   // The events of a Mid Semester or Semester narrative (Independence Day): how many, and the length of the name and of the one text of each.
   NARRATIVE_EVENTS_MAX: 10,
