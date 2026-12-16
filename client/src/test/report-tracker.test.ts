@@ -159,7 +159,8 @@ describe("/classes/reports", () => {
     expect(writing).toHaveAttribute("href", `/classes/reports/${rows[0]!.class.id}?kind=MONTHLY&month=2026-12`);
     expect(within(table).getByRole("link", { name: /Grade 2 Alpha, Monthly · December, Sent/ })).toBeInTheDocument();
     expect(screen.getByText("of 2 classes this month")).toBeInTheDocument();
-    expect(screen.getByText("2 classes")).toBeInTheDocument();
+    expect(screen.queryByText("2 classes")).toBeNull();
+    expect(screen.queryByText(/Each status opens the narrative/)).toBeNull();
   });
 
   it("ticks a class at the left to approve what waits in it, together after a confirmation, and marks one that was not", async () => {

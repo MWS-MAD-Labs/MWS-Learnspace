@@ -12,14 +12,12 @@
   const reports = Object.values(TrackerReport) as string[];
 </script>
 
-{#snippet metaText()}<span>{tracker.meta}</span>{/snippet}
-
 <div class="tracker">
   {#if tracker.status === LoadStatus.OK}
     <StatRow stats={tracker.stats} />
   {/if}
 
-  <FilterBar label={LayoutText.FILTERS} end={tracker.status === LoadStatus.OK ? metaText : undefined}>
+  <FilterBar label={LayoutText.FILTERS}>
     <PeriodStepper
       text={tracker.monthText}
       title={ReportTrackerText.MONTH}
@@ -96,7 +94,6 @@
           <Pagination id="tracker-pagination" slice={tracker.view.slice} pageSize={tracker.view.pageSize} onpage={(page) => tracker.view.goTo(page)} onpagesize={(size) => tracker.view.setPageSize(size)} />
         {/snippet}
       </Table>
-      <p class="hint">{ReportTrackerText.HINT}</p>
     {/if}
   {:else if tracker.status === LoadStatus.LOADING}
     <InlineLoader label={ReportTrackerText.LOADING} />
@@ -152,10 +149,5 @@
       color: var(--color-text-muted);
       font-weight: 400;
     }
-  }
-
-  .hint {
-    color: var(--color-text-muted);
-    font-size: var(--text-xs);
   }
 </style>

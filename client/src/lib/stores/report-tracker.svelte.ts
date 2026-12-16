@@ -7,7 +7,7 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { ClassFilterValue, LoadStatus } from "#lib/constants/academic.ts";
 import { shiftMonth } from "#lib/utils/class-report.ts";
-import { approveMessage, rowApprovals, trackerApprovals, approvalKey, filterTracker, trackerChoiceOptions, trackerColumns, trackerMeta, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
+import { approveMessage, rowApprovals, trackerApprovals, approvalKey, filterTracker, trackerChoiceOptions, trackerColumns, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
 import { ClassTableText } from "#lib/constants/copy.ts";
 import { monthLabel } from "#lib/utils/class-report.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
@@ -40,7 +40,6 @@ export class ReportTrackerState {
   readonly unitChoices = $derived(trackerChoiceOptions(ClassTableText.ALL_UNITS, this.unitOptions));
   readonly statusChoices = trackerStatusOptions();
   readonly monthText = $derived(monthLabel(this.month));
-  readonly meta = $derived(trackerMeta(this.filtered.length));
   readonly canNext = $derived(this.month < this.current);
   // The narratives waiting for this reviewer; a class is ticked to approve all of its own together with others, and why one was not is kept by narrative.
   readonly approvals = $derived(trackerApprovals(this.items, this.month));

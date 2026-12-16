@@ -125,7 +125,6 @@ export const filterTracker = (items: readonly ReportTrackerItem[], filters: Trac
       (filters.status === ClassFilterValue.ALL || trackerState(item.reports.monthly) === filters.status),
   );
 
-export const trackerMeta = (count: number) => `${count} ${count === 1 ? ReportTrackerText.CLASS_ONE : ReportTrackerText.CLASS_MANY}`;
 
 const allOption = (label: string) => ({ value: ClassFilterValue.ALL as string, label });
 export const trackerStatusOptions = () => [allOption(ReportTrackerText.ALL_STATUSES), ...Object.values(TrackerState).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
