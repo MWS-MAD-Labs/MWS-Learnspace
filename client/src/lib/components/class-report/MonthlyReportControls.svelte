@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
   import { Badge, Button, PeriodStepper } from "#lib/components/ui/index.ts";
   import { MonthlyPageText, ReportReviewText, STATUS_LABEL } from "#lib/constants/class-report.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -7,8 +8,9 @@
 
   // The row above the monthly report of a class: the month with its arrows, where the report stands, how far it is, and what the person may do with it.
   // `sendNow`: Send Now for the one who may, left of Guardian View; it waits while a photo is missing.
-  type Props = { month: string; canPrevious: boolean; canNext: boolean; onmonth: (step: -1 | 1) => void; review: ClassReportReviewState; guardianHref: string | null; sendNow?: { run: () => void; loading: boolean; disabled: boolean; title?: string } | null };
-  let { month, canPrevious, canNext, onmonth, review, guardianHref, sendNow = null }: Props = $props();
+  // `onreturn`: Back to Draft, where Revise stood, once the narrative is approved and the person may send it back.
+  type Props = { month: string; canPrevious: boolean; canNext: boolean; onmonth: (step: -1 | 1) => void; review: ClassReportReviewState; guardianHref: string | null; sendNow?: { run: () => void; loading: boolean; disabled: boolean; title?: string } | null; onreturn?: (() => void) | null; returning?: boolean };
+  let { month, canPrevious, canNext, onmonth, review, guardianHref, sendNow = null, onreturn = null, returning = false }: Props = $props();
 
   const send = $derived(review.sendAction[0]);
 </script>
@@ -24,6 +26,8 @@
     {#if review.report?.can_review}
       <Button label={MonthlyPageText.REVISE} title={ReportReviewText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={review.saving} onclick={() => review.openRevision()} />
       <Button label={MonthlyPageText.APPROVE} title={ReportReviewText.APPROVE} loading={review.saving} onclick={() => review.approve()} />
+    {:else if onreturn}
+      <Button label={ClassNarrativeText.BACK_TO_DRAFT} title={ClassNarrativeText.BACK_TO_DRAFT_TITLE} variant={ButtonVariant.OUTLINE} disabled={returning} onclick={onreturn} />
     {/if}
     {#if send}
       <Button label={MonthlyPageText.SEND} title={send.title ?? ReportReviewText.SEND} disabled={send.disabled} loading={send.loading} onclick={send.run} />

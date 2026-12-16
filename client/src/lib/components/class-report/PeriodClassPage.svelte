@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -56,7 +57,8 @@
   <EmptyState title={kind === "SEMESTER" ? MidReportText.NO_SEMESTER_FULL : MidReportText.NO_SEMESTER} />
 {:else if report.status === LoadStatus.OK && report.report && report.overview && narrative}
   <div class="period">
-    <PeriodReportControls kind={PERIOD_KIND_CONFIG[kind].title} semesterName={report.report.semester.name} canPrevious={index > 0} canNext={index >= 0 && index < report.semesters.length - 1} onsemester={step} {review} guardianHref={firstStudent ? classMidReportGuardianRoute(classId, firstStudent, report.semesterId, kind) : null} {sendNow} />
+    <PeriodReportControls kind={PERIOD_KIND_CONFIG[kind].title} semesterName={report.report.semester.name} canPrevious={index > 0} canNext={index >= 0 && index < report.semesters.length - 1} onsemester={step} {review} guardianHref={firstStudent ? classMidReportGuardianRoute(classId, firstStudent, report.semesterId, kind) : null} {sendNow} onreturn={narrative.narrative?.can_return ? () => narrative.openReturn() : null} returning={narrative.working} />
+    <NarrativeReturnDialog state={narrative} />
     <SplitPane panelLabel={MonthlyPageText.REPORT_PANEL}>
       <div class="main"><PeriodStudentsTable {classId} semesterId={report.semesterId} {kind} overview={report.overview} narrativeStatus={narrative.narrative?.status} events={report.overview.events} /></div>
       {#snippet panel()}<div class="side"><NarrativeReviewPanel state={narrative} {review} /></div>{/snippet}

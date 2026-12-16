@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -60,7 +61,10 @@
       {review}
       guardianHref={firstStudent ? classMonthlyReportGuardianRoute(classId, firstStudent, month) : null}
       {sendNow}
+      onreturn={narrative.narrative?.can_return ? () => narrative.openReturn() : null}
+      returning={narrative.working}
     />
+    <NarrativeReturnDialog state={narrative} />
     <SplitPane panelLabel={MonthlyPageText.REPORT_PANEL}>
       <div class="main">
         <MonthlyStudentsTable {classId} {overview} narrativeStatus={narrative.narrative?.status} />

@@ -274,6 +274,7 @@ export enum ClassNarrativeText {
   OTHER_SECTIONS_HINT = "Being revised by its own writer. Nothing to do here.",
   MISSING_DETAILS = "Missing Details",
   BACK_TO_DRAFT = "Back to Draft",
+  BACK_TO_DRAFT_TITLE = "Send the approved narrative back to its writers",
   RETURN_REASON = "Why it goes back",
   RETURN_MESSAGE = "Every section opens again for its writers. Guardians keep the report they were sent until it is approved and sent again.",
   RETURNED = "Narrative back to draft.",

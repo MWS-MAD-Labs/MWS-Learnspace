@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
+import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
 import { NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -120,15 +121,19 @@ describe("the review panel of a narrative", () => {
   describe("Back to Draft", () => {
     afterEach(() => vi.unstubAllGlobals());
 
-    it("is offered on an approved narrative to who may send it back, and asks why in a dialog that says what the guardians keep", async () => {
+    it("asks why in a dialog that says what the guardians keep, opened from where Revise stood rather than the panel", async () => {
       const fetchMock = mockApi({ [classNarrativeReturnPath("class", "2026-12")]: [{ status: 409, body: { errors: "Busy" } }] });
       const state = stateOf("APPROVED", []);
       state.narrative = { ...state.narrative!, can_return: true, version: 4 } as unknown as ClassNarrative;
       render(NarrativeReviewPanel, { state });
+      render(NarrativeReturnDialog, { state });
       const user = userEvent.setup();
 
-      await user.click(screen.getByRole("button", { name: "Back to Draft" }));
-      const dialog = screen.getByRole("dialog", { name: "Back to Draft" });
+      // It stands where Revise stood, not in the panel.
+      expect(screen.queryByRole("button", { name: "Back to Draft" })).toBeNull();
+      state.openReturn();
+      const dialog = await screen.findByRole("dialog", { name: "Back to Draft" });
+
       expect(dialog).toHaveTextContent("Guardians keep the report they were sent until it is approved and sent again.");
       const submit = () => [...dialog.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Back to Draft")!;
       expect(submit()).toBeDisabled();

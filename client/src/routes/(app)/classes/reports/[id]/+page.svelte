@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -81,6 +82,8 @@
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
     <Button label={NarrativeReaderText.APPROVE} title={state.decisionHint || undefined} disabled={state.working || state.decisionBlocked} loading={state.working} onclick={() => void state.approve()} />
+  {:else if state?.narrative?.can_return}
+    <Button label={ClassNarrativeText.BACK_TO_DRAFT} title={ClassNarrativeText.BACK_TO_DRAFT_TITLE} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openReturn()} />
   {/if}
 {/snippet}
 
@@ -145,6 +148,8 @@
     />
   {/if}
 {/if}
+
+{#if state}<NarrativeReturnDialog {state} />{/if}
 
 <style lang="scss">
   .reader {
