@@ -9,8 +9,8 @@ vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const reviewOf = (status: string, canReview: boolean) => ({ report: { status, can_review: canReview }, sendAction: [], saving: false, openRevision: vi.fn(), approve: vi.fn() }) as unknown as ClassReportReviewState;
 const controls = [
-  ["Monthly", (review: ClassReportReviewState, onreturn: (() => void) | null) => render(MonthlyReportControls, { month: "2026-12", canPrevious: true, canNext: false, onmonth: () => undefined, review, guardianHref: null, onreturn })],
-  ["Mid Semester", (review: ClassReportReviewState, onreturn: (() => void) | null) => render(PeriodReportControls, { kind: "Mid Semester", semesterName: "Semester 1", canPrevious: true, canNext: false, onsemester: () => undefined, review, guardianHref: null, onreturn })],
+  ["Monthly", (review: ClassReportReviewState, onreturn: (() => void) | null, extra: object = {}) => render(MonthlyReportControls, { ...extra, month: "2026-12", canPrevious: true, canNext: false, onmonth: () => undefined, review, guardianHref: null, onreturn })],
+  ["Mid Semester", (review: ClassReportReviewState, onreturn: (() => void) | null, extra: object = {}) => render(PeriodReportControls, { ...extra, kind: "Mid Semester", semesterName: "Semester 1", canPrevious: true, canNext: false, onsemester: () => undefined, review, guardianHref: null, onreturn })],
 ] as const;
 
 describe.each(controls)("the controls of the %s report of a class", (_name, show) => {
@@ -27,6 +27,13 @@ describe.each(controls)("the controls of the %s report of a class", (_name, show
     expect(screen.queryByRole("button", { name: "Revise" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Back to Draft" }));
     expect(onreturn).toHaveBeenCalledOnce();
+  });
+
+  it("put the status after the Narrative | Report switch", () => {
+    show(reviewOf("APPROVED", false), null, { view: "report" });
+    const views = screen.getByRole("group", { name: "View" });
+    const status = screen.getByText("Approved");
+    expect(views.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("offer nothing of it to who may not", () => {

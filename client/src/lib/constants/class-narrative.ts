@@ -89,6 +89,8 @@ export const SUMMARY_PARTS: readonly NarrativePart[] = [
 export const SUMMARY_KEY = "summary";
 // The page of the parts written for one student, after the subjects.
 export const EDITS_KEY = "edits";
+// The photos every student needs, added and checked in the narrative with the words.
+export const PHOTOS_KEY = "photos";
 
 // A Mid Semester or Semester activity has the five texts of the report, with no goals for next month.
 export const PERIOD_PARTS: readonly NarrativePart[] = [
@@ -190,6 +192,14 @@ export enum ClassNarrativeText {
   EDIT_RESET_MESSAGE = "The words of the narrative replace the text written for this student.",
   EDITS_NONE = "No part has been written for a single student.",
   EDITS_TITLE = "Student Edits",
+  PHOTOS_TITLE = "Photos",
+  PHOTOS_STUDENT = "Student",
+  PHOTOS_OF = "of",
+  PHOTOS_COMPLETE = "students have every photo",
+  PREVIOUS_STUDENT = "Previous Student",
+  NEXT_STUDENT = "Next Student",
+  PHOTOS_LOCKED = "The photos are locked with the approved narrative. Use Back to Draft to change them.",
+  PHOTOS_NO_STUDENTS = "No students in this class",
   EDITS_GROUP = "For One Student",
   EDITS_KICKER = "For One Student · The editor reads these together with the narrative",
   EDIT_ADD = "Add Student Edit",

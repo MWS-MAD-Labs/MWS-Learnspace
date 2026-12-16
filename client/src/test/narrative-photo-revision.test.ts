@@ -47,6 +47,14 @@ describe("a point about the photos of one student", () => {
     expect(writer.revisionMine({ scope: "PHOTO", student_id: ANA, subject_id: "dance" })).toBe(true);
   });
 
+  it("has a dialog of its own, apart from the one of the other points", () => {
+    const state = stateOf({ can_decide: true });
+    state.openRevision({ scope: "PHOTO", student_id: ANA }, "", "");
+    expect(state.askingPhoto).toBe(true);
+    state.openRevision({ scope: "GENERAL" }, "", "");
+    expect(state.askingPhoto).toBe(false);
+  });
+
   it("is written only by a reviewer while the narrative waits for them, and kept with the other points", async () => {
     expect(stateOf({ can_decide: false }).canRevisePhotos).toBe(false);
     expect(stateOf({ can_decide: true, status: "APPROVED" }).canRevisePhotos).toBe(false);

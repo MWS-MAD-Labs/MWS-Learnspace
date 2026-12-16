@@ -1,4 +1,4 @@
-import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, PHOTOS_KEY, eventKey, eventOfKey, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -57,7 +57,8 @@ function periodSubjectSections(narrative: ClassNarrative, subject: ClassNarrativ
 
 // `edits` is how many parts are written for one student; given, the page of Student Edits comes last. `subjectPages`: given for a Mid Semester or
 // Semester narrative, whose subjects are written page by page.
-export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number, subjectPages?: Record<string, SummaryPages>): NarrativeSection[] => [
+// `photos`: whether every student has the photos the report needs; the Photos section is listed after Excellence when given.
+export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number, subjectPages?: Record<string, SummaryPages>, photos?: { done: boolean; started: boolean }): NarrativeSection[] => [
   ...summarySections(narrative, pages),
   ...narrative.subjects.flatMap((subject) => {
     const own = subjectPages?.[subject.subject_id];
@@ -65,6 +66,7 @@ export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { fo
     return [{ key: subject.subject_id, label: subject.subject_name, own: subject.can_write || subject.can_reopen, done: subject.done, started: subject.version > 0, writer: writerOf(subject.writers) }];
   }),
   ...narrative.events.map((event) => ({ key: eventKey(event.id), label: event.title, own: event.can_write || event.can_reopen, done: event.done, started: event.text.trim() !== "", writer: "", group: ClassNarrativeText.EXCELLENCE })),
+  ...(photos === undefined ? [] : [{ key: PHOTOS_KEY, label: ClassNarrativeText.PHOTOS_TITLE, own: narrative.summary !== null || narrative.can_add_event, done: photos.done, started: photos.started, writer: "", group: ClassNarrativeText.PHOTOS_TITLE }]),
   ...(edits === undefined ? [] : [{ key: EDITS_KEY, label: ClassNarrativeText.EDITS_TITLE, own: false, done: false, started: edits > 0, writer: "", group: ClassNarrativeText.EDITS_GROUP, count: edits, plain: true }]),
 ];
 

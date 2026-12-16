@@ -96,7 +96,7 @@ export const classOverviewRoute = (classId: string, month?: string) => `${classR
 export const classMonthlyReportRoute = (classId: string, month?: string) => `${classRoute(classId)}/${ClassTab.MONTHLY_REPORT}${month ? `?${new URLSearchParams({ month })}` : ""}`;
 
 // The narrative of a class for a month: written before the reports, checked by the editor, then put into every report.
-export type NarrativeView = { kind?: string; month?: string; semester?: string; section?: string };
+export type NarrativeView = { kind?: string; month?: string; semester?: string; section?: string; photo_student?: string };
 // It is written in the tab of its report, in the Narrative look.
 const NARRATIVE_TAB: Record<string, ClassTab> = { MONTHLY: ClassTab.MONTHLY_REPORT, MID_SEMESTER: ClassTab.MID_SEMESTER, SEMESTER: ClassTab.SEMESTER };
 export const classNarrativeRoute = (classId: string, view: NarrativeView = {}) => {

@@ -9,12 +9,15 @@
   import NarrativeEventAdd from "#lib/components/class-narrative/NarrativeEventAdd.svelte";
   import NarrativeEventSheet from "#lib/components/class-narrative/NarrativeEventSheet.svelte";
   import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
+  import NarrativePhotosSheet from "#lib/components/class-narrative/NarrativePhotosSheet.svelte";
+  import NarrativePhotoRevisionDialog from "#lib/components/class-narrative/NarrativePhotoRevisionDialog.svelte";
+  import { photosComplete, photoStudentsOf, pickPhotoStudent } from "#lib/utils/narrative-photos.ts";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import { ChevronLeft, ChevronRight, Plus } from "@lucide/svelte";
   import { Button, EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_PART_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, EDITS_KEY, PHOTOS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_PART_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
@@ -29,7 +32,11 @@
   const edits = $derived(new ClassNarrativeEditsState(classId, key, state));
   const loaded = $derived(state?.narrative != null);
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
-  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined) : []);
+  // The Photos section: every student with the photos the report needs, one of them open.
+  const photoStudents = $derived(photoStudentsOf(state.overview, period ? (state.narrative?.events ?? []) : []));
+  const photoStudent = $derived(pickPhotoStudent(photoStudents, page.url.searchParams.get("photo_student")));
+  const photoSection = $derived({ done: photosComplete(photoStudents), started: photoStudents.some((row) => row.have > 0) });
+  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined, photoSection) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const around = $derived(neighbours(sections, active));
   const listed = $derived(state ? visibleSections(sections, state.expanded, active) : sections);
@@ -59,6 +66,7 @@
     return options;
   });
   const revisionTargetForActive = $derived.by((): NarrativeRevisionTarget => {
+    if (active === PHOTOS_KEY) return photoStudent ? { scope: "PHOTO", student_id: photoStudent } : { scope: "GENERAL" };
     if (active === SUMMARY_KEY) return { scope: "SUMMARY" };
     if (activeEvent) return { scope: "EVENT", event_id: activeEvent.id };
     const level = levelOfSummaryKey(active);
@@ -91,6 +99,7 @@
   });
   const decisionLabel = $derived(state?.revisionItems.length ? ClassNarrativeText.SEND : state?.decisionAction ?? ClassNarrativeText.APPROVE);
   const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section }), { replaceState: true });
+  const openPhotoStudent = (id: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section: PHOTOS_KEY, photo_student: id }), { replaceState: true });
 
   $effect(() => {
     const current = edits;
@@ -141,6 +150,8 @@
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
             <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
+          {:else if active === PHOTOS_KEY}
+            <NarrativePhotosSheet {state} {classId} {kind} {key} {periodLabel} students={photoStudents} studentId={photoStudent} onstudent={openPhotoStudent} nav={steps} />
           {:else if active === EDITS_KEY && edits}
             <NarrativeEditsSheet {state} {edits} nav={steps} />
           {:else if activeEvent}
@@ -160,7 +171,7 @@
 {#if state.narrative?.can_add_event}<NarrativeEventAdd {state} bind:open={state.addingEvent} onadded={(id) => open(eventKey(id))} />{/if}
 <NarrativeRevisionDialog
   id="narrative-revision"
-  open={state.asking}
+  open={state.asking && !state.askingPhoto}
   options={revisionOptions}
   target={state.revisionTarget}
   comment={state.comment}
@@ -178,6 +189,7 @@
   onSubmit={() => state.saveRevisionDraft()}
   onClose={() => state.closeRevision()}
 />
+<NarrativePhotoRevisionDialog {state} />
 {/if}
 
 <style lang="scss">

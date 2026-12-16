@@ -13,12 +13,16 @@ import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
 import type { ClassNarrative, NarrativeReview, NarrativeSubject, RevisionReplyTo } from "#lib/validation/class-narrative.ts";
+import type { ReportOverview } from "#lib/validation/class-report.ts";
+import type { MidOverview } from "#lib/validation/mid-report.ts";
 
 // The narrative of one class and month: what each subject wrote, kept as drafts until saved, and what the person may do with it as a whole.
 export class ClassNarrativeState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   narrative = $state<ClassNarrative | null>(null);
   students = $state<StudentRow[]>([]);
+  // The overview the students come from, with the photos each has, for the Photos section.
+  overview = $state<ReportOverview | MidOverview | null>(null);
   // The dialog that adds an event of Excellence is open.
   addingEvent = $state(false);
   // The subjects whose level pages are shown in the list of sections.
@@ -78,6 +82,7 @@ export class ClassNarrativeState {
       return;
     }
     this.students = overview.data.students.map((row) => ({ id: row.id, full_name: row.full_name }));
+    this.overview = overview.data;
     this.reviews = reviews.status === LoadStatus.OK ? reviews.data : [];
     this.take(narrative.data);
     this.status = LoadStatus.OK;
@@ -452,6 +457,18 @@ export class ClassNarrativeState {
     this.revisionSourceText = sourceText;
     this.refusal = null;
     this.asking = this.narrative?.can_decide === true;
+  }
+
+  // A photo was added or taken away: the photos of each student and the Final Check are read again, the words written so far stay as they are.
+  async refreshPhotos() {
+    const [narrative, overview] = await Promise.all([fetchNarrative(this.classId, this.month, this.kind), this.students_()]);
+    if (narrative.status === LoadStatus.OK && this.narrative) this.narrative = { ...this.narrative, delivery: narrative.data.delivery };
+    if (overview.status === LoadStatus.OK) this.overview = overview.data;
+  }
+
+  // The revision being written is about a photo: it has a dialog of its own.
+  get askingPhoto() {
+    return this.asking && this.revisionTarget.scope === "PHOTO";
   }
 
   // A point about the photos of one student, from the page of the student, while the narrative waits for this reviewer.

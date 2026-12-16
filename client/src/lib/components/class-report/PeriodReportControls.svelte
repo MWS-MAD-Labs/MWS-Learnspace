@@ -15,11 +15,11 @@
 <div class="controls">
   <div class="where">
     <PeriodStepper text={semesterName} title={kind} previousLabel="Previous Semester" nextLabel="Next Semester" {canPrevious} {canNext} onprevious={() => onsemester(-1)} onnext={() => onsemester(1)} />
+    {#if view}<SegmentedControl id="report-view" legend={MonthlyPageText.VIEW} options={REPORT_VIEW_OPTIONS} value={view} onchange={(value) => onview(value as ReportView)} />{/if}
     {#if view === ReportView.NARRATIVE && standing}
       <Badge label={standing.label} />
       {#if standing.waiting}<span class="muted">{standing.waiting}</span>{/if}
     {:else if review.report}<Badge label={STATUS_LABEL[review.report.status]} tone={statusTone(review.report.status)} />{/if}
-    {#if view}<SegmentedControl id="report-view" legend={MonthlyPageText.VIEW} options={REPORT_VIEW_OPTIONS} value={view} onchange={(value) => onview(value as ReportView)} />{/if}
   </div>
   <div class="actions">
     {#if sendNow}<Button label={ReportReviewText.SEND_NOW} title={sendNow.title ?? ReportReviewText.SEND_NOW} disabled={sendNow.disabled} loading={sendNow.loading} onclick={sendNow.run} />{/if}

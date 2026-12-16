@@ -14,7 +14,7 @@
   commentLabel={ClassNarrativeText.REVISE_PHOTO_COMMENT}
   closeLabel={ClassNarrativeText.CLOSE}
   confirmLabel={ClassNarrativeText.ADD_POINT}
-  open={state.asking}
+  open={state.askingPhoto}
   comment={state.comment}
   maxLength={state.maxComment}
   saving={state.working}
