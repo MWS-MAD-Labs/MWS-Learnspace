@@ -116,6 +116,8 @@
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision(revisionTargetForActive, revisionSourceTextForActive)} />
     <Button label={decisionLabel} title={state.decisionHint || undefined} disabled={state.working || state.decisionBlocked} loading={state.working} onclick={() => void state.approve()} />
+  {:else if state?.narrative?.teaches_class}
+    <span class="teaches">{ClassNarrativeText.TEACHES_CLASS}</span>
   {/if}
 {/snippet}
 
@@ -193,6 +195,11 @@
 {/if}
 
 <style lang="scss">
+  .teaches {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
 
   .layout {
     display: grid;

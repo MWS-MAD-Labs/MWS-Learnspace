@@ -7,6 +7,7 @@ import type { StudentReportResponse } from "../model/class-report-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeReviewResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
+import { ReviewChainService } from "../service/review-chain-service";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
@@ -327,6 +328,24 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 
+  it("is not decided by a reviewer who teaches the class: another reviewer does, and the tracker does not wait for them", async () => {
+    const { id: _id, created_at: _created, updated_at: _updated, ...row } = await prismaClient.teachingAssignment.findFirstOrThrow({ where: { class_id: classId, role: TeacherRole.HOMEROOM } });
+    const added = await prismaClient.teachingAssignment.create({ data: { ...row, role: TeacherRole.SUPPORTING_HOMEROOM, member_person_id: editor.sub, member_central_id: "nar-editor-teaches", member_email: editor.email, member_name: "Editor" } });
+    const asEditor = async () => (await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!;
+    const waiting = async () => (await call<{ items: { class: { id: string }; reports: { monthly: { review: { waiting_for_me: boolean } | null } } }[] }>("GET", `/api/class-reports/tracker?month=${MONTH}`, editor, undefined, EDITOR)).body.data!.items.find((item) => item.class.id === classId)!.reports.monthly.review!.waiting_for_me;
+    try {
+      expect(await asEditor()).toMatchObject({ status: "EDITOR_REVIEW", can_decide: false, teaches_class: true });
+      const refused = await decide("APPROVE");
+      expect(refused.status).toBe(403);
+      expect(refused.body.errors).toBe("You teach this class, so another reviewer decides on its narrative");
+      expect(await waiting()).toBe(false);
+    } finally {
+      await prismaClient.teachingAssignment.delete({ where: { id: added.id } });
+    }
+    expect(await asEditor()).toMatchObject({ can_decide: true, teaches_class: false });
+    expect(await waiting()).toBe(true);
+  });
+
   it("resets a part written before any narrative was saved: it goes back to empty", async () => {
     const other = `/api/classes/${classId}/monthly-reports/2026-08`;
     await call("GET", other, homeroom);
@@ -481,5 +500,23 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(rows.every((row) => row.reviewed_at !== null)).toBe(true);
     // Nothing holds the report back from the guardians on its day.
     expect(await ClassReportDeliveryService.run("2999-01-01")).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("the phases of a narrative without the teachers of its class", () => {
+  const chain = { fallback: false, phases: [{ position: 0, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, reviewers: [{ id: "c", name: "C" }] }] };
+
+  it("leaves a teacher out of the phase it reviews in, so the phase waits only for the others", () => {
+    const without = ReviewChainService.excluding(chain, new Set(["a"]));
+    expect(ReviewChainService.may(without, 0, "a", [])).toBe(false);
+    expect(ReviewChainService.pending(without, 0, new Set(["b"]))).toBe(0);
+  });
+
+  it("hands a phase whose every reviewer teaches the class to whoever manages reports, one approval enough", () => {
+    const without = ReviewChainService.excluding(chain, new Set(["c"]));
+    expect(ReviewChainService.may(without, 1, "c", [])).toBe(false);
+    expect(ReviewChainService.may(without, 1, "m", [Permission.REPORT_MANAGE])).toBe(true);
+    expect(ReviewChainService.pending(without, 1, new Set())).toBe(1);
+    expect(ReviewChainService.pending(without, 1, new Set(["m"]))).toBe(0);
   });
 });

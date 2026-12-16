@@ -40,6 +40,7 @@ export type ClassNarrativeResponse = {
   // Whether the person may add an event: the homeroom teacher, while the narrative is written and has room for one.
   can_add_event: boolean;
   can_decide: boolean;
+  teaches_class: boolean;
   // The phases the narrative goes through with the editor, and the one that holds it now (null when it is not with the editor).
   review: { phases: ReviewPhaseResponse[]; phase: number | null };
   // Where the delivery of the reports to the guardians stands once they exist; null before.

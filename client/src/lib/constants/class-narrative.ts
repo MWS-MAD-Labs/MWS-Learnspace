@@ -295,6 +295,7 @@ export enum ClassNarrativeText {
   RETURN_MESSAGE = "Every section opens again for its writers. Guardians keep the report they were sent until it is approved and sent again.",
   RETURNED = "Narrative back to draft.",
   MISSING_DETAILS_LEAD = "Some students have nothing for a word of the text:",
+  TEACHES_CLASS = "You teach this class: another reviewer decides",
   PHOTOS_MISSING_HINT = "Some students are missing a photo the report needs. Add it, or send a point back for revision.",
   TOKENS_MISSING_HINT = "Some students have nothing for a word of the text. Complete their details in Central, or send the part back for revision.",
   UNKNOWN_WORDS = "Not on the Insert Word list:",

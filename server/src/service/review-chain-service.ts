@@ -62,10 +62,11 @@ export class ReviewChainService {
     return Math.min(index, ReviewChainService.count(chain) - 1);
   }
 
-  // Who reviews in a phase: its reviewers, or, with no phases set, whoever has report.manage.
+  // Who reviews in a phase: its reviewers, or, with no phases set or none left once the teachers of the class are taken out, whoever has report.manage.
   static may(chain: ReviewChain, phase: number, userId: string, permissions: readonly string[]) {
-    if (chain.fallback) return permissions.includes(Permission.REPORT_MANAGE);
-    return chain.phases[phase]?.reviewers.some((reviewer) => reviewer.id === userId) ?? false;
+    const reviewers = chain.fallback ? [] : (chain.phases[phase]?.reviewers ?? []);
+    if (reviewers.length === 0) return permissions.includes(Permission.REPORT_MANAGE);
+    return reviewers.some((reviewer) => reviewer.id === userId);
   }
 
   // Whether the user reviews in any phase of the chain; with no phases set, whoever has report.manage.
@@ -76,8 +77,38 @@ export class ReviewChainService {
 
   // The reviewers of a phase that still have to approve; the fallback phase needs only one approval.
   static pending(chain: ReviewChain, phase: number, approved: ReadonlySet<string>) {
-    if (chain.fallback) return approved.size > 0 ? 0 : 1;
-    return (chain.phases[phase]?.reviewers ?? []).filter((reviewer) => !approved.has(reviewer.id)).length;
+    const reviewers = chain.fallback ? [] : (chain.phases[phase]?.reviewers ?? []);
+    if (reviewers.length === 0) return approved.size > 0 ? 0 : 1;
+    return reviewers.filter((reviewer) => !approved.has(reviewer.id)).length;
+  }
+
+  // The chain without the users who teach the class: they write its narrative, so they do not review it.
+  static excluding(chain: ReviewChain, userIds: ReadonlySet<string>): ReviewChain {
+    if (chain.fallback || userIds.size === 0) return chain;
+    return { fallback: false, phases: chain.phases.map((phase) => ({ ...phase, reviewers: phase.reviewers.filter((reviewer) => !userIds.has(reviewer.id)) })) };
+  }
+
+  // The users who teach each class, in any role, by the central person id of their teaching.
+  static async teachersOf(classIds: readonly string[]): Promise<Map<string, Set<string>>> {
+    const teachers = new Map<string, Set<string>>();
+    if (classIds.length === 0) return teachers;
+    const rows = await prismaClient.teachingAssignment.findMany({ where: { class_id: { in: [...classIds] } }, select: { class_id: true, member_person_id: true } });
+    const users = await prismaClient.user.findMany({ where: { central_person_id: { in: [...new Set(rows.map((row) => row.member_person_id))] } }, select: { id: true, central_person_id: true } });
+    const userOf = new Map(users.map((user) => [user.central_person_id, user.id]));
+    for (const row of rows) {
+      const userId = userOf.get(row.member_person_id);
+      if (!userId) continue;
+      if (!teachers.has(row.class_id)) teachers.set(row.class_id, new Set());
+      teachers.get(row.class_id)!.add(userId);
+    }
+    return teachers;
+  }
+
+  // The chain of a class as its narrative is reviewed, and the users who teach it and may not.
+  static async forNarrative(classId: string): Promise<{ chain: ReviewChain; full: ReviewChain; teachers: Set<string> }> {
+    const teachers = (await ReviewChainService.teachersOf([classId])).get(classId) ?? new Set<string>();
+    const full = await ReviewChainService.forClass(classId);
+    return { chain: ReviewChainService.excluding(full, teachers), full, teachers };
   }
 
   static async unitInScope(unitId: string, principal: AuthPrincipal) {

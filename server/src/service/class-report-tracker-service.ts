@@ -57,6 +57,9 @@ export class ClassReportTrackerService {
       orderBy: [{ member_name: "asc" }, { member_person_id: "asc" }],
     });
 
+    // Who teaches a class writes its narratives and does not review them.
+    const teachers = reviewing.length === 0 ? new Map<string, Set<string>>() : await ReviewChainService.teachersOf([...new Set(narratives.filter((row) => row.status === ClassNarrativeStatus.EDITOR_REVIEW).map((row) => row.class_id))]);
+
     const key = (classId: string, kind: ClassReportKind, semesterId: string | null) => `${classId}:${kind}:${kind === ClassReportKind.MONTHLY ? "" : (semesterId ?? "")}`;
     const narrativeOf = new Map(narratives.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
     const reportOf = new Map(reports.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
@@ -80,14 +83,15 @@ export class ClassReportTrackerService {
         progress = { done: needed.filter((id) => done.has(id)).length + (summary && narrative.summary_done_at ? 1 : 0), total: needed.length + (summary ? 1 : 0) };
       }
       if (narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW) {
-        const chain = await chainOf(klass.grade.unit_id);
+        const classTeachers = teachers.get(klass.id) ?? new Set<string>();
+        const chain = ReviewChainService.excluding(await chainOf(klass.grade.unit_id), classTeachers);
         const phase = ReviewChainService.current(chain, narrative.review_phase);
         const approved = new Set(approvals.filter((row) => row.narrative_id === narrative.id && row.phase === phase).map((row) => row.user_id));
         review = {
           phase,
           phases: ReviewChainService.count(chain),
           reviewers: (chain.phases[phase]?.reviewers ?? []).filter((reviewer) => !approved.has(reviewer.id)),
-          waiting_for_me: ReviewChainService.may(chain, phase, userId, permissions) && !approved.has(userId) && ReviewChainService.pending(chain, phase, approved) > 0,
+          waiting_for_me: !classTeachers.has(userId) && ReviewChainService.may(chain, phase, userId, permissions) && !approved.has(userId) && ReviewChainService.pending(chain, phase, approved) > 0,
           // The version to approve it at from the tracker.
           version: narrative.version,
         };

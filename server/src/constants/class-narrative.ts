@@ -85,6 +85,7 @@ export enum ClassNarrativeErrorMessage {
   NOT_UNCLEAR = "This point is not waiting for an answer",
   REVIEW_STARTED = "A reviewer already approved this narrative: ask the editor for a revision to change it",
   NOT_HOMEROOM_WRITER = "Only the homeroom teacher writes the homeroom summary",
+  WRITER_CANNOT_REVIEW = "You teach this class, so another reviewer decides on its narrative",
   SUMMARY_ONLY_MONTHLY = "Only a monthly narrative has a homeroom summary",
   UNKNOWN_STUDENT = "A student named is not in this class",
   FROM_NARRATIVE = "These words come from the narrative of the class: change them there, or for one student with a reason",

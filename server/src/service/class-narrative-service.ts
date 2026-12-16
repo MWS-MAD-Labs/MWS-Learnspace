@@ -101,7 +101,8 @@ export class ClassNarrativeService {
   static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true, summary_version: true, summary_done_at: true, focus_general: true } });
-    const chain = await ReviewChainService.forClass(target.classId);
+    const { chain, full, teachers } = await ReviewChainService.forNarrative(target.classId);
+    const teaches = teachers.has(principal.user.id);
     const holding = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative.review_phase) : null;
     const approvals = narrative && holding !== null ? await prismaClient.classNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase: holding }, select: { user_id: true } }) : [];
     const approved = new Set(approvals.map((row) => row.user_id));
@@ -214,7 +215,7 @@ export class ClassNarrativeService {
       readsAll: permissions.includes(Permission.STUDENTS_READ_ALL),
       homeroom: context.homeroom.includes(principal.claims.sub),
     };
-    const canDecide = holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions);
+    const canDecide = holding !== null && !teaches && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions);
     return {
       status,
       version: narrative?.version ?? 0,
@@ -228,6 +229,8 @@ export class ClassNarrativeService {
       events,
       can_add_event: homeroomPeriod && writable && events.length < LIMITS.NARRATIVE_EVENTS_MAX,
       can_decide: canDecide,
+      // A reviewer who teaches the class: another reviewer decides.
+      teaches_class: holding !== null && teaches && ReviewChainService.isReviewer(full, principal.user.id, permissions),
       can_return: status === ClassNarrativeStatus.APPROVED && ClassNarrativeService.mayReturn(chain, principal),
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note, photos, checks } : null,
@@ -454,8 +457,9 @@ export class ClassNarrativeService {
     if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
     if (narrative.status !== ClassNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_WAITING);
-    // The phase of the unit that holds the narrative decides: only its reviewers, and an approval counts once each.
-    const chain = await ReviewChainService.forClass(target.classId);
+    // The phase of the unit that holds the narrative decides: only its reviewers who do not teach the class, and an approval counts once each.
+    const { chain, teachers } = await ReviewChainService.forNarrative(target.classId);
+    if (teachers.has(principal.user.id)) throw new ResponseError(403, ClassNarrativeErrorMessage.WRITER_CANNOT_REVIEW);
     const phase = ReviewChainService.current(chain, narrative.review_phase);
     if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, phase === 0 ? AuthErrorMessage.ACCESS_DENIED : ClassNarrativeErrorMessage.NOT_YOUR_PHASE);
     const approve = request.command === ClassReportCommand.APPROVE;
@@ -624,7 +628,8 @@ export class ClassNarrativeService {
     const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, review_phase: true } });
     if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     if (narrative.status !== ClassNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_WAITING);
-    const chain = await ReviewChainService.forClass(target.classId);
+    const { chain, teachers } = await ReviewChainService.forNarrative(target.classId);
+    if (teachers.has(principal.user.id)) throw new ResponseError(403, ClassNarrativeErrorMessage.WRITER_CANNOT_REVIEW);
     const phase = ReviewChainService.current(chain, narrative.review_phase);
     if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     await serializable(async (tx) => {
