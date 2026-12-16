@@ -294,6 +294,22 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await edit(homeroom)).status).toBe(409);
   });
 
+  it("takes a point about the photos of one student: nothing else opens, the homeroom teacher resolves it, and it goes back to the editor", async () => {
+    const send = async (target: object) => call("POST", `${base()}/decision`, editor, { command: "REQUEST_REVISION", comment: "Use a clearer photo.", expected_version: (await read()).version, targets: [target], revision_items: [{ target, comment: "Use a clearer photo." }] }, EDITOR);
+    expect((await send({ scope: "PHOTO" })).status).toBe(400);
+    expect((await send({ scope: "PHOTO", student_id: crypto.randomUUID() })).status).toBe(400);
+    expect((await send({ scope: "PHOTO", student_id: ana })).status).toBe(200);
+    const after = await read();
+    expect(after.status).toBe("REVISION_REQUESTED");
+    // The photos stay open while it is sent back, so no part is opened for writing.
+    expect(after.subjects.every((row) => row.done)).toBe(true);
+    expect(after.summary).toMatchObject({ done: true });
+    const request = (await call<{ id: string }[]>("GET", `${base()}/reviews`, homeroom)).body.data![0]!;
+    expect((await call("POST", `${base()}/revision-items/${request.id}/0`, artTeacher, { status: "RESOLVED" })).status).toBe(403);
+    expect((await call("POST", `${base()}/revision-items/${request.id}/0`, homeroom, { status: "RESOLVED" })).status).toBe(200);
+    expect((await read()).status).toBe("EDITOR_REVIEW");
+  });
+
   it("resets a part written before any narrative was saved: it goes back to empty", async () => {
     const other = `/api/classes/${classId}/monthly-reports/2026-08`;
     await call("GET", other, homeroom);

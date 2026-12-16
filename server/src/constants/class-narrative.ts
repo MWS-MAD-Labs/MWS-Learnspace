@@ -70,6 +70,7 @@ export enum ClassNarrativeErrorMessage {
   NOT_EDITABLE = "The narrative is with the editor or approved and cannot be changed",
   NOT_WAITING = "The narrative is not waiting for the editor",
   NOT_APPROVED = "Only an approved narrative goes back to draft",
+  PHOTO_STUDENT_REQUIRED = "A point about a photo names a student of the class",
   RETURN_REASON_REQUIRED = "A reason is required to send the narrative back to draft",
   SUBJECT_DONE = "This subject is marked as done: reopen it to change it",
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",

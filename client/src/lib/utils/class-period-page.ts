@@ -1,5 +1,5 @@
 import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
-import { MonthlyPageText } from "#lib/constants/class-report.ts";
+import { MidPhotoSection, MonthlyPageText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { MidOverview } from "#lib/validation/mid-report.ts";
 import type { NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
@@ -42,8 +42,8 @@ export function periodSendNowAction(canSend: boolean, overview: MidOverview, eve
 
 export function periodStudentSections(student: { pillars: readonly { activities: readonly { subject: { id: string; name: string } }[] }[]; events: readonly { id: string; title: string }[] }): NarrativeSection[] {
   return [
-    { key: "mid-formal-photo", label: "Formal Photo", own: false, done: false, started: false, writer: "" },
-    { key: "mid-signature-photo", label: "Signature", own: false, done: false, started: false, writer: "" },
+    { key: MidPhotoSection.FORMAL, label: "Formal Photo", own: false, done: false, started: false, writer: "" },
+    { key: MidPhotoSection.SIGNATURE, label: "Signature", own: false, done: false, started: false, writer: "" },
     { key: "mid-health", label: "Health", own: false, done: false, started: false, writer: "" },
     { key: "mid-mtss", label: "MTSS", own: false, done: false, started: false, writer: "" },
     ...student.pillars.flatMap((group) => group.activities.map((activity) => ({ key: `mid-activity-${activity.subject.id}`, label: activity.subject.name, own: false, done: false, started: true, writer: "", group: "Subjects" }))),

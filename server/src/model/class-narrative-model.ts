@@ -47,7 +47,8 @@ export type ClassNarrativeResponse = {
   delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null; checks: FinalCheck[] | null } | null;
 };
 
-export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT"; subject_id?: string; event_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
+// A PHOTO point is about the photos of one student: of a subject (the gallery of an activity), of an event, or else those of the homeroom teacher.
+export type NarrativeReviewTarget = { scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT" | "PHOTO"; subject_id?: string; event_id?: string; student_id?: string; level?: number; part?: NarrativePart; selected_text?: string; source_text?: string };
 // `question`: what the writer asked when the point was unclear, kept apart from the editor's words.
 export type NarrativeRevisionQuestion = { text: string; by: string; at: string };
 // `closed`: who closed an unclear point; `replied_in`: the revision request that answered it.

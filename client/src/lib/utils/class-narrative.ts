@@ -1,6 +1,9 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { FinalCheckKey, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { MidPhotoSection } from "#lib/constants/class-report.ts";
+import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
+import { midEventSectionId, midSectionId } from "#lib/utils/mid-report.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { IepDeliveryText } from "#lib/constants/copy.ts";
 import { BadgeTone, StepState } from "#lib/constants/ui.ts";
@@ -259,14 +262,14 @@ const answerOf = (point: { closed?: { by: string } | undefined; replied_in?: str
       ? { answer: `${ClassNarrativeText.REPLIED_IN} ${ClassNarrativeText.REVISION_NUMBER} ${roundOf.get(point.replied_in) ?? ""}`.trim() }
       : {};
 
-export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = [], events: readonly { id: string; title: string }[] = []) {
+export function narrativeTrail(reviews: readonly NarrativeReview[], phaseCount = 1, subjects: readonly { subject_id: string; subject_name: string }[] = [], events: readonly { id: string; title: string }[] = [], students: readonly StudentRow[] = []) {
   const rounds = revisionNumbers(reviews);
   const roundOf = new Map(reviews.map((review, index) => [review.id, rounds[index] ?? null]));
   return reviews.map((entry, index) => {
     const points = entry.decision === REVISION_REQUESTED ? pointsOf(entry) : [];
     return {
       // A revision request lists its points, each with what the writer asked, instead of all its words run together.
-      points: points.map((point) => ({ label: revisionLabel(point.target, subjects, events), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}), ...answerOf(point, roundOf) })),
+      points: points.map((point) => ({ label: revisionLabel(point.target, subjects, events, [], students), text: point.comment, ...(point.question ? { reply: { label: point.question.by ? `${ClassNarrativeText.WRITER_ASKED} · ${point.question.by}` : ClassNarrativeText.WRITER_ASKED, text: point.question.text } } : {}), ...answerOf(point, roundOf) })),
       key: `${entry.created_at}-${index}`,
       what: `${rounds[index] !== null ? `${ClassNarrativeText.REVISION_NUMBER} ${rounds[index]} ${ClassNarrativeText.REVISION_REQUESTED_SUFFIX}` : DECISION_LABEL[entry.decision] ?? entry.decision}${phaseCount > 1 && entry.phase !== null ? ` (${ReviewChainText.PHASE} ${entry.phase + 1})` : ""}`,
       who: entry.actor_name,
@@ -470,10 +473,14 @@ export type NamedSection = { key: string; name: string; writers: string[] };
 
 // The key of the section a point is on, as `sections` names it: a subject id, "summary", or "event:<id>"; null for the whole narrative.
 export const revisionSectionKey = (target: NarrativeRevisionTarget): string | null =>
-  target.scope === "GENERAL" ? null : target.scope === "EVENT" ? `event:${target.event_id ?? ""}` : target.scope === "SUMMARY" || target.scope === "SUMMARY_PART" ? SUMMARY_KEY : (target.subject_id ?? null);
+  target.scope === "PHOTO" ? (target.subject_id ?? (target.event_id ? `event:${target.event_id}` : SUMMARY_KEY)) : target.scope === "GENERAL" ? null : target.scope === "EVENT" ? `event:${target.event_id ?? ""}` : target.scope === "SUMMARY" || target.scope === "SUMMARY_PART" ? SUMMARY_KEY : (target.subject_id ?? null);
 
-export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = [], sections: readonly NamedSection[] = []): string {
+export function revisionLabel(target: NarrativeRevisionTarget, subjects: readonly { subject_id: string; subject_name: string }[], events: readonly { id: string; title: string }[] = [], sections: readonly NamedSection[] = [], students: readonly StudentRow[] = []): string {
   if (target.scope === "GENERAL") return ClassNarrativeText.WHOLE_NARRATIVE;
+  if (target.scope === "PHOTO") {
+    const where = target.subject_id ? subjects.find((row) => row.subject_id === target.subject_id)?.subject_name : target.event_id ? events.find((row) => row.id === target.event_id)?.title : undefined;
+    return [ClassNarrativeText.PHOTO_POINT, students.find((row) => row.id === target.student_id)?.full_name ?? ClassNarrativeText.STUDENT, ...(where ? [where] : [])].join(" · ");
+  }
   if (target.scope === "EVENT") return `${ClassNarrativeText.EXCELLENCE} · ${events.find((row) => row.id === target.event_id)?.title ?? ""}`;
   if (target.scope === "SUMMARY") return ClassNarrativeText.FOCUS;
   if (target.scope === "SUMMARY_PART") return target.part ? `${ClassNarrativeText.LEVEL} ${target.level ?? ""} · ${NARRATIVE_PART_LABEL[target.part]}` : `${ClassNarrativeText.LEVEL} ${target.level ?? ""}`;
@@ -494,7 +501,7 @@ export function revisionRequestsOf(
   reviews: readonly NarrativeReview[],
   subjects: readonly { subject_id: string; subject_name: string }[],
   events: readonly { id: string; title: string }[] = [],
-  view: { sections: readonly NamedSection[]; mine: (target: NarrativeRevisionTarget) => boolean } = { sections: [], mine: () => true },
+  view: { sections: readonly NamedSection[]; mine: (target: NarrativeRevisionTarget) => boolean; students?: readonly StudentRow[] } = { sections: [], mine: () => true },
 ) {
   const writersOf = (target: NarrativeRevisionTarget) => view.sections.find((row) => row.key === revisionSectionKey(target))?.writers ?? [];
   const rounds = revisionNumbers(reviews);
@@ -504,7 +511,7 @@ export function revisionRequestsOf(
     if (round === null || round === undefined) return [];
     const points = pointsOf(review);
     if (points.length === 0) return [];
-    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects, events, view.sections), mine: view.mine(point.target), writers: view.mine(point.target) ? [] : writersOf(point.target), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
+    return [{ key: review.id, round, when: formatSchoolDateTime(review.created_at, SCHOOL_TIME_ZONE), who: review.actor_name, points: points.map((point, at) => ({ key: `${review.id}:${at}`, reviewId: review.id, index: at, closed: point.closed ?? null, repliedIn: point.replied_in ? (roundOf.get(point.replied_in) ?? null) : null, target: point.target, label: revisionLabel(point.target, subjects, events, view.sections, view.students), mine: view.mine(point.target), writers: view.mine(point.target) ? [] : writersOf(point.target), quote: point.target.selected_text ?? "", comment: point.comment, status: point.status, question: point.question ?? null })) }];
   });
 }
 
@@ -535,4 +542,16 @@ export function tokenGapGroups(gaps: readonly { student_id: string; student_name
     byStudent.set(gap.student_id, group);
   }
   return [...byStudent.values()];
+}
+
+// The point about the photos of a student a reviewer may write from the section open on the page of the student: the highlight photos of a monthly report, the
+// formal and the signature photo, the gallery of an activity, or the photo of an event. Any other section has no photo.
+export function photoPointOf(active: string | null, studentId: string): NarrativeRevisionTarget | null {
+  if (!active || !studentId) return null;
+  if (active === REPORT_PHOTOS_ID || active === MidPhotoSection.FORMAL || active === MidPhotoSection.SIGNATURE) return { scope: "PHOTO", student_id: studentId };
+  const activity = midSectionId("");
+  const event = midEventSectionId("");
+  if (active.startsWith(activity)) return { scope: "PHOTO", student_id: studentId, subject_id: active.slice(activity.length) };
+  if (active.startsWith(event)) return { scope: "PHOTO", student_id: studentId, event_id: active.slice(event.length) };
+  return null;
 }

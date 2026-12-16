@@ -2,7 +2,10 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { ChevronLeft, ChevronRight, MessageSquarePlus } from "@lucide/svelte";
+  import NarrativePhotoRevisionDialog from "#lib/components/class-narrative/NarrativePhotoRevisionDialog.svelte";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { photoPointOf } from "#lib/utils/class-narrative.ts";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
@@ -11,7 +14,7 @@
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { Badge, EmptyState, ErrorState, IconButton, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, NarrativeKind } from "#lib/constants/class-narrative.ts";
   import { PeriodKind } from "#lib/constants/class-report.ts";
   import { ClassReportText, MidReportText, ReportReviewText, StudentReportText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
@@ -41,6 +44,8 @@
   const narrative = $derived(semesterId ? new ClassNarrativeState(classId, semesterId, kind as unknown as NarrativeKind) : null);
   const sections = $derived(document?.student ? periodStudentSections(document.student) : []);
   const active = $derived(sections.some((row) => row.key === page.url.searchParams.get("section")) ? page.url.searchParams.get("section")! : sections[0]?.key ?? "");
+  // A reviewer may write a point about the photos of the section open, kept with the other points of the revision.
+  const photoPoint = $derived(photoPointOf(active, studentId));
   const badge = $derived(narrativeBadge(narrative?.narrative?.status));
   const neighbours = $derived(document?.overview ? studentNeighbours(document.overview.students, studentId) : { previous: null, next: null });
   const open = (section: string) => goto(classMidReportStudentRoute(classId, studentId, semesterId, kind, section), { replaceState: true });
@@ -89,7 +94,7 @@
 {#if document && document.status === LoadStatus.OK && document.student && document.report && narrative}
   <div class="student">
     <header class="head"><div class="who"><span class="period">{document.student.semester.name}</span><div class="student-name"><h2>{document.student.student.full_name}</h2><Badge label={badge.label} tone={badge.tone} /></div></div></header>
-    <div class="guardian-row"><div class="student-nav" aria-label="Student navigation"><IconButton label={StudentReportText.PREVIOUS_STUDENT} icon={ChevronLeft} disabled={neighbours.previous === null} onclick={() => neighbours.previous && openStudent(neighbours.previous.id)} /><span class="student-position">{document.overview ? `${document.overview.students.findIndex((row) => row.id === studentId) + 1} / ${document.overview.students.length}` : ""}</span><IconButton label={StudentReportText.NEXT_STUDENT} icon={ChevronRight} disabled={neighbours.next === null} onclick={() => neighbours.next && openStudent(neighbours.next.id)} /></div><a class="link-button" href={classMidReportGuardianRoute(classId, studentId, semesterId, kind)} title={ReportReviewText.VIEW_GUARDIAN}>{"Guardian View"}</a></div>
+    <div class="guardian-row"><div class="student-nav" aria-label="Student navigation"><IconButton label={StudentReportText.PREVIOUS_STUDENT} icon={ChevronLeft} disabled={neighbours.previous === null} onclick={() => neighbours.previous && openStudent(neighbours.previous.id)} /><span class="student-position">{document.overview ? `${document.overview.students.findIndex((row) => row.id === studentId) + 1} / ${document.overview.students.length}` : ""}</span><IconButton label={StudentReportText.NEXT_STUDENT} icon={ChevronRight} disabled={neighbours.next === null} onclick={() => neighbours.next && openStudent(neighbours.next.id)} /></div><div class="row-actions">{#if narrative.canRevisePhotos && photoPoint}<IconButton label={ClassNarrativeText.REVISE_PHOTO} icon={MessageSquarePlus} variant={ButtonVariant.OUTLINE} onclick={() => photoPoint && narrative.openPhotoRevision(photoPoint)} />{/if}<a class="link-button" href={classMidReportGuardianRoute(classId, studentId, semesterId, kind)} title={ReportReviewText.VIEW_GUARDIAN}>{"Guardian View"}</a></div></div>
     <ReportShell side={kind === PeriodKind.SEMESTER ? side : undefined}>
       <SplitPane panelLabel={StudentReportText.REVIEW}>
         <div class="sheet">
@@ -110,6 +115,7 @@
 {:else if document && document.status === LoadStatus.UNAVAILABLE}
   <ErrorState title={MidReportText.FAILED} onretry={() => document.load()} />
 {:else}<InlineLoader label={MidReportText.LOADING} />{/if}
+{#if narrative}<NarrativePhotoRevisionDialog state={narrative} />{/if}
 
 <ReportRevisionDialog {review} />
 
@@ -119,6 +125,7 @@
   h2 { margin: 0; font-size: var(--text-xl); font-weight: 600; } .student-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   .guardian-row { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); margin-top: calc(-1 * var(--space-4)); }
   .student-nav { display: inline-flex; align-items: center; gap: var(--space-1); } .student-position { min-width: 3.5rem; color: var(--color-text-muted); font-size: var(--text-xs); text-align: center; font-variant-numeric: tabular-nums; }
+  .row-actions { display: inline-flex; align-items: center; gap: var(--space-2); }
   .link-button { @include button-base; @include button-outline; display: inline-flex; padding: 0 var(--space-4); text-decoration: none; }
   .sheet { display: flex; width: 100%; align-items: stretch; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-surface-card); box-shadow: var(--shadow-xs); }
   .rail { flex: none; width: 15rem; padding: var(--space-3); border-right: 1px solid var(--color-border-subtle); } .content { flex: 1; width: 0; min-width: 0; padding: var(--space-5); } .section-picker { display: none; }

@@ -10,9 +10,11 @@ export enum NarrativePart {
 }
 
 export type NarrativeRevisionTarget = {
-  scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT";
+  scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT" | "PHOTO";
   subject_id?: string;
   event_id?: string;
+  // The student of a PHOTO point.
+  student_id?: string;
   level?: number;
   part?: NarrativePart;
   selected_text?: string;
@@ -276,6 +278,10 @@ export enum ClassNarrativeText {
   BACK_TO_DRAFT = "Back to Draft",
   BACK_TO_DRAFT_TITLE = "Send the approved narrative back to its writers",
   RETURN_REASON = "Why it goes back",
+  REVISE_PHOTO = "Revise Photo",
+  REVISE_PHOTO_MESSAGE = "The point waits in Revisions with the others. Send them from the Narrative view.",
+  REVISE_PHOTO_COMMENT = "What to change",
+  ADD_POINT = "Add Point",
   RETURN_MESSAGE = "Every section opens again for its writers. Guardians keep the report they were sent until it is approved and sent again.",
   RETURNED = "Narrative back to draft.",
   MISSING_DETAILS_LEAD = "Some students have nothing for a word of the text:",
@@ -283,6 +289,7 @@ export enum ClassNarrativeText {
   TOKENS_MISSING_HINT = "Some students have nothing for a word of the text. Complete their details in Central, or send the part back for revision.",
   UNKNOWN_WORDS = "Not on the Insert Word list:",
   WHOLE_NARRATIVE = "Whole Narrative",
+  PHOTO_POINT = "Photo",
   SUBJECT = "Subject",
   REVISION_QUOTE = "Text to Review",
   REVIEW_TABS = "Review",

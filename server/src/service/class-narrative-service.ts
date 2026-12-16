@@ -459,6 +459,12 @@ export class ClassNarrativeService {
     const phase = ReviewChainService.current(chain, narrative.review_phase);
     if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, phase === 0 ? AuthErrorMessage.ACCESS_DENIED : ClassNarrativeErrorMessage.NOT_YOUR_PHASE);
     const approve = request.command === ClassReportCommand.APPROVE;
+    // A point about a photo names a student of the class: the photos stay open while it is sent back, so nothing else is opened for it.
+    const photoStudents = [...(request.targets ?? []), ...(request.target ? [request.target] : []), ...(request.revision_items ?? []).map((item) => item.target)].filter((point) => point.scope === "PHOTO").map((point) => point.student_id);
+    if (photoStudents.length > 0) {
+      const known = new Set((await prismaClient.student.findMany({ where: { class_id: target.classId, id: { in: photoStudents.filter((id): id is string => !!id) } }, select: { id: true } })).map((row) => row.id));
+      if (photoStudents.some((id) => !id || !known.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.PHOTO_STUDENT_REQUIRED);
+    }
     const before = new Set((await prismaClient.classNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase }, select: { user_id: true } })).map((row) => row.user_id));
     if (approve && before.has(principal.user.id)) throw new ResponseError(409, ClassNarrativeErrorMessage.ALREADY_APPROVED);
     // The phase passes when every reviewer in it approved; the last phase approves the narrative.
@@ -585,8 +591,9 @@ export class ClassNarrativeService {
     const items = decoded.items ?? decoded.targets?.map((target) => ({ target, comment: decoded.comment, status: NarrativeRevisionStatus.OPEN })) ?? [];
     if (!items[itemIndex]) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
     const item = items[itemIndex];
-    // A point of the summary, the whole narrative or an event is the homeroom teacher's; one of a subject is its writers'.
-    const allowed = item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART" || item.target.scope === "GENERAL" || item.target.scope === "EVENT"
+    // A point of the summary, the whole narrative, an event or a photo is the homeroom teacher's; one of a subject, or of a photo in its gallery, is its writers'.
+    const homeroomPoint = item.target.scope === "PHOTO" ? !item.target.subject_id : item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART" || item.target.scope === "GENERAL" || item.target.scope === "EVENT";
+    const allowed = homeroomPoint
       ? context.homeroom.includes(principal.claims.sub)
       : !!item.target.subject_id && (context.writers.get(item.target.subject_id) ?? []).includes(principal.claims.sub);
     if (!allowed || !principal.user.permissions.includes(Permission.REPORT_WRITE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);

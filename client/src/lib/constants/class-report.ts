@@ -746,6 +746,12 @@ export enum ReportTrackerText {
 }
 
 // The words of the class page of a monthly report: the row of controls, the tables, and the cards beside them.
+// The sections of the page of a student that hold the formal and the signature photo of a Mid Semester or Semester report.
+export enum MidPhotoSection {
+  FORMAL = "mid-formal-photo",
+  SIGNATURE = "mid-signature-photo",
+}
+
 // The two looks of a report tab: the narrative its teachers write, and the report of each student.
 export enum ReportView {
   NARRATIVE = "narrative",

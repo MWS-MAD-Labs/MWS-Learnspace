@@ -76,7 +76,7 @@
       {:else}
         <section aria-labelledby="narrative-trail">
           <h3 id="narrative-trail">{ClassNarrativeText.TRAIL}</h3>
-          <ReviewTrail steps={narrativeTrail(narrative.reviews, narrative.narrative.review.phases.length, narrative.narrative.subjects, narrative.narrative.events)} empty={ClassNarrativeText.TRAIL_NONE} fill={beside} />
+          <ReviewTrail steps={narrativeTrail(narrative.reviews, narrative.narrative.review.phases.length, narrative.narrative.subjects, narrative.narrative.events, narrative.students)} empty={ClassNarrativeText.TRAIL_NONE} fill={beside} />
         </section>
       {/if}
     </div>

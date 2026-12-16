@@ -165,7 +165,7 @@
   target={state.revisionTarget}
   comment={state.comment}
   selectedText={state.revisionSelectedText}
-  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target, state.narrative?.subjects ?? [], state.narrative?.events ?? []), comment: item.comment }))}
+  items={state.revisionItems.map((item) => ({ label: revisionLabel(item.target, state.narrative?.subjects ?? [], state.narrative?.events ?? [], [], state.students), comment: item.comment }))}
   maxLength={state.maxComment}
   refusal={state.refusal}
   saving={state.working}

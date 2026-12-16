@@ -14,6 +14,7 @@
     revisionRequestsOf(narrativeState.reviews, narrativeState.narrative?.subjects ?? [], narrativeState.narrative?.events ?? [], {
       sections: narrativeState.narrative?.sections ?? [],
       mine: (target) => narrativeState.revisionMine(target),
+      students: narrativeState.students,
     }),
   );
   type Point = (typeof rounds)[number]["points"][number];

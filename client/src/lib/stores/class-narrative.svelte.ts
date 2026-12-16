@@ -387,6 +387,8 @@ export class ClassNarrativeState {
     const narrative = this.narrative;
     if (!narrative || narrative.can_decide || narrative.sees_all || target.scope === "GENERAL") return true;
     if (target.scope === "SUMMARY" || target.scope === "SUMMARY_PART") return narrative.summary !== null;
+    // A photo is the homeroom teacher's, or in the gallery of an activity its writers'.
+    if (target.scope === "PHOTO") return target.subject_id ? narrative.subjects.some((row) => row.subject_id === target.subject_id) : narrative.summary !== null || narrative.can_add_event;
     if (target.scope === "EVENT") return narrative.can_add_event || narrative.events.some((row) => row.id === target.event_id && (row.can_write || row.can_reopen));
     return narrative.subjects.some((row) => row.subject_id === target.subject_id);
   }
@@ -450,6 +452,15 @@ export class ClassNarrativeState {
     this.revisionSourceText = sourceText;
     this.refusal = null;
     this.asking = this.narrative?.can_decide === true;
+  }
+
+  // A point about the photos of one student, from the page of the student, while the narrative waits for this reviewer.
+  get canRevisePhotos() {
+    return this.narrative?.can_decide === true && this.narrative.status === NarrativeStatus.EDITOR_REVIEW;
+  }
+
+  openPhotoRevision(target: NarrativeRevisionTarget) {
+    if (this.canRevisePhotos) this.openRevision(target, "", "");
   }
 
   closeRevision() {

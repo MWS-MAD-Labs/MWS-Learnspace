@@ -2,7 +2,11 @@
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { ChevronLeft, ChevronRight, MessageSquarePlus } from "@lucide/svelte";
+  import NarrativePhotoRevisionDialog from "#lib/components/class-narrative/NarrativePhotoRevisionDialog.svelte";
+  import { ClassNarrativeText } from "#lib/constants/class-narrative.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { photoPointOf } from "#lib/utils/class-narrative.ts";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import ReportStudentDocument from "#lib/components/class-report/ReportStudentDocument.svelte";
@@ -27,6 +31,8 @@
   const narrative = $derived(new ClassNarrativeState(classId, month));
   const sections = $derived(document.student ? reportStudentSections(document.student) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
+  // A reviewer may write a point about the highlight photos of the student, kept with the other points of the revision.
+  const photoPoint = $derived(photoPointOf(active, studentId));
   const badge = $derived(narrativeBadge(narrative.narrative?.status));
   const neighbours = $derived(document.overview ? studentNeighbours(document.overview.students, studentId) : { previous: null, next: null });
   const open = (section: string) => goto(classMonthlyReportStudentRoute(classId, studentId, month, section), { replaceState: true });
@@ -62,7 +68,10 @@
         <span class="student-position">{document.overview ? `${document.overview.students.findIndex((row) => row.id === studentId) + 1} / ${document.overview.students.length}` : ""}</span>
         <IconButton label={StudentReportText.NEXT_STUDENT} icon={ChevronRight} disabled={neighbours.next === null} onclick={() => neighbours.next && openStudent(neighbours.next.id)} />
       </div>
-      <a class="link-button" href={classMonthlyReportGuardianRoute(classId, studentId, month)} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a>
+      <div class="row-actions">
+        {#if narrative.canRevisePhotos && photoPoint}<IconButton label={ClassNarrativeText.REVISE_PHOTO} icon={MessageSquarePlus} variant={ButtonVariant.OUTLINE} onclick={() => photoPoint && narrative.openPhotoRevision(photoPoint)} />{/if}
+        <a class="link-button" href={classMonthlyReportGuardianRoute(classId, studentId, month)} title={ReportReviewText.VIEW_GUARDIAN}>{MonthlyPageText.GUARDIAN_VIEW}</a>
+      </div>
     </div>
 
     <SplitPane panelLabel={StudentReportText.REVIEW}>
@@ -85,6 +94,7 @@
 {:else}
   <InlineLoader label={ClassReportText.LOADING} />
 {/if}
+<NarrativePhotoRevisionDialog state={narrative} />
 
 <style lang="scss">
   .student {
@@ -146,6 +156,12 @@
     font-size: var(--text-xs);
     text-align: center;
     font-variant-numeric: tabular-nums;
+  }
+
+  .row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .link-button {
