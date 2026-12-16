@@ -8,7 +8,7 @@ import { ClassNarrativeText, eventKey, NarrativeCommand, NarrativeDoneProblem, N
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, availableFor, scaleLevels, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, photosShort, availableFor, scaleLevels, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
@@ -314,8 +314,13 @@ export class ClassNarrativeState {
     return this.narrative?.can_decide ? this.narrative.token_gaps : [];
   }
 
+  // The photos are reviewed with the words: a missing one holds Approve back like a word with nothing for a student.
+  get photosShort() {
+    return photosShort(this.narrative?.delivery ?? null);
+  }
+
   get decisionBlocked() {
-    return this.unclearLeft > 0 || (this.tokenGaps.length > 0 && this.revisionItems.length === 0);
+    return this.unclearLeft > 0 || ((this.tokenGaps.length > 0 || this.photosShort) && this.revisionItems.length === 0);
   }
 
   canReopen(subjectId: string) {
@@ -363,7 +368,8 @@ export class ClassNarrativeState {
   // Why Approve or Send waits: an unclear point still needs the editor's answer.
   get decisionHint() {
     if (this.unclearLeft > 0) return unclearLeftMessage(this.unclearLeft);
-    return this.decisionBlocked ? ClassNarrativeText.TOKENS_MISSING_HINT : "";
+    if (!this.decisionBlocked) return "";
+    return this.tokenGaps.length > 0 ? ClassNarrativeText.TOKENS_MISSING_HINT : ClassNarrativeText.PHOTOS_MISSING_HINT;
   }
 
   // Something in Revisions waits for this person: an unclear point for the editor, an open point in a section the writer writes.

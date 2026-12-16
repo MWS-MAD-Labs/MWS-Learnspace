@@ -342,9 +342,11 @@ const CHECK_LABEL: Record<FinalCheckKey, string> = {
 // The checks the server counts, or the highlight photos of a monthly report read before it counted them.
 const finalChecks = (delivery: ClassNarrative["delivery"]) =>
   delivery?.checks ? delivery.checks.map((check) => ({ label: CHECK_LABEL[check.key], have: check.have, total: check.total })) : delivery?.photos ? [{ label: NarrativeStepText.CHECK_PHOTOS, have: delivery.photos.have, total: delivery.photos.total }] : [];
+// A photo the report needs is still missing: nobody approves the narrative before it is there.
+export const photosShort = (delivery: ClassNarrative["delivery"]) => finalChecks(delivery).some((check) => check.have < check.total);
 const checkMeta = (checks: readonly { label: string; have: number; total: number }[]) => checks.map((check) => `${check.label} ${check.have} ${NarrativeStepText.PHOTOS_OF} ${check.total}`).join(" · ");
 
-// `withFinalCheck`: the step after approval where the photos every student needs are counted before the report goes.
+// `withFinalCheck`: the step where the photos every student needs are counted; they are reviewed with the words, so it comes before the review.
 export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[], withFinalCheck = false): { key: string; label: string; meta?: string; state: StepState }[] {
   const needed = [...narrative.subjects.filter((subject) => subject.has_writer), ...(narrative.summary?.has_writer ? [narrative.summary] : [])];
   const doneCount = narrative.progress?.done ?? needed.filter((unit) => unit.done).length;
@@ -366,21 +368,22 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
   });
   const delivery = narrative.delivery;
   const checks = finalChecks(delivery);
-  const short = approved && checks.some((check) => check.have < check.total) && delivery?.state !== "SENT";
-  const check = delivery?.state === "SENT" || (approved && checks.length > 0 && !short)
+  const counted = inReview || approved;
+  const short = counted && checks.some((check) => check.have < check.total) && delivery?.state !== "SENT";
+  const check = delivery?.state === "SENT" || (counted && checks.length > 0 && !short)
     ? { state: StepState.DONE, meta: NarrativeStepText.CHECKED }
     : short
       ? { state: StepState.CURRENT, meta: checkMeta(checks.filter((check) => check.have < check.total)) }
-      : { state: StepState.OPEN, meta: NarrativeStepText.AFTER_APPROVAL };
+      : { state: StepState.OPEN, meta: NarrativeStepText.IN_REVIEW };
   const finalCheck = withFinalCheck ? [{ key: "final-check", label: NarrativeStepText.FINAL_CHECK, ...check }] : [];
   const sent = delivery?.state === "SENT"
     ? { state: StepState.DONE, meta: delivery.send_on ? `${NarrativeStepText.SENT_ON} ${shortDateLabel(delivery.send_on)}` : undefined }
     : delivery?.state === "FAILED"
       ? { state: StepState.CURRENT, meta: delivery.note ?? NarrativeStepText.FAILED }
-      : short && delivery?.send_on && delivery.send_on <= todayIn(SCHOOL_TIME_ZONE)
+      : approved && short && delivery?.send_on && delivery.send_on <= todayIn(SCHOOL_TIME_ZONE)
         ? { state: StepState.OPEN, meta: NarrativeStepText.WAITING_FOR_PHOTOS }
         : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
-  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps, ...finalCheck, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
+  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...finalCheck, ...reviewSteps, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
 }
 
 const STATUS_WORD: Record<string, string> = { DRAFT: "Draft", EDITOR_REVIEW: "Editor Review", REVISION_REQUESTED: "Revision Requested", APPROVED: "Approved" };

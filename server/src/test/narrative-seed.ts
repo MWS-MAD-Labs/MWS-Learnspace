@@ -64,3 +64,22 @@ export const seedPhoto = async (classId: string, month: string, studentId: strin
   await prismaClient.classReportPhoto.create({ data: { student_report_id: row.id, uploaded_by_id: user.id, original_name: "photo.webp", size_bytes: bytes.length, checksum_sha256: "0".repeat(64), storage_key: key, is_main: true } });
 };
 
+
+// Every photo a report needs before its narrative is approved, as rows only: a highlight of each active student for a monthly one; the formal, the signature
+// and one in every event of Excellence for a Mid Semester or Semester one.
+export const seedReportPhotos = async (classId: string, kind: "MONTHLY" | "MID_SEMESTER" | "SEMESTER") => {
+  const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+  const reports = await prismaClient.classReport.findMany({ where: { class_id: classId, kind }, select: { id: true, semester_id: true } });
+  const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true } });
+  for (const report of reports) {
+    const events = report.semester_id ? await prismaClient.classNarrativeEvent.findMany({ where: { narrative: { class_id: classId, kind, semester_id: report.semester_id } }, select: { id: true } }) : [];
+    for (const student of students) {
+      const key = { report_id: report.id, student_id: student.id };
+      const row = (await prismaClient.studentReport.findUnique({ where: { report_id_student_id: key }, select: { id: true } })) ?? (await prismaClient.studentReport.create({ data: { ...key, version: 0 }, select: { id: true } }));
+      const shots: { slot?: "FORMAL" | "SIGNATURE"; event_id?: string }[] = kind === "MONTHLY" ? [{}] : [{ slot: "FORMAL" }, { slot: "SIGNATURE" }, ...events.map((event) => ({ event_id: event.id }))];
+      for (const [index, shot] of shots.entries()) {
+        await prismaClient.classReportPhoto.create({ data: { student_report_id: row.id, uploaded_by_id: uploader.id, original_name: "p.webp", size_bytes: 1, checksum_sha256: "0".repeat(64), storage_key: `test/${row.id}/${index}`, ...shot } });
+      }
+    }
+  }
+};

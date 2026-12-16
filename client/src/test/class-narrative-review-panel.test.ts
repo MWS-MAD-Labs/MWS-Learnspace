@@ -109,6 +109,16 @@ describe("the review panel of a narrative", () => {
     expect(state.decisionHint).toContain("Complete their details in Central");
   });
 
+  it("holds Approve while a student is missing a photo the report needs, and counts the short ones in the steps", () => {
+    const state = stateOf("EDITOR_REVIEW", []);
+    state.narrative = { ...state.narrative!, can_decide: true, token_gaps: [], delivery: { state: null, send_on: null, note: null, photos: null, checks: [{ key: "FORMAL", have: 1, total: 2 }] } } as unknown as ClassNarrative;
+    render(NarrativeReviewPanel, { state });
+
+    expect(state.decisionBlocked).toBe(true);
+    expect(state.decisionHint).toBe("Some students are missing a photo the report needs. Add it, or send a point back for revision.");
+    expect(screen.getByText("Formal Photos 1 of 2")).toBeInTheDocument();
+  });
+
   it("shows nothing of the missing details to who does not decide", () => {
     const state = stateOf("EDITOR_REVIEW", []);
     state.narrative = { ...state.narrative!, can_decide: false, token_gaps: [{ student_id: "a1", student_name: "Budi Santoso", section: "Dance", token: "{mother}" }] } as unknown as ClassNarrative;

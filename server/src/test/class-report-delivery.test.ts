@@ -218,7 +218,7 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
     expect((await report("2026-10")).delivery).toMatchObject({ state: ClassReportDeliveryState.SENT });
   });
 
-  it("waits in a Final Check until every student has a highlight photo, which may still be added after approval, and then goes", async () => {
+  it("waits in a Final Check until every student has a highlight photo, and the photos are locked once it is approved", async () => {
     const approved = await approvedMonth("2026-07", [ana]);
     const sendOn = approved.delivery!.send_on!;
     const sendNow = async (version: number) => call<ClassReportResponse>("PUT", `${base("2026-07")}/delivery`, await signIn(homeroom), { action: "SEND_NOW", expected_version: version });
@@ -234,11 +234,10 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
       form.set("file", new File([(await sharp({ create: { width: 1200, height: 900, channels: 3, background: "#c87" } }).jpeg().toBuffer()) as BlobPart], "budi.jpg", { type: "image/jpeg" }));
       return (await web.request(`${base("2026-07")}/students/${budi}/photos`, { method: "POST", headers: { cookie: await signIn(homeroom), origin: env.APP_BASE_URL }, body: form })).status;
     };
-    expect(await photo()).toBe(201);
-    expect(await ClassReportDeliveryService.run(sendOn)).toBe(1);
-    expect((await report("2026-07")).delivery).toMatchObject({ state: ClassReportDeliveryState.SENT });
-    // Once sent, the photos are as the guardians got them.
+    // The photos are reviewed with the narrative: after approval one is added only after Back to Draft, so the report stays held.
     expect(await photo()).toBe(409);
+    expect(await ClassReportDeliveryService.run(sendOn)).toBe(0);
+    expect((await report("2026-07")).delivery).toMatchObject({ state: ClassReportDeliveryState.SCHEDULED });
   });
 
   it("is marked failed with why when no guardian can read it, and is sent by hand once there is one", async () => {

@@ -109,10 +109,10 @@ export class ClassNarrativeService {
     const reviewStarted = holding !== null && (await prismaClient.classNarrativeApproval.count({ where: { narrative_id: narrative!.id } })) > 0;
     const pullable = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && !reviewStarted;
     const report = await prismaClient.classReport.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, delivery_state: true, send_on: true, delivery_note: true } });
-    // The Final Check of an approved monthly report: every active student needs a highlight photo before it goes.
-    const photos = report && !isPeriod(context.kind) && report.status === ClassReportStatus.APPROVED ? await ClassNarrativeService.photosOf(report.id, target.classId) : null;
-    // The Final Check after approval, every kind of report: what is still short before it goes.
-    const checks = report && report.status === ClassReportStatus.APPROVED ? await ReportFinalCheckService.of(report.id) : null;
+    // The photos are checked from the review on: what is still short before the narrative can be approved, and after it before the report goes.
+    const checking = report !== null && (report.status === ClassReportStatus.APPROVED || narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW);
+    const photos = checking && !isPeriod(context.kind) ? await ClassNarrativeService.photosOf(report.id, target.classId) : null;
+    const checks = checking ? await ReportFinalCheckService.of(report.id) : null;
     const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, version: true, done_at: true } }) : [];
     // A subject added by Central after submission must be written before review can continue. This also repairs narratives made when a pillar incorrectly bypassed Narrative.
     const addedRequired = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && context.sections.some((section) => (context.writers.get(section.subject_id) ?? []).length > 0 && !stored.some((row) => row.subject_id === section.subject_id));
@@ -469,6 +469,8 @@ export class ClassNarrativeService {
     if ((await ClassNarrativeService.unclearLeft(narrative.id, replying)) > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.UNCLEAR_PENDING);
     // A word of the text a student has nothing for would reach the guardians as it is written.
     if (approve && (await ClassNarrativeService.tokenGaps(narrative.id, context)).length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.TOKENS_MISSING);
+    // The photos are reviewed with the words: every one the report needs is there before anyone approves.
+    if (approve && (await ReportFinalCheckService.short(context.reportId))) throw new ResponseError(409, isPeriod(context.kind) ? ClassNarrativeErrorMessage.PERIOD_PHOTOS_MISSING : ClassNarrativeErrorMessage.PHOTOS_MISSING);
     let applied: NarrativeApplyResponse | null = null;
     if (complete && last) {
       if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);

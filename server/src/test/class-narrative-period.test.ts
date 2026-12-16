@@ -5,11 +5,13 @@ import { prismaClient } from "../lib/prisma";
 import type { ClassNarrativeResponse, NarrativeApplyResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
+import { FinalCheckKey } from "../service/report-final-check-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent, findTestStudents } from "./student-fixtures";
+import { seedReportPhotos } from "./narrative-seed";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -152,6 +154,11 @@ describe.each([
     expect((await markDone(artTeacher, dance)).status).toBe(200);
     const waiting = await narrativeOf(editor, EDITOR);
     expect(waiting.token_gaps).toEqual([]);
+    // The photos are checked from the review on, and nobody approves while one is missing.
+    expect(waiting.delivery?.checks?.map((check) => [check.key, check.have])).toEqual([[FinalCheckKey.FORMAL, 0], [FinalCheckKey.SIGNATURE, 0]]);
+    const short = await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
+    expect([short.status, short.body.errors]).toEqual([409, "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is approved"]);
+    await seedReportPhotos(classId, kind as "MID_SEMESTER" | "SEMESTER");
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 1, too_long: 0 });
@@ -170,13 +177,6 @@ describe.each([
   it("goes back to draft from a reviewer with a reason, every part open again, the report a draft, and what the guardians have stays until it is sent again", async () => {
     const narrativeOf = async (person: TestPerson, permissions: Permission[] = WRITER) => (await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, person, undefined, permissions)).body.data!;
     const reportRow = () => prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { id: true, status: true, version: true, delivery_state: true, send_on: true, reviews: { select: { decision: true, comment: true } } } });
-    // The photos the report needs before it is sent, kept as rows only: the narrative is what this reads.
-    const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
-    for (const row of await prismaClient.studentReport.findMany({ where: { report_id: (await reportRow()).id }, select: { id: true } })) {
-      for (const slot of ["FORMAL", "SIGNATURE"] as const) {
-        await prismaClient.classReportPhoto.create({ data: { student_report_id: row.id, uploaded_by_id: uploader.id, original_name: "p.webp", size_bytes: 1, checksum_sha256: "0".repeat(64), storage_key: `test/${kind}/${row.id}/${slot}`, slot } });
-      }
-    }
     for (const student of [ana, budi]) await prismaClient.guardian.create({ data: { central_id: `nar-${kind}-${student}`, student_id: student, full_name: "Wali Murid", email: `wali.${kind.toLowerCase()}.${student.slice(0, 8)}@parents.example.com`, relationship: "GUARDIAN", synced_at: new Date() } });
     const sent = await call("PUT", `${base()}/delivery`, editor, { action: "SEND_NOW", expected_version: (await reportRow()).version }, EDITOR);
     expect(sent.status).toBe(200);

@@ -13,6 +13,7 @@ import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent, findTestStudents } from "./student-fixtures";
+import { seedReportPhotos } from "./narrative-seed";
 import { createPersonTracker, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
@@ -345,6 +346,10 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // Only a reviewer of the phase that holds the narrative may decide.
     expect((await as(principal, PRINCIPAL, "APPROVE")).status).toBe(403);
     expect((await as(homeroom, WRITER, "APPROVE")).status).toBe(403);
+    // The photos are reviewed with the words: nobody approves while a student has no highlight photo.
+    const short = await as(editor, EDITOR, "APPROVE");
+    expect([short.status, short.body.errors]).toEqual([409, "Every student needs at least one highlight photo before the narrative is approved"]);
+    await seedReportPhotos(classId, "MONTHLY");
     // The phase passes only when both reviewers approved, and nobody approves twice.
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(200);
     expect(await read()).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 0 } });
@@ -425,8 +430,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(after).toEqual({ status: "APPROVED", delivery_state: "SCHEDULED", focus_general: "This month the class explored enterprise." });
     // The names of the subject scales are kept as they were when it was approved.
     expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { subject_scales: true } })).subject_scales).toEqual({ BEGINNER: ["Beginner", "Developing", "Achieved"], EXPLORING: ["Exploring", "Emerging", "Thriving"] });
-    // The Final Check: no student has a highlight photo yet, and the report waits for them before it goes.
-    expect((await read()).delivery).toMatchObject({ state: "SCHEDULED", photos: { have: 0, total: 2 } });
+    // The Final Check: every student had a highlight photo before it was approved, so nothing holds the report back.
+    expect((await read()).delivery).toMatchObject({ state: "SCHEDULED", photos: { have: 2, total: 2 } });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
     expect(trail.body.data![0]!.decision).toBe("APPROVED");
     expect((await decide("APPROVE")).status).toBe(409);

@@ -38,7 +38,8 @@ export const SCALE_LEVEL_NAMES: Record<PrismaReportScale, readonly string[]> = {
 export const EDITABLE_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED"];
 
 // The photos of a monthly report are added until it is sent: after approval they are its Final Check.
-export const PHOTO_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED", "APPROVED"];
+// Photos are reviewed with the narrative: they change until it is approved, and after that only through Back to Draft.
+export const PHOTO_STATUSES: readonly ClassReportStatus[] = ["DRAFT", "REVISION_REQUESTED"];
 export const photosOpen = (report: { status: ClassReportStatus; delivery_state: string | null }) => PHOTO_STATUSES.includes(report.status) && report.delivery_state !== "SENT";
 
 // What a person may do with the sending of a report to the guardians.
