@@ -1,6 +1,6 @@
 import type { FinalCheck } from "../service/report-final-check-service";
 import type { ReportObjective } from "./class-report-model";
-import type { ClassNarrativeStatus, ClassReportDeliveryState, ReportScale, ReviewKind } from "../generated/prisma/client";
+import type { ClassNarrativeStatus, ClassReportDeliveryState, ClassReportKind, ReportScale, ReviewKind } from "../generated/prisma/client";
 import type { NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
@@ -60,3 +60,21 @@ export type NarrativeApplyResponse = { written: number; kept: number; too_long: 
 
 // A part written for one student on its own, with why, that the editor has not yet looked at.
 export type CustomEditResponse = { id: string; student: { id: string; full_name: string }; text: string; subject_name: string | null; field: string; reason: string; edited_by_name: string; created_at: string };
+
+// A narrative waiting for the reviewer who asks: its class, which report and when it was sent, and the version to approve.
+export type NarrativeWaitingResponse = {
+  class: { id: string; name: string; grade_name: string };
+  kind: ClassReportKind;
+  key: string;
+  semester_name: string | null;
+  version: number;
+  phase: number;
+  phases: number;
+  waiting_since: string;
+};
+
+// `is_reviewer`: whether the person reviews class narratives at all, in a phase of a unit or with report.manage, so the list is offered to them.
+export type NarrativesWaitingResponse = { is_reviewer: boolean; items: NarrativeWaitingResponse[] };
+
+// What became of one narrative approved together with others: approved, or why not.
+export type NarrativeApproveResult = { class_id: string; kind: ClassReportKind; key: string; approved: boolean; error: string | null };

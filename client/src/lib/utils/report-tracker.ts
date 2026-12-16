@@ -15,11 +15,14 @@ export const canTrackReports = (permissions: readonly string[]) => permissions.i
 const VIEW_OPTIONS = [
   { value: ClassesView.CLASSES, label: ClassesViewText.CLASSES, href: Route.CLASSES },
   { value: ClassesView.REPORTS, label: ClassesViewText.REPORTS, href: Route.CLASSES_REPORTS },
+  { value: ClassesView.APPROVALS, label: ClassesViewText.APPROVALS, href: Route.CLASSES_APPROVALS },
 ] as const;
 
-// The views of the Classes page a person has; with one, no switch is shown.
-export const classesViews = (permissions: readonly string[]) => VIEW_OPTIONS.filter((view) => view.value === ClassesView.CLASSES || canTrackReports(permissions));
-export const viewOfPath = (path: string) => (path === Route.CLASSES_REPORTS || path.startsWith(`${Route.CLASSES_REPORTS}/`) ? ClassesView.REPORTS : ClassesView.CLASSES);
+// The views of the Classes page a person has; with one, no switch is shown. To Approve is for who reviews narratives, as the server says.
+export const classesViews = (permissions: readonly string[], reviewsNarratives = false) =>
+  VIEW_OPTIONS.filter((view) => view.value === ClassesView.CLASSES || (view.value === ClassesView.REPORTS ? canTrackReports(permissions) : reviewsNarratives));
+export const viewOfPath = (path: string) =>
+  path === Route.CLASSES_APPROVALS ? ClassesView.APPROVALS : path === Route.CLASSES_REPORTS || path.startsWith(`${Route.CLASSES_REPORTS}/`) ? ClassesView.REPORTS : ClassesView.CLASSES;
 export const viewHref = (view: ClassesView) => VIEW_OPTIONS.find((option) => option.value === view)!.href;
 
 export const TRACKER_LABEL: Record<TrackerState, string> = {

@@ -109,8 +109,17 @@ describe("who has the Reports view", () => {
     expect(views(permissions)).toEqual(expected);
   });
 
+  it.each([
+    [[Permission.USE, Permission.REPORT_READ], false, [ClassesView.CLASSES]],
+    [[Permission.USE, Permission.REPORT_READ], true, [ClassesView.CLASSES, ClassesView.APPROVALS]],
+    [[Permission.USE, Permission.REPORT_MANAGE], true, [ClassesView.CLASSES, ClassesView.REPORTS, ClassesView.APPROVALS]],
+  ])("gives To Approve to %o only when the server says they review narratives (%o)", (permissions, reviews, expected) => {
+    expect(classesViews(permissions, reviews).map((view) => view.value)).toEqual(expected);
+  });
+
   it("reads the view from the address", () => {
     expect(viewOfPath(Route.CLASSES)).toBe(ClassesView.CLASSES);
+    expect(viewOfPath(Route.CLASSES_APPROVALS)).toBe(ClassesView.APPROVALS);
     expect(viewOfPath(Route.CLASSES_REPORTS)).toBe(ClassesView.REPORTS);
     expect(viewOfPath("/classes/7c1e0000-0000-4000-8000-000000000001")).toBe(ClassesView.CLASSES);
   });

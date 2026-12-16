@@ -10,6 +10,8 @@ import { ClassReportReviewService } from "../service/class-report-review-service
 import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { ClassReportProgressService } from "../service/class-report-progress-service";
 import { ClassReportTrackerService } from "../service/class-report-tracker-service";
+import { ClassNarrativeBatchService } from "../service/class-narrative-batch-service";
+import { ClassNarrativeValidation } from "../validation/class-narrative-validation";
 import { StudentReportService } from "../service/student-report-service";
 import { ClassSubjectService } from "../service/class-subject-service";
 import type { AuthVariables } from "../type/hono-context";
@@ -26,6 +28,15 @@ export class ClassReportController {
   static async tracker(c: Context<{ Variables: AuthVariables }>) {
     const query = Validation.validate(ClassReportValidation.TRACKER_QUERY, c.req.query());
     return c.json({ data: await ClassReportTrackerService.tracker(query, c.get("principal")) });
+  }
+
+  static async narrativesWaiting(c: Context<{ Variables: AuthVariables }>) {
+    return c.json({ data: await ClassNarrativeBatchService.waiting(c.get("principal")) });
+  }
+
+  static async approveNarratives(c: Context<{ Variables: AuthVariables }>) {
+    const request = Validation.validate(ClassNarrativeValidation.APPROVE_MANY, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeBatchService.approve(request, c.get("principal")) });
   }
 
   static async classSubjects(c: Context<{ Variables: AuthVariables }>) {

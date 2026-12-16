@@ -209,7 +209,12 @@ describe.each([
     expect((await markDone(homeroom, math)).status).toBe(200);
     expect((await markDone(artTeacher, art)).status).toBe(200);
     expect((await markDone(artTeacher, dance)).status).toBe(200);
-    expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: (await narrativeOf(editor, EDITOR)).version }, EDITOR)).status).toBe(200);
+    // Approved again from the list of what waits for the editor, together with whatever else waits.
+    const waiting = (await call<{ items: { class: { id: string }; kind: string; key: string; version: number }[] }>("GET", "/api/class-reports/narratives/waiting", editor, undefined, EDITOR)).body.data!.items;
+    const again = waiting.find((row) => row.class.id === classId && row.kind === kind)!;
+    expect(again).toMatchObject({ key: semester, version: (await narrativeOf(editor, EDITOR)).version });
+    const batch = await call<{ class_id: string; kind: string; key: string; approved: boolean; error: string | null }[]>("POST", "/api/class-reports/narratives/approve", editor, { items: [{ class_id: classId, kind, key: semester, expected_version: again.version }] }, EDITOR);
+    expect(batch.body.data).toEqual([{ class_id: classId, kind, key: semester, approved: true, error: null }]);
     expect((await call("PUT", `${base()}/delivery`, editor, { action: "SEND_NOW", expected_version: (await reportRow()).version }, EDITOR)).status).toBe(200);
     expect(await prismaClient.classReportPublication.count({ where: { id: { in: published.map((row) => row.id) }, status: "SUPERSEDED" } })).toBe(2);
     expect(await prismaClient.classReportPublication.count({ where: { report_id: report.id, status: "PUBLISHED" } })).toBe(2);

@@ -705,6 +705,7 @@ export enum TrackerReport {
 export enum ClassesView {
   CLASSES = "classes",
   REPORTS = "reports",
+  APPROVALS = "approvals",
 }
 
 export enum ReportTrackerText {

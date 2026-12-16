@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { FinalCheckKey, DEFAULT_SCALE, NarrativePart, NarrativeRevisionStatus, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, DEFAULT_SCALE, NarrativeKind, NarrativePart, NarrativeRevisionStatus, NarrativeStatus, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 
 const group = z.object({
@@ -81,3 +81,22 @@ export type CustomEdit = z.infer<typeof customEditsResponseSchema>["data"][numbe
 export const narrativeApplyResponseSchema = z.object({ data: z.object({ written: z.number().int().min(0), kept: z.number().int().min(0), too_long: z.number().int().min(0) }).nullable() });
 
 export const narrativeStatusesResponseSchema = z.object({ data: z.array(z.object({ kind: z.string(), key: z.string(), status: z.string() })) });
+
+// The narratives waiting for the reviewer who asks, and whether they review any at all.
+const waitingNarrative = z.object({
+  class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX), grade_name: z.string().max(LIMITS.CLASS_NAME_MAX) }),
+  kind: z.enum(NarrativeKind),
+  key: z.string().max(64),
+  semester_name: z.string().nullable(),
+  version: z.number().int().min(1),
+  phase: z.number().int().min(0),
+  phases: z.number().int().min(1),
+  waiting_since: z.string(),
+});
+export const narrativesWaitingResponseSchema = z.object({ data: z.object({ is_reviewer: z.boolean(), items: z.array(waitingNarrative).max(LIMITS.NARRATIVE_WAITING_MAX) }) });
+export type WaitingNarrative = z.infer<typeof waitingNarrative>;
+
+export const narrativesApproveResponseSchema = z.object({
+  data: z.array(z.object({ class_id: z.uuid(), kind: z.enum(NarrativeKind), key: z.string().max(64), approved: z.boolean(), error: z.string().nullable() })).max(LIMITS.NARRATIVE_BATCH_MAX),
+});
+export type NarrativeApproveResult = z.infer<typeof narrativesApproveResponseSchema>["data"][number];

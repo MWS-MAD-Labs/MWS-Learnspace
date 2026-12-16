@@ -137,6 +137,7 @@ export enum ClassesViewText {
   LEGEND = "View",
   CLASSES = "Classes",
   REPORTS = "Reports",
+  APPROVALS = "To Approve",
 }
 
 export enum ClassTableText {

@@ -87,6 +87,21 @@ export class ClassNarrativeValidation {
     .strict()
     .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
 
+  // Several narratives approved together: each by its class, kind and month or semester, at the version the reviewer read.
+  static readonly APPROVE_MANY = z
+    .object({
+      items: z
+        .array(
+          z
+            .object({ class_id: z.uuid(), kind: z.enum(ClassReportKind), key: z.string().trim().min(1).max(64), expected_version: z.number().int().min(1) })
+            .strict()
+            .refine((item) => (item.kind === ClassReportKind.MONTHLY ? REPORT_MONTH_PATTERN.test(item.key) : z.uuid().safeParse(item.key).success), { message: ClassNarrativeErrorMessage.INVALID_SEMESTER_ID, path: ["key"] }),
+        )
+        .min(1)
+        .max(LIMITS.NARRATIVE_BATCH_MAX),
+    })
+    .strict();
+
   // An approved narrative back to its writers: why, and the version it was read at.
   static readonly RETURN = z
     .object({ reason: z.string().trim().min(1, ClassNarrativeErrorMessage.RETURN_REASON_REQUIRED).max(LIMITS.NARRATIVE_RETURN_REASON_MAX), expected_version: z.number().int().min(1) })
@@ -159,6 +174,7 @@ export class ClassNarrativeValidation {
 export type SaveNarrativeSubjectRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUBJECT>;
 export type SaveNarrativeSummaryRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUMMARY>;
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
+export type ApproveNarrativesRequest = z.infer<typeof ClassNarrativeValidation.APPROVE_MANY>;
 export type ReturnNarrativeRequest = z.infer<typeof ClassNarrativeValidation.RETURN>;
 export type EditNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.EDIT>;
 export type ResetNarrativePartRequest = z.infer<typeof ClassNarrativeValidation.RESET>;

@@ -5,6 +5,7 @@ export enum Route {
   AUTH_SSO = "/auth/sso",
   CLASSES = "/classes",
   CLASSES_REPORTS = "/classes/reports",
+  CLASSES_APPROVALS = "/classes/approvals",
   AUDIT = "/audit",
   ATTENDANCE_REQUESTS = "/attendance-requests",
   ATTENDANCE_REQUESTS_REVIEW = "/attendance-requests/review",
