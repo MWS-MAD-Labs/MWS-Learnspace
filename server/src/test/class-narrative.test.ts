@@ -143,6 +143,9 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const art_ = await read(artTeacher);
     expect(art_).toMatchObject({ sees_all: false });
     expect(art_.subjects.map((row) => row.subject_id)).toEqual([art]);
+    // Every section is named for them all the same, so a revision of another teacher's subject reads with its name.
+    expect(art_.sections.map((row) => row.key).sort()).toEqual([art, math, "summary"].sort());
+    expect(art_.sections.find((row) => row.key === math)?.name).toBeTruthy();
     const all = (await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!;
     expect(all.sees_all).toBe(true);
     expect(all.subjects.map((row) => row.subject_id).sort()).toEqual([art, math].sort());
