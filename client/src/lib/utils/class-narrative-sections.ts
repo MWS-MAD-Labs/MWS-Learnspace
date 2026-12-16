@@ -176,6 +176,7 @@ export const summaryLevelRows = (draft: SubjectDraft, students: readonly Student
 export function reviewBeside(narrative: ClassNarrative, key: string): boolean {
   if (isSummaryKey(key)) return narrative.summary !== null;
   if (key === EDITS_KEY) return narrative.summary === null || readsOnly(narrative.summary);
+  if (key === PHOTOS_KEY) return true;
   if (eventOfKey(key) !== null) return true;
   return narrative.subjects.some((row) => row.subject_id === sectionUnit(key).unit);
 }

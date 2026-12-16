@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
+import { PHOTOS_KEY, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { isSummaryKey, levelKey, levelOfSummaryKey, sectionUnit, subjectPagesOf, readsOnly, reviewBeside, summaryLevelRows, neighbours, nextPart, pickLevel, pickSection, previewText, sectionOptions, sectionStatus, sectionsOf, showsExcellence, showsSections, summaryLevelKey, summaryPagesOf, visibleSections } from "#lib/utils/class-narrative-sections.ts";
 import { draftOfSummary, levelName, summaryDoneProblemsOf, summaryRequestOf } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -9,6 +9,10 @@ const summary = (over: Record<string, unknown> = {}) => ({ version: 0, focus_gen
 const narrative = (subjects: unknown[], withSummary: unknown = summary()) => ({ summary: withSummary, status: null, version: 0, scale: ["Exploring", "Emerging", "Thriving"], subjects, events: [], can_decide: false, review: { phases: [], phase: null }, delivery: null }) as unknown as ClassNarrative;
 
 describe("the sections of the narrative page", () => {
+  it("keeps the review beside the Photos section, as beside the others", () => {
+    expect(reviewBeside(narrative([subject("m", "Math")]) as unknown as ClassNarrative, PHOTOS_KEY)).toBe(true);
+  });
+
   it("lists the homeroom summary first, then the subjects, and none for a period narrative's missing summary", () => {
     expect(sectionsOf(narrative([subject("m", "Math"), subject("b", "Bahasa")], summary({ can_write: true }))).map((row) => row.key)).toEqual([SUMMARY_KEY, summaryLevelKey(3), summaryLevelKey(2), summaryLevelKey(1), "m", "b"]);
     // Who only reads the summary sees no level page without words.
