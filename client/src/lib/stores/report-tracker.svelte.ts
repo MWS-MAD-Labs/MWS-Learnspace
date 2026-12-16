@@ -7,7 +7,7 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { ClassFilterValue, LoadStatus } from "#lib/constants/academic.ts";
 import { shiftMonth } from "#lib/utils/class-report.ts";
-import { approvalKey, approveMessage, trackerApprovals, filterTracker, trackerChoiceOptions, trackerColumns, trackerMeta, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
+import { approveMessage, rowApprovals, trackerApprovals, approvalKey, filterTracker, trackerChoiceOptions, trackerColumns, trackerMeta, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
 import { ClassTableText } from "#lib/constants/copy.ts";
 import { monthLabel } from "#lib/utils/class-report.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
@@ -42,13 +42,17 @@ export class ReportTrackerState {
   readonly monthText = $derived(monthLabel(this.month));
   readonly meta = $derived(trackerMeta(this.filtered.length));
   readonly canNext = $derived(this.month < this.current);
-  // The narratives waiting for this reviewer, ticked to approve together, and why one ticked last time was not.
+  // The narratives waiting for this reviewer; a class is ticked to approve all of its own together with others, and why one was not is kept by narrative.
   readonly approvals = $derived(trackerApprovals(this.items, this.month));
   readonly selected = new SvelteSet<string>();
   failures = $state<Record<string, string>>({});
   approving = $state(false);
+  readonly chosen = $derived(this.items.filter((item) => this.selected.has(item.class.id)).flatMap((item) => rowApprovals(item, this.month)));
+  // The classes shown that have something to approve.
+  readonly pickable = $derived(this.filtered.filter((item) => rowApprovals(item, this.month).length > 0).map((item) => item.class.id));
+  readonly allSelected = $derived(this.pickable.length > 0 && this.pickable.every((id) => this.selected.has(id)));
   // Nothing ticked, or more than one request takes, approves nothing.
-  readonly canApprove = $derived(!this.approving && this.selected.size > 0 && this.selected.size <= LIMITS.NARRATIVE_BATCH_MAX);
+  readonly canApprove = $derived(!this.approving && this.chosen.length > 0 && this.chosen.length <= LIMITS.NARRATIVE_BATCH_MAX);
   readonly filtersChanged = $derived(this.grade !== ClassFilterValue.ALL || this.unit !== ClassFilterValue.ALL || this.trackerStatus !== ClassFilterValue.ALL);
 
   async load() {
@@ -59,19 +63,24 @@ export class ReportTrackerState {
       return;
     }
     this.items = result.data.items;
-    const waiting = new Set(trackerApprovals(this.items, this.month).map(approvalKey));
-    for (const key of [...this.selected]) if (!waiting.has(key)) this.selected.delete(key);
+    const waiting = new Set(this.items.filter((item) => rowApprovals(item, this.month).length > 0).map((item) => item.class.id));
+    for (const id of [...this.selected]) if (!waiting.has(id)) this.selected.delete(id);
     this.status = LoadStatus.OK;
   }
 
-  toggle(key: string) {
-    if (this.selected.has(key)) this.selected.delete(key);
-    else this.selected.add(key);
+  toggle(classId: string) {
+    if (this.selected.has(classId)) this.selected.delete(classId);
+    else this.selected.add(classId);
+  }
+
+  toggleAll() {
+    if (this.allSelected) this.selected.clear();
+    else for (const id of this.pickable) this.selected.add(id);
   }
 
   async approveSelected() {
     if (!this.canApprove) return;
-    const chosen = this.approvals.filter((approval) => this.selected.has(approvalKey(approval)));
+    const chosen = this.chosen;
     if (!(await confirm.ask({ title: ReportTrackerText.CONFIRM_TITLE, message: approveMessage(chosen.length), confirmLabel: ReportTrackerText.APPROVE }))) return;
     this.approving = true;
     const result = await approveNarratives(chosen);

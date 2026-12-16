@@ -73,10 +73,13 @@ export function trackerTip(cell: ReportTrackerCell): string {
   return parts.filter((part): part is string => part !== null).join(" · ");
 }
 
-// The columns: the class, its homeroom teachers, the monthly report of the month, and the two of its semester when the month is in one.
+export const PICK_COLUMN = "pick";
+
+// The columns: a tick to approve the class with others, the class, its homeroom teachers, the monthly report of the month, and the two of its semester when the month is in one.
 export function trackerColumns(month: string, semester: { name: string } | null): TableColumn[] {
   const name = MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? monthLabel(month);
   return [
+    { key: PICK_COLUMN, label: ReportTrackerText.SELECT, accessibleLabel: ReportTrackerText.SELECT, width: "2.5rem" },
     { key: "class", label: ReportTrackerText.CLASS, sortable: true },
     { key: "homeroom", label: ReportTrackerText.HOMEROOM },
     { key: TrackerReport.MONTHLY, label: `${ReportTrackerText.MONTHLY} · ${name}` },
@@ -140,10 +143,15 @@ export function approvalOf(item: ReportTrackerItem, report: TrackerReport, month
   return key ? { class_id: item.class.id, kind: KIND_OF[report], key, expected_version: review.version } : null;
 }
 
+// Every narrative of one class waiting for this reviewer: one tick approves them all.
+export const rowApprovals = (item: ReportTrackerItem, month: string) =>
+  Object.values(TrackerReport)
+    .map((report) => approvalOf(item, report, month))
+    .filter((approval): approval is TrackerApproval => approval !== null);
+
 export const approvalKey = (approval: { class_id: string; kind: string; key: string }) => `${approval.class_id}:${approval.kind}:${approval.key}`;
 
 // Every narrative of the tracker waiting for this reviewer, in the order of the rows.
-export const trackerApprovals = (items: ReportTrackerItem[], month: string) =>
-  items.flatMap((item) => Object.values(TrackerReport).map((report) => approvalOf(item, report, month))).filter((approval): approval is TrackerApproval => approval !== null);
+export const trackerApprovals = (items: ReportTrackerItem[], month: string) => items.flatMap((item) => rowApprovals(item, month));
 
 export const approveMessage = (count: number) => `${count} ${count === 1 ? ReportTrackerText.CONFIRM_ONE : ReportTrackerText.CONFIRM_MANY}`;
