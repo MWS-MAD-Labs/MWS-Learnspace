@@ -1,5 +1,5 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
-import { FinalCheckKey, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, ReviewKind, ReviewPhaseName, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
@@ -235,6 +235,16 @@ export function narrativeMonthOptions(selected: string, schoolMonths: readonly s
 }
 
 const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back", RETURNED_TO_DRAFT: "Returned to Draft" };
+
+// What a phase of a class report chain is called, by its place, as the server names it: the last phase of a Mid Semester or Semester chain is the
+// sign-off of the principal, a lone phase is the editor, the others are counted. The phases of the IEP stay unnamed.
+export function reviewPhaseName(kind: ReviewKind, position: number, count: number): string | null {
+  if (kind !== ReviewKind.CLASS_REPORT && kind !== ReviewKind.CLASS_MID_SEMESTER && kind !== ReviewKind.CLASS_SEMESTER) return null;
+  const signs = kind !== ReviewKind.CLASS_REPORT && count > 1;
+  if (signs && position === count - 1) return ReviewPhaseName.SIGN_OFF;
+  const reviews = signs ? count - 1 : count;
+  return reviews === 1 ? ReviewPhaseName.EDITOR : `${ReviewPhaseName.REVIEW} ${position + 1}`;
+}
 
 // What a review phase is called: its name, or its number.
 export const phaseLabel = (position: number, name?: string | null) => name?.trim() || `${ReviewChainText.PHASE} ${position + 1}`;

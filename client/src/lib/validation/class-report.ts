@@ -118,7 +118,7 @@ export type ReportOverview = z.infer<typeof reportOverviewResponseSchema>["data"
 export type StudentReport = z.infer<typeof studentReportResponseSchema>["data"];
 export type StudentReportSubject = StudentReport["subjects"][number];
 
-const reviewPhases = z.array(z.object({ position: z.number().int().min(0), name: z.string().max(LIMITS.REVIEW_PHASE_NAME_MAX).nullable().default(null), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX);
+const reviewPhases = z.array(z.object({ position: z.number().int().min(0), name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable().default(null), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX);
 
 export const reviewCandidatesResponseSchema = z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEW_CANDIDATES_MAX) });
 export type ReviewCandidate = z.infer<typeof reviewCandidatesResponseSchema>["data"][number];
@@ -172,7 +172,7 @@ const trackerCell = z.object({
   review: z
     .object({
       phase: z.number().int().min(0).max(LIMITS.REVIEW_PHASES_MAX),
-      phase_name: z.string().max(LIMITS.REVIEW_PHASE_NAME_MAX).nullable().default(null),
+      phase_name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable().default(null),
       phases: z.number().int().min(1).max(LIMITS.REVIEW_PHASES_MAX),
       reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX),
       waiting_for_me: z.boolean(),

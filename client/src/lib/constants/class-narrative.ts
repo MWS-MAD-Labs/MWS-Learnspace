@@ -477,7 +477,8 @@ export enum NarrativeCommand {
 // The documents a unit sets the review phases of: the narrative of a class, and the narrative of each kind of IEP report.
 export enum ReviewKind {
   CLASS_REPORT = "CLASS_REPORT",
-  CLASS_PERIOD = "CLASS_PERIOD",
+  CLASS_MID_SEMESTER = "CLASS_MID_SEMESTER",
+  CLASS_SEMESTER = "CLASS_SEMESTER",
   IEP_MONTHLY = "IEP_MONTHLY",
   IEP_MID_SEMESTER = "IEP_MID_SEMESTER",
   IEP_SEMESTER = "IEP_SEMESTER",
@@ -485,7 +486,8 @@ export enum ReviewKind {
 
 export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
   [ReviewKind.CLASS_REPORT]: "Monthly Report",
-  [ReviewKind.CLASS_PERIOD]: "Mid & Semester Report",
+  [ReviewKind.CLASS_MID_SEMESTER]: "Mid Semester Report",
+  [ReviewKind.CLASS_SEMESTER]: "Semester Report",
   [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
   [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
   [ReviewKind.IEP_SEMESTER]: "IEP Semester",
@@ -526,7 +528,6 @@ export enum ReviewChainText {
   TITLE = "Review Phases",
   HINT = "Who reviews the narrative of this unit, for the report type chosen. Phases run one after the other: a phase passes when every reviewer in it approves, and any reviewer can request a revision.",
   PHASE = "Phase",
-  NAME = "Phase Name",
   REVIEWERS = "Reviewers",
   NO_REVIEWERS = "Pick at least one reviewer",
   PLACEHOLDER = "Pick Reviewers",
@@ -539,6 +540,18 @@ export enum ReviewChainText {
   SAVED = "Review phases saved",
   FAILED = "The review phases could not be saved",
   WAITING_FOR = "Waiting for",
+  COPY = "Copy Phases",
+  PASTE = "Paste Phases",
+  COPIED = "Phases copied: open another report type or unit and paste them",
+  PASTED = "Phases pasted: save to keep them",
+  PASTE_DROPPED = "Phases pasted. Some reviewers were left out: they cannot review this report type here",
+}
+
+// What a phase of a class report chain is called: it is named by its place, not by hand.
+export enum ReviewPhaseName {
+  EDITOR = "Editor Review",
+  REVIEW = "Review",
+  SIGN_OFF = "Principal Sign-off",
 }
 
 // The names of the levels of the narrative of a unit, set for each report type.

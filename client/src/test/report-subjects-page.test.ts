@@ -164,24 +164,27 @@ describe("the report subjects page", () => {
     render(Page);
     // No phase yet: no row, and nothing to save.
     expect(await screen.findByRole("button", { name: "Add Phase" })).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("Phase 1")).toBeNull();
+    expect(screen.queryByText("Editor Review")).toBeNull();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
-    expect(screen.getByPlaceholderText("Phase 2")).toBeInTheDocument();
+    // Each phase is named by its place: two monthly phases are counted reviews.
+    expect(screen.getByText("Review 1")).toBeInTheDocument();
+    expect(screen.getByText("Review 2")).toBeInTheDocument();
     // A phase without a reviewer cannot be saved.
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
 
-    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 1/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Review 1/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
     await userEvent.click(await screen.findByRole("option", { name: "Budi Reviewer" }));
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Review 2/ }));
     // The people of the first phase are not offered again.
     expect(screen.queryByRole("option", { name: "Ana Reviewer" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Remove Phase: 2" }));
-    expect(screen.queryByPlaceholderText("Phase 2")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Remove Phase: Review 2" }));
+    expect(screen.queryByText("Review 2")).toBeNull();
+    expect(screen.getByText("Editor Review")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
     // It says the narratives under review start again from Phase 1.
@@ -203,7 +206,7 @@ describe("the report subjects page", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
     await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     // The saved phase of that type is shown, and nothing is saved yet.
-    expect(await screen.findByPlaceholderText("Phase 1")).toBeInTheDocument();
+    expect(await screen.findByText("Phase 1")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
     // With something unsaved the type cannot be changed.

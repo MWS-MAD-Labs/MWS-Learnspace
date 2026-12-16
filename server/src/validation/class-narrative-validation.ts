@@ -122,7 +122,7 @@ export class ClassNarrativeValidation {
     .object({
       kind: z.enum(REVIEW_KINDS, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT),
       phases: z
-        .array(z.object({ name: z.string().trim().max(LIMITS.REVIEW_PHASE_NAME_MAX).optional(), reviewer_ids: z.array(z.uuid(ClassNarrativeErrorMessage.INVALID_REVIEWER_ID)).min(1, ClassNarrativeErrorMessage.PHASE_EMPTY).max(LIMITS.REVIEWERS_PER_PHASE_MAX) }).strict())
+        .array(z.object({ reviewer_ids: z.array(z.uuid(ClassNarrativeErrorMessage.INVALID_REVIEWER_ID)).min(1, ClassNarrativeErrorMessage.PHASE_EMPTY).max(LIMITS.REVIEWERS_PER_PHASE_MAX) }).strict())
         .min(1)
         .max(LIMITS.REVIEW_PHASES_MAX),
     })

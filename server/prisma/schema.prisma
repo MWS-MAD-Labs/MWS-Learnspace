@@ -285,8 +285,10 @@ model Unit {
 enum ReviewKind {
   // The monthly report of a class.
   CLASS_REPORT
-  // The Mid Semester and Semester reports of a class.
-  CLASS_PERIOD
+  // The Mid Semester report of a class.
+  CLASS_MID_SEMESTER
+  // The Semester report of a class.
+  CLASS_SEMESTER
   IEP_WEEKLY
   IEP_MONTHLY
   IEP_MID_SEMESTER
@@ -301,8 +303,6 @@ model UnitReviewPhase {
   kind          ReviewKind                @default(CLASS_REPORT)
   // 0 is the first phase.
   position      Int
-  // What the phase is called, such as Principal Sign-off; numbered when empty.
-  name          String?                   @db.VarChar(40)
   reviewers     UnitReviewPhaseReviewer[]
   updated_by_id String?                   @db.Uuid
   updated_at    DateTime                  @updatedAt

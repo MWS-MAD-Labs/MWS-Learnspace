@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { REVIEW_KIND_LABEL, ReviewKind } from "#lib/constants/class-narrative.ts";
-import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
+import { reviewPhaseName } from "#lib/utils/class-narrative.ts";
 import type { GradeSetup } from "#lib/validation/class-report.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -16,7 +16,7 @@ vi.mock("#lib/api/class-report-api.ts", async (actual) => ({
 }));
 
 const UNIT = "6c000000-0000-4000-8000-000000000001";
-const [EDITOR, PRINCIPAL] = ["6c000000-0000-4000-8000-000000000002", "6c000000-0000-4000-8000-000000000003"];
+const [EDITOR, PRINCIPAL, OUTSIDER] = ["6c000000-0000-4000-8000-000000000002", "6c000000-0000-4000-8000-000000000003", "6c000000-0000-4000-8000-000000000004"];
 
 const adminWith = () => {
   const admin = new ReportSubjectsAdminState();
@@ -30,8 +30,9 @@ const adminWith = () => {
         name: "Kindergarten",
         phases: [],
         chains: [
-          { kind: ReviewKind.CLASS_REPORT, phases: [{ position: 0, name: null, reviewers: [{ id: EDITOR, name: "Editor" }] }] },
-          { kind: ReviewKind.CLASS_PERIOD, phases: [] },
+          { kind: ReviewKind.CLASS_REPORT, phases: [] },
+          { kind: ReviewKind.CLASS_MID_SEMESTER, phases: [{ position: 0, name: "Editor Review", reviewers: [{ id: EDITOR, name: "Editor" }] }, { position: 1, name: "Principal Sign-off", reviewers: [{ id: PRINCIPAL, name: "Principal" }] }] },
+          { kind: ReviewKind.CLASS_SEMESTER, phases: [] },
         ],
       },
     ],
@@ -40,46 +41,52 @@ const adminWith = () => {
   return admin;
 };
 
-describe("the names of the review phases", () => {
-  it("offers the monthly and the Mid and Semester chains apart", () => {
-    expect([REVIEW_KIND_LABEL[ReviewKind.CLASS_REPORT], REVIEW_KIND_LABEL[ReviewKind.CLASS_PERIOD]]).toEqual(["Monthly Report", "Mid & Semester Report"]);
+describe("the review phases of the class reports", () => {
+  it("offers a chain for each report: monthly, Mid Semester and Semester", () => {
+    expect([ReviewKind.CLASS_REPORT, ReviewKind.CLASS_MID_SEMESTER, ReviewKind.CLASS_SEMESTER].map((kind) => REVIEW_KIND_LABEL[kind])).toEqual(["Monthly Report", "Mid Semester Report", "Semester Report"]);
   });
 
-  it("keeps a name with its phase, counts it as a change, and sends it trimmed", async () => {
+  it("names a phase by its place: the editor alone, the reviews counted, the last of a Mid Semester or Semester chain the sign-off", () => {
+    const names = (kind: ReviewKind, count: number) => Array.from({ length: count }, (_, at) => reviewPhaseName(kind, at, count));
+    expect(names(ReviewKind.CLASS_REPORT, 1)).toEqual(["Editor Review"]);
+    expect(names(ReviewKind.CLASS_REPORT, 2)).toEqual(["Review 1", "Review 2"]);
+    expect(names(ReviewKind.CLASS_MID_SEMESTER, 1)).toEqual(["Editor Review"]);
+    expect(names(ReviewKind.CLASS_MID_SEMESTER, 2)).toEqual(["Editor Review", "Principal Sign-off"]);
+    expect(names(ReviewKind.CLASS_SEMESTER, 3)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
+    expect(names(ReviewKind.IEP_MONTHLY, 2)).toEqual([null, null]);
+  });
+
+  it("names the phases in the editor as they are added, and saves the reviewers only", async () => {
     const admin = adminWith();
-    admin.showKind(ReviewKind.CLASS_PERIOD);
-    expect([admin.phases, admin.names, admin.chainDirty]).toEqual([[], [], false]);
+    admin.showKind(ReviewKind.CLASS_SEMESTER);
     admin.addPhase();
+    expect(admin.phaseNameOf(0)).toBe("Editor Review");
+    admin.addPhase();
+    expect([admin.phaseNameOf(0), admin.phaseNameOf(1)]).toEqual(["Editor Review", "Principal Sign-off"]);
     admin.setReviewers(0, [EDITOR]);
-    admin.addPhase();
     admin.setReviewers(1, [PRINCIPAL]);
-    admin.setName(1, "  Principal Sign-off ");
-    admin.setName(0, "x".repeat(LIMITS.REVIEW_PHASE_NAME_MAX + 5));
-    expect(admin.names[0]).toHaveLength(LIMITS.REVIEW_PHASE_NAME_MAX);
-    admin.setName(0, "");
-    admin.movePhase(1, -1);
-    expect([admin.phases, admin.names]).toEqual([[[PRINCIPAL], [EDITOR]], ["  Principal Sign-off ", ""]]);
-    admin.movePhase(0, 1);
-    admin.removePhase(1);
-    admin.addPhase();
-    admin.setReviewers(1, [PRINCIPAL]);
-    admin.setName(1, "  Principal Sign-off ");
-    expect(admin.canSaveChain).toBe(true);
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
     await admin.saveChain();
-    expect(saveCall).toHaveBeenCalledWith(UNIT, ReviewKind.CLASS_PERIOD, [
-      { name: "", reviewer_ids: [EDITOR] },
-      { name: "  Principal Sign-off ", reviewer_ids: [PRINCIPAL] },
-    ]);
+    expect(saveCall).toHaveBeenCalledWith(UNIT, ReviewKind.CLASS_SEMESTER, [[EDITOR], [PRINCIPAL]]);
   });
 
-  it("is not a change when only spaces are added to a name", () => {
+  it("copies the phases of one report and pastes them into another, keeping only who can review there", () => {
     const admin = adminWith();
-    admin.showKind(ReviewKind.CLASS_REPORT);
-    expect(admin.names).toEqual([""]);
-    admin.setName(0, "   ");
-    expect(admin.chainDirty).toBe(false);
-    admin.setName(0, "Editor Review");
+    admin.showKind(ReviewKind.CLASS_MID_SEMESTER);
+    expect(admin.canPaste).toBe(false);
+    admin.copyPhases();
+    // Pasting the same phases back changes nothing.
+    expect(admin.canPaste).toBe(false);
+    admin.showKind(ReviewKind.CLASS_SEMESTER);
+    admin.candidates = [{ id: EDITOR, name: "Editor" }];
+    expect(admin.canPaste).toBe(true);
+    admin.pastePhases();
+    expect(admin.phases).toEqual([[EDITOR], []]);
     expect(admin.chainDirty).toBe(true);
+    // A phase left without a reviewer asks for one before it can be saved.
+    expect(admin.canSaveChain).toBe(false);
+    admin.candidates = [{ id: EDITOR, name: "Editor" }, { id: OUTSIDER, name: "Outsider" }];
+    admin.setReviewers(1, [OUTSIDER]);
+    expect(admin.canSaveChain).toBe(true);
   });
 });

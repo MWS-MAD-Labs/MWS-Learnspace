@@ -1,7 +1,7 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
-import { classReviewKind, isClassReviewKind, REVIEW_KINDS } from "../constants/iep-narrative";
+import { classReviewKind, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, reviewPhaseName } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -18,25 +18,25 @@ export type ReviewChain = { fallback: boolean; phases: Phases };
 
 const FALLBACK: ReviewChain = { fallback: true, phases: [] };
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-export const phaseSelect = { select: { kind: true, position: true, name: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true } } } } }, orderBy: { position: "asc" as const } };
+export const phaseSelect = { select: { kind: true, position: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true } } } } }, orderBy: { position: "asc" as const } };
 
-type PhaseRow = { kind?: ReviewKind; position: number; name?: string | null; reviewers: { user: { id: string; full_name: string | null; email: string } }[] };
+type PhaseRow = { kind?: ReviewKind; position: number; reviewers: { user: { id: string; full_name: string | null; email: string } }[] };
 
 // The phases a narrative goes through with the editor, per unit: SD may have three phases one after the other, each with its reviewers, and TK two.
 export class ReviewChainService {
-  static read(rows: PhaseRow[] | undefined): ReviewChain {
+  static read(rows: PhaseRow[] | undefined, kind?: ReviewKind): ReviewChain {
     if (!rows || rows.length === 0) return FALLBACK;
-    return { fallback: false, phases: rows.map((row) => ({ position: row.position, name: row.name ?? null, reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
+    return { fallback: false, phases: rows.map((row) => ({ position: row.position, name: reviewPhaseName((kind ?? row.kind)!, row.position, rows.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
   }
 
   // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
   static chains(rows: PhaseRow[] | undefined) {
-    return REVIEW_KINDS.map((kind) => ({ kind, phases: ReviewChainService.read(rows?.filter((row) => row.kind === kind)).phases }));
+    return REVIEW_KINDS.map((kind) => ({ kind, phases: ReviewChainService.read(rows?.filter((row) => row.kind === kind), kind).phases }));
   }
 
   static async forUnit(unitId: string | null, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChain> {
     if (!unitId) return FALLBACK;
-    return ReviewChainService.read(await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect }));
+    return ReviewChainService.read(await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect }), kind);
   }
 
   // Whether the unit of the student has phases for this kind of IEP report: then the report is reviewed through its narrative, by those phases.
@@ -148,12 +148,11 @@ export class ReviewChainService {
     await prismaClient.$transaction(async (tx) => {
       await tx.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: request.kind } });
       for (const [position, phase] of request.phases.entries()) {
-        await tx.unitReviewPhase.create({ data: { unit_id: unitId, kind: request.kind, position, name: phase.name || null, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
+        await tx.unitReviewPhase.create({ data: { unit_id: unitId, kind: request.kind, position, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
       }
       // A narrative with the editor starts again from the first phase: its approvals were for another chain. The IEP narratives do the same in their own service.
       if (!isClassReviewKind(request.kind)) return;
-      const kinds = request.kind === ReviewKind.CLASS_REPORT ? [ClassReportKind.MONTHLY] : [ClassReportKind.MID_SEMESTER, ClassReportKind.SEMESTER];
-      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: { in: kinds }, class: { grade: { unit_id: unitId } } };
+      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, class: { grade: { unit_id: unitId } } };
       await tx.classNarrativeApproval.deleteMany({ where: { narrative: open } });
       await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
     });

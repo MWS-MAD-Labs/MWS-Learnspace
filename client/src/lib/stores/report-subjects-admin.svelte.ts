@@ -6,6 +6,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import { reviewPhaseName } from "#lib/utils/class-narrative.ts";
 import { chainMessage, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
 import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
@@ -27,8 +28,8 @@ export class ReportSubjectsAdminState {
   // Which document the phases are of, and its phases.
   kind = $state<ReviewKind>(ReviewKind.CLASS_REPORT);
   phases = $state<string[][]>([]);
-  // The name of each phase, empty for a numbered one.
-  names = $state<string[]>([]);
+  // The phases copied, to paste into another report type or unit.
+  copied = $state<string[][] | null>(null);
   candidates = $state<ReviewCandidate[]>([]);
   savingChain = $state(false);
   // The names of the levels of the unit for one kind of report, lowest first.
@@ -47,7 +48,7 @@ export class ReportSubjectsAdminState {
   readonly #scaleBaseline = new Baseline(() => this.levels);
   readonly #subjectScaleBaseline = new Baseline(() => this.subjectLevels);
   readonly #baseline = new Baseline(() => this.chosen);
-  readonly #chainBaseline = new Baseline(() => [this.phases, this.names.map((name) => name.trim())]);
+  readonly #chainBaseline = new Baseline(() => this.phases);
 
   readonly grade = $derived(this.setup?.grades.find((row) => row.id === this.gradeId) ?? null);
   // The subjects of the grade are Central's: they are shown, and only their scale is chosen.
@@ -118,7 +119,6 @@ export class ReportSubjectsAdminState {
   showKind(kind: ReviewKind) {
     this.kind = kind;
     this.phases = this.savedPhases.map((phase) => phase.reviewers.map((row) => row.id));
-    this.names = this.savedPhases.map((phase) => phase.name ?? "");
     this.#chainBaseline.reset();
     void this.loadCandidates();
   }
@@ -129,7 +129,7 @@ export class ReportSubjectsAdminState {
 
   // Every phase has a reviewer, and there is a phase: what the server needs.
   get canSaveChain() {
-    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids) => ids.length > 0) && this.names.every((name) => name.trim().length <= LIMITS.REVIEW_PHASE_NAME_MAX);
+    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids) => ids.length > 0);
   }
 
   // Whether a phase is left without a reviewer, so the page says so.
@@ -144,14 +144,11 @@ export class ReportSubjectsAdminState {
   }
 
   addPhase() {
-    if (!this.canAddPhase) return;
-    this.phases = [...this.phases, []];
-    this.names = [...this.names, ""];
+    if (this.canAddPhase) this.phases = [...this.phases, []];
   }
 
   removePhase(index: number) {
     this.phases = this.phases.filter((_, at) => at !== index);
-    this.names = this.names.filter((_, at) => at !== index);
   }
 
   movePhase(index: number, step: -1 | 1) {
@@ -160,13 +157,37 @@ export class ReportSubjectsAdminState {
     const next = [...this.phases];
     [next[index], next[to]] = [next[to]!, next[index]!];
     this.phases = next;
-    const names = [...this.names];
-    [names[index], names[to]] = [names[to] ?? "", names[index] ?? ""];
-    this.names = names;
   }
 
-  setName(index: number, name: string) {
-    this.names = this.phases.map((_, at) => (at === index ? name.slice(0, LIMITS.REVIEW_PHASE_NAME_MAX) : (this.names[at] ?? "")));
+  // What a phase is called, by its place in the chain being set.
+  phaseNameOf(index: number) {
+    return reviewPhaseName(this.kind, index, this.phases.length) ?? `${ReviewChainText.PHASE} ${index + 1}`;
+  }
+
+  get canCopy() {
+    return this.phases.length > 0 && this.phases.some((ids) => ids.length > 0);
+  }
+
+  copyPhases() {
+    if (!this.canCopy) return;
+    this.copied = this.phases.map((ids) => [...ids]);
+    toast.success(ReviewChainText.COPIED);
+  }
+
+  // Pasting gives something only when it differs from what is shown.
+  get canPaste() {
+    return this.copied !== null && !this.savingChain && JSON.stringify(this.copied) !== JSON.stringify(this.phases);
+  }
+
+  // The copied phases here, keeping only the people who can review this report type in this unit; a phase left with nobody asks for a reviewer.
+  pastePhases() {
+    if (!this.copied || !this.canPaste) return;
+    const allowed = new Set(this.candidates.map((row) => row.id));
+    const phases = this.copied.slice(0, LIMITS.REVIEW_PHASES_MAX).map((ids) => ids.filter((id) => allowed.has(id)));
+    const dropped = this.copied.flat().length !== phases.flat().length;
+    this.phases = phases;
+    if (dropped) toast.info(ReviewChainText.PASTE_DROPPED);
+    else toast.success(ReviewChainText.PASTED);
   }
 
   setReviewers(index: number, ids: string[]) {
@@ -179,7 +200,7 @@ export class ReportSubjectsAdminState {
     const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message: chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name), confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingChain = true;
-    const result = await saveReviewChain(unit.id, this.kind, this.phases.map((reviewer_ids, at) => ({ name: this.names[at] ?? "", reviewer_ids })));
+    const result = await saveReviewChain(unit.id, this.kind, this.phases);
     this.savingChain = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
     toast.success(ReviewChainText.SAVED);

@@ -8,11 +8,33 @@ export type NarrativeReportType = Exclude<IepReportType, typeof IepReportType.WE
 export const isNarrativeReport = (type: IepReportType): type is NarrativeReportType => type !== IepReportType.WEEKLY;
 
 // The documents a unit sets the review phases of: the weekly report is not one of them.
-export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_PERIOD, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
+export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_MID_SEMESTER, ReviewKind.CLASS_SEMESTER, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
 
-// The chain a class report is reviewed by: the monthly report has its own, the Mid Semester and Semester reports share one.
-export const classReviewKind = (kind: ClassReportKind) => (kind === ClassReportKind.MONTHLY ? ReviewKind.CLASS_REPORT : ReviewKind.CLASS_PERIOD);
-export const isClassReviewKind = (kind: ReviewKind) => kind === ReviewKind.CLASS_REPORT || kind === ReviewKind.CLASS_PERIOD;
+// The chain each kind of class report is reviewed by, and back.
+export const CLASS_REVIEW_KIND: Record<ClassReportKind, ReviewKind> = {
+  [ClassReportKind.MONTHLY]: ReviewKind.CLASS_REPORT,
+  [ClassReportKind.MID_SEMESTER]: ReviewKind.CLASS_MID_SEMESTER,
+  [ClassReportKind.SEMESTER]: ReviewKind.CLASS_SEMESTER,
+};
+export const classReviewKind = (kind: ClassReportKind) => CLASS_REVIEW_KIND[kind];
+export const reportKindOfReview = (kind: ReviewKind) => (Object.keys(CLASS_REVIEW_KIND) as ClassReportKind[]).find((report) => CLASS_REVIEW_KIND[report] === kind) ?? null;
+export const isClassReviewKind = (kind: ReviewKind) => reportKindOfReview(kind) !== null;
+
+export enum ReviewPhaseName {
+  EDITOR = "Editor Review",
+  REVIEW = "Review",
+  SIGN_OFF = "Principal Sign-off",
+}
+
+// What a phase of a class report chain is called, by its place: the last phase of a Mid Semester or Semester chain is the sign-off of the principal,
+// a lone phase is the editor, the others are counted. The phases of the IEP stay unnamed.
+export function reviewPhaseName(kind: ReviewKind, position: number, count: number): string | null {
+  if (!isClassReviewKind(kind)) return null;
+  const signs = kind !== ReviewKind.CLASS_REPORT && count > 1;
+  if (signs && position === count - 1) return ReviewPhaseName.SIGN_OFF;
+  const reviews = signs ? count - 1 : count;
+  return reviews === 1 ? ReviewPhaseName.EDITOR : `${ReviewPhaseName.REVIEW} ${position + 1}`;
+}
 
 export const IEP_REVIEW_KIND: Record<NarrativeReportType, ReviewKind> = {
   [IepReportType.MONTHLY]: ReviewKind.IEP_MONTHLY,

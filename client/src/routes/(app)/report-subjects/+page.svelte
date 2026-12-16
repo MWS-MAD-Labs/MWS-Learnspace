@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowDown, ArrowUp, Merge, Trash2 } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Merge, Trash2 } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { AddButton, Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, ListPopover, MultiSelect, NavList, Page, PageHeader, Section, Select, Table, TextInput } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -92,6 +92,8 @@
           {#if admin.unit}
             <Section title="{ReviewChainText.TITLE} · {admin.unit.name}">
               {#snippet actions()}
+                <IconButton label={ReviewChainText.COPY} icon={Copy} variant={ButtonVariant.GHOST} disabled={!admin.canCopy} onclick={() => admin.copyPhases()} />
+                <IconButton label={ReviewChainText.PASTE} icon={ClipboardPaste} variant={ButtonVariant.GHOST} disabled={!admin.canPaste} onclick={() => admin.pastePhases()} />
                 <AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />
                 <Button label={ReportSubjectsText.SAVE} ariaLabel={ReviewChainText.SAVE} title={ReviewChainText.SAVE} disabled={!admin.canSaveChain} loading={admin.savingChain} onclick={() => void admin.saveChain()} />
               {/snippet}
@@ -101,23 +103,12 @@
               <ol class="phases">
                 {#each admin.phases as ids, index (index)}
                   <li class="phase">
-                    <div class="phase-title">
-                      <TextInput
-                        id="review-phase-name-{index}"
-                        label="{ReviewChainText.NAME}: {ReviewChainText.PHASE} {index + 1}"
-                        hideLabel
-                        placeholder="{ReviewChainText.PHASE} {index + 1}"
-                        value={admin.names[index] ?? ""}
-                        maxlength={LIMITS.REVIEW_PHASE_NAME_MAX}
-                        showCount
-                        oninput={(value) => admin.setName(index, value)}
-                      />
-                    </div>
+                    <span class="phase-name">{admin.phaseNameOf(index)}</span>
                     <div class="reviewers">
                       <span class="muted" aria-hidden="true">{ReviewChainText.REVIEWERS}</span>
                       <MultiSelect
                         id="review-phase-{index}"
-                        label="{ReviewChainText.REVIEWERS}: {ReviewChainText.PHASE} {index + 1}"
+                        label="{ReviewChainText.REVIEWERS}: {admin.phaseNameOf(index)}"
                         hideLabel
                         options={admin.optionsFor(index)}
                         values={ids}
@@ -129,9 +120,9 @@
                       />
                     </div>
                     <div class="phase-actions">
-                      <IconButton label="{ReviewChainText.MOVE_UP}: {index + 1}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === 0} onclick={() => admin.movePhase(index, -1)} />
-                      <IconButton label="{ReviewChainText.MOVE_DOWN}: {index + 1}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === admin.phases.length - 1} onclick={() => admin.movePhase(index, 1)} />
-                      <IconButton label="{ReviewChainText.REMOVE_PHASE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => admin.removePhase(index)} />
+                      <IconButton label="{ReviewChainText.MOVE_UP}: {admin.phaseNameOf(index)}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === 0} onclick={() => admin.movePhase(index, -1)} />
+                      <IconButton label="{ReviewChainText.MOVE_DOWN}: {admin.phaseNameOf(index)}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === admin.phases.length - 1} onclick={() => admin.movePhase(index, 1)} />
+                      <IconButton label="{ReviewChainText.REMOVE_PHASE}: {admin.phaseNameOf(index)}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => admin.removePhase(index)} />
                     </div>
                   </li>
                 {/each}
@@ -241,7 +232,7 @@
     list-style: none;
   }
 
-  // The name and the actions stand beside the input itself, not beside the input and the count under it.
+  // Every part of a row is as tall as a control, its text centred on it, so the name, the label and the box sit on one line; an error goes under the box.
   .phase {
     display: flex;
     align-items: flex-start;
@@ -250,6 +241,11 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
     background: var(--color-surface-card);
+
+    > .phase-name {
+      width: 9.5rem;
+      white-space: nowrap;
+    }
   }
 
   // The levels side by side, lowest first, each its name over its input; as many a row as fit, three to six in all.
@@ -284,11 +280,6 @@
       width: auto;
       min-height: 0;
     }
-  }
-
-  .phase-title {
-    flex: none;
-    width: 14rem;
   }
 
   .phase-name {

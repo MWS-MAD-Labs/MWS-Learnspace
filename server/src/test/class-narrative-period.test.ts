@@ -164,19 +164,23 @@ describe.each([
     const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { email: person.email }, select: { id: true } })).id;
     const [editorId, headId, other] = [await idOf(editor), await idOf(head), await idOf(homeroom)];
     await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_REPORT", position: 0, reviewers: { create: [{ user_id: other }] } } });
-    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_PERIOD", position: 0, reviewers: { create: [{ user_id: editorId }] } } });
-    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: "CLASS_PERIOD", position: 1, name: "Principal Sign-off", reviewers: { create: [{ user_id: headId }] } } });
+    // Each report has its own chain: the other one names someone else and has no say here.
+    const own = kind === "MID_SEMESTER" ? "CLASS_MID_SEMESTER" : "CLASS_SEMESTER";
+    const otherKind = kind === "MID_SEMESTER" ? "CLASS_SEMESTER" : "CLASS_MID_SEMESTER";
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: otherKind, position: 0, reviewers: { create: [{ user_id: other }] } } });
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: own, position: 0, reviewers: { create: [{ user_id: editorId }] } } });
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: own, position: 1, reviewers: { create: [{ user_id: headId }] } } });
     // The photos are the audit before the sign-off: the editor approves the words while one is missing, the principal waits for them.
     const edited = await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
     expect(edited.status).toBe(200);
     const signing = await narrativeOf(head, HEAD);
     expect(signing.review.phase).toBe(1);
-    expect(signing.review.phases.map((phase) => phase.name)).toEqual([null, "Principal Sign-off"]);
+    expect(signing.review.phases.map((phase) => phase.name)).toEqual(["Editor Review", "Principal Sign-off"]);
     const short = await call("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: signing.version }, HEAD);
     expect([short.status, short.body.errors]).toEqual([409, "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is approved"]);
     await seedReportPhotos(classId, kind as "MID_SEMESTER" | "SEMESTER");
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: signing.version }, HEAD);
-    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_REPORT", "CLASS_PERIOD"] } } });
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_REPORT", "CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 1, too_long: 0 });
     expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });
