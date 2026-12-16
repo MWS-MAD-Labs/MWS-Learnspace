@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { narrativeTrail, reviewPanelStart, reviewPanelTabs, revisionLabel, revisionRequestsOf, waitingFor } from "#lib/utils/class-narrative.ts";
+import { narrativeTrail, reviewPanelStart, reviewPanelTabs, revisionLabel, revisionRequestsOf, tokenGapGroups, waitingFor } from "#lib/utils/class-narrative.ts";
+import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { NarrativePart, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import type { NarrativeReview } from "#lib/validation/class-narrative.ts";
 
@@ -100,3 +101,21 @@ describe("the trail of an answered unclear point", () => {
   });
 });
 
+
+describe("the words between braces of a class text", () => {
+  it("knows the words of the Insert Word list of a class, not the SE words of the IEP", () => {
+    expect(classUnknownTokens("{student_name} {nick_name} {class} {period} {homeroom_teacher} {supporting_homeroom_teacher} {subject_teachers} {principal} {mother} {father} {guardian} {parents}", [])).toEqual([]);
+    expect(classUnknownTokens("{teacher} and {se_head} and {fater}", [])).toEqual(["{teacher}", "{se_head}", "{fater}"]);
+  });
+
+  it("puts the words some students have nothing for under each student", () => {
+    expect(tokenGapGroups([
+      { student_id: "a", student_name: "Ana", section: "Dance", token: "{mother}" },
+      { student_id: "b", student_name: "Budi", section: "Math", token: "#N" },
+      { student_id: "a", student_name: "Ana", section: "Math", token: "{father}" },
+    ])).toEqual([
+      { title: "Ana", items: [{ label: "Dance", hint: "{mother}" }, { label: "Math", hint: "{father}" }] },
+      { title: "Budi", items: [{ label: "Math", hint: "#N" }] },
+    ]);
+  });
+});

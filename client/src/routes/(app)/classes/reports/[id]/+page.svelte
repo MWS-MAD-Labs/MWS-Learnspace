@@ -80,7 +80,7 @@
   {/if}
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision()} />
-    <Button label={NarrativeReaderText.APPROVE} title={state.decisionHint || undefined} disabled={state.working || state.unclearLeft > 0} loading={state.working} onclick={() => void state.approve()} />
+    <Button label={NarrativeReaderText.APPROVE} title={state.decisionHint || undefined} disabled={state.working || state.decisionBlocked} loading={state.working} onclick={() => void state.approve()} />
   {/if}
 {/snippet}
 

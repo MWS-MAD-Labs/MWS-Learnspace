@@ -1,3 +1,4 @@
+import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { FinalCheckKey, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -422,16 +423,17 @@ export const setEveryone = (draft: SubjectDraft, objectiveId: string, level: num
   objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(students.map((student) => [student.id, level])) } } : row)),
 });
 
-const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], students: readonly StudentRow[]): NarrativeDoneProblem[] => {
+const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], students: readonly StudentRow[], subjects: readonly string[]): NarrativeDoneProblem[] => {
   const found: NarrativeDoneProblem[] = [];
   if (students.length > 0 && (draft.groups.length === 0 || leftOut(draft, students).length > 0)) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
   if (draft.groups.some((group) => (group.is_rest || group.student_ids.length > 0) && parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);
+  if (draft.groups.some((group) => parts.some((part) => classUnknownTokens(group.texts[part] ?? "", subjects).length > 0))) found.push(NarrativeDoneProblem.UNKNOWN_TOKEN);
   return found;
 };
 
 // What is still missing before the subject can be marked as done; the rules of the server. A monthly subject: an objective and a level for every student at
 // every objective (its learning focus is the one of the summary). A Mid Semester or Semester one: the learning focus, every student in a level or The Rest, and every text of every level.
-export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, students: readonly StudentRow[]): NarrativeDoneProblem[] {
+export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, students: readonly StudentRow[], subjects: readonly string[] = []): NarrativeDoneProblem[] {
   const found: NarrativeDoneProblem[] = [];
   if (!isPeriodKind(kind)) {
     if (draft.objectives.filter((row) => row.text.trim() !== "").length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
@@ -439,14 +441,14 @@ export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, student
     return found;
   }
   if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
-  return [...found, ...groupProblems(draft, PERIOD_PARTS, students)];
+  return [...found, ...groupProblems(draft, PERIOD_PARTS, students, subjects)];
 }
 
 // What the homeroom summary still needs: the general focus, every student in a level or The Rest, and every part of every level.
-export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[], levels: readonly number[] = scaleLevels()): NarrativeDoneProblem[] => [
+export const summaryDoneProblemsOf = (draft: SubjectDraft, students: readonly StudentRow[], levels: readonly number[] = scaleLevels(), subjects: readonly string[] = []): NarrativeDoneProblem[] => [
   ...(draft.focus.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : []),
   ...(!levels.every((level) => draft.groups.some((group) => group.level === level)) ? [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING] : []),
-  ...groupProblems(draft, SUMMARY_PARTS, students),
+  ...groupProblems(draft, SUMMARY_PARTS, students, subjects),
 ];
 
 // What a Send of the saved revision points does, with how many there are.
@@ -520,3 +522,14 @@ export function reviewPanelTabs(reviews: readonly NarrativeReview[], subjects: r
 export const reviewPanelStart = (status: string | null | undefined, tabs: readonly { value: ReviewPanelTab }[], unclearLeft = 0, yours = true) =>
   ((status === NarrativeStatus.REVISION_REQUESTED && yours) || unclearLeft > 0) && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
 
+
+// The words some students have nothing for, one group per student: the part and the word.
+export function tokenGapGroups(gaps: readonly { student_id: string; student_name: string; section: string; token: string }[]) {
+  const byStudent = new Map<string, { title: string; items: { label: string; hint: string }[] }>();
+  for (const gap of gaps) {
+    const group = byStudent.get(gap.student_id) ?? { title: gap.student_name, items: [] };
+    group.items.push({ label: gap.section, hint: gap.token });
+    byStudent.set(gap.student_id, group);
+  }
+  return [...byStudent.values()];
+}

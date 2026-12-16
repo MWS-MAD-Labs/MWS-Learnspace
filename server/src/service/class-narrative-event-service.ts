@@ -9,6 +9,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
+import { unknownTokens } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
 import type { SaveNarrativeEventRequest } from "../validation/class-narrative-validation";
 import { ClassNarrativeService, isPeriod, revisionItems, WRITABLE, type NarrativeTarget, type Tx } from "./class-narrative-service";
@@ -88,6 +89,7 @@ export class ClassNarrativeEventService {
       const narrative = await ClassNarrativeEventService.writable(tx, context);
       const event = await ClassNarrativeEventService.own(tx, narrative.id, eventId);
       if (event.text.trim() === "") throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
+      if (unknownTokens(event.text, context.sections.map((row) => row.subject_name)).length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.UNKNOWN_TOKEN);
       const latest = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
       if (latest && revisionItems(latest.comment).some((item) => item.status === NarrativeRevisionStatus.OPEN && item.target.scope === "EVENT" && item.target.event_id === eventId)) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
       await tx.classNarrativeEvent.update({ where: { id: event.id }, data: { done_at: new Date() } });

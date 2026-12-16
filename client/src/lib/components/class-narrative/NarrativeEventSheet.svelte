@@ -19,6 +19,7 @@
   const draft = $derived(narrativeState.eventDraft(event.id));
   const disabled = $derived(!event.can_write || event.done);
   const missing = $derived(event.can_write && !event.done && event.text.trim() === "");
+  const unknown = $derived(event.can_write && !event.done ? narrativeState.unknownWords(draft.text) : []);
   const textId = $derived(`narrative-event-${event.id}`);
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
   let selection = $state<{ start: number; end: number } | null>(null);
@@ -72,10 +73,13 @@
           {/snippet}
         </Textarea>
       {/if}
-      {#if missing}
+      {#if missing || unknown.length > 0}
         <div class="before" role="status">
           <p class="title">{ClassNarrativeText.BEFORE_DONE}</p>
-          <ul><li>{ClassNarrativeText.EVENT_TEXT_MISSING}</li></ul>
+          <ul>
+            {#if missing}<li>{ClassNarrativeText.EVENT_TEXT_MISSING}</li>{/if}
+            {#if unknown.length > 0}<li>{ClassNarrativeText.UNKNOWN_WORDS} {unknown.join(", ")}</li>{/if}
+          </ul>
         </div>
       {/if}
     </div>

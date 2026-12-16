@@ -91,9 +91,14 @@ export enum ClassNarrativeErrorMessage {
   EDIT_NOT_FOUND = "This part was not written for the student on its own",
   NOT_PART_WRITER = "Only the writer of this part writes it for a student",
   REASON_REQUIRED = "A reason is required to write a part for one student",
+  UNKNOWN_TOKEN = "A text has a word between braces that is not on the Insert Word list",
+  TOKENS_MISSING = "Some students have nothing for a word of the text: complete their details in Central, or send the part back for revision",
 }
 
 // What is still missing from a subject before it can be marked as done.
+// The name of the homeroom summary where a part of the narrative is named.
+export const SUMMARY_SECTION = "Homeroom Summary";
+
 export enum NarrativeDoneProblem {
   NO_FOCUS = "NO_FOCUS",
   NO_OBJECTIVES = "NO_OBJECTIVES",
@@ -105,4 +110,6 @@ export enum NarrativeDoneProblem {
   LEVEL_NOT_IN_SCALE = "LEVEL_NOT_IN_SCALE",
   // An event has no words yet.
   EVENT_TEXT_MISSING = "EVENT_TEXT_MISSING",
+  // A text has a word between braces that nothing fills.
+  UNKNOWN_TOKEN = "UNKNOWN_TOKEN",
 }

@@ -125,11 +125,36 @@ describe.each([
     expect((await markDone(artTeacher, art)).status).toBe(200);
     // Passion is required too, so the narrative stays with the writers until Dance is done.
     expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR)).status).toBe(409);
+    const narrativeOf = async (person: TestPerson, permissions: Permission[] = WRITER) => (await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, person, undefined, permissions)).body.data!;
+    const danceVersion = async () => (await narrativeOf(artTeacher)).subjects.find((row) => row.subject_id === dance)!.version;
+    const danceWith = (closing: string) => [group(3, [ana], { accomplishments: "{nick_name} shines.", closing }), group(2, [], { closing }, true)];
+    // A word between braces that nothing fills holds the subject back.
+    expect((await save(artTeacher, dance, await danceVersion(), danceWith("Dear {fater}."))).status).toBe(200);
+    const misspelt = await markDone(artTeacher, dance);
+    expect(misspelt.status).toBe(409);
+    expect(misspelt.body.errors).toContain("Insert Word list");
+    expect((await save(artTeacher, dance, await danceVersion(), danceWith("Dear {mother}."))).status).toBe(200);
+    // The closing of Ana is written for her alone, so only Budi, with no mother on file, misses the word.
+    expect((await call("PUT", `${base()}/students/${ana}/custom`, artTeacher, { field: "closing", subject_id: dance, text: "Dear family.", reason: "No mother on file." })).status).toBe(200);
     expect((await markDone(artTeacher, dance)).status).toBe(200);
-    const waiting = await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, editor, undefined, EDITOR);
-    const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.body.data!.version }, EDITOR);
+    const gapped = await narrativeOf(editor, EDITOR);
+    expect(gapped.token_gaps).toEqual([{ student_id: budi, student_name: "Budi Santoso", section: testSubject("Dance"), token: "{mother}" }]);
+    // Only the one who decides sees them.
+    expect((await narrativeOf(artTeacher)).token_gaps).toEqual([]);
+    const refused = await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: gapped.version }, EDITOR);
+    expect(refused.status).toBe(409);
+    expect(refused.body.errors).toContain("nothing for a word");
+    // Sent back, the writer puts a word every student has.
+    expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "REQUEST_REVISION", comment: "Budi has no mother on file.", expected_version: gapped.version, targets: [{ scope: "SUBJECT", subject_id: dance }] }, EDITOR)).status).toBe(200);
+    expect((await save(artTeacher, dance, await danceVersion(), danceWith("Dear family of #N."))).status).toBe(200);
+    const request = (await call<{ id: string }[]>("GET", `${base()}/narrative/reviews`, artTeacher)).body.data![0]!;
+    expect((await call("POST", `${base()}/narrative/revision-items/${request.id}/0`, artTeacher, { status: "RESOLVED" })).status).toBe(200);
+    expect((await markDone(artTeacher, dance)).status).toBe(200);
+    const waiting = await narrativeOf(editor, EDITOR);
+    expect(waiting.token_gaps).toEqual([]);
+    const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
     expect(done.status).toBe(200);
-    expect(done.body.data).toMatchObject({ kept: 0, too_long: 0 });
+    expect(done.body.data).toMatchObject({ kept: 1, too_long: 0 });
     expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });
     expect((await textsOf(ana, math)).areas_of_growth).toContain("ana grows in");
     expect(await textsOf(budi, math)).toMatchObject({ accomplishments: "budi tries.", classroom_support: "We help budi.", closing: "x" });

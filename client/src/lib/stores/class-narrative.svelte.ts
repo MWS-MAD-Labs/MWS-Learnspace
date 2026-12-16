@@ -1,3 +1,4 @@
+import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { addNarrativeEvent, markEventDone, removeNarrativeEvent, reopenEvent, saveNarrativeEvent, closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
 import { SvelteSet } from "svelte/reactivity";
@@ -291,7 +292,30 @@ export class ClassNarrativeState {
   // What is still missing before the subject can be marked as done.
   doneProblems(subjectId: string): NarrativeDoneProblem[] {
     if (!this.unit(subjectId)) return [];
-    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students, this.levels) : doneProblemsOf(this.draft(subjectId), this.kind, this.students);
+    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students, this.levels, this.subjectNames) : doneProblemsOf(this.draft(subjectId), this.kind, this.students, this.subjectNames);
+  }
+
+  // The subjects of the class, for {subject_teacher:X}.
+  get subjectNames() {
+    return (this.narrative?.sections ?? []).filter((row) => row.key !== SUMMARY_KEY && !row.key.startsWith("event:")).map((row) => row.name);
+  }
+
+  // The words between braces of a text, or of the saved text of an event, that nothing fills.
+  unknownWords(text: string) {
+    return classUnknownTokens(text, this.subjectNames);
+  }
+
+  eventUnknownTokens(id: string) {
+    return this.unknownWords(this.event(id)?.text ?? "");
+  }
+
+  // The words of the text some students have nothing for, shown to who decides; Approve waits for them, a revision does not.
+  get tokenGaps() {
+    return this.narrative?.can_decide ? this.narrative.token_gaps : [];
+  }
+
+  get decisionBlocked() {
+    return this.unclearLeft > 0 || (this.tokenGaps.length > 0 && this.revisionItems.length === 0);
   }
 
   canReopen(subjectId: string) {
@@ -338,7 +362,8 @@ export class ClassNarrativeState {
 
   // Why Approve or Send waits: an unclear point still needs the editor's answer.
   get decisionHint() {
-    return this.unclearLeft > 0 ? unclearLeftMessage(this.unclearLeft) : "";
+    if (this.unclearLeft > 0) return unclearLeftMessage(this.unclearLeft);
+    return this.decisionBlocked ? ClassNarrativeText.TOKENS_MISSING_HINT : "";
   }
 
   // Something in Revisions waits for this person: an unclear point for the editor, an open point in a section the writer writes.
@@ -389,7 +414,7 @@ export class ClassNarrativeState {
 
   async approve() {
     const narrative = this.narrative;
-    if (!narrative?.can_decide || this.unclearLeft > 0) return;
+    if (!narrative?.can_decide || this.decisionBlocked) return;
     if (this.revisionItems.length > 0) {
       if (!(await confirm.ask({ title: ClassNarrativeText.SEND_REVISION_TITLE, message: sendRevisionMessage(this.revisionItems.length), confirmLabel: ClassNarrativeText.SEND_REVISION_CONFIRM }))) return;
       await this.requestRevision();
@@ -518,7 +543,7 @@ export class ClassNarrativeState {
 
   canMarkEventDone(id: string) {
     const event = this.event(id);
-    return !!event?.can_write && !event.done && !this.eventChanged(id) && event.text.trim() !== "" && !this.working && this.saving === null && !this.hasOpenEventRevision(id);
+    return !!event?.can_write && !event.done && !this.eventChanged(id) && event.text.trim() !== "" && !this.working && this.saving === null && !this.hasOpenEventRevision(id) && this.eventUnknownTokens(id).length === 0;
   }
 
   hasOpenEventRevision(id: string) {

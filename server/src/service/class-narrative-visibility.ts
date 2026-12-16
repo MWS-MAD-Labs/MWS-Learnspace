@@ -1,3 +1,5 @@
+import { SUMMARY_SECTION } from "../constants/class-narrative";
+
 // Who sees which part of a narrative. A teacher who only writes sees the subjects they write, and the homeroom teacher the summary too; the reviewers of the
 // unit and those who manage or read every class see it all.
 export type NarrativeViewer = { personId: string; reviewer: boolean; manages: boolean; readsAll: boolean; homeroom: boolean };
@@ -19,7 +21,7 @@ export function sectionsOf(
 ): { key: string; name: string; writers: string[] }[] {
   return [
     ...subjects.map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name) })),
-    ...(summary ? [{ key: "summary", name: "Homeroom Summary", writers: summary.writers.map((writer) => writer.name) }] : []),
+    ...(summary ? [{ key: "summary", name: SUMMARY_SECTION, writers: summary.writers.map((writer) => writer.name) }] : []),
     ...events.map((row) => ({ key: `event:${row.id}`, name: row.title, writers: [] })),
   ];
 }
@@ -33,7 +35,7 @@ export function progressOf(
 ): { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] } {
   const needed = [
     ...subjects.filter((row) => row.has_writer).map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name), done: row.done })),
-    ...(summary?.has_writer ? [{ key: "summary", name: "Homeroom Summary", writers: summary.writers.map((writer) => writer.name), done: summary.done }] : []),
+    ...(summary?.has_writer ? [{ key: "summary", name: SUMMARY_SECTION, writers: summary.writers.map((writer) => writer.name), done: summary.done }] : []),
     ...events.map((row) => ({ key: `event:${row.id}`, name: row.title, writers: [], done: row.done })),
   ];
   return { done: needed.filter((row) => row.done).length, total: needed.length, pending: needed.filter((row) => !row.done).map(({ key, name, writers }) => ({ key, name, writers })) };

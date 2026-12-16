@@ -26,6 +26,8 @@ export type ClassNarrativeResponse = {
   progress: { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] };
   // Every section by name with its writers, whatever the person sees: the points of a revision on another teacher's section are named with it.
   sections: { key: string; name: string; writers: string[] }[];
+  // For a reviewer while it waits: the words of the text a student has nothing for, by part of the narrative.
+  token_gaps: { student_id: string; student_name: string; section: string; token: string }[];
   status: ClassNarrativeStatus | null;
   version: number;
   // The names of the levels of the unit for this kind of report, lowest first: level n is at n - 1.

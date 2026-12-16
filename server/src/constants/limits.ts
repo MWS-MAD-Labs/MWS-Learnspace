@@ -29,6 +29,7 @@ export const LIMITS = {
   // The levels of the narrative of a unit for one kind of report: three or four names, such as Exploring, Emerging, Thriving and Bridging Over.
   // The events of a Mid Semester or Semester narrative (Independence Day): how many, and the length of the name and of the one text of each.
   NARRATIVE_EVENTS_MAX: 10,
+  NARRATIVE_TOKEN_GAPS_MAX: 200,
   EVENT_TITLE_MAX: 80,
   EVENT_TEXT_MAX: 4000,
   SCALE_LEVELS_MIN: 3,

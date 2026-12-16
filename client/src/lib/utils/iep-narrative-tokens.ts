@@ -191,3 +191,18 @@ export function fillTokens(
   );
 }
 
+
+// Any word between braces, known or not.
+const BRACED = /\{[^{}\n]{1,80}\}/g;
+const ONE_SUBJECT_TEACHER = /^\{subject_teacher:([^}]+)\}$/i;
+
+// The words between braces a text uses that nothing fills: a misspelt word, or the teacher of a subject the class does not have. The same rule as the server.
+export function unknownTokens(text: string, known: ReadonlySet<string>, subjects: readonly string[]): string[] {
+  const names = new Set(subjects.map((name) => name.trim().toLowerCase()));
+  const found = (text.match(BRACED) ?? []).filter((word) => {
+    if (known.has(word)) return false;
+    const subject = ONE_SUBJECT_TEACHER.exec(word);
+    return !subject || !names.has(subject[1]!.trim().toLowerCase());
+  });
+  return [...new Set(found)];
+}

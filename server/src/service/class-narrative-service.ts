@@ -5,7 +5,7 @@ import { ReportScaleService } from "./report-scale-service";
 import { progressOf, sectionsOf, seesAll, seesSummary, visibleSections, type NarrativeViewer } from "./class-narrative-visibility";
 import type { ReportObjective } from "../model/class-report-model";
 import { ClassReportCommand, ClassReportErrorMessage, ClassReportStatus, EDITABLE_STATUSES, type PeriodKind } from "../constants/class-report";
-import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, NarrativeDoneProblem, NarrativePart, NarrativeRevisionStatus, SUMMARY_SECTION } from "../constants/class-narrative";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
@@ -16,7 +16,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeEventResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeRevisionQuestion, NarrativeSummaryResponse, ReviewPhaseResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { formatIsoDate, todayIn } from "../utils/date";
-import { fillTokens, monthLabel, tokenValues, type TokenValues } from "../utils/narrative-tokens";
+import { fillTokens, leftTokens, monthLabel, tokenValues, type TokenValues } from "../utils/narrative-tokens";
 import { serializable } from "../utils/iep-transaction";
 import type { DecideNarrativeRequest, SaveNarrativeSubjectRequest, SaveNarrativeSummaryRequest } from "../validation/class-narrative-validation";
 import { ClassReportService } from "./class-report-service";
@@ -214,6 +214,7 @@ export class ClassNarrativeService {
       readsAll: permissions.includes(Permission.STUDENTS_READ_ALL),
       homeroom: context.homeroom.includes(principal.claims.sub),
     };
+    const canDecide = holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions);
     return {
       status,
       version: narrative?.version ?? 0,
@@ -222,10 +223,11 @@ export class ClassNarrativeService {
       sees_all: seesAll(viewer),
       progress: progressOf(subjects, summary, events),
       sections: sectionsOf(subjects, summary, events),
+      token_gaps: canDecide && narrative ? (await ClassNarrativeService.tokenGaps(narrative.id, context)).slice(0, LIMITS.NARRATIVE_TOKEN_GAPS_MAX) : [],
       subjects: visibleSections(subjects, context.writers, viewer),
       events,
       can_add_event: homeroomPeriod && writable && events.length < LIMITS.NARRATIVE_EVENTS_MAX,
-      can_decide: holding !== null && !approved.has(principal.user.id) && ReviewChainService.may(chain, holding, principal.user.id, permissions),
+      can_decide: canDecide,
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note, photos, checks } : null,
     };
@@ -304,8 +306,8 @@ export class ClassNarrativeService {
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { student_id: true } });
       const ids = new Set(students.map((student) => student.id));
       const named = members.filter((member) => ids.has(member.student_id)).length;
-      const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named, scale: context.scale.length });
-      if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
+      const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
+      if (problems.length > 0) throw new ResponseError(409, problems.includes(NarrativeDoneProblem.UNKNOWN_TOKEN) ? ClassNarrativeErrorMessage.UNKNOWN_TOKEN : ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
     });
@@ -388,8 +390,8 @@ export class ClassNarrativeService {
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { group_id: true, student_id: true } });
       const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
       const ids = new Set(students.map((student) => student.id));
-      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length, scale: context.scale.length });
-      if (problems.length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_READY);
+      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
+      if (problems.length > 0) throw new ResponseError(409, problems.includes(NarrativeDoneProblem.UNKNOWN_TOKEN) ? ClassNarrativeErrorMessage.UNKNOWN_TOKEN : ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
     });
@@ -464,6 +466,8 @@ export class ClassNarrativeService {
     // Every unclear point needs an answer first: closed, or replied to by a point of this request.
     const replying = new Set(approve ? [] : (request.revision_items ?? []).flatMap((item) => (item.reply_to ? [`${item.reply_to.review_id}:${item.reply_to.item_index}`] : [])));
     if ((await ClassNarrativeService.unclearLeft(narrative.id, replying)) > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.UNCLEAR_PENDING);
+    // A word of the text a student has nothing for would reach the guardians as it is written.
+    if (approve && (await ClassNarrativeService.tokenGaps(narrative.id, context)).length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.TOKENS_MISSING);
     let applied: NarrativeApplyResponse | null = null;
     if (complete && last) {
       if (!EDITABLE_STATUSES.includes(context.status)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
@@ -703,6 +707,31 @@ export class ClassNarrativeService {
       levels.set(subject.subject_id, own);
     }
     return { perSubject, summary, levels };
+  }
+
+  // The words of the narrative a student has nothing for once filled in, by part; a part written for the student on its own does not count.
+  static async tokenGaps(narrativeId: string, context: NarrativeContext): Promise<ClassNarrativeResponse["token_gaps"]> {
+    const data = await ClassNarrativeService.load(narrativeId);
+    const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true, full_name: true }, orderBy: { full_name: "asc" } });
+    const period = isPeriod(context.kind);
+    const events = period ? await prismaClient.classNarrativeEvent.findMany({ where: { narrative_id: narrativeId }, orderBy: { position: "asc" }, select: { title: true, text: true } }) : [];
+    const edits = await prismaClient.classReportCustomEdit.findMany({ where: { student_report: { report_id: context.reportId } }, select: { subject_key: true, field: true, student_report: { select: { student_id: true } } } });
+    const names = new Map(context.sections.map((row) => [row.subject_id, row.subject_name]));
+    const gaps: ClassNarrativeResponse["token_gaps"] = [];
+    for (const student of students) {
+      const values = await ClassNarrativeService.valuesOf(student.id, context.period);
+      const resolved = ClassNarrativeService.resolve(data, student.id, values);
+      const add = (section: string, key: string, texts: Texts) => {
+        for (const [part, text] of Object.entries(texts)) {
+          if (!text || edits.some((edit) => edit.student_report.student_id === student.id && edit.subject_key === key && edit.field === part)) continue;
+          for (const token of leftTokens(text)) gaps.push({ student_id: student.id, student_name: student.full_name, section, token });
+        }
+      };
+      if (period) for (const [subjectId, texts] of resolved.perSubject) add(names.get(subjectId) ?? "", subjectId, texts);
+      else add(SUMMARY_SECTION, "", resolved.summary);
+      for (const event of events) for (const token of leftTokens(fillTokens(event.text, values))) gaps.push({ student_id: student.id, student_name: student.full_name, section: event.title, token });
+    }
+    return gaps;
   }
 
   // Into the report of every student of the class; a part written for the student on its own stays.

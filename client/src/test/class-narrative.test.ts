@@ -53,6 +53,12 @@ describe("the draft of a narrative", () => {
     const groups: SubjectDraft["groups"] = [1, 2, 3].map((level) => ({ level, is_rest: level === 2, student_ids: level === 2 ? [] : [level === 1 ? ANA.id : BUDI.id], texts: words }));
     expect(summaryDoneProblemsOf({ ...focused, groups: groups.map((group) => (group.level === 2 ? { ...group, texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } } : group)) }, students)).toEqual([NarrativeDoneProblem.TEXT_MISSING]);
     expect(summaryDoneProblemsOf({ ...focused, groups }, students)).toEqual([]);
+    // A word between braces nothing fills holds it back, a teacher of a subject of the class does not.
+    const spelt = groups.map((group) => (group.level === 1 ? { ...group, texts: { ...words, [NarrativePart.CLOSING]: "Dear {fater}, from {subject_teacher:science}." } } : group));
+    expect(summaryDoneProblemsOf({ ...focused, groups: spelt }, students, undefined, ["Science"])).toEqual([NarrativeDoneProblem.UNKNOWN_TOKEN]);
+    const known = groups.map((group) => (group.level === 1 ? { ...group, texts: { ...words, [NarrativePart.CLOSING]: "Dear {mother}, from {subject_teacher:science} for #N." } } : group));
+    expect(summaryDoneProblemsOf({ ...focused, groups: known }, students, undefined, ["Science"])).toEqual([]);
+    expect(summaryDoneProblemsOf({ ...focused, groups: known }, students, undefined, ["Math"])).toEqual([NarrativeDoneProblem.UNKNOWN_TOKEN]);
     expect(summaryDoneProblemsOf({ ...focused, groups: [{ ...groups[0]!, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }, { ...groups[1]!, is_rest: true }, { ...groups[2]!, student_ids: [], texts: { ...words, [NarrativePart.HIGHLIGHTS]: "" } }] }, students)).toEqual([]);
   });
 

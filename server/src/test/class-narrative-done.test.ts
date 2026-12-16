@@ -39,6 +39,19 @@ describe("what a Mid Semester or Semester subject, and the homeroom summary, sti
   });
 });
 
+describe("the words between braces of a text", () => {
+  it("lets a text use the words of the Insert Word list and the teacher of a subject of the class", () => {
+    const texts = { accomplishments: "{nick_name} and #N, taught by {subject_teacher:math}.", closing: "{parents}" };
+    expect(doneProblems(period({ groups: [{ is_rest: true, texts }], subjects: ["Math"] }))).toEqual([]);
+  });
+
+  it("stops a text with a word nothing fills: a misspelt word, or a subject the class does not have", () => {
+    expect(doneProblems(period({ groups: [{ is_rest: true, texts: { ...full, closing: "Dear {fater}." } }] }))).toEqual([NarrativeDoneProblem.UNKNOWN_TOKEN]);
+    expect(doneProblems(period({ groups: [{ is_rest: true, texts: { ...full, closing: "{subject_teacher:Art}" } }], subjects: ["Math"] }))).toEqual([NarrativeDoneProblem.UNKNOWN_TOKEN]);
+    expect(summaryProblems({ focus_general: "F.", parts: ALL, levels: [1], groups: [{ is_rest: true, texts: { ...full, accomplishments: "{Student_Name}" } }], students: 2, named: 0, scale: 1 })).toEqual([NarrativeDoneProblem.UNKNOWN_TOKEN]);
+  });
+});
+
 describe("the levels follow the scale of the unit", () => {
   const four = [{ is_rest: true, texts: full }, { is_rest: false, texts: full }, { is_rest: false, texts: full }, { is_rest: false, texts: full }];
 

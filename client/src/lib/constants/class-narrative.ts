@@ -132,6 +132,7 @@ export enum NarrativeDoneProblem {
   LEVELS_MISSING = "LEVELS_MISSING",
   SUMMARY_LEVELS_MISSING = "SUMMARY_LEVELS_MISSING",
   LEVEL_NOT_IN_SCALE = "LEVEL_NOT_IN_SCALE",
+  UNKNOWN_TOKEN = "UNKNOWN_TOKEN",
 }
 
 export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
@@ -144,6 +145,7 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
     "Give every student a level at every objective",
   [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING]: "Complete every level",
   [NarrativeDoneProblem.LEVEL_NOT_IN_SCALE]: "Move the students of a level the unit no longer has",
+  [NarrativeDoneProblem.UNKNOWN_TOKEN]: "Fix the words between braces that are not on the Insert Word list",
 };
 
 // What a Mid Semester or Semester subject still needs, where it differs from the homeroom summary.
@@ -270,6 +272,10 @@ export enum ClassNarrativeText {
   TARGETED_REVISIONS = "Targeted Revisions",
   OTHER_SECTIONS = "Other Teachers' Sections",
   OTHER_SECTIONS_HINT = "Being revised by its own writer. Nothing to do here.",
+  MISSING_DETAILS = "Missing Details",
+  MISSING_DETAILS_LEAD = "Some students have nothing for a word of the text:",
+  TOKENS_MISSING_HINT = "Some students have nothing for a word of the text. Complete their details in Central, or send the part back for revision.",
+  UNKNOWN_WORDS = "Not on the Insert Word list:",
   WHOLE_NARRATIVE = "Whole Narrative",
   SUBJECT = "Subject",
   REVISION_QUOTE = "Text to Review",

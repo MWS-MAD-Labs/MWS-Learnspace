@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { fillTokens, tokenValues } from "../utils/narrative-tokens";
+import { fillTokens, leftTokens, tokenValues, unknownTokens } from "../utils/narrative-tokens";
 
 const words = {
   nick_name: "Ana",
@@ -29,5 +29,17 @@ describe("the words of a narrative", () => {
 
   it("leaves a word with nothing to say in the text, so it is seen", () => {
     expect(fillTokens("{guardian} {subject_teacher:Art}", values)).toBe("{guardian} {subject_teacher:Art}");
+  });
+});
+
+describe("the words between braces that nothing fills", () => {
+  it("knows the words of the list and the teacher of a subject of the class, whatever the case of the subject", () => {
+    expect(unknownTokens("{student_name}, #N, {subject_teacher:MATH} and {parents}.", ["Math"])).toEqual([]);
+    expect(unknownTokens("{fater}, {Student_Name}, {subject_teacher:Art} and {fater}.", ["Math"])).toEqual(["{fater}", "{Student_Name}", "{subject_teacher:Art}"]);
+  });
+
+  it("finds what a filled text still holds: a word the student has nothing for, and #N without a nickname", () => {
+    expect(leftTokens("Dear Ibu Rina, Ana.")).toEqual([]);
+    expect(leftTokens("Dear {mother}, #N.")).toEqual(["{mother}", "#N"]);
   });
 });

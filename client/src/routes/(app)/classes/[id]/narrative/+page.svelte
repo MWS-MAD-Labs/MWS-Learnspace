@@ -132,7 +132,7 @@
   <!-- Who decides does it from the section being read. -->
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision(revisionTargetForActive, revisionSourceTextForActive)} />
-    <Button label={decisionLabel} title={state.decisionHint || undefined} disabled={state.working || state.unclearLeft > 0} loading={state.working} onclick={() => void state.approve()} />
+    <Button label={decisionLabel} title={state.decisionHint || undefined} disabled={state.working || state.decisionBlocked} loading={state.working} onclick={() => void state.approve()} />
   {/if}
 {/snippet}
 

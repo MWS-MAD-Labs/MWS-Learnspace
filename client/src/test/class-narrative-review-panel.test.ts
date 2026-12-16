@@ -85,4 +85,33 @@ describe("the review panel of a narrative", () => {
     expect(dialog).toHaveTextContent("Science");
     expect(dialog).toHaveTextContent("Rina, Dian");
   });
+
+  it("shows who decides the words some students have nothing for, by student, and holds Approve until they are filled or sent back", async () => {
+    const state = stateOf("EDITOR_REVIEW", []);
+    const gaps = [
+      { student_id: "a1", student_name: "Budi Santoso", section: "Dance", token: "{mother}" },
+      { student_id: "a1", student_name: "Budi Santoso", section: "Homeroom Summary", token: "{father}" },
+      { student_id: "a2", student_name: "Citra Dewi", section: "Dance", token: "#N" },
+    ];
+    state.narrative = { ...state.narrative!, can_decide: true, token_gaps: gaps } as unknown as ClassNarrative;
+    render(NarrativeReviewPanel, { state });
+
+    expect(screen.getByText("Some students have nothing for a word of the text:")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "3 Missing Details" }));
+    const dialog = screen.getByRole("dialog", { name: "Missing Details" });
+    expect(dialog).toHaveTextContent("Budi Santoso");
+    expect(dialog).toHaveTextContent("{mother}");
+    expect(dialog).toHaveTextContent("Citra Dewi");
+    expect(state.decisionBlocked).toBe(true);
+    expect(state.decisionHint).toContain("Complete their details in Central");
+  });
+
+  it("shows nothing of the missing details to who does not decide", () => {
+    const state = stateOf("EDITOR_REVIEW", []);
+    state.narrative = { ...state.narrative!, can_decide: false, token_gaps: [{ student_id: "a1", student_name: "Budi Santoso", section: "Dance", token: "{mother}" }] } as unknown as ClassNarrative;
+    render(NarrativeReviewPanel, { state });
+
+    expect(screen.queryByText(/Missing Details/)).toBeNull();
+    expect(state.decisionBlocked).toBe(false);
+  });
 });

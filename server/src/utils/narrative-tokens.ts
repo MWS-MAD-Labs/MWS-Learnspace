@@ -57,6 +57,27 @@ export function fillTokens(text: string, values: TokenValues): string {
   return plain.replace(SUBJECT_TEACHER_PATTERN, (whole, subject: string) => values.subjects[subject.trim().toLowerCase()] ?? whole);
 }
 
+// Any word between braces, known or not.
+const BRACED = /\{[^{}\n]{1,80}\}/g;
+const KNOWN = new Set<string>(Object.values(NarrativeToken));
+const ONE_SUBJECT_TEACHER = /^\{subject_teacher:([^}]+)\}$/i;
+
+// The words between braces a text uses that nothing fills: a misspelt word, or the teacher of a subject the class does not have.
+export function unknownTokens(text: string, subjects: readonly string[]): string[] {
+  const names = new Set(subjects.map((name) => name.trim().toLowerCase()));
+  const found = (text.match(BRACED) ?? []).filter((word) => {
+    if (KNOWN.has(word)) return false;
+    const subject = ONE_SUBJECT_TEACHER.exec(word);
+    return !subject || !names.has(subject[1]!.trim().toLowerCase());
+  });
+  return [...new Set(found)];
+}
+
+// The words a filled text still holds: those the student has nothing for.
+export function leftTokens(filled: string): string[] {
+  return [...new Set([...(filled.match(BRACED) ?? []), ...(filled.includes(NICK_NAME_SHORT) ? [NICK_NAME_SHORT] : [])])];
+}
+
 const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // The month of a monthly report as its texts name it, "December 2026", from "2026-12".
 export const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;

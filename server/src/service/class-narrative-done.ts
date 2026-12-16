@@ -1,4 +1,5 @@
 import { NarrativeDoneProblem, type NarrativePart } from "../constants/class-narrative";
+import { unknownTokens } from "../utils/narrative-tokens";
 
 export type DoneInput = {
   // A monthly subject writes its objectives and the level of every student at each; a Mid Semester or Semester one writes the words of groups.
@@ -15,6 +16,8 @@ export type DoneInput = {
   // The active students of the class, and how many of them a group names.
   students: number;
   named: number;
+  // The subjects of the class, for {subject_teacher:X}.
+  subjects?: readonly string[];
 };
 
 // What is still missing before a subject is marked as done; empty when it is complete. A month has no focus for each subject: the summary writes it.
@@ -30,17 +33,18 @@ export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
 }
 
 // The homeroom summary: the general focus, every student in a group (or a group of the rest) and every part written in every group.
-export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named" | "scale"> & { focus_general: string; levels: readonly number[] }): NarrativeDoneProblem[] {
+export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named" | "scale" | "subjects"> & { focus_general: string; levels: readonly number[] }): NarrativeDoneProblem[] {
   const found = input.focus_general.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : [];
   if (!Array.from({ length: input.scale }, (_, index) => index + 1).every((level) => input.levels.includes(level))) found.push(NarrativeDoneProblem.SUMMARY_LEVELS_MISSING);
   return found.concat(groupProblems(input));
 }
 
-function groupProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named" | "scale">): NarrativeDoneProblem[] {
+function groupProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named" | "scale" | "subjects">): NarrativeDoneProblem[] {
   const found: NarrativeDoneProblem[] = [];
   if (input.groups.some((group) => (group.level ?? 0) > input.scale)) found.push(NarrativeDoneProblem.LEVEL_NOT_IN_SCALE);
   const hasRest = input.groups.some((group) => group.is_rest);
   if (input.students > 0 && (input.groups.length === 0 || (!hasRest && input.named < input.students))) found.push(NarrativeDoneProblem.STUDENTS_LEFT_OUT);
   if (input.groups.some((group) => (group.is_rest || group.member_count === undefined || group.member_count > 0) && input.parts.some((part) => (group.texts[part] ?? "").trim() === ""))) found.push(NarrativeDoneProblem.TEXT_MISSING);
+  if (input.groups.some((group) => input.parts.some((part) => unknownTokens(group.texts[part] ?? "", input.subjects ?? []).length > 0))) found.push(NarrativeDoneProblem.UNKNOWN_TOKEN);
   return found;
 }

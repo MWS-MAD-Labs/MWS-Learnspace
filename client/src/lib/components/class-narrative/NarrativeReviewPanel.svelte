@@ -8,7 +8,7 @@
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { classDeliveryAfter } from "#lib/utils/class-report-review.ts";
-  import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs } from "#lib/utils/class-narrative.ts";
+  import { narrativeSteps, narrativeTrail, narrativeWaiting, reviewPanelStart, reviewPanelTabs, tokenGapGroups } from "#lib/utils/class-narrative.ts";
 
   // The one review panel of a narrative, the same for who writes and who reviews: how many required sections are done above, then a tab each for what
   // happens next, the revisions asked, and the trail. `beside`: the panel stands next to the sheet, as tall as it, and scrolls.
@@ -28,6 +28,7 @@
   const steps = $derived(narrative.narrative ? [...narrativeSteps(narrative.narrative, narrative.reviews, true), ...after] : []);
 
   const waiting = $derived(narrativeWaiting(narrative.progress.pending ?? []));
+  const gaps = $derived(tokenGapGroups(narrative.tokenGaps));
   const writable = $derived(narrative.narrative?.status === null || narrative.narrative?.status === NarrativeStatus.DRAFT || narrative.narrative?.status === NarrativeStatus.REVISION_REQUESTED);
   const tabs = $derived(reviewPanelTabs(narrative.reviews, narrative.narrative?.subjects ?? [], narrative.revisionsNeedYou));
   // A tab picked holds for the narrative it was picked on; another month or report opens on its own start.
@@ -43,6 +44,14 @@
     {/if}
     <div class="body" role={tabs.length > 1 ? "tabpanel" : undefined} aria-labelledby={tabs.length > 1 ? `narrative-review-tabs-${tab}` : undefined}>
       {#if tab === ReviewPanelTab.NEXT}
+        {#if gaps.length > 0}
+          <div class="status">
+            <div class="waiting">
+              <span>{ClassNarrativeText.MISSING_DETAILS_LEAD}</span>
+              <ListPopover id="narrative-review-gaps" label="{narrative.tokenGaps.length} {ClassNarrativeText.MISSING_DETAILS}" dialogLabel={ClassNarrativeText.MISSING_DETAILS} groups={gaps} />
+            </div>
+          </div>
+        {/if}
         {#if waiting || writable}
           <div class="status">
             {#if waiting}

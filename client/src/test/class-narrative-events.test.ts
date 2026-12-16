@@ -75,4 +75,13 @@ describe("the events of a Mid Semester or Semester narrative", () => {
     const reader = stateWith([], false);
     expect(reader.canAddEvent).toBe(false);
   });
+
+  it("holds Done while the text has a word between braces nothing fills, and names it", () => {
+    const state = stateWith([event({ text: "{nick_name} waved to {fater}." })]);
+    render(NarrativeEventSheet, { state, event: state.narrative!.events[0]!, period: "Semester 1" });
+
+    expect(screen.getByText("Not on the Insert Word list: {fater}")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+    expect(stateWith([event({ text: "{nick_name} waved to {mother}." })]).canMarkEventDone(EVENT)).toBe(true);
+  });
 });
