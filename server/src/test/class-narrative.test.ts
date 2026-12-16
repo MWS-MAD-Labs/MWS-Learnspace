@@ -1,4 +1,4 @@
-import { ReviewKind, reviewPhaseName } from "../constants/iep-narrative";
+import { ReviewKind, ReviewPhaseRole, reviewPhaseName } from "../constants/iep-narrative";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { LIMITS } from "../constants/limits";
@@ -379,8 +379,8 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
     const unitId = klass.grade.unit_id!;
     const chain = `/api/units/${unitId}/review-chain`;
-    const VICE = [Permission.REPORT_READ, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
-    const PRINCIPAL = [Permission.REPORT_READ, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const VICE = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
     const vice = people.create("nar-vice");
     const principal = people.create("nar-principal");
     const idOf = async (person: TestPerson, permissions: Permission[]) => {
@@ -391,10 +391,13 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const as = async (person: TestPerson, permissions: Permission[], command: string, comment = "") => call<unknown>("POST", `${base()}/decision`, person, { command, comment, expected_version: (await read()).version }, permissions);
     const phases = (...groups: string[][]) => ({ phases: groups.map((reviewer_ids) => ({ reviewer_ids })) });
     const approvals = () => prismaClient.classNarrativeApproval.count({ where: { narrative: { class_id: classId, kind: "MONTHLY" } } });
-    // Who can be chosen: people who read reports and are of the unit or see every unit.
-    const candidates = await call<{ id: string }[]>("GET", `/api/units/${unitId}/review-candidates`, editor, undefined, EDITOR);
+    // Who can be chosen: people of the unit, or who see every unit, who review reports (report.manage, report.review) or sign them off
+    // (report.approve); a teacher who only reads and writes them is not offered.
+    const candidates = await call<{ id: string; can_review: boolean; can_sign_off: boolean }[]>("GET", `/api/units/${unitId}/review-candidates`, editor, undefined, EDITOR);
     expect(candidates.body.data!.map((row) => row.id)).toEqual(expect.arrayContaining([editorId, viceId, principalId]));
     expect(candidates.body.data!.map((row) => row.id)).not.toContain(homeroomId);
+    const flags = (id: string) => candidates.body.data!.find((row) => row.id === id);
+    expect([flags(editorId), flags(viceId), flags(principalId)]).toMatchObject([{ can_review: true, can_sign_off: false }, { can_review: true, can_sign_off: false }, { can_review: true, can_sign_off: true }]);
     expect((await call("GET", `/api/units/${unitId}/review-candidates`, homeroom)).status).toBe(403);
     // A chain has phases with reviewers, each person once, and only people who can review.
     expect((await call("PUT", chain, editor, { phases: [] }, EDITOR)).status).toBe(400);
@@ -460,6 +463,9 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // The Mid Semester and the Semester reports each have their own chain, its phases named by their place: the last one is the sign-off of the
     // principal. Setting them leaves the monthly narrative with the editor where it is.
     const before = await read();
+    // Each phase asks for its permission: the sign-off report.approve, the review report.manage or report.review.
+    const wrong = await call("PUT", chain, editor, { kind: "CLASS_MID_SEMESTER", phases: [{ reviewer_ids: [viceId] }, { reviewer_ids: [editorId] }] }, EDITOR);
+    expect([wrong.status, wrong.body.errors]).toEqual([400, "A reviewer of this phase does not have the permission it needs: report.manage or report.review to review, report.approve to sign off"]);
     const mid = await call<{ kind: string; phases: { name: string | null; reviewers: { id: string }[] }[] }>("PUT", chain, editor, { kind: "CLASS_MID_SEMESTER", phases: [{ reviewer_ids: [viceId] }, { reviewer_ids: [principalId] }] }, EDITOR);
     expect(mid.status).toBe(200);
     expect(mid.body.data!.phases.map((phase) => [phase.name, phase.reviewers.map((row) => row.id)])).toEqual([["Editor Review", [viceId]], ["Principal Sign-off", [principalId]]]);
@@ -531,7 +537,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
 });
 
 describe("the phases of a narrative without the teachers of its class", () => {
-  const chain = { fallback: false, phases: [{ position: 0, name: "Review 1", reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Review 2", reviewers: [{ id: "c", name: "C" }] }] };
+  const chain = { fallback: false, phases: [{ position: 0, name: "Review 1", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Review 2", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "c", name: "C" }] }] };
 
   it("leaves a teacher out of the phase it reviews in, so the phase waits only for the others", () => {
     const without = ReviewChainService.excluding(chain, new Set(["a"]));
@@ -545,5 +551,16 @@ describe("the phases of a narrative without the teachers of its class", () => {
     expect(ReviewChainService.may(without, 1, "m", [Permission.REPORT_MANAGE])).toBe(true);
     expect(ReviewChainService.pending(without, 1, new Set())).toBe(1);
     expect(ReviewChainService.pending(without, 1, new Set(["m"]))).toBe(0);
+  });
+
+  it("lets a reviewer decide only while holding the permission of the phase, and hands an empty sign-off to the principal", () => {
+    expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_READ])).toBe(false);
+    expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_REVIEW])).toBe(true);
+    const signing = { fallback: false, phases: [chain.phases[0]!, { position: 1, name: "Principal Sign-off", role: ReviewPhaseRole.SIGN_OFF, reviewers: [{ id: "c", name: "C" }] }] };
+    expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_MANAGE])).toBe(false);
+    expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_APPROVE])).toBe(true);
+    const empty = ReviewChainService.excluding(signing, new Set(["c"]));
+    expect(ReviewChainService.may(empty, 1, "m", [Permission.REPORT_MANAGE])).toBe(false);
+    expect(ReviewChainService.may(empty, 1, "p", [Permission.REPORT_APPROVE])).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
-import { FinalCheckKey, ReviewKind, ReviewPhaseName, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
@@ -245,6 +245,16 @@ export function reviewPhaseName(kind: ReviewKind, position: number, count: numbe
   const reviews = signs ? count - 1 : count;
   return reviews === 1 ? ReviewPhaseName.EDITOR : `${ReviewPhaseName.REVIEW} ${position + 1}`;
 }
+
+// The last phase of a Mid Semester or Semester chain with more than one phase is the sign-off; every other phase of a class chain reviews; the IEP has neither.
+export function reviewPhaseRole(kind: ReviewKind, position: number, count: number): ReviewPhaseRole | null {
+  if (reviewPhaseName(kind, position, count) === null) return null;
+  return kind !== ReviewKind.CLASS_REPORT && count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
+}
+
+// Whether a candidate may sit in a phase of that role.
+export const fitsRole = (candidate: { can_review: boolean; can_sign_off: boolean }, role: ReviewPhaseRole | null) =>
+  role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidate.can_sign_off : candidate.can_review);
 
 // What a review phase is called: its name, or its number.
 export const phaseLabel = (position: number, name?: string | null) => name?.trim() || `${ReviewChainText.PHASE} ${position + 1}`;

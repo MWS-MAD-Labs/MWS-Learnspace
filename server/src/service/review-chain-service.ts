@@ -1,7 +1,7 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
-import { classReviewKind, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, reviewPhaseName } from "../constants/iep-narrative";
+import { classReviewKind, holdsRole, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, ReviewPhaseRole, reviewPhaseName, reviewPhaseRole, ROLE_PERMISSIONS } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -26,7 +26,7 @@ type PhaseRow = { kind?: ReviewKind; position: number; reviewers: { user: { id: 
 export class ReviewChainService {
   static read(rows: PhaseRow[] | undefined, kind?: ReviewKind): ReviewChain {
     if (!rows || rows.length === 0) return FALLBACK;
-    return { fallback: false, phases: rows.map((row) => ({ position: row.position, name: reviewPhaseName((kind ?? row.kind)!, row.position, rows.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
+    return { fallback: false, phases: rows.map((row) => ({ position: row.position, name: reviewPhaseName((kind ?? row.kind)!, row.position, rows.length), role: reviewPhaseRole((kind ?? row.kind)!, row.position, rows.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
   }
 
   // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
@@ -63,10 +63,13 @@ export class ReviewChainService {
   }
 
   // Who reviews in a phase: its reviewers, or, with no phases set or none left once the teachers of the class are taken out, whoever has report.manage.
+  // A reviewer also keeps the permission of the phase: report.manage or report.review to review, report.approve to sign off. A sign-off with nobody left
+  // falls to whoever has report.approve.
   static may(chain: ReviewChain, phase: number, userId: string, permissions: readonly string[]) {
-    const reviewers = chain.fallback ? [] : (chain.phases[phase]?.reviewers ?? []);
-    if (reviewers.length === 0) return permissions.includes(Permission.REPORT_MANAGE);
-    return reviewers.some((reviewer) => reviewer.id === userId);
+    const held = chain.fallback ? undefined : chain.phases[phase];
+    const reviewers = held?.reviewers ?? [];
+    if (reviewers.length === 0) return permissions.includes(held?.role === ReviewPhaseRole.SIGN_OFF ? Permission.REPORT_APPROVE : Permission.REPORT_MANAGE);
+    return reviewers.some((reviewer) => reviewer.id === userId) && (!held?.role || holdsRole(held.role, permissions));
   }
 
   // Whether the user reviews in any phase of the chain; with no phases set, whoever has report.manage.
@@ -125,14 +128,30 @@ export class ReviewChainService {
   }
 
   // The people who can review in a unit: they read that kind of document and are of that unit, or see every unit.
+  // For a class report, only who reviews (report.manage, report.review) or signs off (report.approve), each marked with what they can be: a teacher who
+  // only reads or writes reports is not offered.
   static async candidates(unitId: string, kind: ReviewKind, principal: AuthPrincipal): Promise<ReviewCandidateResponse[]> {
     const unit = await ReviewChainService.unitInScope(unitId, principal);
+    const roles = isClassReviewKind(kind) ? [...ROLE_PERMISSIONS[ReviewPhaseRole.REVIEW], ...ROLE_PERMISSIONS[ReviewPhaseRole.SIGN_OFF]] : null;
     const users = await prismaClient.user.findMany({
-      where: { permissions: { has: ReviewChainService.readPermission(kind) }, OR: [{ unit_central_id: unit.central_id }, { permissions: { has: Permission.SCOPE_ORGANIZATION } }] },
-      select: { id: true, full_name: true, email: true },
+      where: {
+        AND: [
+          { permissions: { has: ReviewChainService.readPermission(kind) } },
+          ...(roles ? [{ permissions: { hasSome: roles } }] : []),
+          { OR: [{ unit_central_id: unit.central_id }, { permissions: { has: Permission.SCOPE_ORGANIZATION } }] },
+        ],
+      },
+      select: { id: true, full_name: true, email: true, permissions: true },
       take: LIMITS.REVIEW_CANDIDATES_MAX,
     });
-    return users.map((user) => ({ id: user.id, name: user.full_name ?? user.email })).sort(byName);
+    return users
+      .map((user) => ({
+        id: user.id,
+        name: user.full_name ?? user.email,
+        can_review: !roles || holdsRole(ReviewPhaseRole.REVIEW, user.permissions),
+        can_sign_off: !roles || holdsRole(ReviewPhaseRole.SIGN_OFF, user.permissions),
+      }))
+      .sort(byName);
   }
 
   static async get(unitId: string, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChainResponse> {
@@ -143,8 +162,10 @@ export class ReviewChainService {
   static async set(unitId: string, request: SetReviewPhasesRequest, principal: AuthPrincipal): Promise<ReviewChainResponse> {
     await ReviewChainService.unitInScope(unitId, principal);
     const wanted = request.phases.flatMap((phase) => phase.reviewer_ids);
-    const allowed = new Set((await ReviewChainService.candidates(unitId, request.kind, principal)).map((candidate) => candidate.id));
-    if (wanted.some((id) => !allowed.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
+    const candidates = new Map((await ReviewChainService.candidates(unitId, request.kind, principal)).map((candidate) => [candidate.id, candidate]));
+    if (wanted.some((id) => !candidates.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
+    const fits = (id: string, role: ReviewPhaseRole | null) => role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidates.get(id)!.can_sign_off : candidates.get(id)!.can_review);
+    if (request.phases.some((phase, position) => phase.reviewer_ids.some((id) => !fits(id, reviewPhaseRole(request.kind, position, request.phases.length))))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_ROLE);
     await prismaClient.$transaction(async (tx) => {
       await tx.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: request.kind } });
       for (const [position, phase] of request.phases.entries()) {

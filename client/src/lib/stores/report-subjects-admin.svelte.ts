@@ -1,12 +1,12 @@
 import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
+import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind, ReviewPhaseRole } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { reviewPhaseName } from "#lib/utils/class-narrative.ts";
+import { fitsRole, reviewPhaseName, reviewPhaseRole } from "#lib/utils/class-narrative.ts";
 import { chainMessage, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
 import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
@@ -129,7 +129,7 @@ export class ReportSubjectsAdminState {
 
   // Every phase has a reviewer, and there is a phase: what the server needs.
   get canSaveChain() {
-    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids) => ids.length > 0);
+    return this.chainDirty && !this.savingChain && this.phases.length > 0 && this.phases.every((ids, index) => ids.length > 0 && this.roleProblem(index) === null);
   }
 
   // Whether a phase is left without a reviewer, so the page says so.
@@ -137,10 +137,30 @@ export class ReportSubjectsAdminState {
     return (this.phases[index]?.length ?? 0) === 0;
   }
 
-  // The people a phase can pick: nobody who is already in another phase.
+  // The role of a phase by its place in the chain being set.
+  roleOf(index: number) {
+    return reviewPhaseRole(this.kind, index, this.phases.length);
+  }
+
+  // The people a phase can pick: those with the permission of its role, and nobody who is already in another phase.
   optionsFor(index: number) {
     const taken = new Set(this.phases.flatMap((ids, at) => (at === index ? [] : ids)));
-    return this.candidates.filter((row) => !taken.has(row.id)).map((row) => ({ value: row.id, label: row.name }));
+    const role = this.roleOf(index);
+    const picked = new Set(this.phases[index] ?? []);
+    // Who is picked stays listed, so a misfit can be seen and taken out.
+    return this.candidates.filter((row) => !taken.has(row.id) && (picked.has(row.id) || fitsRole(row, role))).map((row) => ({ value: row.id, label: row.name }));
+  }
+
+  // A reviewer picked who lacks the permission of the phase, as after adding or moving a phase: said under the box, and it holds Save.
+  roleProblem(index: number): string | null {
+    const role = this.roleOf(index);
+    const known = new Map(this.candidates.map((row) => [row.id, row]));
+    const misfit = (this.phases[index] ?? []).some((id) => {
+      const candidate = known.get(id);
+      return candidate !== undefined && !fitsRole(candidate, role);
+    });
+    if (!misfit) return null;
+    return role === ReviewPhaseRole.SIGN_OFF ? ReviewChainText.ROLE_SIGN_OFF_ONLY : ReviewChainText.ROLE_REVIEW_ONLY;
   }
 
   addPhase() {
@@ -182,8 +202,12 @@ export class ReportSubjectsAdminState {
   // The copied phases here, keeping only the people who can review this report type in this unit; a phase left with nobody asks for a reviewer.
   pastePhases() {
     if (!this.copied || !this.canPaste) return;
-    const allowed = new Set(this.candidates.map((row) => row.id));
-    const phases = this.copied.slice(0, LIMITS.REVIEW_PHASES_MAX).map((ids) => ids.filter((id) => allowed.has(id)));
+    const known = new Map(this.candidates.map((row) => [row.id, row]));
+    const copied = this.copied.slice(0, LIMITS.REVIEW_PHASES_MAX);
+    const phases = copied.map((ids, at) => ids.filter((id) => {
+      const candidate = known.get(id);
+      return candidate !== undefined && fitsRole(candidate, reviewPhaseRole(this.kind, at, copied.length));
+    }));
     const dropped = this.copied.flat().length !== phases.flat().length;
     this.phases = phases;
     if (dropped) toast.info(ReviewChainText.PASTE_DROPPED);
@@ -377,7 +401,7 @@ export class ReportSubjectsAdminState {
     const result = await fetchReviewCandidates(unit.id, this.kind);
     const known = new Map(this.savedPhases.flatMap((phase) => phase.reviewers).map((row) => [row.id, row.name]));
     const listed = result.status === LoadStatus.OK ? result.data : [];
-    this.candidates = [...listed, ...[...known].filter(([id]) => !listed.some((row) => row.id === id)).map(([id, name]) => ({ id, name }))];
+    this.candidates = [...listed, ...[...known].filter(([id]) => !listed.some((row) => row.id === id)).map(([id, name]) => ({ id, name, can_review: false, can_sign_off: false }))];
   }
 
   // A grade, or All Grades of a unit (`unitItem`).

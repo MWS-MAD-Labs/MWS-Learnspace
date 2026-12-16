@@ -21,7 +21,7 @@ const principal = people.create("tracker-principal");
 const outsider = people.create("tracker-outsider");
 const writer = people.create("tracker-writer");
 const COORDINATOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
-const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
+const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
 
 const signIn = (person: TestPerson, permissions: Permission[]) => {
   FakeCentral.grant(person.sub, { permissions: [Permission.USE, ...permissions] });

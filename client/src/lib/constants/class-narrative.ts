@@ -545,6 +545,14 @@ export enum ReviewChainText {
   COPIED = "Phases copied: open another report type or unit and paste them",
   PASTED = "Phases pasted: save to keep them",
   PASTE_DROPPED = "Phases pasted. Some reviewers were left out: they cannot review this report type here",
+  ROLE_REVIEW_ONLY = "Only people who manage or review reports can review",
+  ROLE_SIGN_OFF_ONLY = "Only the principal (report.approve) can sign off",
+}
+
+// What a phase of a class report chain asks of its reviewers: to review (report.manage, report.review) or to sign off (report.approve).
+export enum ReviewPhaseRole {
+  REVIEW = "REVIEW",
+  SIGN_OFF = "SIGN_OFF",
 }
 
 // What a phase of a class report chain is called: it is named by its place, not by hand.

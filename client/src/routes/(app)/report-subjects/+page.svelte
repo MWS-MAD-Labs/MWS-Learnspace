@@ -115,7 +115,7 @@
                         placeholder={ReviewChainText.PLACEHOLDER}
                         manyLabel={ReviewChainText.MANY}
                         max={LIMITS.REVIEWERS_PER_PHASE_MAX}
-                        error={admin.isEmpty(index) ? ReviewChainText.NO_REVIEWERS : undefined}
+                        error={admin.isEmpty(index) ? ReviewChainText.NO_REVIEWERS : (admin.roleProblem(index) ?? undefined)}
                         onchange={(values) => admin.setReviewers(index, values)}
                       />
                     </div>

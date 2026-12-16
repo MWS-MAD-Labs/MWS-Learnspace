@@ -1,4 +1,5 @@
 import { ClassReportKind, IepNarrativePart, IepReportType, ReviewKind } from "../generated/prisma/client";
+import { Permission } from "../permissions";
 
 // The documents whose review a unit sets phases for, and the cards of an IEP narrative: both live in the schema.
 export { IepNarrativePart, ReviewKind } from "../generated/prisma/client";
@@ -19,6 +20,23 @@ export const CLASS_REVIEW_KIND: Record<ClassReportKind, ReviewKind> = {
 export const classReviewKind = (kind: ClassReportKind) => CLASS_REVIEW_KIND[kind];
 export const reportKindOfReview = (kind: ReviewKind) => (Object.keys(CLASS_REVIEW_KIND) as ClassReportKind[]).find((report) => CLASS_REVIEW_KIND[report] === kind) ?? null;
 export const isClassReviewKind = (kind: ReviewKind) => reportKindOfReview(kind) !== null;
+
+// What a phase of a class report chain asks of its reviewers: to review, with report.manage or report.review, or to sign off, with report.approve.
+export enum ReviewPhaseRole {
+  REVIEW = "REVIEW",
+  SIGN_OFF = "SIGN_OFF",
+}
+export const ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
+  [ReviewPhaseRole.REVIEW]: [Permission.REPORT_MANAGE, Permission.REPORT_REVIEW],
+  [ReviewPhaseRole.SIGN_OFF]: [Permission.REPORT_APPROVE],
+};
+export const holdsRole = (role: ReviewPhaseRole, permissions: readonly string[]) => ROLE_PERMISSIONS[role].some((permission) => permissions.includes(permission));
+
+// The last phase of a Mid Semester or Semester chain with more than one phase is the sign-off; every other phase of a class chain reviews.
+export function reviewPhaseRole(kind: ReviewKind, position: number, count: number): ReviewPhaseRole | null {
+  if (!isClassReviewKind(kind)) return null;
+  return kind !== ReviewKind.CLASS_REPORT && count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
+}
 
 export enum ReviewPhaseName {
   EDITOR = "Editor Review",

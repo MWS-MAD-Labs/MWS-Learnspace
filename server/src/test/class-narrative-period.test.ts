@@ -159,7 +159,7 @@ describe.each([
     expect(waiting.delivery?.checks?.map((check) => [check.key, check.have])).toEqual([[FinalCheckKey.FORMAL, 0], [FinalCheckKey.SIGNATURE, 0]]);
     // The Mid Semester and Semester reports go by their own chain: the editor, then the sign-off of the principal. The monthly chain names someone else.
     const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
-    const HEAD = [Permission.REPORT_READ, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
     await call("GET", `${base()}/narrative`, head, undefined, HEAD);
     const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { email: person.email }, select: { id: true } })).id;
     const [editorId, headId, other] = [await idOf(editor), await idOf(head), await idOf(homeroom)];

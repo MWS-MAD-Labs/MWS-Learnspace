@@ -1,3 +1,4 @@
+import type { ReviewPhaseRole } from "../constants/iep-narrative";
 import type { FinalCheck } from "../service/report-final-check-service";
 import type { ReportObjective } from "./class-report-model";
 import type { ClassNarrativeStatus, ClassReportDeliveryState, ClassReportKind, ReportScale, ReviewKind } from "../generated/prisma/client";
@@ -15,8 +16,8 @@ export type NarrativeSummaryResponse = { version: number; focus_general: string;
 
 // A phase of the review of a unit and who reviews in it; approved is set while a narrative is in that phase or past it.
 export type ReviewPhaseResponse = { position: number; name: string | null; reviewers: { id: string; name: string; approved: boolean }[] };
-export type ReviewChainResponse = { unit_id: string; kind: ReviewKind; phases: { position: number; name: string | null; reviewers: { id: string; name: string }[] }[] };
-export type ReviewCandidateResponse = { id: string; name: string };
+export type ReviewChainResponse = { unit_id: string; kind: ReviewKind; phases: { position: number; name: string | null; role: ReviewPhaseRole | null; reviewers: { id: string; name: string }[] }[] };
+export type ReviewCandidateResponse = { id: string; name: string; can_review: boolean; can_sign_off: boolean };
 
 export type ClassNarrativeResponse = {
   summary: NarrativeSummaryResponse | null;
