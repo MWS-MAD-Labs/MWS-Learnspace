@@ -1,5 +1,4 @@
 <script lang="ts">
-  import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -13,33 +12,22 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import { ChevronLeft, ChevronRight, Plus } from "@lucide/svelte";
-  import { Badge, Button, EmptyState, ErrorState, IconButton, InlineLoader, Page, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { Button, EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_KIND_LABEL, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
-  import { PeriodKind } from "#lib/constants/class-report.ts";
+  import { ClassNarrativeText, EDITS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_PART_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
-  import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
-  import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
-  import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
-  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
-  import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
-  import { narrativeMonthOptions, readKind, revisionLabel, waitingFor, withStatus } from "#lib/utils/class-narrative.ts";
+  import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+  import { revisionLabel } from "#lib/utils/class-narrative.ts";
   import { isSummaryKey, levelOfSummaryKey, neighbours, showsExcellence, visibleSections, reviewBeside, pickSection, sectionOptions, sectionsOf, sectionUnit, showsSections, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
-  const classId = $derived(page.params.id ?? "");
-  const kind = $derived(readKind(page.url.searchParams.get("kind")));
+  // The narrative of one report of a class, written and reviewed in the Narrative look of the tab of its report: the sections on the left, the sheet of the
+  // one open, and the review beside. The period is the one of the tab; `key` is its month, or its semester for a Mid Semester or Semester report.
+  let { state, classId, kind, key, periodLabel = "" }: { state: ClassNarrativeState; classId: string; kind: NarrativeKind; key: string; periodLabel?: string } = $props();
   const period = $derived(isPeriodKind(kind));
-  const month = $derived(readMonth(page.url.searchParams.get("month")));
-  const asked = $derived(page.url.searchParams.get("semester"));
-  // The semesters of a Mid Semester or a Semester report are those the report page offers; reading it makes the report the narrative is written for.
-  const semesters = $derived(period ? new MidReportState(classId, schoolToday(), kind as unknown as PeriodKind) : null);
-  const key = $derived(period ? (semesters?.status === LoadStatus.OK ? semesters.semesterId : "") : month);
-  const state = $derived(key === "" ? null : new ClassNarrativeState(classId, key, kind));
-  const edits = $derived(state ? new ClassNarrativeEditsState(classId, key, state) : null);
+  const edits = $derived(new ClassNarrativeEditsState(classId, key, state));
   const loaded = $derived(state?.narrative != null);
-  const months = $derived(narrativeMonthOptions(month, schoolYear.months, readMonth(null)).map((value) => withStatus(value, monthLabel(value), state?.statuses[`${NarrativeKind.MONTHLY}:${value}`])));
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
   const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
@@ -50,7 +38,6 @@
   const activeUnit = $derived(sectionUnit(active));
   const activeSubject = $derived(state?.narrative?.subjects.find((row) => row.subject_id === activeUnit.unit));
   const activeEvent = $derived(state?.narrative?.events.find((row) => row.id === eventOfKey(active)));
-  const periodLabel = $derived(semesters?.semesters.find((row) => row.id === semesters?.semesterId)?.name ?? "");
   const revisionOptions = $derived.by(() => {
     const options: { value: string; label: string; target: NarrativeRevisionTarget }[] = [];
     const summary = state?.narrative?.summary;
@@ -103,25 +90,11 @@
     return activeSubject ? state.draft(activeSubject.subject_id).focus : "";
   });
   const decisionLabel = $derived(state?.revisionItems.length ? ClassNarrativeText.SEND : state?.decisionAction ?? ClassNarrativeText.APPROVE);
-  const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: semesters?.semesterId ?? "" } : { month }), section }), { replaceState: true });
-  const kinds = Object.values(NarrativeKind).map((value) => ({ value, label: NARRATIVE_KIND_LABEL[value] }));
-  const semesterOptions = $derived((semesters?.semesters ?? []).map((row) => withStatus(row.id, row.name, state?.statuses[`${kind}:${row.id}`])));
+  const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section }), { replaceState: true });
 
-  $effect(() => {
-    void schoolYear.load();
-  });
-  $effect(() => {
-    const current = semesters;
-    const wanted = asked;
-    if (current) untrack(() => void current.load(wanted));
-  });
   $effect(() => {
     const current = edits;
     if (current && loaded) untrack(() => void current.load());
-  });
-  $effect(() => {
-    const current = state;
-    if (current) untrack(() => void current.load());
   });
 </script>
 
@@ -134,8 +107,6 @@
   {#if state?.narrative?.can_decide}
     <Button label={NarrativeReaderText.REVISE} title={ClassNarrativeText.REQUEST_REVISION} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openRevision(revisionTargetForActive, revisionSourceTextForActive)} />
     <Button label={decisionLabel} title={state.decisionHint || undefined} disabled={state.working || state.decisionBlocked} loading={state.working} onclick={() => void state.approve()} />
-  {:else if state?.narrative?.can_return}
-    <Button label={ClassNarrativeText.BACK_TO_DRAFT} title={ClassNarrativeText.BACK_TO_DRAFT_TITLE} variant={ButtonVariant.OUTLINE} disabled={state.working} onclick={() => state.openReturn()} />
   {/if}
 {/snippet}
 
@@ -149,30 +120,8 @@
   {/if}
 {/snippet}
 
-<Page>
-  <div class="bar">
-    <div class="group">
-      <SegmentedControl id="narrative-kind" legend={ClassNarrativeText.KIND} options={kinds} value={kind} onchange={(value) => void goto(classNarrativeRoute(classId, { kind: value }), { replaceState: true })} />
-      {#if period}
-        <Select id="narrative-semester" label={ClassNarrativeText.SEMESTER} hideLabel options={semesterOptions} value={semesters?.semesterId ?? ""} onchange={(value) => void goto(classNarrativeRoute(classId, { kind, semester: value }), { replaceState: true })} />
-      {:else}
-        <Select id="narrative-month" label={ClassNarrativeText.MONTH} hideLabel options={months} value={month} onchange={(value) => void goto(classNarrativeRoute(classId, { month: value }), { replaceState: true })} />
-      {/if}
-    </div>
-    {#if state?.narrative}
-      <div class="group">
-      <Badge label={state.narrative.status ? NARRATIVE_STATUS_LABEL[state.narrative.status] : NARRATIVE_STATUS_LABEL.DRAFT} />
-      {#if waitingFor(state.narrative.review)}<span class="muted">{waitingFor(state.narrative.review)}</span>{/if}
-      </div>
-    {/if}
-  </div>
-
-  {#if period && semesters && semesters.status === LoadStatus.OK && semesters.semesters.length === 0}
-    <EmptyState title={ClassNarrativeText.NO_SEMESTER} />
-  {:else if period && semesters && semesters.status !== LoadStatus.OK}
-    {#if semesters.status === LoadStatus.LOADING}<InlineLoader label={ClassNarrativeText.LOADING} />{:else}<ErrorState title={ClassNarrativeText.FAILED} onretry={() => void semesters.load(asked)} />{/if}
-  {:else if !state || state.status === LoadStatus.LOADING}
-    <InlineLoader label={ClassNarrativeText.LOADING} />
+{#if state.status === LoadStatus.LOADING && !state.narrative}
+  <InlineLoader label={ClassNarrativeText.LOADING} />
   {:else if state.status !== LoadStatus.OK || !state.narrative}
     <ErrorState title={ClassNarrativeText.FAILED} onretry={() => void state.load()} />
   {:else if state.narrative.subjects.length === 0}
@@ -206,7 +155,6 @@
       {@render review()}
     </div>
   {/if}
-</Page>
 
 {#if state}
 {#if state.narrative?.can_add_event}<NarrativeEventAdd {state} bind:open={state.addingEvent} onadded={(id) => open(eventKey(id))} />{/if}
@@ -232,29 +180,7 @@
 />
 {/if}
 
-{#if state}<NarrativeReturnDialog {state} />{/if}
-
 <style lang="scss">
-
-  .muted {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3) var(--space-6);
-  }
-
-  .group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-  }
 
   .layout {
     display: grid;

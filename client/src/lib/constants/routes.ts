@@ -1,4 +1,4 @@
-import { PERIOD_KIND_CONFIG, PeriodKind } from "#lib/constants/class-report.ts";
+import { PERIOD_KIND_CONFIG, PeriodKind, ReportView } from "#lib/constants/class-report.ts";
 
 export enum Route {
   HOME = "/",
@@ -65,7 +65,6 @@ export enum ClassTab {
   INTERVENTIONS = "interventions",
   ATTENDANCE = "attendance",
   MONTHLY_REPORT = "monthly-report",
-  NARRATIVE = "narrative",
   MID_SEMESTER = "mid-semester",
   SEMESTER = "semester",
 }
@@ -98,9 +97,21 @@ export const classMonthlyReportRoute = (classId: string, month?: string) => `${c
 
 // The narrative of a class for a month: written before the reports, checked by the editor, then put into every report.
 export type NarrativeView = { kind?: string; month?: string; semester?: string; section?: string };
+// It is written in the tab of its report, in the Narrative look.
+const NARRATIVE_TAB: Record<string, ClassTab> = { MONTHLY: ClassTab.MONTHLY_REPORT, MID_SEMESTER: ClassTab.MID_SEMESTER, SEMESTER: ClassTab.SEMESTER };
 export const classNarrativeRoute = (classId: string, view: NarrativeView = {}) => {
-  const query = new URLSearchParams(Object.entries(view).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
-  return `${classRoute(classId)}/${ClassTab.NARRATIVE}${query.size > 0 ? `?${query}` : ""}`;
+  const { kind, ...rest } = view;
+  const query = new URLSearchParams(Object.entries({ ...rest, view: ReportView.NARRATIVE }).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
+  return `${classRoute(classId)}/${NARRATIVE_TAB[kind ?? "MONTHLY"] ?? ClassTab.MONTHLY_REPORT}?${query}`;
+};
+
+// The same address in the other look of its tab; a section belongs to the Narrative look only.
+export const withReportView = (href: string, view: ReportView) => {
+  const [path, search = ""] = href.split("?");
+  const query = new URLSearchParams(search);
+  query.set("view", view);
+  if (view === ReportView.REPORT) query.delete("section");
+  return `${path}?${query}`;
 };
 
 // The narrative of a class as a reviewer reads it, opened from the tracker of every class: the month or the semester, and the section open.

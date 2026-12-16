@@ -67,12 +67,12 @@ export class ClassNarrativeState {
   async load() {
     // The narrative is read first: reading it makes the report of a month that has none, which the students need.
     const narrative = await fetchNarrative(this.classId, this.month, this.kind);
-    const [overview, reviews, statuses] = await Promise.all([this.students_(), fetchNarrativeReviews(this.classId, this.month, this.kind), fetchNarrativeStatuses(this.classId)]);
-    if (statuses.status === LoadStatus.OK) this.statuses = Object.fromEntries(statuses.data.map((row) => [`${row.kind}:${row.key}`, row.status]));
     if (narrative.status !== LoadStatus.OK) {
       this.status = narrative.status;
       return;
     }
+    const [overview, reviews, statuses] = await Promise.all([this.students_(), fetchNarrativeReviews(this.classId, this.month, this.kind), fetchNarrativeStatuses(this.classId)]);
+    if (statuses.status === LoadStatus.OK) this.statuses = Object.fromEntries(statuses.data.map((row) => [`${row.kind}:${row.key}`, row.status]));
     if (overview.status !== LoadStatus.OK) {
       this.status = overview.status;
       return;

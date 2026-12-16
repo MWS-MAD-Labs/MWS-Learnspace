@@ -51,7 +51,7 @@ describe("the Semester Report tab of a class", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] };
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/semester?semester=${SEMESTER}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/semester?semester=${SEMESTER}&view=report`);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -75,7 +75,7 @@ describe("the Semester Report tab of a class", () => {
 
     await screen.findByRole("link", { name: "Ana Lestari" });
     await userEvent.click(screen.getByRole("button", { name: "Next Semester" }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/semester?semester=${SECOND}`, { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/semester?semester=${SECOND}&view=report`, { replaceState: true });
   });
 
   it("opens the document of a student by the Semester paths", async () => {

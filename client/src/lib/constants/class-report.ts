@@ -746,7 +746,16 @@ export enum ReportTrackerText {
 }
 
 // The words of the class page of a monthly report: the row of controls, the tables, and the cards beside them.
+// The two looks of a report tab: the narrative its teachers write, and the report of each student.
+export enum ReportView {
+  NARRATIVE = "narrative",
+  REPORT = "report",
+}
+
+export const REPORT_VIEW_LABEL: Record<ReportView, string> = { [ReportView.NARRATIVE]: "Narrative", [ReportView.REPORT]: "Report" };
+
 export enum MonthlyPageText {
+  VIEW = "View",
   NIS = "NIS",
   STATUS = "Status",
   MONTH = "Month",

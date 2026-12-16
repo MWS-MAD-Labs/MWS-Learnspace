@@ -1,5 +1,8 @@
 <script lang="ts">
   import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
+  import ClassNarrativeView from "#lib/components/class-narrative/ClassNarrativeView.svelte";
+  import { NarrativeKind } from "#lib/constants/class-narrative.ts";
+  import { keepView, reportViewOf, narrativeStanding } from "#lib/utils/report-view.ts";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -10,9 +13,9 @@
   import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { EmptyState, ErrorState, InlineLoader, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassReportText, MonthlyPageText } from "#lib/constants/class-report.ts";
+  import { ClassReportText, MonthlyPageText, ReportView } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMonthlyReportGuardianRoute, classMonthlyReportRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
+  import { classMonthlyReportGuardianRoute, classMonthlyReportRoute, classMonthlyReportStudentRoute, withReportView } from "#lib/constants/routes.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
@@ -30,6 +33,11 @@
   const overview = $derived(report.overview);
   const firstStudent = $derived(overview?.students[0]?.id ?? null);
   const narrative = $derived(new ClassNarrativeState(classId, month));
+  // Narrative or Report: the one asked for, else the narrative until it is approved. Without asking, the page waits for the narrative to know which.
+  const asked = $derived(page.url.searchParams.get("view"));
+  const view = $derived(reportViewOf(asked, narrative.narrative?.status));
+  const viewKnown = $derived(asked !== null || narrative.status !== LoadStatus.LOADING);
+  const showView = (value: ReportView) => void goto(withReportView(classMonthlyReportRoute(classId, month), value), { replaceState: true });
   const sendNow = $derived(overview ? sendNowAction(review.report?.delivery?.can_send === true, overview, () => void review.sendNow(), review.saving) : null);
 
   $effect(() => {
@@ -51,20 +59,26 @@
   });
 </script>
 
-{#if report.status === LoadStatus.OK && overview && report.report}
+{#if report.status === LoadStatus.OK && overview && report.report && viewKnown}
   <div class="monthly">
     <MonthlyReportControls
       {month}
       canPrevious={steps.canPrevious}
       canNext={steps.canNext}
-      onmonth={(step) => goto(classMonthlyReportRoute(classId, shiftMonth(month, step)), { replaceState: true })}
+      onmonth={(step) => goto(keepView(classMonthlyReportRoute(classId, shiftMonth(month, step)), asked, view), { replaceState: true })}
       {review}
       guardianHref={firstStudent ? classMonthlyReportGuardianRoute(classId, firstStudent, month) : null}
       {sendNow}
       onreturn={narrative.narrative?.can_return ? () => narrative.openReturn() : null}
       returning={narrative.working}
+      {view}
+      onview={showView}
+      standing={narrativeStanding(narrative.narrative)}
     />
     <NarrativeReturnDialog state={narrative} />
+    {#if view === ReportView.NARRATIVE}
+      <ClassNarrativeView state={narrative} {classId} kind={NarrativeKind.MONTHLY} key={month} />
+    {:else}
     <SplitPane panelLabel={MonthlyPageText.REPORT_PANEL}>
       <div class="main">
         <MonthlyStudentsTable {classId} {overview} narrativeStatus={narrative.narrative?.status} />
@@ -75,6 +89,7 @@
         </div>
       {/snippet}
     </SplitPane>
+    {/if}
   </div>
 {:else if report.status === LoadStatus.FORBIDDEN}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />

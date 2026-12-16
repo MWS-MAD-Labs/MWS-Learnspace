@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classReportDecisionPath, classReportOverviewPath, classReportPath, classReportPublicationsPath, classReportStudentPath, classReportSubmitPath } from "#lib/constants/api.ts";
+import { classNarrativePath, classReportDecisionPath, classReportOverviewPath, classReportPath, classReportPublicationsPath, classReportStudentPath, classReportSubmitPath } from "#lib/constants/api.ts";
 import { canReviewReports, reportTrail, reviewerStages } from "#lib/utils/class-report-review.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportDecision } from "#lib/constants/class-report.ts";
@@ -41,9 +41,28 @@ const posted = (fetchMock: ReturnType<typeof mockApi>) => {
 describe("the review of the monthly report on the page of the class", () => {
   beforeEach(() => {
     session.user = validMe();
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}&view=report`);
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the Narrative look of the tab while the narrative is not approved, and switches to the Report look", async () => {
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report?month=${MONTH}`);
+    const { goto } = await import("$app/navigation");
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({}))], [classNarrativePath(CLASS_ID, MONTH)]: [{ status: 404, body: {} }], ...around });
+    render(Harness);
+
+    const views = await screen.findByRole("group", { name: "View" });
+    expect(within(views).getByRole("radio", { name: "Narrative" })).toBeChecked();
+    await userEvent.click(within(views).getByRole("radio", { name: "Report" }));
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=${MONTH}&view=report`, { replaceState: true });
+  });
+
+  it("keeps the Report look the address asks for", async () => {
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({}))], ...around });
+    render(Harness);
+
+    expect(within(await screen.findByRole("group", { name: "View" })).getByRole("radio", { name: "Report" })).toBeChecked();
+  });
 
   it("shows where the report stands in the bar and nothing to do to someone with no part in it", async () => {
     mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW" }))], ...around });

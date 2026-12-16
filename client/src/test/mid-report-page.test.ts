@@ -93,7 +93,7 @@ describe("the Mid Semester tab of a class", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2027-01-05T03:00:00Z"));
     session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE] };
-    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester?semester=${SEMESTER}`);
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester?semester=${SEMESTER}&view=report`);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -124,7 +124,7 @@ describe("the Mid Semester tab of a class", () => {
 
     await screen.findByRole("link", { name: "Ana Lestari" });
     await userEvent.click(screen.getByRole("button", { name: "Next Semester" }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}`, { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}&view=report`, { replaceState: true });
     expect(screen.getByRole("link", { name: "Guardian View" })).toBeInTheDocument();
   });
 
@@ -265,6 +265,7 @@ describe("the document of a student for the Mid Semester report", () => {
   it("sends the approved report now from the class page once every student has the formal, signature and Excellence photos", async () => {
     const approved = report({ status: "APPROVED", delivery: { state: "SCHEDULED", send_on: "2026-12-01", sent_at: null, guardian_count: 2, acknowledged_count: 0, note: null, can_send: true } });
     const sent = report({ status: "APPROVED", delivery: { state: "SENT", send_on: "2026-12-01", sent_at: "2026-12-01T03:00:00.000Z", guardian_count: 2, acknowledged_count: 0, note: null, can_send: false } });
+    pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/mid-semester?semester=${SEMESTER}&view=report`);
     const ready = { ...overview, students: overview.students.map((row) => ({ ...row, photos: { formal: true, signature: true, gallery: {} } })) };
     const fetchMock = mockApi({ ...routes(), [midReportOverviewPath(CLASS_ID, SEMESTER)]: [ok(ready)], [midReportPath(CLASS_ID, SEMESTER)]: [ok(approved), ok(approved), ok(sent), ok(sent)], [midReportDeliveryPath(CLASS_ID, SEMESTER)]: [ok(sent)] });
     render(ClassPage);
