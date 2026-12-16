@@ -164,18 +164,19 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     await writeStudent(budi, dance, danceTeacher, TEXTS, 2);
   });
 
-  it("keeps a Gallery for each activity of a student, up to the most photos, written by the teacher of the activity", async () => {
+  it("keeps the photos of a student under their activity, written by the teacher of the activity, up to the most photos for the whole Gallery", async () => {
     expect((await upload(ana, dance, mathTeacher)).status).toBe(403);
-    for (let count = 1; count <= LIMITS.MID_GALLERY_PHOTOS_MAX; count += 1) {
+    for (let count = 1; count < LIMITS.MID_GALLERY_PHOTOS_MAX; count += 1) {
       const added = await upload(ana, dance, danceTeacher);
       expect(added.status).toBe(201);
       expect(added.body.data!.pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === dance)!.photos).toHaveLength(count);
     }
-    expect((await upload(ana, dance, danceTeacher)).status).toBe(409);
-    // The Gallery of another activity is its own.
+    // The last place goes to another activity: the Gallery is one for the whole student.
     expect((await upload(ana, math, mathTeacher)).status).toBe(201);
+    expect((await upload(ana, dance, danceTeacher)).status).toBe(409);
+    expect((await upload(ana, math, mathTeacher)).status).toBe(409);
     const seen = await student(ana, danceTeacher);
-    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => activity.photos.length)).toEqual([LIMITS.MID_GALLERY_PHOTOS_MAX, 1, 0]);
+    expect(seen.pillars.flatMap((group) => group.activities).map((activity) => activity.photos.length)).toEqual([LIMITS.MID_GALLERY_PHOTOS_MAX - 1, 1, 0]);
 
     const photo = seen.pillars[0]!.activities[0]!.photos[0]!;
     const shown = await web.request(`${base()}/students/${ana}/activities/${dance}/photos/${photo.id}`, { headers: { cookie: await signIn(homeroom) } });
@@ -184,7 +185,9 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect((await web.request(`${base()}/students/${ana}/activities/${math}/photos/${photo.id}`, { headers: { cookie: await signIn(homeroom) } })).status).toBe(404);
     const removed = await call<MidStudentReportResponse>("DELETE", `${base()}/students/${ana}/activities/${dance}/photos/${photo.id}`, await signIn(danceTeacher));
     expect(removed.status).toBe(200);
-    expect(removed.body.data!.pillars[0]!.activities[0]!.photos).toHaveLength(LIMITS.MID_GALLERY_PHOTOS_MAX - 1);
+    expect(removed.body.data!.pillars[0]!.activities[0]!.photos).toHaveLength(LIMITS.MID_GALLERY_PHOTOS_MAX - 2);
+    // A place freed is open again.
+    expect((await upload(ana, dance, danceTeacher)).status).toBe(201);
   });
 
   it("has the health of a student: the measures and vaccines from Central, the days away counted here, and what the homeroom teacher says", async () => {
