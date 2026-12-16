@@ -45,8 +45,6 @@ export const LIMITS = {
   NARRATIVE_RETURN_REASON_MAX: 500,
   // Narratives approved together from the list of those waiting for a reviewer.
   NARRATIVE_BATCH_MAX: 50,
-  // The narratives listed as waiting for one reviewer, oldest first.
-  NARRATIVE_WAITING_MAX: 300,
   REPORT_PHOTOS_MAX: 7,
   MID_GALLERY_PHOTOS_MAX: 6,
   // The health a report keeps: height and weight as a person may measure them.

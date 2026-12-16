@@ -1,9 +1,9 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { narrativesApprovePath, narrativesWaitingPath, classNarrativeReturnPath, classNarrativeEventPath, classNarrativeEventsPath, classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
+import { narrativesApprovePath, classNarrativeReturnPath, classNarrativeEventPath, classNarrativeEventsPath, classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath } from "#lib/constants/api.ts";
 import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import type { NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { narrativesApproveResponseSchema, narrativesWaitingResponseSchema, type NarrativeApproveResult, type WaitingNarrative, classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
+import { narrativesApproveResponseSchema, type NarrativeApproveResult, classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -119,14 +119,6 @@ export async function fetchNarrativeStatuses(classId: string): Promise<ApiResult
   const response = await getJsonWithRefresh(classNarrativesPath(classId));
   if (response.status !== HttpStatus.OK) return otherStatus(response);
   const parsed = narrativeStatusesResponseSchema.safeParse(response.body);
-  return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
-}
-
-// The narratives of every class waiting for this reviewer.
-export async function fetchNarrativesWaiting(): Promise<ApiResult<{ is_reviewer: boolean; items: WaitingNarrative[] }>> {
-  const response = await getJsonWithRefresh(narrativesWaitingPath());
-  if (response.status !== HttpStatus.OK) return otherStatus(response);
-  const parsed = narrativesWaitingResponseSchema.safeParse(response.body);
   return parsed.success ? { status: LoadStatus.OK, data: parsed.data.data } : { status: LoadStatus.UNAVAILABLE };
 }
 

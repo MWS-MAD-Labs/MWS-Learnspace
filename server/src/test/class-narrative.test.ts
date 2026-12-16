@@ -310,25 +310,20 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 
-  it("is listed for the reviewer it waits for, and approved with others one by one, each telling why it was not", async () => {
-    type Waiting = { class: { id: string }; kind: string; key: string; version: number };
-    const waiting = await call<{ is_reviewer: boolean; items: Waiting[] }>("GET", "/api/class-reports/narratives/waiting", editor, undefined, EDITOR);
-    expect(waiting.body.data!.is_reviewer).toBe(true);
-    const mine = waiting.body.data!.items.find((row) => row.class.id === classId && row.kind === "MONTHLY");
-    expect(mine).toMatchObject({ key: MONTH, version: (await read()).version });
-    expect((await call<{ is_reviewer: boolean; items: Waiting[] }>("GET", "/api/class-reports/narratives/waiting", homeroom)).body.data).toEqual({ is_reviewer: false, items: [] });
+  it("is approved with others from the tracker one by one, each telling why it was not", async () => {
+    const mine = { version: (await read()).version };
     const approve = (items: object[], person = editor, permissions = EDITOR) => call<{ approved: boolean; error: string | null }[]>("POST", "/api/class-reports/narratives/approve", person, { items }, permissions);
     expect((await approve([])).status).toBe(400);
     expect((await approve([{ class_id: classId, kind: "MONTHLY", key: "not-a-month", expected_version: 1 }])).status).toBe(400);
     const results = await approve([
-      { class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine!.version + 5 },
-      { class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine!.version },
+      { class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine.version + 5 },
+      { class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine.version },
     ]);
     expect(results.status).toBe(200);
     expect(results.body.data!.map((row) => row.approved)).toEqual([false, false]);
     expect(results.body.data![1]!.error).toBe("Every student needs at least one highlight photo before the narrative is approved");
     // A writer is not a reviewer of the phase: nothing is approved.
-    expect((await approve([{ class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine!.version }], homeroom, WRITER)).body.data![0]!.approved).toBe(false);
+    expect((await approve([{ class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine.version }], homeroom, WRITER)).body.data![0]!.approved).toBe(false);
     expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 

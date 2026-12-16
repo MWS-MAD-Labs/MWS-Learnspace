@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { Badge, Button, EmptyState, ErrorState, FilterBar, InlineLoader, ListPopover, Pagination, PeriodStepper, Select, StatRow, Table } from "#lib/components/ui/index.ts";
+  import { Badge, Button, Checkbox, EmptyState, ErrorState, FilterBar, InlineLoader, ListPopover, Pagination, PeriodStepper, Select, StatRow, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportTrackerText, TrackerReport } from "#lib/constants/class-report.ts";
   import { ClassTableText, ClassText, LayoutText, ListText } from "#lib/constants/copy.ts";
   import { classRoute } from "#lib/constants/routes.ts";
-  import { ButtonVariant } from "#lib/constants/ui.ts";
+  import { LIMITS } from "#lib/constants/limits.ts";
+  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportTrackerState } from "#lib/stores/report-tracker.svelte.ts";
-  import { TRACKER_LABEL, TRACKER_TONE, trackerCell, trackerHref, trackerState, trackerTip } from "#lib/utils/report-tracker.ts";
+  import { approvalKey, approvalOf, TRACKER_LABEL, TRACKER_TONE, trackerCell, trackerHref, trackerState, trackerTip } from "#lib/utils/report-tracker.ts";
 
   let { tracker }: { tracker: ReportTrackerState } = $props();
   const reports = Object.values(TrackerReport) as string[];
@@ -41,6 +42,15 @@
     {#if tracker.view.slice.total === 0}
       <EmptyState title={ReportTrackerText.NOTHING} />
     {:else}
+      {#if tracker.approvals.length > 0}
+        <div class="approve-bar">
+          <p class="hint">{ReportTrackerText.APPROVE_HINT}</p>
+          <div class="approve-act">
+            <span class="count">{tracker.selected.size} {ReportTrackerText.SELECTED}{tracker.selected.size > LIMITS.NARRATIVE_BATCH_MAX ? `, ${ReportTrackerText.TOO_MANY} ${LIMITS.NARRATIVE_BATCH_MAX}` : ""}</span>
+            <Button label={ReportTrackerText.APPROVE_SELECTED} disabled={!tracker.canApprove} loading={tracker.approving} onclick={() => void tracker.approveSelected()} />
+          </div>
+        </div>
+      {/if}
       <Table columns={tracker.columns} rows={tracker.view.slice.rows} rowKey={(row) => row.class.id} caption={ReportTrackerText.CAPTION}>
         {#snippet cell(row, column)}
           {#if column.key === "class"}
@@ -65,9 +75,25 @@
             {@const found = trackerCell(row, column.key as TrackerReport)}
             {#if found}
               {@const state = trackerState(found)}
+              {@const approval = approvalOf(row, column.key as TrackerReport, tracker.month)}
+              {@const failure = approval ? tracker.failures[approvalKey(approval)] : undefined}
+              <span class="cell">
+                {#if approval}
+                  <Checkbox
+                    id="approve-{approvalKey(approval)}"
+                    label="{ReportTrackerText.SELECT} {row.class.name}, {column.label}"
+                    hideLabel
+                    checked={tracker.selected.has(approvalKey(approval))}
+                    onchange={() => tracker.toggle(approvalKey(approval))}
+                  />
+                {/if}
               <a class="status" href={trackerHref(row, column.key as TrackerReport, tracker.month)} title={trackerTip(found)} aria-label="{ReportTrackerText.OPEN}: {row.class.name}, {column.label}, {TRACKER_LABEL[state]}">
                 <Badge label={TRACKER_LABEL[state]} tone={TRACKER_TONE[state]} />
               </a>
+                {#if failure}
+                  <span title={failure}><Badge label={ReportTrackerText.NOT_APPROVED} tone={BadgeTone.DANGER} /></span>
+                {/if}
+              </span>
             {/if}
           {/if}
         {/snippet}
@@ -107,6 +133,32 @@
     &:focus-visible {
       @include focus-ring;
     }
+  }
+
+  .approve-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: calc(var(--space-6) * -0.5);
+  }
+
+  .approve-act {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .count {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .cell {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .more {

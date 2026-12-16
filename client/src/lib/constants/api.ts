@@ -419,8 +419,7 @@ export enum ClassReportQueueQuery {
   SIZE = "size",
 }
 export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
-export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/${"waiting" | "approve"}`;
-export const narrativesWaitingPath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/waiting`;
+export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export const narrativesApprovePath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;
 export const classReportTrackerPath = (month: string): ClassReportTrackerPath => `${ApiPath.CLASS_REPORTS}/tracker?${new URLSearchParams({ month })}`;

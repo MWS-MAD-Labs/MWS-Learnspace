@@ -15,14 +15,11 @@ export const canTrackReports = (permissions: readonly string[]) => permissions.i
 const VIEW_OPTIONS = [
   { value: ClassesView.CLASSES, label: ClassesViewText.CLASSES, href: Route.CLASSES },
   { value: ClassesView.REPORTS, label: ClassesViewText.REPORTS, href: Route.CLASSES_REPORTS },
-  { value: ClassesView.APPROVALS, label: ClassesViewText.APPROVALS, href: Route.CLASSES_APPROVALS },
 ] as const;
 
-// The views of the Classes page a person has; with one, no switch is shown. To Approve is for who reviews narratives, as the server says.
-export const classesViews = (permissions: readonly string[], reviewsNarratives = false) =>
-  VIEW_OPTIONS.filter((view) => view.value === ClassesView.CLASSES || (view.value === ClassesView.REPORTS ? canTrackReports(permissions) : reviewsNarratives));
-export const viewOfPath = (path: string) =>
-  path === Route.CLASSES_APPROVALS ? ClassesView.APPROVALS : path === Route.CLASSES_REPORTS || path.startsWith(`${Route.CLASSES_REPORTS}/`) ? ClassesView.REPORTS : ClassesView.CLASSES;
+// The views of the Classes page a person has; with one, no switch is shown.
+export const classesViews = (permissions: readonly string[]) => VIEW_OPTIONS.filter((view) => view.value === ClassesView.CLASSES || canTrackReports(permissions));
+export const viewOfPath = (path: string) => (path === Route.CLASSES_REPORTS || path.startsWith(`${Route.CLASSES_REPORTS}/`) ? ClassesView.REPORTS : ClassesView.CLASSES);
 export const viewHref = (view: ClassesView) => VIEW_OPTIONS.find((option) => option.value === view)!.href;
 
 export const TRACKER_LABEL: Record<TrackerState, string> = {
@@ -130,3 +127,23 @@ export const trackerMeta = (count: number) => `${count} ${count === 1 ? ReportTr
 const allOption = (label: string) => ({ value: ClassFilterValue.ALL as string, label });
 export const trackerStatusOptions = () => [allOption(ReportTrackerText.ALL_STATUSES), ...Object.values(TrackerState).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
 export const trackerChoiceOptions = (allLabel: string, values: readonly string[]) => [allOption(allLabel), ...values.map((value) => ({ value, label: value }))];
+
+const KIND_OF: Record<TrackerReport, NarrativeKind> = { [TrackerReport.MONTHLY]: NarrativeKind.MONTHLY, [TrackerReport.MID_SEMESTER]: NarrativeKind.MID_SEMESTER, [TrackerReport.SEMESTER]: NarrativeKind.SEMESTER };
+
+export type TrackerApproval = { class_id: string; kind: NarrativeKind; key: string; expected_version: number };
+
+// A narrative of the tracker that waits for this reviewer, to approve with others; a monthly one by the month, the others by the semester.
+export function approvalOf(item: ReportTrackerItem, report: TrackerReport, month: string): TrackerApproval | null {
+  const review = trackerCell(item, report)?.review;
+  if (!review?.waiting_for_me) return null;
+  const key = report === TrackerReport.MONTHLY ? month : item.semester?.id;
+  return key ? { class_id: item.class.id, kind: KIND_OF[report], key, expected_version: review.version } : null;
+}
+
+export const approvalKey = (approval: { class_id: string; kind: string; key: string }) => `${approval.class_id}:${approval.kind}:${approval.key}`;
+
+// Every narrative of the tracker waiting for this reviewer, in the order of the rows.
+export const trackerApprovals = (items: ReportTrackerItem[], month: string) =>
+  items.flatMap((item) => Object.values(TrackerReport).map((report) => approvalOf(item, report, month))).filter((approval): approval is TrackerApproval => approval !== null);
+
+export const approveMessage = (count: number) => `${count} ${count === 1 ? ReportTrackerText.CONFIRM_ONE : ReportTrackerText.CONFIRM_MANY}`;

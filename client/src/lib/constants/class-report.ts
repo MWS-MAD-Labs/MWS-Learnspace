@@ -705,7 +705,6 @@ export enum TrackerReport {
 export enum ClassesView {
   CLASSES = "classes",
   REPORTS = "reports",
-  APPROVALS = "approvals",
 }
 
 export enum ReportTrackerText {
@@ -744,6 +743,21 @@ export enum ReportTrackerText {
   NOTHING = "No classes to track.",
   FAILED = "Could not load the reports of the classes.",
   LOADING = "Loading reports",
+  SELECT = "Select",
+  APPROVE_SELECTED = "Approve Selected",
+  APPROVE_HINT = "Tick the reports waiting for you, then approve them together. Each is approved on its own, with the same checks as in the narrative.",
+  SELECTED = "selected",
+  TOO_MANY = "choose at most",
+  CONFIRM_TITLE = "Approve Narratives",
+  CONFIRM_ONE = "narrative will be approved and put into the reports of its students. One that is not ready stays as it is, with the reason.",
+  CONFIRM_MANY = "narratives will be approved and put into the reports of their students. One that is not ready stays as it is, with the reason.",
+  APPROVE = "Approve",
+  APPROVED_ONE = "narrative approved",
+  APPROVED_MANY = "narratives approved",
+  NOT_APPROVED_ONE = "narrative was not approved",
+  NOT_APPROVED_MANY = "narratives were not approved",
+  APPROVE_FAILED = "The narratives could not be approved",
+  NOT_APPROVED = "Not approved",
 }
 
 // The words of the class page of a monthly report: the row of controls, the tables, and the cards beside them.

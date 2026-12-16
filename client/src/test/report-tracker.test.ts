@@ -2,12 +2,13 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClassFilterValue } from "#lib/constants/academic.ts";
-import { classReportTrackerPath } from "#lib/constants/api.ts";
+import { classReportTrackerPath, narrativesApprovePath } from "#lib/constants/api.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerReport, TrackerState } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
-import { classesViews, filterTracker, trackerColumns, trackerHref, trackerState, trackerStats, trackerTip, viewOfPath } from "#lib/utils/report-tracker.ts";
+import { approvalOf, classesViews, filterTracker, trackerColumns, trackerHref, trackerState, trackerStats, trackerTip, viewOfPath } from "#lib/utils/report-tracker.ts";
 import type { ReportTrackerCell, ReportTrackerItem } from "#lib/validation/class-report.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -47,10 +48,10 @@ describe("the badge of a report in the tracker", () => {
   it("tells in the tooltip how far it is written, who has it, and when it goes out", () => {
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.DRAFT, progress: { done: 5, total: 8 } }))).toBe("5 of 8 subjects done");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.REVISION_REQUESTED, progress: { done: 0, total: 8 } }))).toBe("Sent back to the teachers · 0 of 8 subjects done");
-    const review = { phase: 1, phases: 2, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Dian Puspita" }], waiting_for_me: false };
+    const review = { phase: 1, phases: 2, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Dian Puspita" }], waiting_for_me: false, version: 3 };
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review }))).toBe("Phase 2 of 2 · Waiting for Dian Puspita");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...review, waiting_for_me: true } }))).toBe("Phase 2 of 2 · Waiting for you");
-    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phases: 1, reviewers: [], waiting_for_me: false } }))).toBe("Waiting for the editor");
+    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phases: 1, reviewers: [], waiting_for_me: false, version: 3 } }))).toBe("Waiting for the editor");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: "2026-12-31" }))).toBe("Sends on 31 Dec 2026");
     expect(trackerTip(empty)).toBe(ReportTrackerText.NOT_STARTED_TIP);
   });
@@ -70,7 +71,7 @@ describe("the columns, links, counts and filters of the tracker", () => {
   });
 
   it("counts the monthly reports, and every report waiting for the person", () => {
-    const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true };
+    const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: 3 };
     const items = [
       item(1, { narrative_status: NarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT }),
       item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting }, {}),
@@ -96,6 +97,20 @@ describe("the columns, links, counts and filters of the tracker", () => {
   });
 });
 
+describe("the narratives of the tracker approved together", () => {
+  const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: 4 };
+
+  it("takes only a narrative waiting for this reviewer, by the month or by the semester", () => {
+    const row = item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting });
+    row.reports.mid_semester = cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 9 } });
+    row.reports.semester = cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, waiting_for_me: false } });
+    expect(approvalOf(row, TrackerReport.MONTHLY, "2026-12")).toEqual({ class_id: row.class.id, kind: "MONTHLY", key: "2026-12", expected_version: 4 });
+    expect(approvalOf(row, TrackerReport.MID_SEMESTER, "2026-12")).toEqual({ class_id: row.class.id, kind: "MID_SEMESTER", key: SEMESTER.id, expected_version: 9 });
+    expect(approvalOf(row, TrackerReport.SEMESTER, "2026-12")).toBeNull();
+    expect(approvalOf(item(2, { narrative_status: NarrativeStatus.DRAFT }), TrackerReport.MONTHLY, "2026-12")).toBeNull();
+  });
+});
+
 describe("who has the Reports view", () => {
   const views = (permissions: string[]) => classesViews(permissions).map((view) => view.value);
 
@@ -109,17 +124,8 @@ describe("who has the Reports view", () => {
     expect(views(permissions)).toEqual(expected);
   });
 
-  it.each([
-    [[Permission.USE, Permission.REPORT_READ], false, [ClassesView.CLASSES]],
-    [[Permission.USE, Permission.REPORT_READ], true, [ClassesView.CLASSES, ClassesView.APPROVALS]],
-    [[Permission.USE, Permission.REPORT_MANAGE], true, [ClassesView.CLASSES, ClassesView.REPORTS, ClassesView.APPROVALS]],
-  ])("gives To Approve to %o only when the server says they review narratives (%o)", (permissions, reviews, expected) => {
-    expect(classesViews(permissions, reviews).map((view) => view.value)).toEqual(expected);
-  });
-
   it("reads the view from the address", () => {
     expect(viewOfPath(Route.CLASSES)).toBe(ClassesView.CLASSES);
-    expect(viewOfPath(Route.CLASSES_APPROVALS)).toBe(ClassesView.APPROVALS);
     expect(viewOfPath(Route.CLASSES_REPORTS)).toBe(ClassesView.REPORTS);
     expect(viewOfPath("/classes/7c1e0000-0000-4000-8000-000000000001")).toBe(ClassesView.CLASSES);
   });
@@ -153,6 +159,49 @@ describe("/classes/reports", () => {
     expect(within(table).getByRole("link", { name: /Grade 2 Alpha, Monthly · December, Sent/ })).toBeInTheDocument();
     expect(screen.getByText("of 2 classes this month")).toBeInTheDocument();
     expect(screen.getByText("2 classes")).toBeInTheDocument();
+  });
+
+  it("ticks the reports waiting for the reviewer, approves them together after a confirmation, and marks one that was not", async () => {
+    const waiting = { phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: 4 };
+    const first = [item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting }), item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 6 } }), item(3, { narrative_status: NarrativeStatus.DRAFT })];
+    const after = [item(1, { narrative_status: NarrativeStatus.APPROVED }), first[1]!, first[2]!];
+    const fetch = mockApi({
+      [classReportTrackerPath("2026-12")]: [ok({ month: "2026-12", items: first }), ok({ month: "2026-12", items: after })],
+      [narrativesApprovePath()]: [ok([{ class_id: first[0]!.class.id, kind: "MONTHLY", key: "2026-12", approved: true, error: null }, { class_id: first[1]!.class.id, kind: "MONTHLY", key: "2026-12", approved: false, error: "Every student needs a formal photo" }])],
+    });
+    renderAs([Permission.USE, Permission.REPORT_MANAGE]);
+    await screen.findByRole("table", { name: ReportTrackerText.CAPTION });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    const approve = screen.getByRole("button", { name: ReportTrackerText.APPROVE_SELECTED });
+    expect(approve).toBeDisabled();
+
+    // Cancelled: nothing is sent.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Grade 1 Alpha, Monthly · December" }));
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await userEvent.click(approve);
+    const posts = () => (fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "POST");
+    expect(posts()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Grade 2 Alpha, Monthly · December" }));
+    await userEvent.click(approve);
+    ask.mockRestore();
+    expect(JSON.parse(String(posts()[0]![1]!.body))).toEqual({
+      items: [
+        { class_id: first[0]!.class.id, kind: "MONTHLY", key: "2026-12", expected_version: 4 },
+        { class_id: first[1]!.class.id, kind: "MONTHLY", key: "2026-12", expected_version: 6 },
+      ],
+    });
+    expect(await screen.findByRole("link", { name: /Grade 1 Alpha, Monthly · December, Approved/ })).toBeInTheDocument();
+    expect(screen.getByTitle("Every student needs a formal photo")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+  });
+
+  it("offers no approving when nothing waits for the reviewer", async () => {
+    mockApi({ [classReportTrackerPath("2026-12")]: [ok({ month: "2026-12", items: [item(1, { narrative_status: NarrativeStatus.DRAFT })] })] });
+    renderAs([Permission.USE, Permission.REPORT_MANAGE]);
+    await screen.findByRole("table", { name: ReportTrackerText.CAPTION });
+    expect(screen.queryByRole("button", { name: ReportTrackerText.APPROVE_SELECTED })).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("goes back a month and cannot go past this one", async () => {

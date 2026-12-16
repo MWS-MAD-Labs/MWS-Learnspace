@@ -30,10 +30,6 @@ export class ClassReportController {
     return c.json({ data: await ClassReportTrackerService.tracker(query, c.get("principal")) });
   }
 
-  static async narrativesWaiting(c: Context<{ Variables: AuthVariables }>) {
-    return c.json({ data: await ClassNarrativeBatchService.waiting(c.get("principal")) });
-  }
-
   static async approveNarratives(c: Context<{ Variables: AuthVariables }>) {
     const request = Validation.validate(ClassNarrativeValidation.APPROVE_MANY, await c.req.json().catch(() => null));
     return c.json({ data: await ClassNarrativeBatchService.approve(request, c.get("principal")) });

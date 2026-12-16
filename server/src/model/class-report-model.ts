@@ -188,7 +188,7 @@ export type ClassReportTrackerCell = {
   delivery_state: ClassReportDeliveryState | null;
   send_on: string | null;
   progress: { done: number; total: number } | null;
-  review: { phase: number; phases: number; reviewers: { id: string; name: string }[]; waiting_for_me: boolean } | null;
+  review: { phase: number; phases: number; reviewers: { id: string; name: string }[]; waiting_for_me: boolean; version: number } | null;
 };
 
 // One class in the tracker: the monthly report of the month, and the two reports of its semester (null when the month is in no semester of its year).

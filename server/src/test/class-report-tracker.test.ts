@@ -120,7 +120,7 @@ describe("the tracker of the reports of every class", () => {
 
   it("tells the phase with the editor, who in it has still to approve, and whether it waits for the person asking", async () => {
     const forPrincipal = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!;
-    expect(forPrincipal).toMatchObject({ phase: 1, phases: 2, waiting_for_me: true });
+    expect(forPrincipal).toMatchObject({ phase: 1, phases: 2, waiting_for_me: true, version: expect.any(Number) });
     expect(forPrincipal.reviewers.map((reviewer) => reviewer.id)).toEqual([await userId(principal)]);
     expect(byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").reports.monthly.review!.waiting_for_me).toBe(false);
   });
@@ -132,7 +132,7 @@ describe("the tracker of the reports of every class", () => {
     await prismaClient.classNarrativeApproval.deleteMany({ where: { narrative_id: monthlyA } });
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
     const fallback = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").reports.monthly.review!;
-    expect(fallback).toEqual({ phase: 0, phases: 1, reviewers: [], waiting_for_me: true });
+    expect(fallback).toEqual({ phase: 0, phases: 1, reviewers: [], waiting_for_me: true, version: expect.any(Number) });
     expect(byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").reports.monthly.review!.waiting_for_me).toBe(false);
   });
 

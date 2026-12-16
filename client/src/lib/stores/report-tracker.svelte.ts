@@ -1,7 +1,13 @@
+import { SvelteSet } from "svelte/reactivity";
 import { fetchReportTracker } from "#lib/api/class-report-api.ts";
+import { approveNarratives } from "#lib/api/class-narrative-api.ts";
+import { ReportTrackerText } from "#lib/constants/class-report.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
+import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { toast } from "#lib/stores/toast.svelte.ts";
 import { ClassFilterValue, LoadStatus } from "#lib/constants/academic.ts";
 import { shiftMonth } from "#lib/utils/class-report.ts";
-import { filterTracker, trackerChoiceOptions, trackerColumns, trackerMeta, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
+import { approvalKey, approveMessage, trackerApprovals, filterTracker, trackerChoiceOptions, trackerColumns, trackerMeta, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
 import { ClassTableText } from "#lib/constants/copy.ts";
 import { monthLabel } from "#lib/utils/class-report.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
@@ -36,6 +42,13 @@ export class ReportTrackerState {
   readonly monthText = $derived(monthLabel(this.month));
   readonly meta = $derived(trackerMeta(this.filtered.length));
   readonly canNext = $derived(this.month < this.current);
+  // The narratives waiting for this reviewer, ticked to approve together, and why one ticked last time was not.
+  readonly approvals = $derived(trackerApprovals(this.items, this.month));
+  readonly selected = new SvelteSet<string>();
+  failures = $state<Record<string, string>>({});
+  approving = $state(false);
+  // Nothing ticked, or more than one request takes, approves nothing.
+  readonly canApprove = $derived(!this.approving && this.selected.size > 0 && this.selected.size <= LIMITS.NARRATIVE_BATCH_MAX);
   readonly filtersChanged = $derived(this.grade !== ClassFilterValue.ALL || this.unit !== ClassFilterValue.ALL || this.trackerStatus !== ClassFilterValue.ALL);
 
   async load() {
@@ -46,13 +59,42 @@ export class ReportTrackerState {
       return;
     }
     this.items = result.data.items;
+    const waiting = new Set(trackerApprovals(this.items, this.month).map(approvalKey));
+    for (const key of [...this.selected]) if (!waiting.has(key)) this.selected.delete(key);
     this.status = LoadStatus.OK;
+  }
+
+  toggle(key: string) {
+    if (this.selected.has(key)) this.selected.delete(key);
+    else this.selected.add(key);
+  }
+
+  async approveSelected() {
+    if (!this.canApprove) return;
+    const chosen = this.approvals.filter((approval) => this.selected.has(approvalKey(approval)));
+    if (!(await confirm.ask({ title: ReportTrackerText.CONFIRM_TITLE, message: approveMessage(chosen.length), confirmLabel: ReportTrackerText.APPROVE }))) return;
+    this.approving = true;
+    const result = await approveNarratives(chosen);
+    this.approving = false;
+    if (result.status !== LoadStatus.OK) {
+      toast.error("message" in result ? result.message : ReportTrackerText.APPROVE_FAILED);
+      return;
+    }
+    const failed = result.data.filter((row) => !row.approved);
+    this.failures = Object.fromEntries(failed.map((row) => [approvalKey(row), row.error ?? ReportTrackerText.APPROVE_FAILED]));
+    const done = result.data.length - failed.length;
+    if (done > 0) toast.success(`${done} ${done === 1 ? ReportTrackerText.APPROVED_ONE : ReportTrackerText.APPROVED_MANY}`);
+    if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? ReportTrackerText.NOT_APPROVED_ONE : ReportTrackerText.NOT_APPROVED_MANY}`);
+    this.selected.clear();
+    await this.load();
   }
 
   step(by: 1 | -1) {
     const next = shiftMonth(this.month, by);
     if (next > this.current) return;
     this.month = next;
+    this.selected.clear();
+    this.failures = {};
     this.view.goTo(1);
     void this.load();
   }

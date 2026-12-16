@@ -175,6 +175,7 @@ const trackerCell = z.object({
       phases: z.number().int().min(1).max(LIMITS.REVIEW_PHASES_MAX),
       reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX),
       waiting_for_me: z.boolean(),
+      version: z.number().int().min(1),
     })
     .nullable(),
 });

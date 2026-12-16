@@ -45,7 +45,7 @@ export class ClassReportTrackerService {
       class_id: { in: ids },
       OR: [{ kind: ClassReportKind.MONTHLY, month: start }, { kind: { in: [ClassReportKind.MID_SEMESTER, ClassReportKind.SEMESTER] }, semester_id: { in: semesterIds } }],
     };
-    const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, status: true, review_phase: true, summary_done_at: true } });
+    const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, status: true, review_phase: true, summary_done_at: true, version: true } });
     const reports = await prismaClient.classReport.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, delivery_state: true, send_on: true } });
     const writing = narratives.filter((row) => WRITING.includes(row.status)).map((row) => row.id);
     const doneRows = writing.length === 0 ? [] : await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: { in: writing }, done_at: { not: null } }, select: { narrative_id: true, subject_id: true } });
@@ -88,6 +88,8 @@ export class ClassReportTrackerService {
           phases: ReviewChainService.count(chain),
           reviewers: (chain.phases[phase]?.reviewers ?? []).filter((reviewer) => !approved.has(reviewer.id)),
           waiting_for_me: ReviewChainService.may(chain, phase, userId, permissions) && !approved.has(userId) && ReviewChainService.pending(chain, phase, approved) > 0,
+          // The version to approve it at from the tracker.
+          version: narrative.version,
         };
       }
       return { narrative_status: narrative?.status ?? null, delivery_state: report?.delivery_state ?? null, send_on: report?.send_on ? formatIsoDate(report.send_on) : null, progress, review };
