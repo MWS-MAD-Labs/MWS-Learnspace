@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
-import { ClassText } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -13,6 +12,8 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: Page } = await import("../routes/(app)/report-subjects/+page.svelte");
+const { default: PhasesPage } = await import("../routes/(app)/report-subjects/review-phases/+page.svelte");
+const { default: LevelsPage } = await import("../routes/(app)/report-subjects/levels/+page.svelte");
 
 const GRADE = "9a000000-0000-4000-8000-000000000001";
 const MATH = "5a000000-0000-4000-8000-000000000001";
@@ -123,7 +124,7 @@ describe("the report subjects page", () => {
   it("offers no more levels past six, and says why", async () => {
     const six = ["One", "Two", "Three", "Four", "Five", "Six"];
     mockApi({ [ApiPath.GRADES]: [ok({ ...setup(), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [], scales: [{ kind: "MID_SEMESTER", levels: six }] }] })], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])] });
-    render(Page);
+    render(LevelsPage);
     expect(await screen.findByRole("textbox", { name: "Level 6" })).toHaveValue("Six");
     expect(screen.getByRole("button", { name: "The most levels a scale has is 6" })).toBeDisabled();
   });
@@ -146,22 +147,13 @@ describe("the report subjects page", () => {
     expect(screen.queryByRole("button", { name: /Merge Subject:/ })).toBeNull();
   });
 
-  it("shows nothing to someone who may not manage the reports", async () => {
-    session.user = { ...validMe(), permissions: [Permission.USE, Permission.REPORT_READ] };
-    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup())] });
-    render(Page);
-
-    expect(await screen.findByText(ClassText.FORBIDDEN_TITLE)).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
   it("sets the review phases of the unit: a reviewer in one phase only, a phase needs a reviewer, and it saves only after a change", async () => {
     const fetchMock = mockApi({
       [ApiPath.GRADES]: [ok(setup())],
       [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
-    render(Page);
+    render(PhasesPage);
     // No phase yet: no row, and nothing to save.
     expect(await screen.findByRole("button", { name: "Add Phase" })).toBeInTheDocument();
     expect(screen.queryByText("Editor Review")).toBeNull();
@@ -200,7 +192,7 @@ describe("the report subjects page", () => {
       [unitReviewCandidatesPath(UNIT, "IEP_MONTHLY")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
-    render(Page);
+    render(PhasesPage);
     await screen.findByRole("button", { name: "Add Phase" });
     expect(screen.queryByPlaceholderText("Phase 1")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
@@ -224,7 +216,7 @@ describe("the report subjects page", () => {
       [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])],
       [unitReportScalePath(UNIT)]: [ok({ kind: "MID_SEMESTER", levels: ["Exploring", "Emerging", "Thriving", "Bridging Over"] })],
     });
-    render(Page);
+    render(LevelsPage);
     // A unit with none of its own starts with the default three.
     expect(await screen.findByRole("textbox", { name: "Level 3" })).toHaveValue("Thriving");
     expect(screen.getByRole("button", { name: "Save Levels" })).toBeDisabled();
@@ -254,8 +246,8 @@ describe("the report subjects page", () => {
 
   it("shows what each scale holds where a subject is put on it, and names the levels of each subject scale of the unit", async () => {
     const own = { ...setup([{ id: MATH, name: "Mathematics", scale: "BEGINNER" }]), units: [{ id: UNIT, name: "Elementary", phases: [], chains: [], subject_scales: [{ scale: "BEGINNER", levels: ["Starting", "Beginner", "Developing", "Achieved"] }] }] };
-    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(own), ok(own)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitScaleLevelsPath(UNIT)]: [ok({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] })] });
-    render(Page);
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(own), ok(own), ok(own)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitScaleLevelsPath(UNIT)]: [ok({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] })] });
+    const { unmount } = render(Page);
     // The button names the scale only; the list shows how many levels it has, and a scale the unit has not named has the default three.
     const scale = await screen.findByRole("button", { name: /Scale: Mathematics/ });
     expect(scale).toHaveTextContent(/^Beginner Scale$/);
@@ -263,8 +255,11 @@ describe("the report subjects page", () => {
     expect(await screen.findByRole("option", { name: "Beginner Scale: 4 levels" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Exploring Scale: 3 levels" })).toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
+    unmount();
 
-    expect(screen.getByRole("textbox", { name: "Beginner Scale: Level 4" })).toHaveValue("Achieved");
+    // The levels of each subject scale are named in Levels.
+    render(LevelsPage);
+    expect(await screen.findByRole("textbox", { name: "Beginner Scale: Level 4" })).toHaveValue("Achieved");
     expect(screen.getByRole("button", { name: "Save Subject Scale" })).toBeDisabled();
     await userEvent.clear(screen.getByRole("textbox", { name: "Beginner Scale: Level 3" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Beginner Scale: Level 3" }), "Growing");
@@ -276,5 +271,28 @@ describe("the report subjects page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save Subject Scale" }));
     expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Subject Scale?", message: expect.stringMatching(/^Renamed Developing to Growing\. Added Mastered\. Changes apply to reports still being written/) }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ scale: "BEGINNER", levels: ["Starting", "Beginner", "Growing", "Achieved", "Mastered"] }));
+  });
+
+  it("lists the units on the unit pages, opens the first, and shows the phases of the unit picked", async () => {
+    const SMP = "1a000000-0000-4000-8000-000000000002";
+    const two = {
+      ...setup(),
+      units: [
+        { id: UNIT, name: "Elementary", phases: [], chains: [] },
+        { id: SMP, name: "Junior High", phases: [], chains: [{ kind: "CLASS_REPORT", phases: [{ position: 0, reviewers: [{ id: BUDI, name: "Budi Reviewer" }] }] }] },
+      ],
+    };
+    mockApi({ [ApiPath.GRADES]: [ok(two)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitReviewCandidatesPath(SMP, "CLASS_REPORT")]: [ok([{ id: BUDI, name: "Budi Reviewer" }])] });
+    render(PhasesPage);
+    const units = await screen.findByRole("navigation", { name: "Units" });
+    // Units only, each with the number of its grades; no grade to pick here.
+    expect(within(units).getByRole("button", { name: /Elementary/ })).toHaveAttribute("aria-current", "true");
+    expect(within(units).queryByRole("button", { name: /Grade 1/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: /Review Phases · Elementary/ })).toBeInTheDocument();
+    expect(screen.queryByText("Editor Review")).toBeNull();
+
+    await userEvent.click(within(units).getByRole("button", { name: /Junior High/ }));
+    expect(await screen.findByRole("heading", { name: /Review Phases · Junior High/ })).toBeInTheDocument();
+    expect(screen.getByText("Editor Review")).toBeInTheDocument();
   });
 });

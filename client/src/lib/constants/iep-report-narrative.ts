@@ -51,7 +51,7 @@ export enum IepNarrativeText {
   SAVE = "Save",
   SAVED = "Saved.",
   POINTS_HINT = "One point per line.",
-  BLOCKED = "Every card is done, but this unit has no reviewers for this report type yet. Ask an administrator to set the phases in Report Subjects.",
+  BLOCKED = "Every card is done, but this unit has no reviewers for this report type yet. Ask an administrator to set the phases in Report Setup.",
   APPROVE = "Approve",
   REQUEST_REVISION = "Request Revision",
   REVISION_TITLE = "Request Revision",

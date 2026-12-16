@@ -12,6 +12,9 @@ import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.t
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
 export class ReportSubjectsAdminState {
+  // The pages of the unit parts list units, not grades.
+  constructor(readonly unitsOnly = false) {}
+
   status = $state<LoadStatus>(LoadStatus.LOADING);
   setup = $state<GradeSetup | null>(null);
   gradeId = $state("");
@@ -390,6 +393,10 @@ export class ReportSubjectsAdminState {
     }
     this.setup = result.data;
     this.status = LoadStatus.OK;
+    if (this.unitsOnly) {
+      const units = result.data.units.map((row) => row.id);
+      return this.pickUnit(units.includes(this.unitId) ? this.unitId : (units[0] ?? ""));
+    }
     const kept = this.unitId ? result.data.grades.some((row) => row.unit?.id === this.unitId) : result.data.grades.some((row) => row.id === this.gradeId);
     this.pick(kept ? this.selected : (result.data.grades[0]?.id ?? ""));
   }
@@ -418,6 +425,10 @@ export class ReportSubjectsAdminState {
     this.showScale(this.scaleKind);
     this.showSubjectScale(this.subjectScale);
     this.refusal = null;
+  }
+
+  pickUnit(unitId: string) {
+    this.pick(unitItem(unitId));
   }
 
   toggle(subjectId: string, on: boolean) {

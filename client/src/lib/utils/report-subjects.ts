@@ -1,8 +1,10 @@
 import { DEFAULT_SCALE, NarrativeKind, ReportScaleText } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, SCALE_LEVEL_NAMES, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Permission } from "#lib/constants/permissions.ts";
+import { REPORT_LEVELS_ROUTE, REPORT_REVIEW_PHASES_ROUTE, Route } from "#lib/constants/routes.ts";
 import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
-import type { ReportScaleSet, SetupGrade, SubjectScaleSet } from "#lib/validation/class-report.ts";
+import type { GradeSetup, ReportScaleSet, SetupGrade, SubjectScaleSet } from "#lib/validation/class-report.ts";
 
 export enum SubjectColumn {
   SUBJECT = "subject",
@@ -123,3 +125,18 @@ export const subjectsMessage = (count: number, where: string, effect: string) =>
 
 export const chainMessage = (phases: number, kind: string, unit: string) =>
   `${kind} ${ReportSetupConfirmText.CHAIN_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${phases === 1 ? ReportSetupConfirmText.CHAIN_PHASE : ReportSetupConfirmText.CHAIN_PHASES} ${ReportSetupConfirmText.CHAIN_EFFECT}`;
+
+// The parts of the report setup: the subjects of each grade, then what each unit sets for itself.
+export const reportSetupTabs = (permissions: readonly string[]) =>
+  permissions.includes(Permission.REPORT_MANAGE)
+    ? [
+        { label: ReportSubjectsText.TAB_SUBJECTS, href: Route.REPORT_SUBJECTS as string },
+        { label: ReportSubjectsText.TAB_REVIEW_PHASES, href: REPORT_REVIEW_PHASES_ROUTE },
+        { label: ReportSubjectsText.TAB_LEVELS, href: REPORT_LEVELS_ROUTE },
+      ]
+    : [];
+
+// The units for the list of the unit parts, each with the number of its grades.
+export const unitGroups = (setup: Pick<GradeSetup, "units" | "grades">) => [
+  { items: setup.units.map((unit) => ({ value: unit.id, label: unit.name, count: setup.grades.filter((grade) => grade.unit?.id === unit.id).length })) },
+];

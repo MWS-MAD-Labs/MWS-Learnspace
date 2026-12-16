@@ -87,6 +87,8 @@ export const classInterventionNewRoute = (classId: string, studentId?: string) =
 export const classInterventionRoute = (classId: string, interventionId: string) => `${classInterventionsRoute(classId)}/${encodeURIComponent(interventionId)}`;
 
 export const MTSS_CATALOG_GOALS_ROUTE = `${Route.MTSS_CATALOG}/goals`;
+export const REPORT_REVIEW_PHASES_ROUTE = `${Route.REPORT_SUBJECTS}/review-phases`;
+export const REPORT_LEVELS_ROUTE = `${Route.REPORT_SUBJECTS}/levels`;
 export const MTSS_CATALOG_STRATEGIES_ROUTE = `${Route.MTSS_CATALOG}/strategies`;
 
 // The Overview of a class: how its monthly reports stand. The month is for the distribution and the students it looks at.

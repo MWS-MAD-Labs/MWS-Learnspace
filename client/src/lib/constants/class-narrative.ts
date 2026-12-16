@@ -433,7 +433,7 @@ export enum ClassNarrativeText {
   SECTIONS_WAITING = "Sections",
   WAITING_SECTIONS = "Required Sections Still Waiting",
   AUTO_SEND = "The narrative will be sent automatically when every required section is Done.",
-  NO_REVIEW_PHASES = "No review phases are set for this report yet. Nobody can approve it until whoever manages reports sets them in Report Subjects.",
+  NO_REVIEW_PHASES = "No review phases are set for this report yet. Nobody can approve it until whoever manages reports sets them in Report Setup.",
   LAST_DONE_TITLE = "Complete and Send to Review?",
   SEND_REVISION_TITLE = "Send Revision Request?",
   SEND_REVISION_CONFIRM = "Send",

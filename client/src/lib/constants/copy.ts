@@ -50,7 +50,7 @@ export enum NavLabel {
   FAMILY_PORTAL = "Family Portal",
   SCHOOL_WEEKS = "School Weeks",
   MTSS_CATALOG = "MTSS Catalog",
-  REPORT_SUBJECTS = "Report Subjects",
+  REPORT_SUBJECTS = "Report Setup",
   CLASS_REPORT_REVIEW = "Class Report Review",
 }
 

@@ -131,7 +131,13 @@ export const STATUS_LABEL: Record<ClassReportStatus, string> = {
 };
 
 export enum ReportSubjectsText {
-  TITLE = "Report Subjects",
+  TITLE = "Report Setup",
+  NAVIGATION = "Parts of the report setup",
+  TAB_SUBJECTS = "Subjects",
+  TAB_REVIEW_PHASES = "Review Phases",
+  TAB_LEVELS = "Levels",
+  UNITS = "Units",
+  NO_UNITS = "No units yet",
   LOADING = "Loading the grades...",
   FAILED = "The grades could not be loaded.",
   GRADE = "Grade",
