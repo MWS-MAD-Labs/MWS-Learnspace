@@ -1,12 +1,10 @@
 import { ClassReportErrorMessage } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
-import { ClassReportStage } from "../constants/class-report";
 import type { Context } from "hono";
 import { ClassReportService } from "../service/class-report-service";
 import { ClassReportPhotoService } from "../service/class-report-photo-service";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ClassReportPublicationService } from "../service/class-report-publication-service";
-import { ClassReportReviewService } from "../service/class-report-review-service";
 import { ClassReportSheetService } from "../service/class-report-sheet-service";
 import { ClassReportProgressService } from "../service/class-report-progress-service";
 import { ClassReportTrackerService } from "../service/class-report-tracker-service";
@@ -38,22 +36,6 @@ export class ClassReportController {
   static async report(c: Context<{ Variables: AuthVariables }>) {
     const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
     return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
-  }
-
-  static async submit(c: Context<{ Variables: AuthVariables }>) {
-    const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
-    const request = Validation.validate(ClassReportValidation.SUBMIT, await c.req.json().catch(() => null));
-    await ClassReportReviewService.submit(params.id, params.month, request, c.get("principal"));
-    return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
-  }
-
-  static decide(stage: ClassReportStage) {
-    return async (c: Context<{ Variables: AuthVariables }>) => {
-      const params = Validation.validate(ClassReportValidation.MONTH_PARAMS, c.req.param());
-      const request = Validation.validate(ClassReportValidation.DECIDE, await c.req.json().catch(() => null));
-      await ClassReportReviewService.decide(params.id, params.month, stage, request, c.get("principal"));
-      return c.json({ data: await ClassReportService.get(params.id, params.month, c.get("principal")) });
-    };
   }
 
   static async delivery(c: Context<{ Variables: AuthVariables }>) {

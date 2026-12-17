@@ -6,16 +6,6 @@ import { trackSteps, type TrackStep } from "./delivery-track.ts";
 import type { Step } from "#lib/components/ui/StepList.svelte";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { formatSchoolDateTime, shortDateLabel } from "./school-date.ts";
-import { Permission } from "#lib/constants/permissions.ts";
-import { ClassReportStage } from "#lib/constants/class-report.ts";
-
-// Whoever holds a permission of the review sees its part of the report: the coordinator and the principal their stage, the homeroom teacher the bar.
-export const reviewerStages = (permissions: readonly string[]): ClassReportStage[] => [
-  ...(permissions.includes(Permission.REPORT_MANAGE) ? [ClassReportStage.COORDINATOR] : []),
-  ...(permissions.includes(Permission.REPORT_APPROVE) ? [ClassReportStage.DIRECTOR] : []),
-];
-
-export const canReviewReports = (permissions: readonly string[]) => reviewerStages(permissions).length > 0;
 
 
 // The trail as lines to read: what was decided, by whom, when, and the reason when there is one. Newest first, as the server gives it.

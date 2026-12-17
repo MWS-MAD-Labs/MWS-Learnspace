@@ -6,11 +6,12 @@ import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
 import { redis } from "../src/lib/redis";
 import { MidSemesterPhotoService } from "../src/service/mid-semester-photo-service";
-import { ClassReportCommand, ClassReportStage } from "../src/constants/class-report";
+import { SCHOOL_TIME_ZONE } from "../src/constants/attendance";
 import { ClassReportPublicationService } from "../src/service/class-report-publication-service";
-import { MidSemesterReviewService } from "../src/service/mid-semester-review-service";
+import { ClassReportDeliveryService } from "../src/service/class-report-delivery-service";
 import { MidSemesterReportService } from "../src/service/mid-semester-report-service";
 import { MtssInterventionService } from "../src/service/mtss-intervention-service";
+import { todayIn } from "../src/utils/date";
 
 // Fills the Mid Semester report of Grade 1 Alpha in the UAT for Semester 1, so every part of it can be looked at in the app:
 //   Indra Santoso     complete: the five texts and the closing of every activity, a gallery of 1 to 4 photos for each, the main photo, two MTSS
@@ -20,8 +21,8 @@ import { MtssInterventionService } from "../src/service/mtss-intervention-servic
 // The report stays a draft, so it can still be written. It refuses any database that is not for UAT.
 //   bun run uat:mid-report            fills what is not written yet
 //   bun run uat:mid-report --reset    takes the Mid Semester report of the class away and writes it again
-//   bun run uat:mid-report --approve  also writes the texts of every other student, sends the report for review and has the coordinator and the principal
-//                                     approve it, so it is scheduled for the guardians
+//   bun run uat:mid-report --approve  also writes the texts of every other student, and marks the report approved, as its narrative would be,
+//                                     so it is scheduled for the guardians
 //   bun run uat:mid-report --send     with --approve, sends it to the guardians now
 //   bun run uat:semester-report       the same for the Semester report (every flag above works with it)
 // --semester writes the Semester report (up to the end of the semester) instead of the Mid Semester one; everything else is the same.
@@ -174,19 +175,12 @@ try {
         if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(KIND, klass.id, semester.id, student.id, subjectId, { expected_version: current.version, ...texts(student.nick_name, activity) }, writer);
       }
     }
-    const coordinator = await principal("koordinator-se");
     const director = await principal("kepala-sekolah");
     let current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
-    if (current.status === "DRAFT" || current.status === "REVISION_REQUESTED") {
-      await MidSemesterReviewService.submit(KIND, klass.id, semester.id, { expected_version: current.version }, homeroom);
-      current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
-    }
-    if (current.status === "COORDINATOR_REVIEW") {
-      await MidSemesterReviewService.decide(KIND, klass.id, semester.id, ClassReportStage.COORDINATOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, coordinator);
-      current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
-    }
-    if (current.status === "DIRECTOR_REVIEW") {
-      await MidSemesterReviewService.decide(KIND, klass.id, semester.id, ClassReportStage.DIRECTOR, { command: ClassReportCommand.APPROVE, comment: "", expected_version: current.version }, director);
+    // Approved as its narrative would approve it: the report is scheduled for the day its period ends, with the decision in the trail.
+    if (current.status !== "APPROVED") {
+      await prismaClient.classReport.update({ where: { id: current.id }, data: { status: "APPROVED", version: { increment: 1 }, ...ClassReportDeliveryService.scheduledOn(current.semester.period_end, todayIn(SCHOOL_TIME_ZONE)) } });
+      await prismaClient.classReportReview.create({ data: { report_id: current.id, decision: "DIRECTOR_APPROVED", comment: "", report_version: current.version + 1, actor_id: director.user.id } });
       current = await MidSemesterReportService.get(KIND, klass.id, semester.id, homeroom);
     }
     approved = current.status === "APPROVED";

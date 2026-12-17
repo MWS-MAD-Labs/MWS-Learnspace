@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
-import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDecisionPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSubmitPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportSubmitPath, midReportDecisionPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -85,16 +85,6 @@ export const fetchReportProgress = (classId: string, month?: string): Promise<Ap
 
 export const fetchReportSheet = (classId: string, month: string, studentId: string): Promise<ApiResult<ReportSheet>> => read(classReportSheetPath(classId, month, studentId), reportSheetResponseSchema);
 
-export async function submitClassReport(classId: string, month: string, version: number): Promise<ChangeResult<ClassReport>> {
-  return change(await postJsonWithRefresh(classReportSubmitPath(classId, month), { expected_version: version }), [HttpStatus.OK], parseReport);
-}
-
-export type DecideBody = { command: string; comment: string; expected_version: number };
-
-export async function decideClassReport(classId: string, month: string, stage: string, body: DecideBody): Promise<ChangeResult<ClassReport>> {
-  return change(await postJsonWithRefresh(classReportDecisionPath(classId, month, stage), body), [HttpStatus.OK], parseReport);
-}
-
 // Sending the approved report to the guardians now, instead of on its day.
 export async function sendClassReportNow(classId: string, month: string, version: number): Promise<ChangeResult<ClassReport>> {
   return change(await putJsonWithRefresh(classReportDeliveryPath(classId, month), { action: "SEND_NOW", expected_version: version }), [HttpStatus.OK], parseReport);
@@ -163,14 +153,6 @@ export async function saveMidHealth(classId: string, semesterId: string, student
 
 export async function refreshMidHealth(classId: string, semesterId: string, studentId: string, kind: PeriodKind): Promise<ChangeResult<MidStudentReport>> {
   return change(await postJsonWithRefresh(`${healthStudentPath(classId, semesterId, studentId, kind)}/health/refresh`, {}), [HttpStatus.OK], parseMidStudent);
-}
-
-export async function submitMidReport(classId: string, semesterId: string, version: number, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
-  return change(await postJsonWithRefresh(midReportSubmitPath(classId, semesterId, kind), { expected_version: version }), [HttpStatus.OK], parseMid);
-}
-
-export async function decideMidReport(classId: string, semesterId: string, stage: string, body: DecideBody, kind: PeriodKind = PeriodKind.MID_SEMESTER): Promise<ChangeResult<MidReport>> {
-  return change(await postJsonWithRefresh(midReportDecisionPath(classId, semesterId, stage, kind), body), [HttpStatus.OK], parseMid);
 }
 
 

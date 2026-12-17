@@ -125,8 +125,6 @@ export class MidSemesterReportService {
       .filter((row) => sections.has(row.subject.id))
       .map((row) => ({ pillar: row.pillar, subject: row.subject, learning_focus: sections.get(row.subject.id)!.focus, version: sections.get(row.subject.id)!.version, source: row.source, writers: row.writers, homeroom_held: row.homeroom_held, can_write: editable && permissions.includes(Permission.REPORT_WRITE) && row.writers.some((writer) => writer.person_id === principal.claims.sub) }))
       .sort((a, b) => a.subject.name.localeCompare(b.subject.name));
-    const homeroom = editable && permissions.includes(Permission.REPORT_WRITE) && (await ClassAccessService.isHomeroom(classId, principal));
-    const readiness = editable ? await MidSemesterReportService.readiness(context.reportId, classId) : { ready: false, notReady: 0 };
     const sending = await ClassReportDeliveryService.responseOf(report, classId, principal);
     return {
       id: report.id,
@@ -135,10 +133,6 @@ export class MidSemesterReportService {
       status: report.status,
       version: report.version,
       pillars: groupByPillar(activities).map((group) => ({ pillar: group.pillar, activities: group.activities.map(({ pillar: _pillar, ...rest }) => rest) })),
-      can_send: homeroom,
-      can_submit: homeroom && readiness.ready,
-      can_review: ClassReportReviewService.canReview(report.status, permissions),
-      not_ready_students: readiness.notReady,
       reviews: await ClassReportReviewService.reviews(report.id),
       delivery: sending.delivery,
       can_resend: sending.canResend,
@@ -152,13 +146,6 @@ export class MidSemesterReportService {
     const rows = await prismaClient.studentReport.findMany({ where: { report_id: reportId }, select: { student_id: true, subjects: { select: { subject_id: true, texts: true } } } });
     const byStudent = new Map(rows.map((row) => [row.student_id, row]));
     return { sections, students: students.map((student) => ({ ...student, activities: Object.fromEntries(sections.map((section) => [section.subject_id, activityProgress(section.focus, textsOf(byStudent.get(student.id)?.subjects.find((entry) => entry.subject_id === section.subject_id)?.texts))])) as Record<string, Progress> })) };
-  }
-
-  // The report is ready when there are students, there are activities, and every student is done in every one.
-  static async readiness(reportId: string, classId: string): Promise<{ ready: boolean; notReady: number }> {
-    const { sections, students } = await MidSemesterReportService.progress(reportId, classId);
-    const notReady = students.filter((student) => Object.values(student.activities).some((value) => value !== "DONE")).length;
-    return { ready: students.length > 0 && sections.length > 0 && notReady === 0, notReady };
   }
 
   static async overview(kind: PeriodKind, classId: string, semesterId: string, principal: AuthPrincipal): Promise<MidOverviewResponse> {

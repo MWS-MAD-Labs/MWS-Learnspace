@@ -1,13 +1,12 @@
 import { ReportPhotoSlot } from "../generated/prisma/client";
 import type { Context } from "hono";
-import { ClassReportErrorMessage, ClassReportStage, PERIOD_KIND, type PeriodKind } from "../constants/class-report";
+import { ClassReportErrorMessage, PERIOD_KIND, type PeriodKind } from "../constants/class-report";
 import { ResponseError } from "../error/response-error";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ClassReportPublicationService } from "../service/class-report-publication-service";
 import { MidSemesterPhotoService } from "../service/mid-semester-photo-service";
 import { MidSemesterReportService } from "../service/mid-semester-report-service";
 import { MidSemesterSheetService } from "../service/mid-semester-sheet-service";
-import { MidSemesterReviewService } from "../service/mid-semester-review-service";
 import type { AuthVariables } from "../type/hono-context";
 import { ClassReportValidation } from "../validation/class-report-validation";
 import { MidSemesterReportValidation, SAVE_MID_HEALTH } from "../validation/mid-semester-report-validation";
@@ -15,8 +14,6 @@ import { StudentHealthRecordService } from "../service/student-health-record-ser
 import { Validation } from "../validation/validation";
 
 type Ctx = Context<{ Variables: AuthVariables }>;
-
-const body = async (c: Ctx) => c.req.json().catch(() => ({}));
 
 // The kind of report a request is for, from the path it came by: the same handlers serve the Mid Semester and the Semester report.
 const kindOf = (c: Ctx): PeriodKind => (c.req.path.includes(`/${PERIOD_KIND.MID_SEMESTER.segment}/`) ? "MID_SEMESTER" : "SEMESTER");
@@ -158,19 +155,4 @@ export class MidSemesterReportController {
     return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) });
   }
 
-  static async submit(c: Ctx) {
-    const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
-    const request = Validation.validate(ClassReportValidation.SUBMIT, await body(c));
-    await MidSemesterReviewService.submit(kindOf(c), p.id, p.semester_id, request, c.get("principal"));
-    return c.json({ data: await MidSemesterReportService.get(kindOf(c), p.id, p.semester_id, c.get("principal")) });
-  }
-
-  static decide(stage: ClassReportStage) {
-    return async (c: Ctx) => {
-      const p = Validation.validate(MidSemesterReportValidation.PARAMS, c.req.param());
-      const request = Validation.validate(ClassReportValidation.DECIDE, await body(c));
-      await MidSemesterReviewService.decide(kindOf(c), p.id, p.semester_id, stage, request, c.get("principal"));
-      return c.json({ data: await MidSemesterReportService.get(kindOf(c), p.id, p.semester_id, c.get("principal")) });
-    };
-  }
 }

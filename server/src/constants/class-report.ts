@@ -47,17 +47,11 @@ export enum ClassReportDeliveryAction {
   SEND_NOW = "SEND_NOW",
 }
 
-// The stages of the review, and what a reviewer may do at one.
 // How far a month is written, as the card of months draws it.
 export enum ReportRailStage {
   NONE = "NONE",
   HALF = "HALF",
   FULL = "FULL",
-}
-
-export enum ClassReportStage {
-  COORDINATOR = "COORDINATOR",
-  DIRECTOR = "DIRECTOR",
 }
 
 export enum ClassReportCommand {
@@ -86,8 +80,6 @@ export enum ClassReportErrorMessage {
   NOT_EDITABLE = "The report is with the reviewers and cannot be changed",
   PHOTOS_MISSING = "Every student needs at least one highlight photo before the report is sent",
   PERIOD_PHOTOS_MISSING = "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the report is sent",
-  NOT_READY = "Every student must be done in every subject and the homeroom parts before the report is sent",
-  NOT_WAITING = "The report is not waiting for this review",
   NOT_APPROVED = "Only an approved report is sent to the guardians",
   ALREADY_SENT = "The report was already sent to the guardians",
   NO_GUARDIAN = "No student of the class has a guardian to send the report to",
@@ -146,7 +138,6 @@ export enum MidSemesterErrorMessage {
   NOT_ACTIVITY_WRITER = "Only the teacher of this activity, or the homeroom teacher when it has none, writes it",
   PHOTO_MAIN_NOT_FOUND = "The student has no main photo yet",
   GALLERY_FULL = "A student has at most 6 gallery photos",
-  NOT_READY = "Every student must be done in every activity before the report is sent",
   HEALTH_UNAVAILABLE = "The health of the student could not be read from Central; try again later",
   NOT_HEALTH_WRITER = "Only the homeroom teacher changes the health of the report",
 }

@@ -10,7 +10,6 @@
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import MidStudentDocument from "#lib/components/class-report/MidStudentDocument.svelte";
-  import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import ReportShell from "#lib/components/class-report/ReportShell.svelte";
   import { Badge, EmptyState, ErrorState, IconButton, InlineLoader, Select, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
@@ -25,7 +24,6 @@
   import { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
   import { periodReviewDriver } from "#lib/stores/mid-report-driver.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
-  import { useTabBar } from "#lib/stores/tab-bar-context.ts";
   import { narrativeBadge, studentNeighbours } from "#lib/utils/class-monthly-page.ts";
   import { midRailRows, midStudentsDone, recallStand } from "#lib/utils/mid-report.ts";
   import { periodStudentSections } from "#lib/utils/class-period-page.ts";
@@ -39,7 +37,6 @@
   // The report kind is fixed by the route component (Mid or Semester).
   // svelte-ignore state_referenced_locally
   const review = new ClassReportReviewState(periodReviewDriver(kind));
-  const tabBar = useTabBar();
   const document = $derived(semesterId ? new MidDocumentState(classId, semesterId, studentId, kind) : null);
   const narrative = $derived(semesterId ? new ClassNarrativeState(classId, semesterId, kind as unknown as NarrativeKind) : null);
   const sections = $derived(document?.student ? periodStudentSections(document.student) : []);
@@ -73,10 +70,6 @@
       void review.changes;
       untrack(() => void current.load());
     }
-  });
-  $effect(() => {
-    tabBar?.claim("mid-report", review.sendAction);
-    return () => tabBar?.release("mid-report");
   });
   $effect(() => {
     if (!active) return;
@@ -116,8 +109,6 @@
   <ErrorState title={MidReportText.FAILED} onretry={() => document.load()} />
 {:else}<InlineLoader label={MidReportText.LOADING} />{/if}
 {#if narrative}<NarrativePhotoRevisionDialog state={narrative} />{/if}
-
-<ReportRevisionDialog {review} />
 
 <style lang="scss">
   .student { display: flex; flex-direction: column; gap: var(--space-6); }

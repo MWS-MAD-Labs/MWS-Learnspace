@@ -1,10 +1,10 @@
-import { seedFocus } from "./narrative-seed";
+import { approveReport, seedFocus } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import sharp from "sharp";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
-import { ClassReportDeliveryState, ClassReportStatus } from "../constants/class-report";
+import { ClassReportDeliveryState } from "../constants/class-report";
 import { TeacherRole } from "../generated/prisma/client";
 import { env } from "../lib/env";
 import { testOutbox } from "../lib/mailer";
@@ -69,11 +69,12 @@ const KINDS = [
 let current: (typeof KINDS)[number] = KINDS[0];
 const base = () => `/api/classes/${classId}/${current.segment}/${semester}`;
 const report = async (person: TestPerson = homeroom, permissions: Permission[] = WRITER) => (await call<MidSemesterReportResponse>("GET", base(), await signIn(person, permissions))).body.data!;
-const decide = async (stage: "coordinator" | "director", command: "APPROVE" | "REQUEST_REVISION", comment = "") => {
-  const person = stage === "coordinator" ? coordinator : principal;
-  const permissions = stage === "coordinator" ? COORDINATOR : PRINCIPAL;
-  const current = await report(person, permissions);
-  return call<MidSemesterReportResponse>("POST", `${base()}/${stage}-decision`, await signIn(person, permissions), { command, comment, expected_version: current.version });
+// The principal approves the report, as the last approval of its narrative does: it goes on the day the first half of the semester ends, or today when later.
+const approve = async () => {
+  const before = await report();
+  await report(principal, PRINCIPAL);
+  await approveReport(before.id, principal, ClassReportDeliveryService.scheduledOn(before.semester.mid_date, TODAY));
+  return report(principal, PRINCIPAL);
 };
 const picture = () => sharp({ create: { width: 1200, height: 900, channels: 3, background: { r: 60, g: 120, b: 200 } } }).jpeg().toBuffer();
 
@@ -113,9 +114,7 @@ describe.each(KINDS)("the delivery of the $kind report of a class to the guardia
         await web.request(url, { method: "POST", headers: { cookie: await signIn(url.endsWith("photos") ? mathTeacher : homeroom), origin: env.APP_BASE_URL }, body: form });
       }
     }
-    const ready = await report();
-    await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version });
-    expect((await decide("coordinator", "APPROVE")).status).toBe(200);
+    await report();
   });
 
   afterAll(async () => {
@@ -129,15 +128,8 @@ describe.each(KINDS)("the delivery of the $kind report of a class to the guardia
     await people.cleanup();
   });
 
-  it("is scheduled when the principal approves, for the day the first half of the semester ends or the day of approval when that is later, and cleared when sent back", async () => {
-    const sentBack = await decide("director", "REQUEST_REVISION", "Once more.");
-    expect(sentBack.body.data).toMatchObject({ status: ClassReportStatus.REVISION_REQUESTED, delivery: null });
-    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: current.kind } })).delivery_state).toBeNull();
-
-    const ready = await report();
-    await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version });
-    await decide("coordinator", "APPROVE");
-    const approved = (await decide("director", "APPROVE")).body.data!;
+  it("is scheduled when approved, for the day the first half of the semester ends or the day of approval when that is later", async () => {
+    const approved = await approve();
 
     const mid = approved.semester.mid_date;
     expect(approved.delivery).toMatchObject({ state: ClassReportDeliveryState.SCHEDULED, send_on: mid > TODAY ? mid : TODAY, sent_at: null, guardian_count: 2, acknowledged_count: 0, can_send: false });
@@ -151,7 +143,7 @@ describe.each(KINDS)("the delivery of the $kind report of a class to the guardia
     const put = async (person: TestPerson, permissions: Permission[], version: number) => call<MidSemesterReportResponse>("PUT", `${base()}/delivery`, await signIn(person, permissions), { action: "SEND_NOW", expected_version: version });
     expect((await put(mathTeacher, WRITER, approved.version)).status).toBe(403);
     expect((await put(principal, PRINCIPAL, approved.version)).status).toBe(403);
-    expect((await put(homeroom, WRITER, approved.version - 1)).status).toBe(409);
+    expect((await put(homeroom, WRITER, approved.version + 1)).status).toBe(409);
     testOutbox.length = 0;
 
     const sent = await put(homeroom, WRITER, approved.version);

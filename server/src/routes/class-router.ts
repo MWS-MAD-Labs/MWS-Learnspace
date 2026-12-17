@@ -1,4 +1,4 @@
-import { ClassReportErrorMessage, ClassReportStage, PERIOD_KIND, PERIOD_KINDS } from "../constants/class-report";
+import { ClassReportErrorMessage, PERIOD_KIND, PERIOD_KINDS } from "../constants/class-report";
 import { LIMITS } from "../constants/limits";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -28,12 +28,6 @@ classRouter.get("/:id/report-subjects", readLimiterMiddleware, ...canUse, (c) =>
 classRouter.get("/:id/report-progress", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.progress(c));
 
 classRouter.get("/:id/monthly-reports/:month", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.report(c));
-
-classRouter.post("/:id/monthly-reports/:month/submit", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => ClassReportController.submit(c));
-
-classRouter.post("/:id/monthly-reports/:month/coordinator-decision", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), ClassReportController.decide(ClassReportStage.COORDINATOR));
-
-classRouter.post("/:id/monthly-reports/:month/director-decision", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_APPROVE), ClassReportController.decide(ClassReportStage.DIRECTOR));
 
 classRouter.put("/:id/monthly-reports/:month/delivery", writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => ClassReportController.delivery(c));
 
@@ -136,9 +130,6 @@ for (const periodKind of PERIOD_KINDS) {
   classRouter.put(`${MID}/delivery`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.delivery(c));
   classRouter.post(`${MID}/notices/resend`, writeLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_WRITE, Permission.REPORT_MANAGE), (c) => MidSemesterReportController.resendNotices(c));
   classRouter.get(`${MID}/students/:student_id/publications`, readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => MidSemesterReportController.publications(c));
-  classRouter.post(`${MID}/submit`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), (c) => MidSemesterReportController.submit(c));
-  classRouter.post(`${MID}/coordinator-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), MidSemesterReportController.decide(ClassReportStage.COORDINATOR));
-  classRouter.post(`${MID}/director-decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_APPROVE), MidSemesterReportController.decide(ClassReportStage.DIRECTOR));
 }
 
 classRouter.get("/:id/roster", readLimiterMiddleware, ...canUse, (c) => ClassController.roster(c));

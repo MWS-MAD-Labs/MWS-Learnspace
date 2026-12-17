@@ -9,13 +9,11 @@
   import MonthlyReportControls from "#lib/components/class-report/MonthlyReportControls.svelte";
   import MonthlyStudentsTable from "#lib/components/class-report/MonthlyStudentsTable.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
-  import ReportNotReadyDialog from "#lib/components/class-report/ReportNotReadyDialog.svelte";
-  import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { EmptyState, ErrorState, InlineLoader, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ClassReportText, MonthlyPageText, ReportView } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMonthlyReportGuardianRoute, classMonthlyReportRoute, classMonthlyReportStudentRoute, withReportView } from "#lib/constants/routes.ts";
+  import { classMonthlyReportGuardianRoute, classMonthlyReportRoute, withReportView } from "#lib/constants/routes.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ClassReportState } from "#lib/stores/class-report.svelte.ts";
@@ -103,10 +101,6 @@
   <InlineLoader label={ClassReportText.LOADING} />
 {/if}
 
-<ReportRevisionDialog {review} />
-{#if review.report}
-  <ReportNotReadyDialog rows={review.notReady} classId={review.classId} month={review.month} studentRoute={classMonthlyReportStudentRoute} onclose={() => review.closeNotReady()} />
-{/if}
 
 <style lang="scss">
   .monthly,

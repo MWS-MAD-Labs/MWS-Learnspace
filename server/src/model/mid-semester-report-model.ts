@@ -19,10 +19,6 @@ export type MidSemesterReportResponse = {
   status: ClassReportStatus;
   version: number;
   pillars: MidPillarResponse<MidActivityResponse>[];
-  can_send: boolean;
-  can_submit: boolean;
-  can_review: boolean;
-  not_ready_students: number;
   reviews: ClassReportReviewResponse[];
   // Where the sending to the guardians stands, as for the monthly report; none until the report is approved.
   delivery: ClassReportDeliveryResponse | null;

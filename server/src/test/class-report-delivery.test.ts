@@ -1,10 +1,10 @@
-import { seedHomeroom, seedLevels, seedObjectives, seedPhoto, approveNarrative } from "./narrative-seed";
+import { seedHomeroom, seedLevels, seedObjectives, seedPhoto, approveNarrative, approveReport } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import sharp from "sharp";
 import { web } from "../application/web";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { CacheKey, cacheKey } from "../constants/cache";
-import { ClassReportDeliveryState, ClassReportStatus } from "../constants/class-report";
+import { ClassReportDeliveryState } from "../constants/class-report";
 import { TeacherRole } from "../generated/prisma/client";
 import { testOutbox } from "../lib/mailer";
 import { prismaClient } from "../lib/prisma";
@@ -63,14 +63,15 @@ let ana = "";
 let budi = "";
 const base = (month: string) => `/api/classes/${classId}/monthly-reports/${month}`;
 const report = async (month: string, person = homeroom, permissions: Permission[] = WRITER) => (await call<ClassReportResponse>("GET", base(month), await signIn(person, permissions))).body.data!;
-const decide = async (month: string, stage: "coordinator" | "director", command: "APPROVE" | "REQUEST_REVISION", comment = "") => {
-  const person = stage === "coordinator" ? coordinator : principal;
-  const permissions = stage === "coordinator" ? COORDINATOR : PRINCIPAL;
-  const current = await report(month, person, permissions);
-  return call<ClassReportResponse>("POST", `${base(month)}/${stage}-decision`, await signIn(person, permissions), { command, comment, expected_version: current.version });
+// The principal approves the report, as the last approval of its narrative does.
+const approve = async (month: string) => {
+  const row = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY", month: new Date(`${month}-01T00:00:00Z`) }, select: { id: true } });
+  await report(month, principal, PRINCIPAL);
+  await approveReport(row.id, principal, ClassReportDeliveryService.scheduled(month, TODAY));
+  return report(month, principal, PRINCIPAL);
 };
 
-// A month written for both students, sent, and approved by the coordinator; the principal's approval is left to the test.
+// A month written for both students; the approval is left to the test.
 async function sentMonth(month: string, photographed: readonly string[] = [ana, budi]) {
   const created = await report(month);
   void created;
@@ -81,16 +82,12 @@ async function sentMonth(month: string, photographed: readonly string[] = [ana, 
     await seedHomeroom(classId, month, student, { highlights: "Highlights", areas_of_growth: "a", goals_next_month: "g", classroom_support: "c", parental_support: "p", closing: "Well done" });
     if (photographed.includes(student)) await seedPhoto(classId, month, student);
   }
-  const ready = await report(month);
-  await call("POST", `${base(month)}/submit`, await signIn(homeroom), { expected_version: ready.version });
-  expect((await decide(month, "coordinator", "APPROVE")).status).toBe(200);
+  await report(month);
 }
 
 const approvedMonth = async (month: string, photographed?: readonly string[]) => {
   await sentMonth(month, photographed);
-  const res = await decide(month, "director", "APPROVE");
-  expect(res.status).toBe(200);
-  return res.body.data!;
+  return approve(month);
 };
 
 const monthEndOf = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);
@@ -128,16 +125,15 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
     await people.cleanup();
   });
 
-  it("is scheduled when the principal approves, for the last day of the month or the day of approval when that is later, and cleared when sent back", async () => {
-    await sentMonth("2026-11");
-    const sentBack = await decide("2026-11", "director", "REQUEST_REVISION", "Once more.");
-    expect(sentBack.body.data).toMatchObject({ status: ClassReportStatus.REVISION_REQUESTED, delivery: null });
-    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, month: new Date("2026-11-01T00:00:00Z") } })).delivery_state).toBeNull();
+  it("has no way to be sent or decided outside its narrative: the review is the review phases of the unit", async () => {
+    for (const path of ["submit", "coordinator-decision", "director-decision"]) {
+      expect((await call("POST", `${base("2026-11")}/${path}`, await signIn(coordinator, COORDINATOR), { command: "APPROVE", comment: "", expected_version: 1 })).status).toBe(404);
+    }
+  });
 
-    const ready = await report("2026-11");
-    await call("POST", `${base("2026-11")}/submit`, await signIn(homeroom), { expected_version: ready.version });
-    await decide("2026-11", "coordinator", "APPROVE");
-    const approved = (await decide("2026-11", "director", "APPROVE")).body.data!;
+  it("is scheduled when approved, for the last day of the month or the day of approval when that is later", async () => {
+    await sentMonth("2026-11");
+    const approved = await approve("2026-11");
 
     const end = monthEndOf("2026-11");
     expect(approved.delivery).toMatchObject({ state: ClassReportDeliveryState.SCHEDULED, send_on: end > TODAY ? end : TODAY, sent_at: null, guardian_count: 2, acknowledged_count: 0, can_send: false });
@@ -152,7 +148,7 @@ describe("the delivery of the monthly report of a class to the guardians", () =>
     const put = async (person: TestPerson, permissions: Permission[], version: number) => call<ClassReportResponse>("PUT", `${base("2026-11")}/delivery`, await signIn(person, permissions), { action: "SEND_NOW", expected_version: version });
     expect((await put(mathTeacher, WRITER, approved.version)).status).toBe(403);
     expect((await put(principal, PRINCIPAL, approved.version)).status).toBe(403);
-    expect((await put(homeroom, WRITER, approved.version - 1)).status).toBe(409);
+    expect((await put(homeroom, WRITER, approved.version + 1)).status).toBe(409);
     testOutbox.length = 0;
 
     const sent = await put(homeroom, WRITER, approved.version);

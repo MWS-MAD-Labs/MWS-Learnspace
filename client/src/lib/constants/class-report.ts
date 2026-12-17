@@ -34,16 +34,6 @@ export enum ClassReportDeliveryState {
   FAILED = "FAILED",
 }
 
-export enum ClassReportStage {
-  COORDINATOR = "coordinator",
-  DIRECTOR = "director",
-}
-
-export enum ClassReportCommand {
-  APPROVE = "APPROVE",
-  REQUEST_REVISION = "REQUEST_REVISION",
-}
-
 // How far a month is written, as the card of months draws it.
 export enum ReportRailStage {
   NONE = "NONE",
@@ -219,25 +209,6 @@ export enum GuardianPreviewText {
 
 export enum ReportReviewText {
   VIEW_GUARDIAN = "View as Guardian",
-  SEND = "Send to Coordinator",
-  NOT_DONE_ONE = "1 student is not done yet",
-  NOT_DONE_MANY = "students are not done yet",
-  SEE_MISSING = "Click to see what is missing.",
-  NOT_READY_TITLE = "Not Ready Yet",
-  NOT_READY_INTRO = "The report can be sent once every student is done in every subject and in the parts of the homeroom teacher. Still to write:",
-  NOT_READY_FAILED = "What is missing could not be loaded.",
-  REGION = "Review of the report",
-  VIEW = "View",
-  APPROVE = "Approve",
-  REQUEST_REVISION = "Request Revision",
-  APPROVE_TITLE = "Approve This Report",
-  APPROVE_MESSAGE = "The report of the whole class for this month goes on, and its words cannot be changed until it is sent back.",
-  SEND_TITLE = "Send to the Coordinator",
-  SEND_MESSAGE = "The report of the whole class for this month is locked while it is reviewed.",
-  REVISION_TITLE = "Send the Report Back",
-  COMMENT_LABEL = "What should change",
-  CONFIRM_REVISION = "Send Back",
-  CLOSE = "Close",
   DELIVERY = "Delivery to Guardians",
   SEND_NOW = "Send Now",
   RESEND = "Resend",
@@ -256,7 +227,6 @@ export enum ReportReviewText {
   NOT_SENT_FOR_REVIEW = "Not sent for review yet",
   TRAIL = "Review Trail",
   TRAIL_NONE = "The report has not been sent yet.",
-  LOCKED = "This report is with the reviewers, so it cannot be changed now.",
   REFUSED = "It could not be done.",
   CONFLICT = "The report changed. It has been loaded again.",
 }

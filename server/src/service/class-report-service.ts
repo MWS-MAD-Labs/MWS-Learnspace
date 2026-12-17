@@ -99,11 +99,6 @@ export class ClassReportService {
         };
       })
       .sort((a, b) => byPillarThenName({ name: a.subject.name, pillar: a.subject.pillar }, { name: b.subject.name, pillar: b.subject.pillar }));
-    const permissions = principal.user.permissions;
-    const editable = EDITABLE_STATUSES.includes(report.status);
-    // Only a report still being written has anything left to finish; the others are with the reviewers or done.
-    const readiness = editable ? await ClassReportReviewService.readiness(classId, month, principal) : { ready: false, notReady: 0 };
-    const homeroom = editable && permissions.includes(Permission.REPORT_WRITE) && (await ClassReportReviewService.isHomeroom(classId, principal));
     const { delivery, canResend } = await ClassReportDeliveryService.responseOf(report, classId, principal);
     return {
       id: report.id,
@@ -113,10 +108,6 @@ export class ClassReportService {
       version: report.version,
       focus_general: report.focus_general,
       subjects,
-      can_send: homeroom,
-      can_submit: homeroom && readiness.ready,
-      can_review: ClassReportReviewService.canReview(report.status, permissions),
-      not_ready_students: readiness.notReady,
       reviews: await ClassReportReviewService.reviews(report.id),
       delivery,
       can_resend: canResend,

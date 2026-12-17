@@ -83,3 +83,11 @@ export const seedReportPhotos = async (classId: string, kind: "MONTHLY" | "MID_S
     }
   }
 };
+
+// The report approved as the last approval of its narrative leaves it: the trail names who approved it, and it is scheduled for the guardians.
+export const approveReport = async (reportId: string, approver: { sub: string }, schedule: object) => {
+  const report = await prismaClient.classReport.findUniqueOrThrow({ where: { id: reportId }, select: { version: true } });
+  const actor = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: approver.sub }, select: { id: true } });
+  await prismaClient.classReportReview.create({ data: { report_id: reportId, decision: "DIRECTOR_APPROVED", comment: "", report_version: report.version + 1, actor_id: actor.id } });
+  await prismaClient.classReport.update({ where: { id: reportId }, data: { status: "APPROVED", version: { increment: 1 }, ...schedule } });
+};

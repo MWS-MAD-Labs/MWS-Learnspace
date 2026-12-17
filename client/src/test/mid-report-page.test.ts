@@ -1,11 +1,9 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiPath, midReportDeliveryPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentPath, midReportSubmitPath } from "#lib/constants/api.ts";
+import { ApiPath, midReportDeliveryPath, midReportOverviewPath, midReportPath, midReportPublicationsPath, midReportStudentPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { midReviewDriver } from "#lib/stores/mid-report-driver.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok, validAcademicYear, validClass } from "./academic-fixtures.ts";
@@ -293,42 +291,6 @@ describe("the document of a student for the Mid Semester report", () => {
 
     await screen.findByRole("heading", { name: /Dance/ });
     expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
-  });
-
-  it("has the review reach the report by its semester: Send opens the list of who is not done, and sends nothing", async () => {
-    const fetchMock = mockApi({ ...routes(), [midReportPath(CLASS_ID, SEMESTER)]: [ok(report({ can_send: true, not_ready_students: 2 }))] });
-    const state = new ClassReportReviewState(midReviewDriver);
-    await state.point(CLASS_ID, SEMESTER);
-
-    const [send] = state.sendAction;
-    expect(send).toMatchObject({ disabled: false, title: "2 students are not done yet. Click to see what is missing." });
-    send!.run();
-    await vi.waitFor(() => expect(state.notReady).not.toBeNull());
-
-    expect(state.notReady).toEqual([
-      { id: ANA, name: "Ana Lestari", missing: ["Math"] },
-      { id: BUDI, name: "Budi Santoso", missing: ["Dance", "Math"] },
-    ]);
-    expect((fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([, init]) => init?.method === "POST")).toBe(false);
-  });
-
-  it("sends the report by its semester after the homeroom teacher confirms", async () => {
-    const fetchMock = mockApi({
-      ...routes(),
-      [midReportPath(CLASS_ID, SEMESTER)]: [ok(report({ can_send: true, can_submit: true }))],
-      [midReportSubmitPath(CLASS_ID, SEMESTER)]: [ok(report({ status: "COORDINATOR_REVIEW", version: 2 }))],
-    });
-    const state = new ClassReportReviewState(midReviewDriver);
-    await state.point(CLASS_ID, SEMESTER);
-
-    state.sendAction[0]!.run();
-    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
-    confirm.answer(true);
-
-    await vi.waitFor(() => expect(state.report?.status).toBe("COORDINATOR_REVIEW"));
-    const post = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "POST")!;
-    expect(String(post[0])).toContain(midReportSubmitPath(CLASS_ID, SEMESTER));
-    expect(JSON.parse(String(post[1]!.body))).toEqual({ expected_version: 1 });
   });
 
   it("shows the health of the student with its measures, days away and vaccines", async () => {

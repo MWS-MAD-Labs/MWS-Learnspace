@@ -88,14 +88,6 @@ export type ClassReportResponse = {
   // The general learning focus of the month, read before the focus of each subject; empty until the narrative is approved.
   focus_general: string;
   subjects: ClassReportSectionResponse[];
-  // The person is the homeroom teacher and the report is still being written: the one who sends it, now or once every student is done.
-  can_send: boolean;
-  // The person may send the report to the coordinator now: they are the homeroom teacher, it is written, and it is every student done.
-  can_submit: boolean;
-  // The person may approve it or send it back at the stage it waits at.
-  can_review: boolean;
-  // Students not yet done in every subject and the homeroom parts; the report cannot be sent while there is one.
-  not_ready_students: number;
   // Newest first.
   reviews: ClassReportReviewResponse[];
   // Null until the report is approved.

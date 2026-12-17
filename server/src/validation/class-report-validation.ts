@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportCommand, ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
+import { ClassReportDeliveryAction, ClassReportErrorMessage, REPORT_MONTH_PATTERN, ReportLevel, ReportScale } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
 import { LIMITS } from "../constants/limits";
 
@@ -50,18 +50,6 @@ export class ClassReportValidation {
   static readonly PHOTO_PARAMS = z
     .object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH), student_id: z.uuid(ClassReportErrorMessage.INVALID_STUDENT_ID), photo_id: z.uuid(ClassReportErrorMessage.INVALID_PHOTO_ID) })
     .strict();
-
-  static readonly SUBMIT = z.object({ expected_version: z.number().int().min(1) }).strict();
-
-  // What a reviewer decides. Sending a report back needs the reason; an approval needs no words.
-  static readonly DECIDE = z
-    .object({
-      command: z.enum(ClassReportCommand),
-      comment: z.string().trim().max(LIMITS.REPORT_COMMENT_MAX).default(""),
-      expected_version: z.number().int().min(1),
-    })
-    .strict()
-    .refine((value) => value.command !== ClassReportCommand.REQUEST_REVISION || value.comment.length > 0, { message: ClassReportErrorMessage.COMMENT_REQUIRED, path: ["comment"] });
 
   static readonly DELIVERY = z.object({ action: z.enum(ClassReportDeliveryAction, { error: ClassReportErrorMessage.INVALID_DELIVERY_ACTION }), expected_version: z.number().int().min(1) }).strict();
 
@@ -124,7 +112,5 @@ export type SetUnitScalesRequest = z.infer<typeof ClassReportValidation.SET_UNIT
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;
 export type SaveStudentSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT_SUBJECT>;
 export type DeliveryRequest = z.infer<typeof ClassReportValidation.DELIVERY>;
-export type SubmitClassReportRequest = z.infer<typeof ClassReportValidation.SUBMIT>;
-export type DecideClassReportRequest = z.infer<typeof ClassReportValidation.DECIDE>;
 export type SaveReportSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_SUBJECT>;
 export type ClassReportTrackerQuery = z.infer<typeof ClassReportValidation.TRACKER_QUERY>;

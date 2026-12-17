@@ -24,10 +24,8 @@ const homeroom = people.create("mid-homeroom");
 const danceTeacher = people.create("mid-dance");
 const mathTeacher = people.create("mid-math");
 const coordinator = people.create("mid-coordinator");
-const principal = people.create("mid-principal");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
 const COORDINATOR = [Permission.STUDENTS_READ_ALL, Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
-const PRINCIPAL = [Permission.STUDENTS_READ_ALL, Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
 const TEXTS = { accomplishments: "Moves well.", areas_of_growth: "Keeps the tempo.", classroom_support: "Cues.", parental_support: "Practise.", closing: "Keep going!" };
 
 const signIn = (person: TestPerson, permissions: Permission[] = WRITER) => {
@@ -119,8 +117,6 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect(res.pillars.map((group) => [group.pillar, group.activities.map((activity) => activity.subject.name)])).toEqual([["ARTISTIC_ABILITY", [testSubject("Dance")]], ["INTELLECT", [testSubject("Math")]], [null, [testSubject("Loose")]]]);
     expect(res.pillars[0]!.activities[0]).toMatchObject({ learning_focus: "", version: 1, source: "SUBJECT_TEACHER", writers: [{ person_id: danceTeacher.sub }] });
     expect(res.semester).toMatchObject({ position: 1, period_end: current.end, kind: current.kind });
-    expect(res.can_send).toBe(true);
-    expect(res.can_submit).toBe(false);
   });
 
   it("keeps the monthly report apart: both live in the same class and month without meeting", async () => {
@@ -347,38 +343,10 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     expect((await call("GET", `${base()}/students/${ana}/sheet`, await signIn(people.create("mid-outsider"), [Permission.STUDENTS_READ_ALL]))).status).toBe(403);
   });
 
-  it("is sent by the homeroom teacher only when every student is done in every activity, then reviewed like the monthly report", async () => {
-    const early = await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: (await report()).version });
-    expect(early.status).toBe(409);
-    expect((await report()).not_ready_students).toBe(2);
-
-    // Everything is written: Math and the ungrouped subject for both students.
-    const mathActivity = (await report()).pillars.flatMap((group) => group.activities).find((activity) => activity.subject.id === math)!;
-    await writeFocus(math, mathTeacher, "Fractions.", mathActivity.version);
-    for (const id of [ana, budi]) await writeStudent(id, math, mathTeacher, TEXTS, 0);
-    await writeFocus(loose, homeroom, "Open inquiry.", 1);
-    for (const id of [ana, budi]) await writeStudent(id, loose, homeroom, TEXTS, 0);
-    const ready = await report();
-    expect(ready).toMatchObject({ can_submit: true, not_ready_students: 0 });
-
-    expect((await call("POST", `${base()}/submit`, await signIn(mathTeacher), { expected_version: ready.version })).status).toBe(403);
-    expect((await call("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version + 5 })).status).toBe(409);
-    const sent = await call<MidSemesterReportResponse>("POST", `${base()}/submit`, await signIn(homeroom), { expected_version: ready.version });
-    expect(sent.status).toBe(200);
-    expect(sent.body.data!.status).toBe(ClassReportStatus.COORDINATOR_REVIEW);
-    // Sent, it is locked.
-    expect((await call("PUT", `${base()}/students/${ana}/activities/${math}`, await signIn(mathTeacher), { expected_version: 1, ...TEXTS })).status).toBe(404);
-    expect((await upload(ana, math, mathTeacher)).status).toBe(409);
-
-    const version = sent.body.data!.version;
-    expect((await call("POST", `${base()}/coordinator-decision`, await signIn(danceTeacher, WRITER), { command: "APPROVE", comment: "", expected_version: version })).status).toBe(403);
-    const first = await call<MidSemesterReportResponse>("POST", `${base()}/coordinator-decision`, await signIn(coordinator, COORDINATOR), { command: "APPROVE", comment: "", expected_version: version });
-    expect(first.body.data!.status).toBe(ClassReportStatus.DIRECTOR_REVIEW);
-    const back = await call<MidSemesterReportResponse>("POST", `${base()}/director-decision`, await signIn(principal, PRINCIPAL), { command: "REQUEST_REVISION", comment: "Add more.", expected_version: first.body.data!.version });
-    expect(back.body.data!.status).toBe(ClassReportStatus.REVISION_REQUESTED);
-    expect(back.body.data!.reviews.map((review) => review.decision)).toEqual(["DIRECTOR_REVISION_REQUESTED", "COORDINATOR_APPROVED", "SUBMITTED"]);
-    // Sent back, it can be written again.
-    expect((await writeStudent(ana, math, mathTeacher, { ...TEXTS, closing: "Again" }, 1)).status).toBe(200);
+  it("has no way to be sent or decided outside its narrative: the review is the review phases of the unit", async () => {
+    for (const path of ["submit", "coordinator-decision", "director-decision"]) {
+      expect((await call("POST", `${base()}/${path}`, await signIn(coordinator, COORDINATOR), { command: "APPROVE", comment: "", expected_version: 1 })).status).toBe(404);
+    }
   });
 
   it("refuses a semester that is not the class's, has no end date for this report, or is not a uuid", async () => {

@@ -1,4 +1,4 @@
-import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, STATUS_LABEL, StudentReportText } from "#lib/constants/class-report.ts";
+import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, STATUS_LABEL, StudentReportText } from "#lib/constants/class-report.ts";
 import { ClassNarrativeText, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, SUMMARY_PARTS, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
@@ -43,10 +43,6 @@ export const statusTone = (status: ClassReportStatus) =>
       : status === ClassReportStatus.COORDINATOR_REVIEW || status === ClassReportStatus.DIRECTOR_REVIEW
         ? BadgeTone.INFO
         : BadgeTone.NEUTRAL;
-
-// The stage a report waits at, which the reviewer of that stage decides; none while it is written or approved.
-export const stageOfStatus = (status: ClassReportStatus): ClassReportStage | null =>
-  status === ClassReportStatus.COORDINATOR_REVIEW ? ClassReportStage.COORDINATOR : status === ClassReportStatus.DIRECTOR_REVIEW ? ClassReportStage.DIRECTOR : null;
 
 // The report is with the reviewers or done, so what it says cannot be changed.
 export const isLocked = (status: ClassReportStatus) => status !== ClassReportStatus.DRAFT && status !== ClassReportStatus.REVISION_REQUESTED;

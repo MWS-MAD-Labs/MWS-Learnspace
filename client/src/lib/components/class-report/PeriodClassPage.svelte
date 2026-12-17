@@ -8,14 +8,12 @@
   import PeriodReportControls from "#lib/components/class-report/PeriodReportControls.svelte";
   import PeriodStudentsTable from "#lib/components/class-report/PeriodStudentsTable.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
-  import ReportNotReadyDialog from "#lib/components/class-report/ReportNotReadyDialog.svelte";
-  import ReportRevisionDialog from "#lib/components/class-report/ReportRevisionDialog.svelte";
   import { EmptyState, ErrorState, InlineLoader, SplitPane } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { NarrativeKind } from "#lib/constants/class-narrative.ts";
   import { MidReportText, MonthlyPageText, PERIOD_KIND_CONFIG, ReportView, type PeriodKind } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
-  import { classMidReportGuardianRoute, classMidReportRoute, classMidReportStudentRoute, withReportView } from "#lib/constants/routes.ts";
+  import { classMidReportGuardianRoute, classMidReportRoute, withReportView } from "#lib/constants/routes.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
@@ -81,8 +79,6 @@
   <ErrorState title={MidReportText.FAILED} onretry={() => report.load(asked)} />
 {:else}<InlineLoader label={MidReportText.LOADING} />{/if}
 
-<ReportRevisionDialog {review} />
-{#if review.report}<ReportNotReadyDialog rows={review.notReady} classId={review.classId} month={review.month} studentRoute={(id, student, semester) => classMidReportStudentRoute(id, student, semester, kind)} onclose={() => review.closeNotReady()} />{/if}
 
 <style lang="scss">
   .period, .main, .side { display: flex; flex-direction: column; gap: var(--space-4); }

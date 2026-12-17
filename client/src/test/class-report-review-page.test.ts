@@ -2,11 +2,10 @@ import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { schoolYear } from "#lib/stores/school-year.svelte.ts";
-import { classNarrativePath, classReportDecisionPath, classReportOverviewPath, classReportPath, classReportPublicationsPath, classReportStudentPath, classReportSubmitPath } from "#lib/constants/api.ts";
-import { canReviewReports, reportTrail, reviewerStages } from "#lib/utils/class-report-review.ts";
+import { classNarrativePath, classReportOverviewPath, classReportPath, classReportPublicationsPath, classReportStudentPath } from "#lib/constants/api.ts";
+import { reportTrail } from "#lib/utils/class-report-review.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { ClassReportDecision } from "#lib/constants/class-report.ts";
-import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
@@ -32,12 +31,8 @@ const overview = { month: MONTH, status: "DRAFT", subjects: [], students: [] };
 const student = { student: { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", gender: "FEMALE" }, month: MONTH, status: "DRAFT", areas_of_growth: "", goals_next_month: "", classroom_support: "", parental_support: "", closing: "", version: 0, can_write: false, subjects: [], photos: [] };
 // What the page of a student reads besides the report: the student, the overview, and what the guardians were given.
 const around = { [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(overview)], [classReportStudentPath(CLASS_ID, MONTH, ANA)]: [ok(student)], [classReportPublicationsPath(CLASS_ID, MONTH, ANA)]: [ok({ items: [] })] };
-const base = { id: "d0000000-0000-4000-8000-000000000001", month: MONTH, version: 3, subjects: [], not_ready_students: 0, reviews: [], delivery: null, can_resend: false };
-const report = (overrides: Record<string, unknown>) => ({ ...base, status: "DRAFT", can_send: false, can_submit: false, can_review: false, ...overrides });
-const posted = (fetchMock: ReturnType<typeof mockApi>) => {
-  const call = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "POST")!;
-  return { url: String(call[0]), body: JSON.parse(String(call[1]!.body)) };
-};
+const base = { id: "d0000000-0000-4000-8000-000000000001", month: MONTH, version: 3, subjects: [], reviews: [], delivery: null, can_resend: false };
+const report = (overrides: Record<string, unknown>) => ({ ...base, status: "DRAFT", ...overrides });
 
 
 // The months of the school year are known: the page opens the month asked for.
@@ -81,118 +76,17 @@ describe("the review of the monthly report on the page of the class", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
-  it("offers the homeroom teacher Send, with no sentence about why on the page: the hover words say how many are not done", async () => {
-    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 3 }))], ...around });
+  it("offers no Send to Coordinator nor an Approve of its own to anyone: the report is reviewed through its narrative", async () => {
+    session.user = validMe({ permissions: [...validMe().permissions, Permission.REPORT_WRITE, Permission.REPORT_MANAGE, Permission.REPORT_APPROVE] });
+    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({}))], ...around });
     render(Harness);
 
-    const send = await screen.findByRole("button", { name: "Send" });
-    expect(send).toBeEnabled();
-    expect(screen.queryByText(/not done yet/)).toBeNull();
-    expect(send).toHaveAttribute("title", "3 students are not done yet. Click to see what is missing.");
-  });
-
-  it("says the same for one student", async () => {
-    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))], ...around });
-    render(Harness);
-    expect(await screen.findByRole("button", { name: "Send" })).toHaveAttribute("title", "1 student is not done yet. Click to see what is missing.");
-  });
-
-  it("says only where Send goes when it is on", async () => {
-    mockApi({ [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, can_submit: true }))], ...around });
-    render(Harness);
-    expect(await screen.findByRole("button", { name: "Send" })).toHaveAttribute("title", "Send to Coordinator");
-  });
-
-  it("opens the list of what is missing when the report is not ready, with a way to each student, and sends nothing", async () => {
-    const MATH = "5a000000-0000-4000-8000-000000000001";
-    const ART = "5a000000-0000-4000-8000-000000000002";
-    const BUDI = "a0000000-0000-4000-8000-000000000002";
-    const filled = { homeroom: "DONE", subjects: { [MATH]: "DONE", [ART]: "DONE" } };
-    const notReady = {
-      month: MONTH,
-      status: "DRAFT",
-      subjects: [{ id: ART, name: "Art" }, { id: MATH, name: "Mathematics" }],
-      students: [
-        { id: ANA, full_name: "Ana Lestari", nick_name: "Ana", ...filled },
-        { id: BUDI, full_name: "Budi Santoso", nick_name: "Budi", homeroom: "PARTIAL", subjects: { [MATH]: "PARTIAL", [ART]: "DONE" } },
-      ],
-    };
-    const fetchMock = mockApi({ ...around, [classReportOverviewPath(CLASS_ID, MONTH)]: [ok(notReady)], [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, not_ready_students: 1 }))] });
-    render(Harness);
-
-    await userEvent.click(await screen.findByRole("button", { name: "Send" }));
-
-    const dialog = within(await screen.findByRole("dialog", { name: "Not Ready Yet" }));
-    expect(dialog.getByRole("link", { name: "Budi Santoso" })).toHaveAttribute("href", `/classes/${CLASS_ID}/monthly-report/students/${BUDI}?month=${MONTH}`);
-    expect(dialog.getByText("Mathematics, Homeroom Parts")).toBeInTheDocument();
-    expect(dialog.queryByText("Ana Lestari")).toBeNull();
-    expect((fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).some(([, init]) => init?.method === "POST")).toBe(false);
-  });
-
-  it("sends the report after the homeroom teacher confirms, and the status follows", async () => {
-    const fetchMock = mockApi({
-      ...around,
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report({ can_send: true, can_submit: true }))],
-      [classReportSubmitPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW", version: 4 }))],
-    });
-    render(Harness);
-    const send = await screen.findByRole("button", { name: "Send" });
-    expect(send).toBeEnabled();
-
-    const clicked = userEvent.click(send);
-    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
-    confirm.answer(true);
-    await clicked;
-
-    expect(await screen.findByText("Coordinator Review")).toBeInTheDocument();
-    expect(posted(fetchMock)).toEqual({ url: classReportSubmitPath(CLASS_ID, MONTH), body: { expected_version: 3 } });
-  });
-
-  it("gives the reviewer Approve and Request Revision at their stage, and approving asks first", async () => {
-    const fetchMock = mockApi({
-      ...around,
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "COORDINATOR_REVIEW", can_review: true }))],
-      [classReportDecisionPath(CLASS_ID, MONTH, "coordinator")]: [ok(report({ status: "DIRECTOR_REVIEW", version: 4 }))],
-    });
-    render(Harness);
-    expect(await screen.findByRole("button", { name: "Revise" })).toBeInTheDocument();
-
-    const clicked = userEvent.click(screen.getByRole("button", { name: "Approve" }));
-    await vi.waitFor(() => expect(confirm.request).not.toBeNull());
-    confirm.answer(true);
-    await clicked;
-
-    expect(await screen.findByText("Principal Review")).toBeInTheDocument();
-    expect(posted(fetchMock)).toEqual({ url: classReportDecisionPath(CLASS_ID, MONTH, "coordinator"), body: { command: "APPROVE", comment: "", expected_version: 3 } });
-  });
-
-  it("sends the report back only with a reason, asked for in a dialog", async () => {
-    const fetchMock = mockApi({
-      ...around,
-      [classReportPath(CLASS_ID, MONTH)]: [ok(report({ status: "DIRECTOR_REVIEW", can_review: true }))],
-      [classReportDecisionPath(CLASS_ID, MONTH, "director")]: [ok(report({ status: "REVISION_REQUESTED", version: 4 }))],
-    });
-    render(Harness);
-    await userEvent.click(await screen.findByRole("button", { name: "Revise" }));
-    const send = await screen.findByRole("button", { name: "Send Back" });
-    expect(send).toBeDisabled();
-
-    await userEvent.type(screen.getByLabelText(/What should change/), "Add more to Parental Support.");
-    await userEvent.click(send);
-
-    expect(await screen.findByText("Revision Requested")).toBeInTheDocument();
-    expect(posted(fetchMock)).toEqual({ url: classReportDecisionPath(CLASS_ID, MONTH, "director"), body: { command: "REQUEST_REVISION", comment: "Add more to Parental Support.", expected_version: 3 } });
+    expect(await screen.findByText("Draft")).toBeInTheDocument();
+    for (const name of ["Send", "Approve", "Revise"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 });
 
 describe("who reviews and how the trail reads", () => {
-  it("gives each stage to the permission that holds it", () => {
-    expect(reviewerStages([Permission.USE])).toEqual([]);
-    expect(reviewerStages([Permission.REPORT_MANAGE])).toEqual(["coordinator"]);
-    expect(reviewerStages([Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toEqual(["coordinator", "director"]);
-    expect(canReviewReports([Permission.REPORT_WRITE])).toBe(false);
-  });
-
   it("reads each step with what was decided, by whom and the reason", () => {
     const steps = reportTrail([
       { decision: ClassReportDecision.COORDINATOR_REVISION_REQUESTED, comment: "Add more.", actor_name: "Koordinator SE", created_at: "2026-11-27T04:00:00.000Z" },
