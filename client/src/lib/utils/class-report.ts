@@ -1,12 +1,11 @@
-import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportQueue, ClassReportQueueStage, ClassReportQueueText, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, STATUS_LABEL, StudentReportText } from "#lib/constants/class-report.ts";
+import { HOMEROOM_GROUP_LABEL, NO_PILLAR_LABEL, PILLAR_LABEL, YOURS_LABEL, ReportPillar, ClassReportStage, ClassReportStatus, ClassReportText, ReportReviewText, PROGRESS_LABEL, ReportHomeroomField, ReportProgress, ReportRailStage, STATUS_LABEL, StudentReportText } from "#lib/constants/class-report.ts";
 import { ClassNarrativeText, NARRATIVE_PART_LABEL, NARRATIVE_STATUS_LABEL, SUMMARY_PARTS, type NarrativeStatus } from "#lib/constants/class-narrative.ts";
 import type { SectionItem } from "#lib/stores/iep-design.svelte.ts";
 import type { MonthPanelRow } from "#lib/utils/iep-month-panel.ts";
 import { StageLevel } from "#lib/utils/iep-week-panel.ts";
-import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
+import { BadgeTone } from "#lib/constants/ui.ts";
 import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { Permission } from "#lib/constants/permissions.ts";
 import type { ReportOverview, ReportSection, StudentReport, StudentReportSubject } from "#lib/validation/class-report.ts";
 import type { NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
 
@@ -236,42 +235,6 @@ export function objectiveRows(entry: Pick<StudentReportSubject, "objectives" | "
     return { id: objective.id, code: `O${index + 1}`, text: objective.text, level: level ? { label: `${level} ${levelName(names, level)}`, tone: levelTone(level, names.length) } : null };
   });
 }
-
-// ---- The queue of a reviewer
-
-export const QUEUE_COLUMNS: readonly TableColumn[] = [
-  { key: "class", label: ClassReportQueueText.CLASS },
-  { key: "month", label: ClassReportQueueText.MONTH },
-  { key: "status", label: ClassReportQueueText.STATUS },
-  { key: "updated", label: ClassReportQueueText.UPDATED },
-];
-
-export const QUEUE_LABEL: Record<ClassReportQueue, ClassReportQueueText> = {
-  [ClassReportQueue.AWAITING]: ClassReportQueueText.AWAITING,
-  [ClassReportQueue.REVISION_REQUESTED]: ClassReportQueueText.REVISION_REQUESTED,
-  [ClassReportQueue.APPROVED]: ClassReportQueueText.APPROVED,
-  [ClassReportQueue.ALL]: ClassReportQueueText.ALL,
-};
-
-export const QUEUE_EMPTY: Record<ClassReportQueue, ClassReportQueueText> = {
-  [ClassReportQueue.AWAITING]: ClassReportQueueText.EMPTY_AWAITING,
-  [ClassReportQueue.REVISION_REQUESTED]: ClassReportQueueText.EMPTY_REVISION_REQUESTED,
-  [ClassReportQueue.APPROVED]: ClassReportQueueText.EMPTY_APPROVED,
-  [ClassReportQueue.ALL]: ClassReportQueueText.EMPTY_ALL,
-};
-
-export const QUEUE_TABS = Object.values(ClassReportQueue).map((value) => ({ value, label: QUEUE_LABEL[value] }));
-
-export const QUEUE_STAGE_LABEL: Record<ClassReportQueueStage, ClassReportQueueText> = {
-  [ClassReportQueueStage.COORDINATOR]: ClassReportQueueText.STAGE_COORDINATOR,
-  [ClassReportQueueStage.DIRECTOR]: ClassReportQueueText.STAGE_DIRECTOR,
-};
-
-// The reviews the person holds: the coordinator's by managing the reports, the principal's by approving them.
-export const queueStages = (permissions: readonly string[]): ClassReportQueueStage[] => [
-  ...(permissions.includes(Permission.REPORT_MANAGE) ? [ClassReportQueueStage.COORDINATOR] : []),
-  ...(permissions.includes(Permission.REPORT_APPROVE) ? [ClassReportQueueStage.DIRECTOR] : []),
-];
 
 // How many students are done, in progress and not started for one part of a report, and the first one still to write (or the first of all).
 export function progressCounts(rows: readonly { id: string; name: string; state: ReportProgress }[]): { done: number; partial: number; empty: number; total: number; openStudentId: string | null; openStudentName: string } {

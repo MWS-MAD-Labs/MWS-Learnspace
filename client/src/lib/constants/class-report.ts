@@ -34,42 +34,6 @@ export enum ClassReportDeliveryState {
   FAILED = "FAILED",
 }
 
-// What a reviewer looks at in the queue of the reports of the classes, and the stage of the review as the queue names it.
-export enum ClassReportQueue {
-  AWAITING = "AWAITING",
-  REVISION_REQUESTED = "REVISION_REQUESTED",
-  APPROVED = "APPROVED",
-  ALL = "ALL",
-}
-
-export enum ClassReportQueueStage {
-  COORDINATOR = "COORDINATOR",
-  DIRECTOR = "DIRECTOR",
-}
-
-export enum ClassReportQueueText {
-  TITLE = "Class Report Review",
-  CAPTION = "Monthly reports of the classes",
-  TABS_LABEL = "Reports to show",
-  STAGE_LABEL = "Review stage",
-  AWAITING = "Waiting For Me",
-  REVISION_REQUESTED = "Sent Back",
-  APPROVED = "Approved",
-  ALL = "All Sent",
-  STAGE_COORDINATOR = "Coordinator",
-  STAGE_DIRECTOR = "Principal",
-  CLASS = "Class",
-  MONTH = "Month",
-  STATUS = "Status",
-  UPDATED = "Updated",
-  EMPTY_AWAITING = "No report is waiting for you.",
-  EMPTY_REVISION_REQUESTED = "No report is sent back.",
-  EMPTY_APPROVED = "No report is approved yet.",
-  EMPTY_ALL = "No report was sent yet.",
-  LOADING = "Loading the reports...",
-  FAILED = "The reports could not be loaded.",
-}
-
 export enum ClassReportStage {
   COORDINATOR = "coordinator",
   DIRECTOR = "director",
@@ -714,6 +678,7 @@ export enum ReportTrackerText {
   MID = "Mid",
   STATUS = "Status",
   ALL_STATUSES = "All Statuses",
+  WAITING_FOR_ME = "Waiting for Me",
   MONTH = "Month",
   PREVIOUS_MONTH = "Previous Month",
   NEXT_MONTH = "Next Month",

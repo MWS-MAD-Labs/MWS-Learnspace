@@ -19,6 +19,7 @@ export enum Permission {
   REPORT_WRITE = "learnspace.report.write",
   REPORT_MANAGE = "learnspace.report.manage",
   REPORT_APPROVE = "learnspace.report.approve",
+  REPORT_REVIEW = "learnspace.report.review",
   MTSS_READ = "learnspace.mtss.read",
   MTSS_WRITE = "learnspace.mtss.write",
   MTSS_MANAGE = "learnspace.mtss.manage",

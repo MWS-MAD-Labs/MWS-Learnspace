@@ -176,9 +176,6 @@ export type ReportProgressSubject = {
   average: number | null;
 };
 
-// One report in the queue of a reviewer: which class and month, where it stands and when it last changed.
-export type ClassReportQueueItem = { kind: ClassReportKind; semester_id: string | null; class: { id: string; name: string; grade_name: string }; month: string; status: ClassReportStatus; updated_at: string };
-export type ClassReportQueueResponse = { items: ClassReportQueueItem[]; paging: { page: number; size: number; total: number; total_pages: number } };
 
 // Where one report of a class stands: its narrative (null before anyone writes it) and its sending to the guardians (null before it is approved).
 // While it is written, how many of its parts are done: the subjects that have a writer and, for a monthly one with a homeroom teacher, the homeroom summary.

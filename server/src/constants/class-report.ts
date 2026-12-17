@@ -48,14 +48,6 @@ export enum ClassReportDeliveryAction {
 }
 
 // The stages of the review, and what a reviewer may do at one.
-// What a reviewer looks at in the queue of reports of the classes.
-export enum ClassReportQueue {
-  AWAITING = "AWAITING",
-  REVISION_REQUESTED = "REVISION_REQUESTED",
-  APPROVED = "APPROVED",
-  ALL = "ALL",
-}
-
 // How far a month is written, as the card of months draws it.
 export enum ReportRailStage {
   NONE = "NONE",
@@ -129,10 +121,6 @@ export enum ClassReportErrorMessage {
   INVALID_SUBJECT_ID = "Invalid subject id",
   INVALID_LEVEL_TEXT = "The level must be a whole number from 1 to 3",
   TOO_MANY_TEXTS = "There are too many kept texts: remove one first",
-  INVALID_QUEUE = "The queue must be one of the queues",
-  INVALID_STAGE = "The stage must be one of the review stages",
-  INVALID_PAGE = "The page must be a whole number from 1",
-  INVALID_PAGE_SIZE = "The page size is not allowed",
   MERGE_SAME_SUBJECT = "A subject cannot be merged into itself",
   MERGE_INTO_REQUIRED = "The subject to merge into is required",
 }

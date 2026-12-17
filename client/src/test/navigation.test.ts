@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NavLabel, NavSectionLabel } from "#lib/constants/copy.ts";
 import { NavSectionId } from "#lib/constants/navigation.ts";
 import { Permission } from "#lib/constants/permissions.ts";
+import { Route } from "#lib/constants/routes.ts";
 import { breadcrumbFor, initials, isActivePath, roleLabel, visibleNavSections } from "#lib/utils/navigation.ts";
 import { OTHER_PERMISSION, testSections } from "./nav-fixtures.ts";
 
@@ -103,14 +104,9 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
-  it("shows Class Report Review to whoever reviews the class reports at either stage", () => {
-    const has = (permissions: Permission[]) =>
-      visibleNavSections(permissions).some((section) => section.items.some((item) => item.label === NavLabel.CLASS_REPORT_REVIEW));
-
-    expect(has([Permission.USE])).toBe(false);
-    expect(has([Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE])).toBe(false);
-    expect(has([Permission.USE, Permission.REPORT_MANAGE])).toBe(true);
-    expect(has([Permission.USE, Permission.REPORT_APPROVE])).toBe(true);
+  it("has no menu of its own for the review of the class reports: it is in the tracker of Classes", () => {
+    const all = Object.values(Permission);
+    expect(visibleNavSections(all).some((section) => section.items.some((item) => item.href === Route.CLASS_REPORT_REVIEW))).toBe(false);
   });
 
 

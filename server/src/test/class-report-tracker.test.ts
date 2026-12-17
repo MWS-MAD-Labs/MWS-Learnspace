@@ -20,6 +20,7 @@ const coordinator = people.create("tracker-coordinator");
 const principal = people.create("tracker-principal");
 const outsider = people.create("tracker-outsider");
 const writer = people.create("tracker-writer");
+const reviewer = people.create("tracker-reviewer");
 const COORDINATOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
 const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
 
@@ -184,5 +185,9 @@ describe("the tracker of the reports of every class", () => {
   it("refuses someone who is not signed in, and a writer who reviews nothing", async () => {
     expect((await web.request("/api/class-reports/tracker?month=2026-12")).status).toBe(401);
     expect((await tracker(writer, [Permission.REPORT_READ, Permission.REPORT_WRITE])).status).toBe(403);
+  });
+
+  it("is open to a reviewer who only reviews, as the review of the class reports lives here", async () => {
+    expect((await tracker(reviewer, [Permission.REPORT_READ, Permission.REPORT_REVIEW])).status).toBe(200);
   });
 });

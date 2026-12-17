@@ -8,7 +8,7 @@ import { NarrativeKind, NarrativeStatus } from "#lib/constants/class-narrative.t
 import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerState } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
-import { approvalOf, classesViews, rowApprovals, filterTracker, trackerColumns, trackerHref, trackerState, trackerStats, trackerTip, viewOfPath } from "#lib/utils/report-tracker.ts";
+import { approvalOf, classesViews, rowApprovals, filterTracker, TrackerFilter, trackerStatusOptions, trackerColumns, trackerHref, trackerState, trackerStats, trackerTip, viewOfPath } from "#lib/utils/report-tracker.ts";
 import type { ReportTrackerCell, ReportTrackerItem } from "#lib/validation/class-report.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -100,6 +100,14 @@ describe("the columns, links, counts and filters of the tracker", () => {
     expect(filterTracker(items, { ...all, unit: "Junior High" })).toHaveLength(1);
     expect(filterTracker(items, { ...all, grade: "Grade 2" })).toHaveLength(1);
   });
+
+  it("filters to the narratives waiting for this reviewer, offered right after All Statuses", () => {
+    const waits = (mine: boolean) => ({ phase: 0, phase_name: null, phases: 1, unset: false, reviewers: [], waiting_for_me: mine, version: 1 });
+    const items = [item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waits(true) }), item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waits(false) }), item(7, {})];
+    const all = { grade: ClassFilterValue.ALL, unit: ClassFilterValue.ALL, status: ClassFilterValue.ALL };
+    expect(filterTracker(items, { ...all, status: TrackerFilter.WAITING_FOR_ME }).map((row) => row.class.grade_name)).toEqual(["Grade 1"]);
+    expect(trackerStatusOptions().slice(0, 2).map((option) => option.label)).toEqual(["All Statuses", "Waiting for Me"]);
+  });
 });
 
 describe("the narratives of the tracker approved together", () => {
@@ -124,6 +132,7 @@ describe("who has the Reports view", () => {
     [[Permission.USE, Permission.STUDENTS_READ_ALL, Permission.ATTENDANCE_READ], [ClassesView.CLASSES]],
     [[Permission.USE, Permission.REPORT_MANAGE], [ClassesView.CLASSES, ClassesView.REPORTS]],
     [[Permission.USE, Permission.REPORT_APPROVE], [ClassesView.CLASSES, ClassesView.REPORTS]],
+    [[Permission.USE, Permission.REPORT_READ, Permission.REPORT_REVIEW], [ClassesView.CLASSES, ClassesView.REPORTS]],
   ])("gives %o the views %o, so a single view shows no switch", (permissions, expected) => {
     expect(views(permissions)).toEqual(expected);
   });

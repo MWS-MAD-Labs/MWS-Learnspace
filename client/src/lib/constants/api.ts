@@ -320,7 +320,6 @@ export type ApiUrl =
   | UnitScaleLevelsPath
   | UnitSubjectScalesPath
   | UnitReviewCandidatesPath
-  | ClassReportQueuePath
   | ClassReportTrackerPath
   | NarrativeBatchPath
   | MidReportPath
@@ -412,18 +411,10 @@ export type ClassAttentionPath = `${ApiPath.CLASSES}/${string}/attention`;
 export type ClassSubjectsPath = `${ApiPath.CLASSES}/${string}/subjects`;
 export type SubjectMergePath = `/api/subjects/${string}/merge`;
 export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
-export enum ClassReportQueueQuery {
-  QUEUE = "queue",
-  STAGE = "stage",
-  PAGE = "page",
-  SIZE = "size",
-}
-export type ClassReportQueuePath = `${ApiPath.CLASS_REPORTS}/queue?${string}`;
 export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export const narrativesApprovePath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;
 export const classReportTrackerPath = (month: string): ClassReportTrackerPath => `${ApiPath.CLASS_REPORTS}/tracker?${new URLSearchParams({ month })}`;
-export const classReportQueuePath = (params: Partial<Record<ClassReportQueueQuery, string>> = {}): ClassReportQueuePath => `${ApiPath.CLASS_REPORTS}/queue?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
 export type UnitReportScalePath = `${ApiPath.UNITS}/${string}/report-scale`;

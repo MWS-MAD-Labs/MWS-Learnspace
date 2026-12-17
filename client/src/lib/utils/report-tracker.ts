@@ -10,7 +10,12 @@ import { fullDateLabel } from "#lib/utils/school-date.ts";
 import type { ReportTrackerCell, ReportTrackerItem } from "#lib/validation/class-report.ts";
 
 // The tracker is for those who review the reports, at either stage.
-export const canTrackReports = (permissions: readonly string[]) => permissions.includes(Permission.REPORT_MANAGE) || permissions.includes(Permission.REPORT_APPROVE);
+export const canTrackReports = (permissions: readonly string[]) => [Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE].some((key) => permissions.includes(key));
+
+// A choice of the status filter that is no state: the narratives that wait for this reviewer.
+export enum TrackerFilter {
+  WAITING_FOR_ME = "WAITING_FOR_ME",
+}
 
 const VIEW_OPTIONS = [
   { value: ClassesView.CLASSES, label: ClassesViewText.CLASSES, href: Route.CLASSES },
@@ -122,12 +127,13 @@ export const filterTracker = (items: readonly ReportTrackerItem[], filters: Trac
     (item) =>
       (filters.grade === ClassFilterValue.ALL || item.class.grade_name === filters.grade) &&
       (filters.unit === ClassFilterValue.ALL || (item.class.unit_name ?? "") === filters.unit) &&
-      (filters.status === ClassFilterValue.ALL || trackerState(item.report) === filters.status),
+      (filters.status === ClassFilterValue.ALL ||
+        (filters.status === TrackerFilter.WAITING_FOR_ME ? item.report.review?.waiting_for_me === true : trackerState(item.report) === filters.status)),
   );
 
 
 const allOption = (label: string) => ({ value: ClassFilterValue.ALL as string, label });
-export const trackerStatusOptions = () => [allOption(ReportTrackerText.ALL_STATUSES), ...Object.values(TrackerState).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
+export const trackerStatusOptions = () => [allOption(ReportTrackerText.ALL_STATUSES), { value: TrackerFilter.WAITING_FOR_ME as string, label: ReportTrackerText.WAITING_FOR_ME }, ...Object.values(TrackerState).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
 export const trackerChoiceOptions = (allLabel: string, values: readonly string[]) => [allOption(allLabel), ...values.map((value) => ({ value, label: value }))];
 
 export type TrackerApproval = { class_id: string; kind: NarrativeKind; key: string; expected_version: number };
