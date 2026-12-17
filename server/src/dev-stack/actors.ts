@@ -84,6 +84,8 @@ export const DEV_ACTORS: readonly DevActor[] = [
     entitled: true,
     covers: "UAT-29 (semua unit), laporan IEP tahap direktur",
   }),
+  // The principal of Kindergarten: reviews and signs off the class reports of that unit.
+  spec({ n: 13, code: "M", id: "kepala-sekolah-tk", name: "Kepala Sekolah TK", role: "Principal", permissions: [Permission.STUDENTS_READ_ALL, Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "Review Phases Kindergarten" }),
   // Teachers of other classes: they own the attendance of those classes in the seed, and can sign in too.
   spec({ n: 21, code: "T-TK", id: "guru-tk", name: "Guru TK Rina", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD, Permission.REPORT_READ, Permission.REPORT_WRITE, Permission.MTSS_READ, Permission.MTSS_WRITE], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "Kelas TK, MTSS, class reports" }),
   spec({ n: 22, code: "T-1B", id: "guru-1b", name: "Guru 1B Budi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 1 Beta" }),
