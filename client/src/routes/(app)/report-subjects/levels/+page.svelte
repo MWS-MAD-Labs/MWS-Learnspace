@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { Trash2 } from "@lucide/svelte";
-  import { AddButton, Button, EmptyState, ErrorState, IconButton, InlineLoader, NavList, Section, Select, TextInput } from "#lib/components/ui/index.ts";
+  import { AddButton, Button, EmptyState, ErrorState, IconButton, InlineLoader, NavList, Panel, Section, Select, TextInput } from "#lib/components/ui/index.ts";
   import { NARRATIVE_KIND_LABEL, NarrativeKind, ReportScaleText } from "#lib/constants/class-narrative.ts";
   import { ReportScale, SCALE_LABEL, SubjectScaleText } from "#lib/constants/class-report.ts";
   import { scaleNameError, unitGroups } from "#lib/utils/report-subjects.ts";
@@ -30,10 +30,12 @@
         <NavList label={ReportSubjectsText.UNITS} groups={unitGroups(admin.setup)} selected={admin.unitId} onselect={(value) => admin.pickUnit(value)} />
         {#if admin.unit}
           <div class="content">
-            <Section sub title={ReportScaleText.SUB_TITLE}>
-              {#snippet actions()}
-                <AddButton label={admin.canAddLevel ? ReportScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
-                <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportScaleText.SAVE} title={ReportScaleText.SAVE} disabled={!admin.canSaveScale} loading={admin.savingScale} onclick={() => void admin.saveScale()} />
+            <Panel title={ReportScaleText.SUB_TITLE}>
+              {#snippet aside()}
+                <div class="panel-actions">
+                  <AddButton label={admin.canAddLevel ? ReportScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
+                  <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportScaleText.SAVE} title={ReportScaleText.SAVE} disabled={!admin.canSaveScale} loading={admin.savingScale} onclick={() => void admin.saveScale()} />
+                </div>
               {/snippet}
               <div class="kind">
                 <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
@@ -49,11 +51,13 @@
                   </li>
                 {/each}
               </ol>
-            </Section>
-            <Section sub title={SubjectScaleText.TITLE}>
-              {#snippet actions()}
-                <AddButton label={admin.canAddSubjectLevel ? SubjectScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddSubjectLevel} onclick={() => admin.addSubjectLevel()} />
-                <Button label={ReportSubjectsText.SAVE} ariaLabel={SubjectScaleText.SAVE} title={SubjectScaleText.SAVE} disabled={!admin.canSaveSubjectScale} loading={admin.savingSubjectScale} onclick={() => void admin.saveSubjectScale()} />
+            </Panel>
+            <Panel title={SubjectScaleText.TITLE}>
+              {#snippet aside()}
+                <div class="panel-actions">
+                  <AddButton label={admin.canAddSubjectLevel ? SubjectScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddSubjectLevel} onclick={() => admin.addSubjectLevel()} />
+                  <Button label={ReportSubjectsText.SAVE} ariaLabel={SubjectScaleText.SAVE} title={SubjectScaleText.SAVE} disabled={!admin.canSaveSubjectScale} loading={admin.savingSubjectScale} onclick={() => void admin.saveSubjectScale()} />
+                </div>
               {/snippet}
               <div class="kind">
                 <Select id="subject-scale" label={SubjectScaleText.SCALE_LABEL} hideLabel prefix={SubjectScaleText.SCALE} options={subjectScaleKinds} value={admin.subjectScale} disabled={admin.subjectScaleDirty} onchange={(value) => admin.showSubjectScale(value as ReportScale)} />
@@ -69,7 +73,7 @@
                   </li>
                 {/each}
               </ol>
-            </Section>
+            </Panel>
           </div>
         {/if}
       </div>
@@ -109,6 +113,13 @@
   }
 
 
+
+  .panel-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
 
   // The levels side by side, lowest first, each its name over its input; as many a row as fit, three to six in all.
   .levels {
