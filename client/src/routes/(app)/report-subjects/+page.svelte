@@ -20,40 +20,37 @@
   {#if admin.setup.grades.length === 0}
     <EmptyState title={ReportSubjectsText.NO_GRADES} />
   {:else}
-    <div class="layout">
-      <NavList label={ReportSubjectsText.GRADES} groups={gradeGroups(admin.setup.grades)} selected={admin.selected} onselect={(value) => admin.pick(value)} />
-      <div class="sections">
+    <Section title={admin.unitId && admin.unit ? `${ReportSubjectsText.SUBJECTS_TITLE} · ${admin.unit.name} · ${ReportSubjectsText.ALL_GRADES}` : `${ReportSubjectsText.SUBJECTS_TITLE} · ${admin.grade?.name ?? ""}`}>
+      {#snippet actions()}
         {#if admin.unitId && admin.unit}
-        <Section title="{ReportSubjectsText.SUBJECTS_TITLE} · {admin.unit.name} · {ReportSubjectsText.ALL_GRADES}">
-          {#snippet actions()}
-            <Button label={ReportSubjectsText.CANCEL} ariaLabel={ReportSubjectsText.CANCEL_SUBJECTS} title={ReportSubjectsText.CANCEL_SUBJECTS} variant={ButtonVariant.OUTLINE} disabled={!admin.unitDirty || admin.savingUnit} onclick={() => admin.pick(admin.selected)} />
-            <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportSubjectsText.SAVE_UNIT_SCALES} title={ReportSubjectsText.SAVE_UNIT_SCALES} loading={admin.savingUnit} disabled={!admin.canSaveUnit} onclick={() => void admin.saveUnit()} />
-          {/snippet}
-          {#if admin.refusal}<p class="refusal" role="alert">{admin.refusal}</p>{/if}
-          {#if admin.unitRows.length === 0}
-            <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
-          {:else}
-            <Table columns={unitSubjectColumns} rows={admin.unitRows} rowKey={(subject) => subject.id} caption={ReportSubjectsText.UNIT_CAPTION}>
-              {#snippet cell(subject, column)}
-                {#if column.key === UnitSubjectColumn.SUBJECT}
-                  {subject.name}
-                {:else if column.key === UnitSubjectColumn.GRADES}
-                  <ListPopover id="unit-grades-{subject.id}" label={String(subject.grades.length)} dialogLabel="{ReportSubjectsText.UNIT_GRADES}: {subject.name}" groups={[{ items: subject.grades.map((label) => ({ label })) }]} />
-                {:else}
-                  <div class="scale"><Select id="unit-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel placeholder={ReportSubjectsText.VARIES} options={admin.scaleOptions} value={admin.unitChosen[subject.id] ?? ""} onchange={(value) => admin.setUnitScale(subject.id, value as ReportScale)} /></div>
-                {/if}
-              {/snippet}
-            </Table>
-          {/if}
-        </Section>
+          <Button label={ReportSubjectsText.CANCEL} ariaLabel={ReportSubjectsText.CANCEL_SUBJECTS} title={ReportSubjectsText.CANCEL_SUBJECTS} variant={ButtonVariant.OUTLINE} disabled={!admin.unitDirty || admin.savingUnit} onclick={() => admin.pick(admin.selected)} />
+          <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportSubjectsText.SAVE_UNIT_SCALES} title={ReportSubjectsText.SAVE_UNIT_SCALES} loading={admin.savingUnit} disabled={!admin.canSaveUnit} onclick={() => void admin.saveUnit()} />
         {:else}
-        <Section title="{ReportSubjectsText.SUBJECTS_TITLE} · {admin.grade?.name ?? ''}">
-          {#snippet actions()}
-            <Button label={ReportSubjectsText.CANCEL} ariaLabel={ReportSubjectsText.CANCEL_SUBJECTS} title={ReportSubjectsText.CANCEL_SUBJECTS} variant={ButtonVariant.OUTLINE} disabled={!admin.dirty || admin.saving} onclick={() => admin.pick(admin.gradeId)} />
-            <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportSubjectsText.SAVE_SUBJECTS} title={ReportSubjectsText.SAVE_SUBJECTS} loading={admin.saving} disabled={!admin.canSave} onclick={() => void admin.save()} />
-          {/snippet}
+          <Button label={ReportSubjectsText.CANCEL} ariaLabel={ReportSubjectsText.CANCEL_SUBJECTS} title={ReportSubjectsText.CANCEL_SUBJECTS} variant={ButtonVariant.OUTLINE} disabled={!admin.dirty || admin.saving} onclick={() => admin.pick(admin.gradeId)} />
+          <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportSubjectsText.SAVE_SUBJECTS} title={ReportSubjectsText.SAVE_SUBJECTS} loading={admin.saving} disabled={!admin.canSave} onclick={() => void admin.save()} />
+        {/if}
+      {/snippet}
+      <div class="layout">
+        <NavList label={ReportSubjectsText.GRADES} groups={gradeGroups(admin.setup.grades)} selected={admin.selected} onselect={(value) => admin.pick(value)} />
+        <div class="content">
           {#if admin.refusal}<p class="refusal" role="alert">{admin.refusal}</p>{/if}
-          {#if admin.shown.length === 0}
+          {#if admin.unitId && admin.unit}
+            {#if admin.unitRows.length === 0}
+              <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
+            {:else}
+              <Table columns={unitSubjectColumns} rows={admin.unitRows} rowKey={(subject) => subject.id} caption={ReportSubjectsText.UNIT_CAPTION}>
+                {#snippet cell(subject, column)}
+                  {#if column.key === UnitSubjectColumn.SUBJECT}
+                    {subject.name}
+                  {:else if column.key === UnitSubjectColumn.GRADES}
+                    <ListPopover id="unit-grades-{subject.id}" label={String(subject.grades.length)} dialogLabel="{ReportSubjectsText.UNIT_GRADES}: {subject.name}" groups={[{ items: subject.grades.map((label) => ({ label })) }]} />
+                  {:else}
+                    <div class="scale"><Select id="unit-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel placeholder={ReportSubjectsText.VARIES} options={admin.scaleOptions} value={admin.unitChosen[subject.id] ?? ""} onchange={(value) => admin.setUnitScale(subject.id, value as ReportScale)} /></div>
+                  {/if}
+                {/snippet}
+              </Table>
+            {/if}
+          {:else if admin.shown.length === 0}
             <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
           {:else}
             <Table columns={subjectColumns(admin.fromCentral)} rows={admin.shown} rowKey={(subject) => subject.id} caption={ReportSubjectsText.CAPTION}>
@@ -74,10 +71,9 @@
               {/snippet}
             </Table>
           {/if}
-        </Section>
-        {/if}
+        </div>
       </div>
-    </div>
+    </Section>
   {/if}
   <Dialog id="merge-subject" title={ReportSubjectsText.MERGE_TITLE} open={admin.mergeFrom !== null} onclose={() => admin.cancelMerge()}>
     <div class="merge">
@@ -97,6 +93,7 @@
 {/if}
 
 <style lang="scss">
+  // The list and the content start on one line, under the head of the section.
   .layout {
     display: flex;
     gap: var(--space-6);
@@ -108,11 +105,11 @@
     }
   }
 
-  .sections {
+  .content {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: var(--space-4);
     min-width: 0;
   }
 

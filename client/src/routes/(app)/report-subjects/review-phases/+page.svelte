@@ -23,17 +23,19 @@
   {#if admin.setup.units.length === 0}
     <EmptyState title={ReportSubjectsText.NO_UNITS} />
   {:else}
-    <div class="layout">
-      <NavList label={ReportSubjectsText.UNITS} groups={unitGroups(admin.setup)} selected={admin.unitId} onselect={(value) => admin.pickUnit(value)} />
-      <div class="sections">
+    <Section title={admin.unit ? `${ReviewChainText.TITLE} · ${admin.unit.name}` : ReviewChainText.TITLE}>
+      {#snippet actions()}
         {#if admin.unit}
-          <Section title="{ReviewChainText.TITLE} · {admin.unit.name}">
-            {#snippet actions()}
-              <IconButton label={ReviewChainText.COPY} icon={Copy} variant={ButtonVariant.GHOST} disabled={!admin.canCopy} onclick={() => admin.copyPhases()} />
-              <IconButton label={ReviewChainText.PASTE} icon={ClipboardPaste} variant={ButtonVariant.GHOST} disabled={!admin.canPaste} onclick={() => admin.pastePhases()} />
-              <AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />
-              <Button label={ReportSubjectsText.SAVE} ariaLabel={ReviewChainText.SAVE} title={ReviewChainText.SAVE} disabled={!admin.canSaveChain} loading={admin.savingChain} onclick={() => void admin.saveChain()} />
-            {/snippet}
+          <IconButton label={ReviewChainText.COPY} icon={Copy} variant={ButtonVariant.GHOST} disabled={!admin.canCopy} onclick={() => admin.copyPhases()} />
+          <IconButton label={ReviewChainText.PASTE} icon={ClipboardPaste} variant={ButtonVariant.GHOST} disabled={!admin.canPaste} onclick={() => admin.pastePhases()} />
+          <AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />
+          <Button label={ReportSubjectsText.SAVE} ariaLabel={ReviewChainText.SAVE} title={ReviewChainText.SAVE} disabled={!admin.canSaveChain} loading={admin.savingChain} onclick={() => void admin.saveChain()} />
+        {/if}
+      {/snippet}
+      <div class="layout">
+        <NavList label={ReportSubjectsText.UNITS} groups={unitGroups(admin.setup)} selected={admin.unitId} onselect={(value) => admin.pickUnit(value)} />
+        {#if admin.unit}
+          <div class="content">
             <div class="kind">
               <Select id="review-kind" label={ReviewChainText.KIND} hideLabel prefix={ReviewChainText.KIND} options={kindOptions} value={admin.kind} disabled={admin.chainDirty} onchange={(value) => admin.showKind(value)} />
               {#if admin.hasPeriods}
@@ -71,10 +73,10 @@
                 </li>
               {/each}
             </ol>
-          </Section>
+          </div>
         {/if}
       </div>
-    </div>
+    </Section>
   {/if}
 {:else if admin.status === LoadStatus.UNAVAILABLE || admin.status === LoadStatus.NOT_FOUND}
   <ErrorState title={ReportSubjectsText.FAILED} onretry={() => admin.load()} />
@@ -83,6 +85,7 @@
 {/if}
 
 <style lang="scss">
+  // The list and the content start on one line, under the head of the section.
   .layout {
     display: flex;
     gap: var(--space-6);
@@ -94,11 +97,11 @@
     }
   }
 
-  .sections {
+  .content {
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: var(--space-4);
     min-width: 0;
   }
 

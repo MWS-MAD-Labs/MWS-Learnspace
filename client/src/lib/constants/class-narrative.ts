@@ -582,6 +582,7 @@ export enum ReviewPhaseName {
 // The names of the levels of the narrative of a unit, set for each report type.
 export enum ReportScaleText {
   TITLE = "Levels",
+  SUB_TITLE = "Report Levels",
   KIND = "Report Type",
   KIND_LABEL = "Report Type of the Levels",
   LEVEL = "Level",

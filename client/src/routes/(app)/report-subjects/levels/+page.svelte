@@ -25,53 +25,55 @@
   {#if admin.setup.units.length === 0}
     <EmptyState title={ReportSubjectsText.NO_UNITS} />
   {:else}
-    <div class="layout">
-      <NavList label={ReportSubjectsText.UNITS} groups={unitGroups(admin.setup)} selected={admin.unitId} onselect={(value) => admin.pickUnit(value)} />
-      <div class="sections">
+    <Section title={admin.unit ? `${ReportScaleText.TITLE} · ${admin.unit.name}` : ReportScaleText.TITLE}>
+      <div class="layout">
+        <NavList label={ReportSubjectsText.UNITS} groups={unitGroups(admin.setup)} selected={admin.unitId} onselect={(value) => admin.pickUnit(value)} />
         {#if admin.unit}
-          <Section title="{ReportScaleText.TITLE} · {admin.unit.name}">
-            {#snippet actions()}
-              <AddButton label={admin.canAddLevel ? ReportScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
-              <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportScaleText.SAVE} title={ReportScaleText.SAVE} disabled={!admin.canSaveScale} loading={admin.savingScale} onclick={() => void admin.saveScale()} />
-            {/snippet}
-            <div class="kind">
-              <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
-            </div>
-            <ol class="levels">
-              {#each admin.levels as name, index (index)}
-                <li class="level">
-                  <div class="level-head">
-                    <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
-                    <IconButton label="{ReportScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveLevel} onclick={() => admin.removeLevel(index)} />
-                  </div>
-                  <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
-                </li>
-              {/each}
-            </ol>
-          </Section>
-          <Section title="{SubjectScaleText.TITLE} · {admin.unit.name}">
-            {#snippet actions()}
-              <AddButton label={admin.canAddSubjectLevel ? SubjectScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddSubjectLevel} onclick={() => admin.addSubjectLevel()} />
-              <Button label={ReportSubjectsText.SAVE} ariaLabel={SubjectScaleText.SAVE} title={SubjectScaleText.SAVE} disabled={!admin.canSaveSubjectScale} loading={admin.savingSubjectScale} onclick={() => void admin.saveSubjectScale()} />
-            {/snippet}
-            <div class="kind">
-              <Select id="subject-scale" label={SubjectScaleText.SCALE_LABEL} hideLabel prefix={SubjectScaleText.SCALE} options={subjectScaleKinds} value={admin.subjectScale} disabled={admin.subjectScaleDirty} onchange={(value) => admin.showSubjectScale(value as ReportScale)} />
-            </div>
-            <ol class="levels">
-              {#each admin.subjectLevels as name, index (index)}
-                <li class="level">
-                  <div class="level-head">
-                    <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
-                    <IconButton label="{SubjectScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveSubjectLevel} onclick={() => admin.removeSubjectLevel(index)} />
-                  </div>
-                  <TextInput id="subject-level-{index}" label="{SCALE_LABEL[admin.subjectScale]}: {ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.subjectLevels, index)} oninput={(value) => admin.setSubjectLevelName(index, value)} />
-                </li>
-              {/each}
-            </ol>
-          </Section>
+          <div class="content">
+            <Section sub title={ReportScaleText.SUB_TITLE}>
+              {#snippet actions()}
+                <AddButton label={admin.canAddLevel ? ReportScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddLevel} onclick={() => admin.addLevel()} />
+                <Button label={ReportSubjectsText.SAVE} ariaLabel={ReportScaleText.SAVE} title={ReportScaleText.SAVE} disabled={!admin.canSaveScale} loading={admin.savingScale} onclick={() => void admin.saveScale()} />
+              {/snippet}
+              <div class="kind">
+                <Select id="scale-kind" label={ReportScaleText.KIND_LABEL} hideLabel prefix={ReportScaleText.KIND} options={scaleKindOptions} value={admin.scaleKind} disabled={admin.scaleDirty} onchange={(value) => admin.showScale(value)} />
+              </div>
+              <ol class="levels">
+                {#each admin.levels as name, index (index)}
+                  <li class="level">
+                    <div class="level-head">
+                      <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
+                      <IconButton label="{ReportScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveLevel} onclick={() => admin.removeLevel(index)} />
+                    </div>
+                    <TextInput id="scale-level-{index}" label="{ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.levels, index)} oninput={(value) => admin.setLevelName(index, value)} />
+                  </li>
+                {/each}
+              </ol>
+            </Section>
+            <Section sub title={SubjectScaleText.TITLE}>
+              {#snippet actions()}
+                <AddButton label={admin.canAddSubjectLevel ? SubjectScaleText.ADD : `${ReportScaleText.MAX_REACHED} ${LIMITS.SCALE_LEVELS_MAX}`} disabled={!admin.canAddSubjectLevel} onclick={() => admin.addSubjectLevel()} />
+                <Button label={ReportSubjectsText.SAVE} ariaLabel={SubjectScaleText.SAVE} title={SubjectScaleText.SAVE} disabled={!admin.canSaveSubjectScale} loading={admin.savingSubjectScale} onclick={() => void admin.saveSubjectScale()} />
+              {/snippet}
+              <div class="kind">
+                <Select id="subject-scale" label={SubjectScaleText.SCALE_LABEL} hideLabel prefix={SubjectScaleText.SCALE} options={subjectScaleKinds} value={admin.subjectScale} disabled={admin.subjectScaleDirty} onchange={(value) => admin.showSubjectScale(value as ReportScale)} />
+              </div>
+              <ol class="levels">
+                {#each admin.subjectLevels as name, index (index)}
+                  <li class="level">
+                    <div class="level-head">
+                      <span class="phase-name">{ReportScaleText.LEVEL} {index + 1}</span>
+                      <IconButton label="{SubjectScaleText.REMOVE}: {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemoveSubjectLevel} onclick={() => admin.removeSubjectLevel(index)} />
+                    </div>
+                    <TextInput id="subject-level-{index}" label="{SCALE_LABEL[admin.subjectScale]}: {ReportScaleText.LEVEL} {index + 1}" hideLabel value={name} maxlength={LIMITS.SCALE_LEVEL_NAME_MAX} error={scaleNameError(admin.subjectLevels, index)} oninput={(value) => admin.setSubjectLevelName(index, value)} />
+                  </li>
+                {/each}
+              </ol>
+            </Section>
+          </div>
         {/if}
       </div>
-    </div>
+    </Section>
   {/if}
 {:else if admin.status === LoadStatus.UNAVAILABLE || admin.status === LoadStatus.NOT_FOUND}
   <ErrorState title={ReportSubjectsText.FAILED} onretry={() => admin.load()} />
@@ -80,6 +82,7 @@
 {/if}
 
 <style lang="scss">
+  // The list and the content start on one line, under the head of the section.
   .layout {
     display: flex;
     gap: var(--space-6);
@@ -91,7 +94,7 @@
     }
   }
 
-  .sections {
+  .content {
     display: flex;
     flex: 1;
     flex-direction: column;
