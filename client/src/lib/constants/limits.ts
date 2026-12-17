@@ -30,6 +30,10 @@ export const LIMITS = {
   CORRECTION_REASON_MAX: 300,
   NARRATIVE_CUSTOM_REASON_MAX: 300,
   REVIEW_PHASES_MAX: 5,
+  // How far ahead new review phases may start, in months.
+  REVIEW_EFFECTIVE_MONTHS_AHEAD: 12,
+  // The versions of one chain a response may carry.
+  REVIEW_VERSIONS_MAX: 200,
   // The levels of the narrative of a unit for one kind of report: three or four names.
   // The events of a Mid Semester or Semester narrative (Independence Day): how many, and the length of the name and of the one text of each.
   NARRATIVE_EVENTS_MAX: 10,

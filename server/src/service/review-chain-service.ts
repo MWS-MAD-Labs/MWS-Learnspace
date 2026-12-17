@@ -3,12 +3,14 @@ import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
 import { classReviewKind, holdsRole, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, reviewPhaseName, reviewPhaseRole, ROLE_PERMISSIONS } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
+import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReviewCandidateResponse, ReviewChainResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import type { SetReviewPhasesRequest } from "../validation/class-narrative-validation";
+import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { UnitScopeService } from "./unit-scope-service";
 
 type Phases = ReviewChainResponse["phases"];
@@ -18,9 +20,18 @@ export type ReviewChain = { fallback: boolean; phases: Phases };
 
 const FALLBACK: ReviewChain = { fallback: true, phases: [] };
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-export const phaseSelect = { select: { kind: true, position: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true } } } } }, orderBy: { position: "asc" as const } };
+export const phaseSelect = {
+  select: { kind: true, position: true, effective_from: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true } } } } },
+  orderBy: [{ effective_from: "asc" as const }, { position: "asc" as const }],
+};
 
-type PhaseRow = { kind?: ReviewKind; position: number; reviewers: { user: { id: string; full_name: string | null; email: string } }[] };
+type PhaseRow = { kind?: ReviewKind; position: number; effective_from?: Date; reviewers: { user: { id: string; full_name: string | null; email: string } }[] };
+
+// The start of the first version of every chain: from the start.
+export const SINCE_START = parseIsoDate("2000-01-01");
+// A version's start as the API gives it: null from the start, else its month ("YYYY-MM").
+const startKey = (from: Date) => (from.getTime() === SINCE_START.getTime() ? null : formatIsoDate(from).slice(0, 7));
+const monthAfter = (from: Date, months: number) => new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + months, 1));
 
 // The phases a narrative goes through with the editor, per unit: SD may have three phases one after the other, each with its reviewers, and TK two.
 export class ReviewChainService {
@@ -29,14 +40,43 @@ export class ReviewChainService {
     return { fallback: false, phases: rows.map((row) => ({ position: row.position, name: reviewPhaseName((kind ?? row.kind)!, row.position, rows.length), role: reviewPhaseRole((kind ?? row.kind)!, row.position, rows.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
   }
 
-  // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
-  static chains(rows: PhaseRow[] | undefined) {
-    return REVIEW_KINDS.map((kind) => ({ kind, phases: ReviewChainService.read(rows?.filter((row) => row.kind === kind), kind).phases }));
+  // The versions of one kind of chain, oldest first, each with its phases in order.
+  static versions(rows: PhaseRow[]): { from: Date; rows: PhaseRow[] }[] {
+    const byStart = new Map<number, PhaseRow[]>();
+    for (const row of rows) {
+      const start = (row.effective_from ?? SINCE_START).getTime();
+      byStart.set(start, [...(byStart.get(start) ?? []), row]);
+    }
+    return [...byStart.entries()].sort(([a], [b]) => a - b).map(([start, list]) => ({ from: new Date(start), rows: list.sort((a, b) => a.position - b.position) }));
   }
 
-  static async forUnit(unitId: string | null, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChain> {
+  // The phases used for a period (a month, or the start of a semester): the latest version that starts on or before it.
+  static inForce(rows: PhaseRow[], period: Date) {
+    return ReviewChainService.versions(rows).filter((version) => version.from.getTime() <= period.getTime()).at(-1)?.rows ?? [];
+  }
+
+  static today() {
+    return parseIsoDate(todayIn(SCHOOL_TIME_ZONE));
+  }
+
+  // A kind of chain as Report Setup shows it: the phases used today, and every version with where it starts.
+  static described(rows: PhaseRow[], kind: ReviewKind) {
+    return {
+      phases: ReviewChainService.read(ReviewChainService.inForce(rows, ReviewChainService.today()), kind).phases,
+      versions: ReviewChainService.versions(rows).map((version) => ({ effective_from: startKey(version.from), phases: ReviewChainService.read(version.rows, kind).phases })),
+    };
+  }
+
+  // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
+  static chains(rows: PhaseRow[] | undefined) {
+    return REVIEW_KINDS.map((kind) => ({ kind, ...ReviewChainService.described(rows?.filter((row) => row.kind === kind) ?? [], kind) }));
+  }
+
+  // The chain of a unit for a period; with none given, the one used today.
+  static async forUnit(unitId: string | null, kind: ReviewKind = ReviewKind.CLASS_REPORT, period?: Date): Promise<ReviewChain> {
     if (!unitId) return FALLBACK;
-    return ReviewChainService.read(await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect }), kind);
+    const rows = await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect });
+    return ReviewChainService.read(ReviewChainService.inForce(rows, period ?? ReviewChainService.today()), kind);
   }
 
   // Whether the unit of the student has phases for this kind of IEP report: then the report is reviewed through its narrative, by those phases.
@@ -47,10 +87,10 @@ export class ReviewChainService {
     return unitId ? (await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind } })) > 0 : false;
   }
 
-  // The chain of the unit of a class for one kind of its reports.
-  static async forClass(classId: string, kind: ClassReportKind): Promise<ReviewChain> {
+  // The chain of the unit of a class for one kind of its reports, for the period of a narrative (its month).
+  static async forClass(classId: string, kind: ClassReportKind, period?: Date): Promise<ReviewChain> {
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
-    return ReviewChainService.forUnit(klass.grade.unit_id, classReviewKind(kind));
+    return ReviewChainService.forUnit(klass.grade.unit_id, classReviewKind(kind), period);
   }
 
   static count(chain: ReviewChain) {
@@ -113,9 +153,9 @@ export class ReviewChainService {
   }
 
   // The chain of a class as its narrative is reviewed, and the users who teach it and may not.
-  static async forNarrative(classId: string, kind: ClassReportKind): Promise<{ chain: ReviewChain; full: ReviewChain; teachers: Set<string> }> {
+  static async forNarrative(classId: string, kind: ClassReportKind, period?: Date): Promise<{ chain: ReviewChain; full: ReviewChain; teachers: Set<string> }> {
     const teachers = (await ReviewChainService.teachersOf([classId])).get(classId) ?? new Set<string>();
-    const full = await ReviewChainService.forClass(classId, kind);
+    const full = await ReviewChainService.forClass(classId, kind, period);
     return { chain: ReviewChainService.excluding(full, teachers), full, teachers };
   }
 
@@ -160,25 +200,45 @@ export class ReviewChainService {
   }
 
   static async get(unitId: string, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChainResponse> {
-    const chain = await ReviewChainService.forUnit(unitId, kind);
-    return { unit_id: unitId, kind, phases: chain.phases };
+    const rows = await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect });
+    return { unit_id: unitId, kind, ...ReviewChainService.described(rows, kind) };
   }
 
+  // Where a later version may start: a monthly chain from any month up to a year ahead, a Mid Semester or Semester one from the month a semester starts.
+  static async assertStart(kind: ReviewKind, from: Date) {
+    if (reportKindOfReview(kind) === ClassReportKind.MONTHLY) {
+      if (from.getTime() > monthAfter(ReviewChainService.today(), LIMITS.REVIEW_EFFECTIVE_MONTHS_AHEAD).getTime()) throw new ResponseError(400, ClassNarrativeErrorMessage.EFFECTIVE_FROM_TOO_FAR);
+      return;
+    }
+    const semesters = await prismaClient.semester.count({ where: { start_date: { gte: from, lt: monthAfter(from, 1) } } });
+    if (semesters === 0) throw new ResponseError(400, ClassNarrativeErrorMessage.EFFECTIVE_FROM_NOT_SEMESTER);
+  }
+
+  // Sets one version of a chain: the phases used from its start until the next version. No phases for a later start takes that version away, and its
+  // periods go back to the version before.
   static async set(unitId: string, request: SetReviewPhasesRequest, principal: AuthPrincipal): Promise<ReviewChainResponse> {
     await ReviewChainService.unitInScope(unitId, principal);
+    const from = request.effective_from ? parseIsoDate(`${request.effective_from}-01`) : SINCE_START;
+    if (request.effective_from) await ReviewChainService.assertStart(request.kind, from);
+    if (request.phases.length === 0 && (await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: request.kind, effective_from: from } })) === 0) {
+      throw new ResponseError(404, ClassNarrativeErrorMessage.VERSION_NOT_FOUND);
+    }
+    const next = await prismaClient.unitReviewPhase.findFirst({ where: { unit_id: unitId, kind: request.kind, effective_from: { gt: from } }, orderBy: { effective_from: "asc" }, select: { effective_from: true } });
     const wanted = request.phases.flatMap((phase) => phase.reviewer_ids);
     const candidates = new Map((await ReviewChainService.candidates(unitId, request.kind, principal)).map((candidate) => [candidate.id, candidate]));
     if (wanted.some((id) => !candidates.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
     const fits = (id: string, role: ReviewPhaseRole | null) => role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidates.get(id)!.can_sign_off : candidates.get(id)!.can_review);
     if (request.phases.some((phase, position) => phase.reviewer_ids.some((id) => !fits(id, reviewPhaseRole(request.kind, position, request.phases.length))))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_ROLE);
     await prismaClient.$transaction(async (tx) => {
-      await tx.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: request.kind } });
+      await tx.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: request.kind, effective_from: from } });
       for (const [position, phase] of request.phases.entries()) {
-        await tx.unitReviewPhase.create({ data: { unit_id: unitId, kind: request.kind, position, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
+        await tx.unitReviewPhase.create({ data: { unit_id: unitId, kind: request.kind, position, effective_from: from, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
       }
-      // A narrative with the editor starts again from the first phase: its approvals were for another chain. The IEP narratives do the same in their own service.
+      // A narrative with the editor in the periods of this version starts again from the first phase: its approvals were for another chain. The IEP
+      // narratives do the same in their own service.
       if (!isClassReviewKind(request.kind)) return;
-      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, class: { grade: { unit_id: unitId } } };
+      const month = { gte: from, ...(next ? { lt: next.effective_from } : {}) };
+      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, month, class: { grade: { unit_id: unitId } } };
       await tx.classNarrativeApproval.deleteMany({ where: { narrative: open } });
       await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
     });

@@ -1,5 +1,7 @@
 import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
+import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
+import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
 import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind, ReviewPhaseRole } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
@@ -8,7 +10,10 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { fitsRole, reviewPhaseName, reviewPhaseRole } from "#lib/utils/class-narrative.ts";
 import { chainMessage, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
-import type { GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
+import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
+import { todayIn } from "#lib/utils/school-date.ts";
+import type { AcademicYear } from "#lib/validation/academic.ts";
+import type { ChainVersion, GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
 export class ReportSubjectsAdminState {
@@ -30,6 +35,10 @@ export class ReportSubjectsAdminState {
   // The phases the unit of the grade uses to review a narrative, each the ids of its reviewers, the people who can be picked, and whether it is being saved.
   // Which document the phases are of, and its phases.
   kind = $state<ReviewKind>(ReviewKind.CLASS_REPORT);
+  // The period the phases shown start from (a class report chain only): FROM_START, or a month.
+  period = $state(FROM_START);
+  // The school years, for the months and semesters a chain can start from.
+  years = $state<AcademicYear[]>([]);
   phases = $state<string[][]>([]);
   // The phases copied, to paste into another report type or unit.
   copied = $state<string[][] | null>(null);
@@ -113,17 +122,90 @@ export class ReportSubjectsAdminState {
     return this.unit !== null && this.#chainBaseline.dirty;
   }
 
-  // The phases saved for the unit of the grade, for the document chosen.
-  get savedPhases() {
-    return this.unit?.chains.find((row) => row.kind === this.kind)?.phases ?? [];
+  // Every version of the chain of the document chosen, oldest first.
+  get versions(): ChainVersion[] {
+    const chain = this.unit?.chains.find((row) => row.kind === this.kind);
+    if (!chain) return [];
+    return chain.versions.length > 0 ? chain.versions : chain.phases.length > 0 ? [{ effective_from: null, phases: chain.phases }] : [];
   }
 
-  // Shows the phases of another document. What was changed and not saved is dropped, so the choice is offered only while nothing is.
+  // Whether the phases are set per period: for the class reports, not the IEP.
+  get hasPeriods() {
+    return hasPeriods(this.kind);
+  }
+
+  get periodOptions() {
+    return this.hasPeriods ? periodOptions(this.kind, this.years, this.versions, todayIn(SCHOOL_TIME_ZONE)) : [];
+  }
+
+  // The version that starts at the period shown, if it has its own.
+  get ownVersion() {
+    return versionAt(this.versions, this.period);
+  }
+
+  // The phases shown for the period: its own, or those it follows from an earlier period.
+  get savedPhases() {
+    return (this.ownVersion ?? versionInForce(this.versions, this.period))?.phases ?? [];
+  }
+
+  // Under the period without its own phases: which phases it follows, and that saving starts its own.
+  get periodNote() {
+    if (!this.hasPeriods || this.ownVersion) return null;
+    const followed = versionInForce(this.versions, this.period);
+    const here = sinceName(this.periodOptions, this.period);
+    const start = `${ReviewChainText.SAVING_STARTS} ${here}.`;
+    return followed ? `${ReviewChainText.FOLLOWS} ${sinceName(this.periodOptions, startOf(followed))}. ${start}` : `${ReviewChainText.NONE_YET} ${start}`;
+  }
+
+  // Shows the phases of another document; its periods differ, so it opens from the start. What was changed and not saved is dropped, so the choice is
+  // offered only while nothing is.
   showKind(kind: ReviewKind) {
+    if (kind !== this.kind) this.period = FROM_START;
     this.kind = kind;
+    this.#showPhases();
+    void this.loadCandidates();
+  }
+
+  // Shows the phases of another period, under the same rule.
+  pickPeriod(period: string) {
+    this.period = period;
+    this.#showPhases();
+  }
+
+  #showPhases() {
     this.phases = this.savedPhases.map((phase) => phase.reviewers.map((row) => row.id));
     this.#chainBaseline.reset();
-    void this.loadCandidates();
+  }
+
+  // A later version can be taken away (the first one stays), while nothing is changed.
+  get isLaterVersion() {
+    return this.hasPeriods && this.period !== FROM_START && this.ownVersion !== null;
+  }
+
+  get canRemoveVersion() {
+    return this.isLaterVersion && !this.chainDirty && !this.savingChain;
+  }
+
+  // Takes away the phases of the period shown: its periods go back to the version before, which is said first.
+  async removeVersion() {
+    const unit = this.unit;
+    if (!unit || !this.canRemoveVersion) return;
+    const previous = versionBefore(this.versions, this.period);
+    const message = removeVersionMessage(periodName(this.periodOptions, this.period), previous ? sinceName(this.periodOptions, startOf(previous)) : null);
+    if (!(await confirm.ask({ title: ReportSetupConfirmText.REMOVE_VERSION_TITLE, message, confirmLabel: ReportSetupConfirmText.REMOVE }))) return;
+    this.savingChain = true;
+    const result = await saveReviewChain(unit.id, this.kind, [], this.period);
+    this.savingChain = false;
+    if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
+    toast.success(ReviewChainText.VERSION_REMOVED);
+    await this.load();
+  }
+
+  // The school years, read once, for the periods a chain can start from.
+  async loadPeriods() {
+    if (this.years.length > 0) return;
+    const result = await fetchAcademicYears();
+    if (result.status === LoadStatus.OK) this.years = result.data;
   }
 
   get canAddPhase() {
@@ -224,10 +306,12 @@ export class ReportSubjectsAdminState {
   async saveChain() {
     const unit = this.unit;
     if (!unit || !this.canSaveChain) return;
-    const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message: chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name), confirmLabel: ReportSetupConfirmText.SAVE });
+    const from = this.hasPeriods && this.period !== FROM_START ? this.period : null;
+    const message = chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name, from ? periodName(this.periodOptions, from) : null);
+    const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingChain = true;
-    const result = await saveReviewChain(unit.id, this.kind, this.phases);
+    const result = await saveReviewChain(unit.id, this.kind, this.phases, from);
     this.savingChain = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
     toast.success(ReviewChainText.SAVED);

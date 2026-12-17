@@ -199,6 +199,8 @@ describe("the report subjects page", () => {
     await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     // The saved phase of that type is shown, and nothing is saved yet.
     expect(await screen.findByText("Phase 1")).toBeInTheDocument();
+    // An IEP chain is one for every period.
+    expect(screen.queryByRole("button", { name: /^Effective From/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
     // With something unsaved the type cannot be changed.
@@ -208,6 +210,68 @@ describe("the report subjects page", () => {
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_MONTHLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
+  });
+
+  it("starts the phases of a class report from a period: a period without its own follows the earlier ones, Save sends it, and its own can be removed after asking", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-17T03:00:00Z"));
+    const phase = (id: string, name: string) => [{ position: 0, name: null, reviewers: [{ id, name }] }];
+    const versioned = {
+      ...setup(),
+      units: [{ id: UNIT, name: "Elementary", phases: phase(ANA, "Ana Reviewer"), chains: [{ kind: "CLASS_REPORT", phases: phase(ANA, "Ana Reviewer"), versions: [{ effective_from: null, phases: phase(ANA, "Ana Reviewer") }, { effective_from: "2027-01", phases: phase(BUDI, "Budi Reviewer") }] }] }],
+    };
+    const year = { id: "3a000000-0000-4000-8000-000000000001", name: "2026/2027", start_date: "2026-07-01", end_date: "2027-06-30", is_active: true, semesters: [
+      { id: "3b000000-0000-4000-8000-000000000001", name: "Semester 1", position: 1, start_date: "2026-07-13", end_date: "2026-12-18", half_end_date: null },
+      { id: "3b000000-0000-4000-8000-000000000002", name: "Semester 2", position: 2, start_date: "2027-01-04", end_date: "2027-06-25", half_end_date: null },
+    ] };
+    const fetchMock = mockApi({
+      [ApiPath.GRADES]: [ok(versioned)],
+      [ApiPath.ACADEMIC_YEARS]: [ok([year])],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer", can_review: true, can_sign_off: false }, { id: BUDI, name: "Budi Reviewer", can_review: true, can_sign_off: false }])],
+      [unitReviewChainPath(UNIT)]: [ok({})],
+    });
+    const puts = () => (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
+    try {
+      render(PhasesPage);
+      await screen.findByRole("button", { name: "Add Phase" });
+      // The months of the school year, the one with its own phases marked.
+      await userEvent.click(screen.getByRole("button", { name: /^Effective From/ }));
+      expect(await screen.findByRole("option", { name: "From the Start · Set" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "January 2027 · Set" })).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "June 2027" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("option", { name: "November 2026" }));
+      // November has none of its own: it follows those from the start, and has nothing to remove.
+      expect(screen.getByRole("note")).toHaveTextContent("Follows the phases from the start. Saving starts new phases from November 2026.");
+      expect(screen.queryByRole("button", { name: "Remove These Phases" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
+      await userEvent.click(screen.getByRole("button", { name: /Reviewers: Editor Review/ }));
+      await userEvent.click(await screen.findByRole("option", { name: "Budi Reviewer" }));
+      await userEvent.keyboard("{Escape}");
+      // The period stays while something is unsaved.
+      expect(screen.getByRole("button", { name: /^Effective From/ })).toBeDisabled();
+      await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
+      expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/^From November 2026, .* Earlier periods keep their phases\.$/) }));
+      await waitFor(() => expect(puts()[0]).toEqual({ kind: "CLASS_REPORT", effective_from: "2026-11", phases: [{ reviewer_ids: [ANA, BUDI] }] }));
+
+      // January has its own: removing it asks first, saying where its months go back to.
+      await waitFor(() => expect(screen.getByRole("button", { name: /^Effective From/ })).toBeEnabled());
+      await userEvent.click(screen.getByRole("button", { name: /^Effective From/ }));
+      await userEvent.click(await screen.findByRole("option", { name: "January 2027 · Set" }));
+      expect(screen.queryByRole("note")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Remove These Phases" }));
+      expect(ask).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Remove These Phases?", message: "January 2027 and later go back to the phases from the start." }));
+      await waitFor(() => expect(puts()[1]).toEqual({ kind: "CLASS_REPORT", effective_from: "2027-01", phases: [] }));
+
+      // A Mid Semester chain starts at a semester.
+      await waitFor(() => expect(screen.getByRole("button", { name: /^Report Type (?!of)/ })).toBeEnabled());
+      await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
+      await userEvent.click(await screen.findByRole("option", { name: "Mid Semester Report" }));
+      await userEvent.click(screen.getByRole("button", { name: /^Effective From/ }));
+      expect(await screen.findByRole("option", { name: "Semester 2, 2026/2027" })).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "November 2026" })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("names three or four levels of the unit for each report type, each named and each its own, and saves only after a change", async () => {

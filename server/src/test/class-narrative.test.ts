@@ -504,6 +504,66 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(true);
   });
 
+  it("keeps the phases per period: a later version starts from its month, leaves earlier months alone, and can be taken away", async () => {
+    const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
+    const chain = `/api/units/${unitId}/review-chain`;
+    const ROLLING = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const rolling = people.create("nar-rolling");
+    await call("GET", base(), rolling, undefined, ROLLING);
+    const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: person.sub }, select: { id: true } })).id;
+    const [editorId, rollingId] = [await idOf(editor), await idOf(rolling)];
+    type Chain = { versions: { effective_from: string | null; phases: { reviewers: { id: string }[] }[] }[] };
+    const put = (body: object) => call<Chain>("PUT", chain, editor, body, EDITOR);
+    const reviewers = async () => (await read()).review.phases.flatMap((phase) => phase.reviewers.map((row) => row.id));
+    const before = await read();
+    expect(before.status).toBe("EDITOR_REVIEW");
+
+    // From the month after: the narrative of this month keeps its phases and where it stands.
+    const later = await put({ effective_from: "2026-11", phases: [{ reviewer_ids: [rollingId] }] });
+    expect(later.status).toBe(200);
+    expect(later.body.data!.versions.map((version) => [version.effective_from, version.phases.flatMap((phase) => phase.reviewers.map((row) => row.id))])).toEqual([
+      [null, [editorId]],
+      ["2026-11", [rollingId]],
+    ]);
+    expect((await read()).version).toBe(before.version);
+    expect(await reviewers()).toEqual([editorId]);
+
+    // From this month: the narrative is reviewed by the new phases, from the first one again.
+    expect((await put({ effective_from: MONTH, phases: [{ reviewer_ids: [rollingId] }] })).status).toBe(200);
+    expect((await read()).version).toBe(before.version + 1);
+    expect(await reviewers()).toEqual([rollingId]);
+    expect((await call<ClassNarrativeResponse>("GET", base(), rolling, undefined, ROLLING)).body.data!.can_decide).toBe(true);
+    expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(false);
+    const tracker = await call<{ items: { class: { id: string }; report: { review: { waiting_for_me: boolean } | null } }[] }>("GET", `/api/class-reports/tracker?month=${MONTH}`, rolling, undefined, ROLLING);
+    expect(tracker.body.data!.items.find((item) => item.class.id === classId)!.report.review?.waiting_for_me).toBe(true);
+
+    // Taken away, the month goes back to the version before it.
+    expect((await put({ effective_from: MONTH, phases: [] })).status).toBe(200);
+    expect(await reviewers()).toEqual([editorId]);
+    expect((await read()).version).toBe(before.version + 2);
+    expect((await put({ effective_from: MONTH, phases: [] })).status).toBe(404);
+    // The first version always has phases.
+    expect((await put({ phases: [] })).status).toBe(400);
+
+    // A month, at most a year ahead; none for the IEP; a Mid Semester or Semester chain starts at the start of a semester.
+    expect((await put({ effective_from: "2026-13", phases: [{ reviewer_ids: [rollingId] }] })).status).toBe(400);
+    const now = new Date();
+    const far = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 14, 1)).toISOString().slice(0, 7);
+    const tooFar = await put({ effective_from: far, phases: [{ reviewer_ids: [rollingId] }] });
+    expect([tooFar.status, tooFar.body.errors]).toEqual([400, "Effective From can be at most 12 months ahead"]);
+    expect((await put({ kind: "IEP_MONTHLY", effective_from: "2026-11", phases: [{ reviewer_ids: [editorId] }] })).status).toBe(400);
+    const semester = await prismaClient.semester.findFirstOrThrow({ orderBy: { start_date: "asc" }, select: { start_date: true } });
+    const startMonth = semester.start_date.toISOString().slice(0, 7);
+    const offMonth = new Date(Date.UTC(semester.start_date.getUTCFullYear(), semester.start_date.getUTCMonth() + 2, 1)).toISOString().slice(0, 7);
+    const off = await put({ kind: "CLASS_MID_SEMESTER", effective_from: offMonth, phases: [{ reviewer_ids: [rollingId] }] });
+    expect([off.status, off.body.errors]).toEqual([400, "Mid Semester and Semester phases start at the start of a semester"]);
+    expect((await put({ kind: "CLASS_MID_SEMESTER", effective_from: startMonth, phases: [{ reviewer_ids: [rollingId] }] })).status).toBe(200);
+
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "CLASS_MID_SEMESTER" } });
+    expect((await put({ effective_from: "2026-11", phases: [] })).status).toBe(200);
+    expect((await read()).review.phase).toBe(0);
+  });
+
   it("when approved is put into every student, except a part written for a student with a reason, and schedules the report", async () => {
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: budi } }, create: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, update: { closing: "Mine." }, select: { id: true } });
@@ -562,6 +622,16 @@ describe("the phases of a narrative without the teachers of its class", () => {
 
   it("lets nobody decide while the unit has no phases for the report", () => {
     expect(ReviewChainService.may({ fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
+  });
+
+  it("uses for a period the latest version that starts on or before it", () => {
+    const row = (from: string, position: number) => ({ position, effective_from: new Date(`${from}T00:00:00Z`), reviewers: [] });
+    const rows = [row("2026-11-01", 0), row("2000-01-01", 1), row("2000-01-01", 0)];
+    expect(ReviewChainService.inForce(rows, new Date("2026-10-01T00:00:00Z")).map((entry) => entry.position)).toEqual([0, 1]);
+    expect(ReviewChainService.inForce(rows, new Date("2026-11-01T00:00:00Z"))).toHaveLength(1);
+    // A semester that starts within the month uses the version of that month.
+    expect(ReviewChainService.inForce(rows, new Date("2026-11-14T00:00:00Z"))[0]!.effective_from).toEqual(new Date("2026-11-01T00:00:00Z"));
+    expect(ReviewChainService.inForce([row("2026-11-01", 0)], new Date("2026-10-01T00:00:00Z"))).toEqual([]);
   });
 
   it("leaves a phase whose every reviewer teaches the class to nobody, not even whoever manages or approves reports", () => {

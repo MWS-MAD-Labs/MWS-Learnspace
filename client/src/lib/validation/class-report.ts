@@ -115,6 +115,9 @@ export type StudentReport = z.infer<typeof studentReportResponseSchema>["data"];
 export type StudentReportSubject = StudentReport["subjects"][number];
 
 const reviewPhases = z.array(z.object({ position: z.number().int().min(0), name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable().default(null), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX);
+// One version of a chain: the phases used from its start ("YYYY-MM", null from the start) until the next version.
+const chainVersion = z.object({ effective_from: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullable(), phases: reviewPhases });
+export type ChainVersion = z.infer<typeof chainVersion>;
 
 export const reviewCandidatesResponseSchema = z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string().max(200), can_review: z.boolean().default(true), can_sign_off: z.boolean().default(true) })).max(LIMITS.REVIEW_CANDIDATES_MAX) });
 export type ReviewCandidate = z.infer<typeof reviewCandidatesResponseSchema>["data"][number];
@@ -131,7 +134,7 @@ export type SubjectScaleSet = z.infer<typeof subjectScale>;
 export const gradeSetupResponseSchema = z.object({
   data: z.object({
     subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
-    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases })).max(Object.values(ReviewKind).length).default([]), scales: z.array(reportScale).max(Object.values(NarrativeKind).length).default([]), subject_scales: z.array(subjectScale).max(Object.values(ReportScale).length).default([]) })).default([]),
+    units: z.array(z.object({ id: z.uuid(), name: z.string(), phases: reviewPhases.default([]), chains: z.array(z.object({ kind: z.enum(ReviewKind), phases: reviewPhases, versions: z.array(chainVersion).max(LIMITS.REVIEW_VERSIONS_MAX).default([]) })).max(Object.values(ReviewKind).length).default([]), scales: z.array(reportScale).max(Object.values(NarrativeKind).length).default([]), subject_scales: z.array(subjectScale).max(Object.values(ReportScale).length).default([]) })).default([]),
     grades: z
       .array(
         z.object({

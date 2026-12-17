@@ -33,9 +33,9 @@ const adminWith = () => {
         name: "Kindergarten",
         phases: [],
         chains: [
-          { kind: ReviewKind.CLASS_REPORT, phases: [] },
-          { kind: ReviewKind.CLASS_MID_SEMESTER, phases: [{ position: 0, name: "Editor Review", reviewers: [{ id: EDITOR, name: "Editor" }] }, { position: 1, name: "Principal Sign-off", reviewers: [{ id: PRINCIPAL, name: "Principal" }] }] },
-          { kind: ReviewKind.CLASS_SEMESTER, phases: [] },
+          { kind: ReviewKind.CLASS_REPORT, phases: [], versions: [] },
+          { kind: ReviewKind.CLASS_MID_SEMESTER, phases: [{ position: 0, name: "Editor Review", reviewers: [{ id: EDITOR, name: "Editor" }] }, { position: 1, name: "Principal Sign-off", reviewers: [{ id: PRINCIPAL, name: "Principal" }] }], versions: [] },
+          { kind: ReviewKind.CLASS_SEMESTER, phases: [], versions: [] },
         ],
       },
     ],
@@ -70,7 +70,7 @@ describe("the review phases of the class reports", () => {
     admin.setReviewers(1, [PRINCIPAL]);
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
     await admin.saveChain();
-    expect(saveCall).toHaveBeenCalledWith(UNIT, ReviewKind.CLASS_SEMESTER, [[EDITOR], [PRINCIPAL]]);
+    expect(saveCall).toHaveBeenCalledWith(UNIT, ReviewKind.CLASS_SEMESTER, [[EDITOR], [PRINCIPAL]], null);
   });
 
   it("offers each phase only who holds its permission, and holds Save while a picked reviewer does not fit", () => {

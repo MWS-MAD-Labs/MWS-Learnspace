@@ -123,8 +123,9 @@ export function changedSubjectCount(saved: Readonly<Record<string, ReportScale>>
 export const subjectsMessage = (count: number, where: string, effect: string) =>
   `${count} ${count === 1 ? ReportSetupConfirmText.SUBJECT_CHANGED : ReportSetupConfirmText.SUBJECTS_CHANGED} ${where}. ${effect}`;
 
-export const chainMessage = (phases: number, kind: string, unit: string) =>
-  `${kind} ${ReportSetupConfirmText.CHAIN_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${phases === 1 ? ReportSetupConfirmText.CHAIN_PHASE : ReportSetupConfirmText.CHAIN_PHASES} ${ReportSetupConfirmText.CHAIN_EFFECT}`;
+// Said before a chain is saved; a chain that starts from a period says so, and that earlier periods keep theirs.
+export const chainMessage = (phases: number, kind: string, unit: string, from: string | null = null) =>
+  `${from ? `${ReportSetupConfirmText.CHAIN_FROM} ${from}, ` : ""}${kind} ${ReportSetupConfirmText.CHAIN_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${phases === 1 ? ReportSetupConfirmText.CHAIN_PHASE : ReportSetupConfirmText.CHAIN_PHASES} ${from ? ReportSetupConfirmText.CHAIN_PERIOD_EFFECT : ReportSetupConfirmText.CHAIN_EFFECT}`;
 
 // The parts of the report setup: the subjects of each grade, then what each unit sets for itself.
 export const reportSetupTabs = (permissions: readonly string[]) =>

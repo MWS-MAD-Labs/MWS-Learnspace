@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Trash2 } from "@lucide/svelte";
+  import { ArrowDown, ArrowUp, CalendarX2, ClipboardPaste, Copy, Trash2 } from "@lucide/svelte";
   import { AddButton, Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Section, Select } from "#lib/components/ui/index.ts";
   import { REVIEW_KIND_LABEL, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
   import { unitGroups } from "#lib/utils/report-subjects.ts";
@@ -14,7 +14,7 @@
   const admin = new ReportSubjectsAdminState(true);
   const kindOptions = Object.values(ReviewKind).map((value) => ({ value, label: REVIEW_KIND_LABEL[value] }));
 
-  onMount(() => void admin.load());
+  onMount(() => void Promise.all([admin.load(), admin.loadPeriods()]));
 </script>
 
 {#if admin.status === LoadStatus.FORBIDDEN}
@@ -36,7 +36,14 @@
             {/snippet}
             <div class="kind">
               <Select id="review-kind" label={ReviewChainText.KIND} hideLabel prefix={ReviewChainText.KIND} options={kindOptions} value={admin.kind} disabled={admin.chainDirty} onchange={(value) => admin.showKind(value)} />
+              {#if admin.hasPeriods}
+                <Select id="review-period" label={ReviewChainText.EFFECTIVE_FROM} hideLabel prefix={ReviewChainText.EFFECTIVE_FROM} options={admin.periodOptions} value={admin.period} disabled={admin.chainDirty} onchange={(value) => admin.pickPeriod(value)} />
+                {#if admin.isLaterVersion}
+                  <IconButton label={ReviewChainText.REMOVE_VERSION} icon={CalendarX2} variant={ButtonVariant.GHOST} disabled={!admin.canRemoveVersion} onclick={() => void admin.removeVersion()} />
+                {/if}
+              {/if}
             </div>
+            {#if admin.periodNote}<p class="muted" role="note">{admin.periodNote}</p>{/if}
             <ol class="phases">
               {#each admin.phases as ids, index (index)}
                 <li class="phase">
@@ -98,7 +105,10 @@
 
 
   .kind {
-    align-self: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   .phases {

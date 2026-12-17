@@ -549,6 +549,15 @@ export enum ReviewChainText {
   PASTE_DROPPED = "Phases pasted. Some reviewers were left out: they cannot review this report type here",
   ROLE_REVIEW_ONLY = "Only people who manage or review reports can review",
   ROLE_SIGN_OFF_ONLY = "Only the principal (report.approve) can sign off",
+  EFFECTIVE_FROM = "Effective From",
+  FROM_START = "From the Start",
+  THE_START = "the start",
+  SET_MARK = "Set",
+  FOLLOWS = "Follows the phases from",
+  SAVING_STARTS = "Saving starts new phases from",
+  NONE_YET = "No phases are set for this period yet.",
+  REMOVE_VERSION = "Remove These Phases",
+  VERSION_REMOVED = "Phases removed",
 }
 
 // What a phase of a class report chain asks of its reviewers: to review (report.manage, report.review) or to sign off (report.approve).

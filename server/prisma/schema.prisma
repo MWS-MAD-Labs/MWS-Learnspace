@@ -296,19 +296,21 @@ enum ReviewKind {
 }
 
 model UnitReviewPhase {
-  id            String                    @id @default(uuid()) @db.Uuid
-  unit_id       String                    @db.Uuid
-  unit          Unit                      @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+  id             String                    @id @default(uuid()) @db.Uuid
+  unit_id        String                    @db.Uuid
+  unit           Unit                      @relation(fields: [unit_id], references: [id], onDelete: Cascade)
   // The document whose review this phase belongs to.
-  kind          ReviewKind                @default(CLASS_REPORT)
+  kind           ReviewKind                @default(CLASS_REPORT)
   // 0 is the first phase.
-  position      Int
-  reviewers     UnitReviewPhaseReviewer[]
-  updated_by_id String?                   @db.Uuid
-  updated_at    DateTime                  @updatedAt
-  created_at    DateTime                  @default(now())
+  position       Int
+  // The first month (or semester start month) the phases are used from, until a later version; 2000-01-01 is from the start.
+  effective_from DateTime                  @default(dbgenerated("'2000-01-01'::date")) @db.Date
+  reviewers      UnitReviewPhaseReviewer[]
+  updated_by_id  String?                   @db.Uuid
+  updated_at     DateTime                  @updatedAt
+  created_at     DateTime                  @default(now())
 
-  @@unique([unit_id, kind, position])
+  @@unique([unit_id, kind, effective_from, position])
   @@map("unit_review_phases")
 }
 

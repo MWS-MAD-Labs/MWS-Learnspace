@@ -53,8 +53,10 @@ export async function saveGradeSubjects(gradeId: string, body: GradeSubjectsBody
 }
 
 // The phases the narratives of a unit go through with the editor, in order, each with the ids of its reviewers.
-export async function saveReviewChain(unitId: string, kind: string, phases: string[][]): Promise<ChangeResult<true>> {
-  return change(await putJsonWithRefresh(unitReviewChainPath(unitId), { kind, phases: phases.map((reviewer_ids) => ({ reviewer_ids })) }), [HttpStatus.OK], () => true as const);
+// One version of the chain of a unit: from the start (null) or from a month; no phases for a later start takes that version away.
+export async function saveReviewChain(unitId: string, kind: string, phases: string[][], effectiveFrom: string | null = null): Promise<ChangeResult<true>> {
+  const body = { kind, ...(effectiveFrom ? { effective_from: effectiveFrom } : {}), phases: phases.map((reviewer_ids) => ({ reviewer_ids })) };
+  return change(await putJsonWithRefresh(unitReviewChainPath(unitId), body), [HttpStatus.OK], () => true as const);
 }
 
 // The names of the levels of the narrative of a unit for one kind of report, lowest first.

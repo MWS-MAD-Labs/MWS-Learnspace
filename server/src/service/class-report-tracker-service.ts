@@ -34,7 +34,7 @@ export class ClassReportTrackerService {
       class_id: { in: ids },
       OR: [{ kind: ClassReportKind.MONTHLY, month: start }, ...[...periods.values()].map((period) => ({ kind: period.kind, semester_id: period.semester.id }))],
     };
-    const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, status: true, review_phase: true, summary_done_at: true, version: true } });
+    const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, month: true, status: true, review_phase: true, summary_done_at: true, version: true } });
     const reports = await prismaClient.classReport.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, delivery_state: true, send_on: true } });
     const writing = narratives.filter((row) => WRITING.includes(row.status)).map((row) => row.id);
     const doneRows = writing.length === 0 ? [] : await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: { in: writing }, done_at: { not: null } }, select: { narrative_id: true, subject_id: true } });
@@ -53,9 +53,10 @@ export class ClassReportTrackerService {
     const narrativeOf = new Map(narratives.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
     const reportOf = new Map(reports.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
     const chains = new Map<string, ReviewChain>();
-    const chainOf = async (unitId: string | null, kind: ClassReportKind) => {
-      const key = `${unitId ?? ""}:${classReviewKind(kind)}`;
-      if (!chains.has(key)) chains.set(key, await ReviewChainService.forUnit(unitId, classReviewKind(kind)));
+    // The chain a narrative is reviewed by: of its unit and kind, the version used for its month.
+    const chainOf = async (unitId: string | null, kind: ClassReportKind, period: Date) => {
+      const key = `${unitId ?? ""}:${classReviewKind(kind)}:${period.toISOString()}`;
+      if (!chains.has(key)) chains.set(key, await ReviewChainService.forUnit(unitId, classReviewKind(kind), period));
       return chains.get(key)!;
     };
     const { id: userId, permissions } = principal.user;
@@ -74,7 +75,7 @@ export class ClassReportTrackerService {
       }
       if (narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW) {
         const classTeachers = teachers.get(klass.id) ?? new Set<string>();
-        const chain = ReviewChainService.excluding(await chainOf(klass.grade.unit_id, kind), classTeachers);
+        const chain = ReviewChainService.excluding(await chainOf(klass.grade.unit_id, kind, narrative.month), classTeachers);
         const phase = ReviewChainService.current(chain, narrative.review_phase);
         const approved = new Set(approvals.filter((row) => row.narrative_id === narrative.id && row.phase === phase).map((row) => row.user_id));
         review = {

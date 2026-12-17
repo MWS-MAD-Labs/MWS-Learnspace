@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind, ReportScale } from "../generated/prisma/client";
-import { IepNarrativeErrorMessage, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
+import { IepNarrativeErrorMessage, isClassReviewKind, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
 import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
@@ -117,16 +117,20 @@ export class ClassNarrativeValidation {
   // Back to the words of the narrative for one part of one student.
   static readonly RESET = z.object({ field: part, subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional() }).strict();
 
-  // The phases a unit uses, one after the other: each holds its reviewers, and a user is in only one phase, once.
+  // The phases a unit uses, one after the other: each holds its reviewers, and a user is in only one phase, once. A class report chain may start from a month
+  // (`effective_from`, the first month of the semester for Mid Semester and Semester) and is used until a later one; null or none is from the start.
+  // No phases for a later start takes that version away.
   static readonly SET_PHASES = z
     .object({
       kind: z.enum(REVIEW_KINDS, { error: IepNarrativeErrorMessage.INVALID_KIND }).default(ReviewKind.CLASS_REPORT),
+      effective_from: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, ClassNarrativeErrorMessage.INVALID_EFFECTIVE_FROM).nullable().default(null),
       phases: z
         .array(z.object({ reviewer_ids: z.array(z.uuid(ClassNarrativeErrorMessage.INVALID_REVIEWER_ID)).min(1, ClassNarrativeErrorMessage.PHASE_EMPTY).max(LIMITS.REVIEWERS_PER_PHASE_MAX) }).strict())
-        .min(1)
         .max(LIMITS.REVIEW_PHASES_MAX),
     })
     .strict()
+    .refine((value) => value.phases.length > 0 || value.effective_from !== null, { message: ClassNarrativeErrorMessage.PHASES_REQUIRED, path: ["phases"] })
+    .refine((value) => value.effective_from === null || isClassReviewKind(value.kind), { message: ClassNarrativeErrorMessage.EFFECTIVE_FROM_IEP, path: ["effective_from"] })
     .refine((value) => {
       const ids = value.phases.flatMap((phase) => phase.reviewer_ids);
       return new Set(ids).size === ids.length;
