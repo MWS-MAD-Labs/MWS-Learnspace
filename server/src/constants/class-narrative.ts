@@ -53,6 +53,7 @@ export enum ClassNarrativeErrorMessage {
   REVIEWER_REPEATED = "A reviewer can be in only one phase, once",
   REVIEWER_INVALID = "A reviewer must be a user who can read reports in this unit",
   NO_REVIEW_PHASES = "No review phases are set for this report type in this unit yet. Ask whoever manages reports to set them in Report Setup",
+  NO_REVIEWER_LEFT = "Every reviewer of this phase teaches this class, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup",
   REVIEWER_ROLE = "A reviewer of this phase does not have the permission it needs: report.manage or report.review to review, report.approve to sign off",
   NOT_YOUR_PHASE = "This narrative waits for the reviewers of another phase",
   ALREADY_APPROVED = "You already approved this phase",

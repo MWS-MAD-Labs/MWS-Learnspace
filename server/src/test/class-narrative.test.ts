@@ -1,4 +1,4 @@
-import { ReviewKind, ReviewPhaseRole, reviewPhaseName } from "../constants/iep-narrative";
+import { ReviewBlock, ReviewKind, ReviewPhaseRole, reviewPhaseName } from "../constants/iep-narrative";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { LIMITS } from "../constants/limits";
@@ -344,7 +344,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 
-  it("is not decided by a reviewer who teaches the class: another reviewer does, and the tracker does not wait for them", async () => {
+  it("is not decided by a reviewer who teaches the class: another reviewer does, or nobody when none is left, and the tracker does not wait for them", async () => {
     const { id: _id, created_at: _created, updated_at: _updated, ...row } = await prismaClient.teachingAssignment.findFirstOrThrow({ where: { class_id: classId, role: TeacherRole.HOMEROOM } });
     const added = await prismaClient.teachingAssignment.create({ data: { ...row, role: TeacherRole.SUPPORTING_HOMEROOM, member_person_id: editor.sub, member_central_id: "nar-editor-teaches", member_email: editor.email, member_name: "Editor" } });
     const asEditor = async () => (await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!;
@@ -355,6 +355,13 @@ describe("the narrative of a class: written, checked by the editor, and put into
       expect(refused.status).toBe(403);
       expect(refused.body.errors).toBe("You teach this class, so another reviewer decides on its narrative");
       expect(await waiting()).toBe(false);
+      // The editor is the only reviewer of the phase: nobody takes over, not even whoever manages and approves reports.
+      expect((await asEditor()).review.blocked).toBe(ReviewBlock.NO_REVIEWER_LEFT);
+      const manager = people.create("nar-manager");
+      const MANAGER = [...EDITOR, Permission.REPORT_APPROVE];
+      const stuck = await call<NarrativeApplyResponse>("POST", `${base()}/decision`, manager, { command: "APPROVE", comment: "", expected_version: (await read()).version }, MANAGER);
+      expect(stuck.status).toBe(409);
+      expect(stuck.body.errors).toBe("Every reviewer of this phase teaches this class, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup");
     } finally {
       await prismaClient.teachingAssignment.delete({ where: { id: added.id } });
     }
@@ -487,7 +494,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     await call("PUT", chain, editor, phases([editorId]), EDITOR);
     // A unit with no phases for the report decides nothing on it until they are set: the narrative waits with the editor.
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
-    expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0, unset: true });
+    expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0, blocked: ReviewBlock.NO_PHASES });
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(false);
     const unset = await as(editor, EDITOR, "APPROVE");
     expect([unset.status, unset.body.errors]).toEqual([409, "No review phases are set for this report type in this unit yet. Ask whoever manages reports to set them in Report Setup"]);
@@ -557,15 +564,16 @@ describe("the phases of a narrative without the teachers of its class", () => {
     expect(ReviewChainService.may({ fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
   });
 
-  it("hands a phase whose every reviewer teaches the class to whoever manages reports, one approval enough", () => {
+  it("leaves a phase whose every reviewer teaches the class to nobody, not even whoever manages or approves reports", () => {
     const without = ReviewChainService.excluding(chain, new Set(["c"]));
     expect(ReviewChainService.may(without, 1, "c", [])).toBe(false);
-    expect(ReviewChainService.may(without, 1, "m", [Permission.REPORT_MANAGE])).toBe(true);
-    expect(ReviewChainService.pending(without, 1, new Set())).toBe(1);
-    expect(ReviewChainService.pending(without, 1, new Set(["m"]))).toBe(0);
+    expect(ReviewChainService.may(without, 1, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
+    expect(ReviewChainService.blocked(without, 1)).toBe(ReviewBlock.NO_REVIEWER_LEFT);
+    expect(ReviewChainService.blocked(without, 0)).toBeNull();
+    expect(ReviewChainService.blocked({ fallback: true, phases: [] }, 0)).toBe(ReviewBlock.NO_PHASES);
   });
 
-  it("lets a reviewer decide only while holding the permission of the phase, and hands an empty sign-off to the principal", () => {
+  it("lets a reviewer decide only while holding the permission of the phase, and leaves an empty sign-off to nobody", () => {
     expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_READ])).toBe(false);
     expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_REVIEW])).toBe(true);
     const signing = { fallback: false, phases: [chain.phases[0]!, { position: 1, name: "Principal Sign-off", role: ReviewPhaseRole.SIGN_OFF, reviewers: [{ id: "c", name: "C" }] }] };
@@ -573,6 +581,6 @@ describe("the phases of a narrative without the teachers of its class", () => {
     expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_APPROVE])).toBe(true);
     const empty = ReviewChainService.excluding(signing, new Set(["c"]));
     expect(ReviewChainService.may(empty, 1, "m", [Permission.REPORT_MANAGE])).toBe(false);
-    expect(ReviewChainService.may(empty, 1, "p", [Permission.REPORT_APPROVE])).toBe(true);
+    expect(ReviewChainService.may(empty, 1, "p", [Permission.REPORT_APPROVE])).toBe(false);
   });
 });

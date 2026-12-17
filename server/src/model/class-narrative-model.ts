@@ -1,4 +1,4 @@
-import type { ReviewPhaseRole } from "../constants/iep-narrative";
+import type { ReviewBlock, ReviewPhaseRole } from "../constants/iep-narrative";
 import type { FinalCheck } from "../service/report-final-check-service";
 import type { ReportObjective } from "./class-report-model";
 import type { ClassNarrativeStatus, ClassReportDeliveryState, ClassReportKind, ReportScale, ReviewKind } from "../generated/prisma/client";
@@ -43,7 +43,7 @@ export type ClassNarrativeResponse = {
   can_decide: boolean;
   teaches_class: boolean;
   // The phases the narrative goes through with the editor, and the one that holds it now (null when it is not with the editor).
-  review: { phases: ReviewPhaseResponse[]; phase: number | null; unset: boolean };
+  review: { phases: ReviewPhaseResponse[]; phase: number | null; blocked: ReviewBlock | null };
   // Where the delivery of the reports to the guardians stands once they exist; null before.
   // `photos`: for an approved monthly report, how many active students have a highlight photo, all of them needed before it is sent.
   delivery: { state: ClassReportDeliveryState | null; send_on: string | null; note: string | null; photos: { have: number; total: number } | null; checks: FinalCheck[] | null } | null;

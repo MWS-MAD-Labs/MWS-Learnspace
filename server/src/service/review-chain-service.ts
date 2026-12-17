@@ -1,7 +1,7 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
-import { classReviewKind, holdsRole, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, ReviewPhaseRole, reviewPhaseName, reviewPhaseRole, ROLE_PERMISSIONS } from "../constants/iep-narrative";
+import { classReviewKind, holdsRole, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, reviewPhaseName, reviewPhaseRole, ROLE_PERMISSIONS } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -62,15 +62,19 @@ export class ReviewChainService {
     return Math.min(index, ReviewChainService.count(chain) - 1);
   }
 
-  // Who reviews in a phase: its reviewers, or, with no phases set or none left once the teachers of the class are taken out, whoever has report.manage.
-  // A reviewer also keeps the permission of the phase: report.manage or report.review to review, report.approve to sign off. A sign-off with nobody left
-  // falls to whoever has report.approve.
+  // Who reviews in a phase: its reviewers, each keeping the permission of the phase (report.manage or report.review to review, report.approve to sign off).
+  // Nobody else: with no phases set, or none left once the teachers of the class are taken out, the phase waits until Report Setup gives it someone.
   static may(chain: ReviewChain, phase: number, userId: string, permissions: readonly string[]) {
     if (chain.fallback) return false;
     const held = chain.phases[phase];
-    const reviewers = held?.reviewers ?? [];
-    if (reviewers.length === 0) return permissions.includes(held?.role === ReviewPhaseRole.SIGN_OFF ? Permission.REPORT_APPROVE : Permission.REPORT_MANAGE);
-    return reviewers.some((reviewer) => reviewer.id === userId) && (!held?.role || holdsRole(held.role, permissions));
+    return (held?.reviewers ?? []).some((reviewer) => reviewer.id === userId) && (!held?.role || holdsRole(held.role, permissions));
+  }
+
+  // Why nobody can decide at the phase, if so: the chain is the one without the teachers of the class.
+  static blocked(chain: ReviewChain, phase: number | null): ReviewBlock | null {
+    if (chain.fallback) return ReviewBlock.NO_PHASES;
+    if (phase !== null && (chain.phases[phase]?.reviewers.length ?? 0) === 0) return ReviewBlock.NO_REVIEWER_LEFT;
+    return null;
   }
 
   // Whether the user reviews in any phase of the chain; with no phases set, whoever has report.manage.

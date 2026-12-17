@@ -26,6 +26,11 @@ export enum ReviewPhaseRole {
   REVIEW = "REVIEW",
   SIGN_OFF = "SIGN_OFF",
 }
+// Why nobody can decide on a narrative with the editor: the unit has no phases for the report, or every reviewer of the phase teaches the class.
+export enum ReviewBlock {
+  NO_PHASES = "NO_PHASES",
+  NO_REVIEWER_LEFT = "NO_REVIEWER_LEFT",
+}
 export const ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
   [ReviewPhaseRole.REVIEW]: [Permission.REPORT_MANAGE, Permission.REPORT_REVIEW],
   [ReviewPhaseRole.SIGN_OFF]: [Permission.REPORT_APPROVE],

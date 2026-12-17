@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClassFilterValue } from "#lib/constants/academic.ts";
 import { classReportTrackerPath, narrativesApprovePath } from "#lib/constants/api.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
-import { NarrativeKind, NarrativeStatus } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeStatus, ReviewBlock } from "#lib/constants/class-narrative.ts";
 import { ClassesView, ClassReportDeliveryState, ReportTrackerText, TrackerState } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { Route } from "#lib/constants/routes.ts";
@@ -50,12 +50,13 @@ describe("the badge of a report in the tracker", () => {
   it("tells in the tooltip how far it is written, who has it, and when it goes out", () => {
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.DRAFT, progress: { done: 5, total: 8 } }))).toBe("5 of 8 subjects done");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.REVISION_REQUESTED, progress: { done: 0, total: 8 } }))).toBe("Sent back to the teachers · 0 of 8 subjects done");
-    const review = { phase: 1, phase_name: null, phases: 2, unset: false, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Dian Puspita" }], waiting_for_me: false, version: 3 };
+    const review = { phase: 1, phase_name: null, phases: 2, blocked: null, reviewers: [{ id: "5b000000-0000-4000-8000-000000000001", name: "Dian Puspita" }], waiting_for_me: false, version: 3 };
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review }))).toBe("Phase 2 of 2 · Waiting for Dian Puspita");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...review, waiting_for_me: true } }))).toBe("Phase 2 of 2 · Waiting for you");
-    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, unset: false, reviewers: [], waiting_for_me: false, version: 3 } }))).toBe("Waiting for the editor");
-    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 1, phase_name: "Principal Sign-off", phases: 2, unset: false, reviewers: [], waiting_for_me: true, version: 3 } }))).toContain("Principal Sign-off");
-    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, unset: true, reviewers: [], waiting_for_me: false, version: 3 } }))).toContain("No review phases set");
+    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, blocked: null, reviewers: [], waiting_for_me: false, version: 3 } }))).toBe("Waiting for the editor");
+    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 1, phase_name: "Principal Sign-off", phases: 2, blocked: null, reviewers: [], waiting_for_me: true, version: 3 } }))).toContain("Principal Sign-off");
+    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, blocked: ReviewBlock.NO_PHASES, reviewers: [], waiting_for_me: false, version: 3 } }))).toContain("No review phases set");
+    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, blocked: ReviewBlock.NO_REVIEWER_LEFT, reviewers: [], waiting_for_me: false, version: 3 } }))).toContain("every reviewer of this phase teaches the class");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: "2026-12-31" }))).toBe("Sends on 31 Dec 2026");
     expect(trackerTip(empty)).toBe(ReportTrackerText.NOT_STARTED_TIP);
   });
@@ -77,7 +78,7 @@ describe("the columns, links, counts and filters of the tracker", () => {
   });
 
   it("counts the reports of the month, and those waiting for the person", () => {
-    const waiting = { phase: 0, phase_name: null, phases: 1, unset: false, reviewers: [], waiting_for_me: true, version: 3 };
+    const waiting = { phase: 0, phase_name: null, phases: 1, blocked: null, reviewers: [], waiting_for_me: true, version: 3 };
     const items = [
       item(1, { narrative_status: NarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT }),
       item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting }, {}),
@@ -102,7 +103,7 @@ describe("the columns, links, counts and filters of the tracker", () => {
   });
 
   it("filters to the narratives waiting for this reviewer, offered right after All Statuses", () => {
-    const waits = (mine: boolean) => ({ phase: 0, phase_name: null, phases: 1, unset: false, reviewers: [], waiting_for_me: mine, version: 1 });
+    const waits = (mine: boolean) => ({ phase: 0, phase_name: null, phases: 1, blocked: null, reviewers: [], waiting_for_me: mine, version: 1 });
     const items = [item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waits(true) }), item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waits(false) }), item(7, {})];
     const all = { grade: ClassFilterValue.ALL, unit: ClassFilterValue.ALL, status: ClassFilterValue.ALL };
     expect(filterTracker(items, { ...all, status: TrackerFilter.WAITING_FOR_ME }).map((row) => row.class.grade_name)).toEqual(["Grade 1"]);
@@ -111,7 +112,7 @@ describe("the columns, links, counts and filters of the tracker", () => {
 });
 
 describe("the narratives of the tracker approved together", () => {
-  const waiting = { phase: 0, phase_name: null, phases: 1, unset: false, reviewers: [], waiting_for_me: true, version: 4 };
+  const waiting = { phase: 0, phase_name: null, phases: 1, blocked: null, reviewers: [], waiting_for_me: true, version: 4 };
 
   it("takes the narrative of the month when it waits for this reviewer, by the month or by the semester", () => {
     const monthly = item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting });
@@ -176,7 +177,7 @@ describe("/classes/reports", () => {
   });
 
   it("ticks a class at the left to approve what waits in it, together after a confirmation, and marks one that was not", async () => {
-    const waiting = { phase: 0, phase_name: null, phases: 1, unset: false, reviewers: [], waiting_for_me: true, version: 4 };
+    const waiting = { phase: 0, phase_name: null, phases: 1, blocked: null, reviewers: [], waiting_for_me: true, version: 4 };
     const first = [item(1, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: waiting }), item(2, { narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { ...waiting, version: 6 } }), item(3, { narrative_status: NarrativeStatus.DRAFT })];
     const after = [item(1, { narrative_status: NarrativeStatus.APPROVED }), first[1]!, first[2]!];
     const fetch = mockApi({

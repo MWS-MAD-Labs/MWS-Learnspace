@@ -434,6 +434,7 @@ export enum ClassNarrativeText {
   WAITING_SECTIONS = "Required Sections Still Waiting",
   AUTO_SEND = "The narrative will be sent automatically when every required section is Done.",
   NO_REVIEW_PHASES = "No review phases are set for this report yet. Nobody can approve it until whoever manages reports sets them in Report Setup.",
+  NO_REVIEWER_LEFT = "Every reviewer of this phase teaches this class, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup.",
   LAST_DONE_TITLE = "Complete and Send to Review?",
   SEND_REVISION_TITLE = "Send Revision Request?",
   SEND_REVISION_CONFIRM = "Send",
@@ -556,6 +557,12 @@ export enum ReviewPhaseRole {
   SIGN_OFF = "SIGN_OFF",
 }
 
+// Why nobody can decide on a narrative with the editor: the unit has no phases for the report, or every reviewer of the phase teaches the class.
+export enum ReviewBlock {
+  NO_PHASES = "NO_PHASES",
+  NO_REVIEWER_LEFT = "NO_REVIEWER_LEFT",
+}
+
 // What a phase of a class report chain is called: it is named by its place, not by hand.
 export enum ReviewPhaseName {
   EDITOR = "Editor Review",
@@ -616,6 +623,7 @@ export enum NarrativeStepText {
   GOES_OUT = "Goes out",
   FAILED = "Failed to send",
   NOBODY = "No reviewer set",
+  NOBODY_LEFT = "No reviewer left",
   FINAL_CHECK = "Final Check",
   PHOTOS_OF = "of",
   CHECK_PHOTOS = "Photos",

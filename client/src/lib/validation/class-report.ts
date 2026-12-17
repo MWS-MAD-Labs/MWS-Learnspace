@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportPillar, ReportProgress, ReportRailStage, ReportScale } from "#lib/constants/class-report.ts";
-import { NarrativeKind, NarrativeStatus, ReviewKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeStatus, ReviewBlock, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { studentWordsSchema } from "./iep-report.ts";
@@ -161,7 +161,7 @@ const trackerCell = z.object({
       phase: z.number().int().min(0).max(LIMITS.REVIEW_PHASES_MAX),
       phase_name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable().default(null),
       phases: z.number().int().min(1).max(LIMITS.REVIEW_PHASES_MAX),
-      unset: z.boolean().default(false),
+      blocked: z.enum(ReviewBlock).nullable().default(null),
       reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.MEMBER_NAME_MAX) })).max(LIMITS.REVIEWERS_PER_PHASE_MAX),
       waiting_for_me: z.boolean(),
       version: z.number().int().min(1),

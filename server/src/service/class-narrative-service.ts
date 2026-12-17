@@ -232,8 +232,8 @@ export class ClassNarrativeService {
       // A reviewer who teaches the class: another reviewer decides.
       teaches_class: holding !== null && teaches && ReviewChainService.isReviewer(full, principal.user.id, permissions),
       can_return: status === ClassNarrativeStatus.APPROVED && ClassNarrativeService.mayReturn(chain, principal),
-      // Unset: the unit has no phases for this report yet, so nobody decides on it.
-      review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding, unset: full.fallback },
+      // Blocked: nobody decides on it, as the unit has no phases for this report or every reviewer of the phase teaches the class.
+      review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding, blocked: ReviewChainService.blocked(chain, holding) },
       delivery: report ? { state: report.delivery_state, send_on: report.send_on ? formatIsoDate(report.send_on) : null, note: report.delivery_note, photos, checks } : null,
     };
   }
@@ -463,6 +463,7 @@ export class ClassNarrativeService {
     if (chain.fallback) throw new ResponseError(409, ClassNarrativeErrorMessage.NO_REVIEW_PHASES);
     if (teachers.has(principal.user.id)) throw new ResponseError(403, ClassNarrativeErrorMessage.WRITER_CANNOT_REVIEW);
     const phase = ReviewChainService.current(chain, narrative.review_phase);
+    if (ReviewChainService.blocked(chain, phase)) throw new ResponseError(409, ClassNarrativeErrorMessage.NO_REVIEWER_LEFT);
     if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, phase === 0 ? AuthErrorMessage.ACCESS_DENIED : ClassNarrativeErrorMessage.NOT_YOUR_PHASE);
     const approve = request.command === ClassReportCommand.APPROVE;
     // A point about a photo names a student of the class: the photos stay open while it is sent back, so nothing else is opened for it.
@@ -634,6 +635,7 @@ export class ClassNarrativeService {
     if (chain.fallback) throw new ResponseError(409, ClassNarrativeErrorMessage.NO_REVIEW_PHASES);
     if (teachers.has(principal.user.id)) throw new ResponseError(403, ClassNarrativeErrorMessage.WRITER_CANNOT_REVIEW);
     const phase = ReviewChainService.current(chain, narrative.review_phase);
+    if (ReviewChainService.blocked(chain, phase)) throw new ResponseError(409, ClassNarrativeErrorMessage.NO_REVIEWER_LEFT);
     if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     await serializable(async (tx) => {
       const review = await tx.classNarrativeReview.findFirst({ where: { id: reviewId, narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, select: { comment: true } });

@@ -1,5 +1,5 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
-import { FinalCheckKey, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, ReviewBlock, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
@@ -256,9 +256,11 @@ export function reviewPhaseRole(kind: ReviewKind, position: number, count: numbe
 export const fitsRole = (candidate: { can_review: boolean; can_sign_off: boolean }, role: ReviewPhaseRole | null) =>
   role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidate.can_sign_off : candidate.can_review);
 
-// The note of a narrative that waits with the editor while the unit has no review phases for its report.
-export const reviewUnsetNote = (narrative: Pick<ClassNarrative, "status" | "review"> | null) =>
-  narrative?.status === NarrativeStatus.EDITOR_REVIEW && narrative.review.unset ? ClassNarrativeText.NO_REVIEW_PHASES : null;
+// The note of a narrative that waits with the editor while nobody can decide on it: no review phases for its report, or no reviewer left in the phase.
+export const reviewUnsetNote = (narrative: Pick<ClassNarrative, "status" | "review"> | null) => {
+  if (narrative?.status !== NarrativeStatus.EDITOR_REVIEW || !narrative.review.blocked) return null;
+  return narrative.review.blocked === ReviewBlock.NO_PHASES ? ClassNarrativeText.NO_REVIEW_PHASES : ClassNarrativeText.NO_REVIEWER_LEFT;
+};
 
 // What a review phase is called: its name, or its number.
 export const phaseLabel = (position: number, name?: string | null) => name?.trim() || `${ReviewChainText.PHASE} ${position + 1}`;
@@ -396,8 +398,10 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
     const state = approved || (inReview && narrative.review.phase !== null && phase.position < narrative.review.phase) ? StepState.DONE : inReview && (narrative.review.phase ?? 0) === phase.position ? StepState.CURRENT : StepState.OPEN;
     const label = phase.name?.trim() || (phases.length === 1 ? NarrativeStepText.EDITOR : `${NarrativeStepText.PHASE} ${phase.position + 1}`);
     const names = phase.reviewers.map((row) => row.name);
-    // With no phases set for the report, nobody decides yet: the step says so.
-    const meta = narrative.review.unset ? NarrativeStepText.NOBODY : names.length > 0 ? namesOf(names) : undefined;
+    // With no phases set for the report, or nobody left in the phase that holds it, nobody decides yet: the step says so.
+    const blocked = narrative.review.blocked;
+    const nobody = blocked === ReviewBlock.NO_PHASES ? NarrativeStepText.NOBODY : blocked === ReviewBlock.NO_REVIEWER_LEFT && narrative.review.phase === phase.position ? NarrativeStepText.NOBODY_LEFT : null;
+    const meta = nobody ?? (names.length > 0 ? namesOf(names) : undefined);
     return { key: `phase-${phase.position}`, label, ...(meta ? { meta } : {}), state };
   });
   const delivery = narrative.delivery;

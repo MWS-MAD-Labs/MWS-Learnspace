@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
 import NarrativeReturnDialog from "#lib/components/class-narrative/NarrativeReturnDialog.svelte";
-import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeRevisionStatus, ReviewBlock } from "#lib/constants/class-narrative.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -20,14 +20,19 @@ const stateOf = (status: string, pending: { key: string; name: string; writers: 
 };
 
 describe("the review panel of a narrative", () => {
-  it("says nobody can approve while the unit has no review phases for the report, only while it waits with the editor", () => {
+  it("says nobody can approve while the unit has no review phases for the report or no reviewer left in the phase, only while it waits with the editor", () => {
     const state = stateOf("EDITOR_REVIEW", []);
-    state.narrative = { ...state.narrative!, review: { phases: [], phase: 0, unset: true } } as unknown as ClassNarrative;
+    state.narrative = { ...state.narrative!, review: { phases: [], phase: 0, blocked: ReviewBlock.NO_PHASES } } as unknown as ClassNarrative;
     const { unmount } = render(NarrativeReviewPanel, { state });
     expect(screen.getByRole("status")).toHaveTextContent("No review phases are set for this report yet");
     unmount();
+    const left = stateOf("EDITOR_REVIEW", []);
+    left.narrative = { ...left.narrative!, review: { phases: [], phase: 0, blocked: ReviewBlock.NO_REVIEWER_LEFT } } as unknown as ClassNarrative;
+    const second = render(NarrativeReviewPanel, { state: left });
+    expect(screen.getByRole("status")).toHaveTextContent("Every reviewer of this phase teaches this class, so nobody can approve it");
+    second.unmount();
     const draft = stateOf("DRAFT", []);
-    draft.narrative = { ...draft.narrative!, review: { phases: [], phase: null, unset: true } } as unknown as ClassNarrative;
+    draft.narrative = { ...draft.narrative!, review: { phases: [], phase: null, blocked: ReviewBlock.NO_PHASES } } as unknown as ClassNarrative;
     render(NarrativeReviewPanel, { state: draft });
     expect(screen.queryByText(/No review phases are set/)).toBeNull();
   });
