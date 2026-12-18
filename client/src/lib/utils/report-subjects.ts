@@ -3,7 +3,7 @@ import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, S
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { REPORT_LEVELS_ROUTE, REPORT_REVIEW_PHASES_ROUTE, Route } from "#lib/constants/routes.ts";
-import { TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
+import { PageSize, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
 import type { GradeSetup, ReportScaleSet, SetupGrade, SubjectScaleSet } from "#lib/validation/class-report.ts";
 
 export enum SubjectColumn {
@@ -147,3 +147,6 @@ export const reportSetupTabs = (permissions: readonly string[]) =>
 export const unitGroups = (setup: Pick<GradeSetup, "units" | "grades">) => [
   { items: setup.units.map((unit) => ({ value: unit.id, label: unit.name, count: setup.grades.filter((grade) => grade.unit?.id === unit.id).length })) },
 ];
+
+// Search and paging only matter when the rows do not fit one page.
+export const paged = (view: { total: number }) => view.total > Number(PageSize.SMALL);

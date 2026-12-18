@@ -6,10 +6,11 @@ import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
+import { TableViewState } from "#lib/stores/table-view.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { fitsRole, reviewPhaseName, reviewPhaseRole } from "#lib/utils/class-narrative.ts";
-import { chainMessage, changedReligion, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows } from "#lib/utils/report-subjects.ts";
+import { chainMessage, changedReligion, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
 import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -84,6 +85,10 @@ export class ReportSubjectsAdminState {
   get unitRows() {
     return this.unitId ? unitRows(this.setup?.grades ?? [], this.unitId) : [];
   }
+
+  // Search and paging of the subjects of the grade and of All Grades; what is ticked or chosen stays in the state, on every page.
+  readonly gradeView = new TableViewState<{ id: string; name: string }>({ rows: () => this.shown, searchTexts: (row) => [row.name], sortValue: () => "" });
+  readonly unitView = new TableViewState<UnitSubjectRow>({ rows: () => this.unitRows, searchTexts: (row) => [row.name], sortValue: () => "" });
 
   get unitDirty() {
     return this.unitId !== "" && this.#unitBaseline.dirty;
@@ -515,6 +520,8 @@ export class ReportSubjectsAdminState {
   }
 
   pick(value: string) {
+    this.gradeView.setSearch("");
+    this.unitView.setSearch("");
     const unitId = unitOfItem(value);
     this.unitId = unitId ?? "";
     this.unitChosen = Object.fromEntries(this.unitRows.map((row) => [row.id, row.scale]));

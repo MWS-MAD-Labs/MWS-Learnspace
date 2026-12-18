@@ -1,17 +1,20 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, Pencil, Trash2 } from "@lucide/svelte";
-  import { AddButton, Button, Checkbox, CheckboxGroup, Dialog, IconButton, ListPopover, Select, Table, TextInput } from "#lib/components/ui/index.ts";
+  import { AddButton, Button, Checkbox, Dialog, IconButton, ListPopover, Pagination, SearchInput, Select, Table, TextInput } from "#lib/components/ui/index.ts";
   import { ReportScale, ReportSectionsText, SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonType, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonType, ButtonVariant, IconButtonSize, PageSize } from "#lib/constants/ui.ts";
   import type { ReportSectionsState } from "#lib/stores/report-sections.svelte.ts";
-  import { SectionColumn, coversGroups, coversLabel, sectionColumns } from "#lib/utils/report-sections.ts";
+  import { CoverColumn, SectionColumn, coverColumns, coversGroups, coversLabel, sectionColumns, type CoverRow } from "#lib/utils/report-sections.ts";
   import type { GradeSection } from "#lib/validation/class-report.ts";
 
   // The parts of the Monthly report of the grade, when it has its own: a TK area, subjects together, or a subject under another name.
   let { sections, scaleOptions }: { sections: ReportSectionsState; scaleOptions: { value: ReportScale; label: string; detail?: string }[] } = $props();
 
   const form = $derived(sections.form);
+  const view = $derived(sections.coverView);
+  // Search and paging only matter when the subjects do not fit one page.
+  const paged = $derived(view.total > Number(PageSize.SMALL));
   const last = $derived(sections.sections.length - 1);
 </script>
 
@@ -50,6 +53,10 @@
   {/if}
 </section>
 
+{#snippet pages()}
+  <Pagination id="report-section-pages" slice={view.slice} pageSize={view.pageSize} onpage={(page) => view.goTo(page)} onpagesize={(size) => view.setPageSize(size)} />
+{/snippet}
+
 <Dialog id="report-section" title={sections.editing ? ReportSectionsText.EDIT_TITLE : ReportSectionsText.ADD_TITLE} open={form !== null} onclose={() => sections.close()} wide>
   {#if form}
     <form
@@ -79,21 +86,27 @@
       </div>
       <div class="subjects">
         <div class="subjects-head">
-          <p class="label">{ReportSectionsText.SUBJECTS}</p>
+          <p class="label">{ReportSectionsText.SUBJECTS} <span class="count">· {sections.coveredCount} {ReportSectionsText.COVERED_COUNT}</span></p>
           <p class="muted">{ReportSectionsText.SUBJECTS_HINT}</p>
         </div>
-        <div class="pillars">
-          {#each sections.subjectGroups as group (group.title)}
-            {@const ids = group.subjects.map((subject) => subject.id)}
-            <CheckboxGroup
-              id="report-section-subjects-{group.pillar ?? 'none'}"
-              legend={group.title}
-              options={group.subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
-              values={form.subject_ids.filter((id) => ids.includes(id))}
-              onchange={(ticked) => sections.setPillarSubjects(ids, ticked)}
-            />
-          {/each}
-        </div>
+        {#if paged}
+          <SearchInput id="report-section-search" label={ReportSectionsText.SEARCH} placeholder={ReportSectionsText.SEARCH_PLACEHOLDER} maxlength={LIMITS.SEARCH_MAX} clearLabel="Clear search" value={view.search} oninput={(value) => view.setSearch(value)} />
+        {/if}
+        {#if view.slice.total === 0}
+          <p class="muted">{ReportSectionsText.NO_MATCH}</p>
+        {:else}
+          <Table footer={paged ? pages : undefined} columns={coverColumns} rows={view.slice.rows} rowKey={(row: CoverRow) => row.id} caption={ReportSectionsText.SUBJECTS}>
+            {#snippet cell(row: CoverRow, column)}
+              {#if column.key === CoverColumn.COVERED}
+                <Checkbox id="report-section-cover-{row.id}" label="{ReportSectionsText.COVERED}: {row.name}" hideLabel checked={form.subject_ids.includes(row.id)} onchange={(on) => sections.toggleSubject(row.id, on)} />
+              {:else if column.key === CoverColumn.SUBJECT}
+                {row.name}
+              {:else}
+                <span class:muted-name={row.pillar === null}>{row.pillarLabel}</span>
+              {/if}
+            {/snippet}
+          </Table>
+        {/if}
       </div>
       {#if sections.refusal}<p class="refusal" role="alert">{sections.refusal}</p>{/if}
     </form>
@@ -171,18 +184,9 @@
     gap: var(--space-1);
   }
 
-  // The pillars in one box, two to a row, each with room under its subjects.
-  .pillars {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5) var(--space-6);
-    padding: var(--space-4);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-sm);
-
-    @include below-desktop {
-      grid-template-columns: 1fr;
-    }
+  .count {
+    color: var(--color-text-muted);
+    font-weight: 400;
   }
 
   .label {

@@ -1,15 +1,16 @@
 <script lang="ts">
   import { Merge } from "@lucide/svelte";
   import { onMount } from "svelte";
-  import { Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, ListPopover, NavList, Section, Select, Table } from "#lib/components/ui/index.ts";
+  import { Button, Checkbox, Dialog, EmptyState, ErrorState, IconButton, InlineLoader, ListPopover, NavList, Pagination, SearchInput, Section, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportScale, ReportSubjectsText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
+  import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import ReportSectionsCard from "#lib/components/report-setup/ReportSectionsCard.svelte";
   import { ReportSectionsState } from "#lib/stores/report-sections.svelte.ts";
   import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
-  import { SubjectColumn, UnitSubjectColumn, gradeGroups, subjectColumns, unitSubjectColumns } from "#lib/utils/report-subjects.ts";
+  import { SubjectColumn, UnitSubjectColumn, gradeGroups, paged, subjectColumns, unitSubjectColumns } from "#lib/utils/report-subjects.ts";
 
   const admin = new ReportSubjectsAdminState();
   const sections = new ReportSectionsState(
@@ -19,6 +20,13 @@
 
   onMount(() => void admin.load());
 </script>
+
+{#snippet gradePages()}
+  <Pagination id="grade-subjects-pages" slice={admin.gradeView.slice} pageSize={admin.gradeView.pageSize} onpage={(page) => admin.gradeView.goTo(page)} onpagesize={(size) => admin.gradeView.setPageSize(size)} />
+{/snippet}
+{#snippet unitPages()}
+  <Pagination id="unit-subjects-pages" slice={admin.unitView.slice} pageSize={admin.unitView.pageSize} onpage={(page) => admin.unitView.goTo(page)} onpagesize={(size) => admin.unitView.setPageSize(size)} />
+{/snippet}
 
 {#if admin.status === LoadStatus.FORBIDDEN}
   <EmptyState title={ClassText.FORBIDDEN_TITLE} message={ClassText.FORBIDDEN_MESSAGE} />
@@ -44,7 +52,10 @@
             {#if admin.unitRows.length === 0}
               <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
             {:else}
-              <Table columns={unitSubjectColumns} rows={admin.unitRows} rowKey={(subject) => subject.id} caption={ReportSubjectsText.UNIT_CAPTION}>
+              {#if paged(admin.unitView)}
+                <SearchInput id="unit-subjects-search" label={ReportSubjectsText.SEARCH} placeholder={ReportSubjectsText.SEARCH_PLACEHOLDER} maxlength={LIMITS.SEARCH_MAX} clearLabel="Clear search" value={admin.unitView.search} oninput={(value) => admin.unitView.setSearch(value)} />
+              {/if}
+              <Table footer={paged(admin.unitView) ? unitPages : undefined} columns={unitSubjectColumns} rows={admin.unitView.slice.rows} rowKey={(subject) => subject.id} caption={ReportSubjectsText.UNIT_CAPTION}>
                 {#snippet cell(subject, column)}
                   {#if column.key === UnitSubjectColumn.SUBJECT}
                     {subject.name}
@@ -61,7 +72,10 @@
           {:else if admin.shown.length === 0}
             <p class="muted">{ReportSubjectsText.NO_SUBJECTS}</p>
           {:else}
-            <Table columns={subjectColumns(admin.fromCentral)} rows={admin.shown} rowKey={(subject) => subject.id} caption={ReportSubjectsText.CAPTION}>
+            {#if paged(admin.gradeView)}
+              <SearchInput id="grade-subjects-search" label={ReportSubjectsText.SEARCH} placeholder={ReportSubjectsText.SEARCH_PLACEHOLDER} maxlength={LIMITS.SEARCH_MAX} clearLabel="Clear search" value={admin.gradeView.search} oninput={(value) => admin.gradeView.setSearch(value)} />
+            {/if}
+            <Table footer={paged(admin.gradeView) ? gradePages : undefined} columns={subjectColumns(admin.fromCentral)} rows={admin.gradeView.slice.rows} rowKey={(subject) => subject.id} caption={ReportSubjectsText.CAPTION}>
               {#snippet cell(subject, column)}
                 {#if column.key === SubjectColumn.SUBJECT}
                   <span class:muted-name={!(subject.id in admin.chosen)}>{subject.name}</span>

@@ -83,8 +83,14 @@ describe("the Monthly Sections of a grade in Report Setup", () => {
 
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
     expect(within(dialog).getByText(`0/${LIMITS.REPORT_SECTION_NAME_MAX}`)).toBeInTheDocument();
-    expect(within(dialog).getByRole("group", { name: "Naturalistic Ability" })).toBeInTheDocument();
-    expect(within(dialog).getByRole("group", { name: "Other Subjects" })).toBeInTheDocument();
+    // The subjects of the grade in one table, by pillar, those with none last.
+    const rows = within(within(dialog).getByRole("table", { name: "Subjects Covered" })).getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").slice(1).map((cell) => cell.textContent?.trim()))).toEqual([
+      ["Cooking", "Practical Skills"],
+      ["Gardening & Farming", "Naturalistic Ability"],
+      ["Work Habits", "Other Subjects"],
+    ]);
+    expect(within(dialog).queryByRole("searchbox")).not.toBeInTheDocument();
 
     // A name another section has is refused before it is sent.
     await userEvent.type(within(dialog).getByRole("textbox", { name: /Name/ }), "i. social-emotional development");
@@ -93,13 +99,31 @@ describe("the Monthly Sections of a grade in Report Setup", () => {
 
     await userEvent.clear(within(dialog).getByRole("textbox", { name: /Name/ }));
     await userEvent.type(within(dialog).getByRole("textbox", { name: /Name/ }), "GSC");
-    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Gardening & Farming" }));
-    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Cooking" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Covered: Gardening & Farming" }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Covered: Cooking" }));
 
+    expect(within(dialog).getByText(/· 2 covered/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(bodyOf(fetchMock, "POST")).toEqual({ name: "GSC", scale: "BEGINNER", by_religion: false, subject_ids: [GARDENING, COOKING] });
     expect(screen.queryByRole("dialog", { name: "Add Section" })).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Edit Section: GSC" })).toBeInTheDocument();
+  });
+
+  it("searches and pages the subjects of a grade that has many, and keeps what was ticked on another page", async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ id: `5b000000-0000-4000-8000-0000000000${String(index + 10)}`, name: `Subject ${String(index + 10)}`, scale: "BEGINNER", by_religion: false, pillar: "INTELLECT" }));
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok({ ...setup(), grades: [{ ...setup().grades[0], subjects: many }] })], [gradeReportSectionsPath(GRADE)]: [{ status: 201, body: { data: [] } }] });
+    render(Page);
+    await userEvent.click(await screen.findByRole("button", { name: "Add Section" }));
+    const dialog = screen.getByRole("dialog", { name: "Add Section" });
+    await userEvent.type(within(dialog).getByRole("textbox", { name: /Name/ }), "Intellect");
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Covered: Subject 10" }));
+
+    await userEvent.type(within(dialog).getByRole("searchbox", { name: "Search subjects" }), "Subject 21");
+    expect(within(dialog).queryByRole("checkbox", { name: "Covered: Subject 10" })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Covered: Subject 21" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(bodyOf(fetchMock, "POST").subject_ids).toEqual([many[0]!.id, many[11]!.id]);
   });
 
   it("changes a section only once something changed", async () => {
@@ -108,7 +132,7 @@ describe("the Monthly Sections of a grade in Report Setup", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Edit Section: GSC" }));
     const dialog = screen.getByRole("dialog", { name: "Edit Section" });
     expect(within(dialog).getByRole("textbox", { name: /Name/ })).toHaveValue("GSC");
-    expect(within(dialog).getByRole("checkbox", { name: "Cooking" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Covered: Cooking" })).toBeChecked();
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
 
     await userEvent.click(within(dialog).getByRole("checkbox", { name: "By Religion" }));

@@ -94,6 +94,22 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("button", { name: /Exploring Scale/ })).toBeInTheDocument();
   });
 
+  it("pages and searches the subjects of a grade with many, and keeps a tick made on the second page", async () => {
+    const many = Array.from({ length: 12 }, (_, index) => ({ id: `5b000000-0000-4000-8000-0000000000${String(index + 10)}`, name: `Subject ${String(index + 10)}` }));
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok({ ...setup(), subjects: many })], [gradeSubjectsPath(GRADE)]: [ok({})] });
+    render(Page);
+
+    expect(await screen.findByRole("checkbox", { name: "In Report: Subject 10" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "In Report: Subject 21" })).toBeNull();
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Pagination" })).getByRole("button", { name: "Next" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "In Report: Subject 21" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search subjects" }), "Subject 10");
+    expect(screen.getAllByRole("checkbox", { name: /In Report/ })).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Subjects" }));
+    expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: many[11]!.id, scale: "BEGINNER" }] });
+  });
+
   it("sets the scale of a subject for every grade of a unit from All Grades, says Varies where the grades differ, and sends only what changed", async () => {
     const GRADE_TWO = "9a000000-0000-4000-8000-000000000002";
     const two = {

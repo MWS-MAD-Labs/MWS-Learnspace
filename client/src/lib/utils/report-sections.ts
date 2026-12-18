@@ -60,3 +60,23 @@ export function movedIds(sections: readonly GradeSection[], id: string, step: -1
 
 // The subjects a section can cover: those of the grade from Central.
 export const coverableSubjects = (grade: SetupGrade | null): PillarSubject[] => (grade?.subjects ?? []).map((subject) => ({ id: subject.id, name: subject.name, pillar: subject.pillar }));
+
+export enum CoverColumn {
+  COVERED = "covered",
+  SUBJECT = "subject",
+  PILLAR = "pillar",
+}
+
+export const coverColumns: readonly TableColumn[] = [
+  { key: CoverColumn.COVERED, label: "", accessibleLabel: ReportSectionsText.COVERED, align: TableAlignment.CENTER, width: "3rem" },
+  { key: CoverColumn.SUBJECT, label: ReportSectionsText.SUBJECT },
+  { key: CoverColumn.PILLAR, label: ReportSectionsText.PILLAR },
+];
+
+// A subject of the grade a section can cover, in the order of the pillars, with the name of its pillar.
+export type CoverRow = PillarSubject & { pillarLabel: string };
+
+export const coverRows = (grade: SetupGrade | null): CoverRow[] =>
+  byPillar(coverableSubjects(grade)).flatMap((group) => group.subjects.map((subject) => ({ ...subject, pillarLabel: group.title })));
+
+export const coverSearchTexts = (row: CoverRow) => [row.name, row.pillarLabel];

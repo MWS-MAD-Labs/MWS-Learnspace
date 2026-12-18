@@ -5,7 +5,8 @@ import { ReportScale, ReportSectionsText } from "#lib/constants/class-report.ts"
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { byPillar, coverableSubjects, emptySectionForm, movedIds, sectionFormChanged, sectionFormOf, sectionNameTaken } from "#lib/utils/report-sections.ts";
+import { TableViewState } from "#lib/stores/table-view.svelte.ts";
+import { coverRows, coverSearchTexts, emptySectionForm, type CoverRow, movedIds, sectionFormChanged, sectionFormOf, sectionNameTaken } from "#lib/utils/report-sections.ts";
 import { saveGradeSectionSchema, type GradeSection, type SaveGradeSection, type SetupGrade } from "#lib/validation/class-report.ts";
 
 // The Monthly Sections of the grade open in Report Setup: the dialog to add or change one, its order, and taking one out.
@@ -30,9 +31,11 @@ export class ReportSectionsState {
     return this.grade() !== null && this.sections.length < LIMITS.REPORT_SECTIONS_MAX && !this.busy;
   }
 
-  // The subjects of the grade, under their pillars, to choose what a section covers.
-  get subjectGroups() {
-    return byPillar(coverableSubjects(this.grade()));
+  // The subjects of the grade to choose what a section covers, with search and paging.
+  readonly coverView = new TableViewState<CoverRow>({ rows: () => coverRows(this.grade()), searchTexts: coverSearchTexts, sortValue: () => "" });
+
+  get coveredCount() {
+    return this.form?.subject_ids.length ?? 0;
   }
 
   get nameTaken() {
@@ -45,12 +48,14 @@ export class ReportSectionsState {
   }
 
   openAdd() {
+    this.coverView.setSearch("");
     this.editing = null;
     this.form = emptySectionForm();
     this.refusal = null;
   }
 
   openEdit(section: GradeSection) {
+    this.coverView.setSearch("");
     this.editing = section;
     this.form = sectionFormOf(section);
     this.refusal = null;
@@ -74,10 +79,10 @@ export class ReportSectionsState {
     if (this.form) this.form.by_religion = on;
   }
 
-  // The subjects of one pillar as ticked there; the others stay as they were.
-  setPillarSubjects(inPillar: readonly string[], ticked: readonly string[]) {
+  toggleSubject(id: string, on: boolean) {
     if (!this.form) return;
-    this.form.subject_ids = [...this.form.subject_ids.filter((id) => !inPillar.includes(id)), ...ticked];
+    const rest = this.form.subject_ids.filter((row) => row !== id);
+    this.form.subject_ids = on ? [...rest, id] : rest;
   }
 
   async save() {
