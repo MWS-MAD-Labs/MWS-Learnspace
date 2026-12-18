@@ -32,7 +32,7 @@ const spec = (value: Spec): DevActor => {
 };
 
 export const DEV_ACTORS: readonly DevActor[] = [
-  spec({ n: 1, code: "A", id: "guru-mapel", name: "Guru Mapel", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-02, 03, 15" }),
+  spec({ n: 1, code: "A", id: "guru-mapel", name: "Guru Mapel", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-02, 03, 15, Bahasa Indonesia of Grade 1 Alpha" }),
   spec({ n: 2, code: "B", id: "wali-kelas", name: "Wali Kelas", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD, Permission.MTSS_READ, Permission.MTSS_WRITE, Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "UAT-06 to 11, 25, MTSS, class reports" }),
   spec({
     n: 3,
@@ -91,12 +91,18 @@ export const DEV_ACTORS: readonly DevActor[] = [
   spec({ n: 22, code: "T-1B", id: "guru-1b", name: "Guru 1B Budi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 1 Beta" }),
   spec({ n: 23, code: "T-2A", id: "guru-2a", name: "Guru 2A Dewi", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 2 Alpha" }),
   spec({ n: 24, code: "T-7A", id: "guru-7a", name: "Guru 7A Eko", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Grade 7 Alpha" }),
+  spec({ n: 31, code: "T-3A", id: "guru-3a", name: "Guru 3A Fitri", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 3 Alpha" }),
+  spec({ n: 32, code: "T-4A", id: "guru-4a", name: "Guru 4A Gilang", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 4 Alpha" }),
+  spec({ n: 33, code: "T-5A", id: "guru-5a", name: "Guru 5A Hesti", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 5 Alpha" }),
+  spec({ n: 34, code: "T-6A", id: "guru-6a", name: "Guru 6A Irfan", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Grade 6 Alpha" }),
+  spec({ n: 35, code: "T-8A", id: "guru-8a", name: "Guru 8A Joko", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Grade 8 Alpha" }),
+  spec({ n: 36, code: "T-9A", id: "guru-9a", name: "Guru 9A Kartika", role: "Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Grade 9 Alpha" }),
   spec({ n: 26, code: "T-EN", id: "guru-english", name: "Guru English Rina", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "English of Grade 1 Alpha" }),
-  spec({ n: 27, code: "T-MA", id: "guru-math", name: "Guru Math Dimas", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Mathematics of Grade 1 Alpha" }),
+  spec({ n: 27, code: "T-MA", id: "guru-math", name: "Guru Math Dimas", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Math of Grade 1 Alpha" }),
   // Subject teachers of the other units, and one who is put in no class or subject yet, to try the warning of Central and the first sign in of a new teacher.
   spec({ n: 28, code: "T-NEW", id: "guru-mapel-baru", name: "Guru Mapel Baru", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Guru mapel tanpa kelas atau mapel" }),
-  spec({ n: 29, code: "T-MTK", id: "guru-mapel-tk", name: "Guru Mapel TK Ayu", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "English of Kindergarten A1" }),
-  spec({ n: 30, code: "T-MSM", id: "guru-mapel-smp", name: "Guru Mapel SMP Bayu", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Mathematics of Grade 7 Alpha" }),
+  spec({ n: 29, code: "T-MTK", id: "guru-mapel-tk", name: "Guru Mapel TK Ayu", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.KINDERGARTEN, entitled: true, covers: "Literacy of Kindergarten A1" }),
+  spec({ n: 30, code: "T-MSM", id: "guru-mapel-smp", name: "Guru Mapel SMP Bayu", role: "Subject Teacher", permissions: [Permission.REPORT_READ, Permission.REPORT_WRITE], unit: UnitKey.JUNIOR_HIGH, entitled: true, covers: "Math of Grade 7 Alpha" }),
   spec({ n: 25, code: "T-1S", id: "guru-pendamping", name: "Guru Pendamping Sari", role: "Supporting Homeroom Teacher", permissions: [Permission.ATTENDANCE_RECORD], unit: UnitKey.ELEMENTARY, entitled: true, covers: "Wali pendamping Grade 1 Alpha" }),
 ];
 

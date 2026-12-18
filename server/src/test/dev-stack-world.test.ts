@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { DEV_ACTORS, UnitKey, actorByPerson } from "../dev-stack/actors";
 import { Scenario } from "../dev-stack/constants";
 import { runScenario } from "../dev-stack/scenarios";
-import { DevWorld, buildYear } from "../dev-stack/world";
+import { DevWorld, PILLARS, buildYear } from "../dev-stack/world";
 import { Permission, permissions } from "../permissions";
 import { centralAssignmentSchema, centralClassSchema } from "../validation/central-class-validation";
 import { centralGuardianSchema, guardianEmail } from "../validation/central-guardian-validation";
@@ -69,16 +69,43 @@ describe("what the fake Central holds", () => {
     expect(new Set(guardians.map((guardian) => guardian.id)).size).toBe(guardians.length);
   });
 
+  it("gives each grade the subjects the school teaches there, each under a pillar, with one id safe in a link", () => {
+    const data = world().data;
+    const of = (grade: string) => data.gradeSubjects.filter((row) => row.grade_name === grade).map((row) => row.subject_name);
+
+    expect(of("Kindergarten A")).toContain("Numeracy");
+    expect(of("Kindergarten A")).not.toContain("Math");
+    expect(of("Grade 1")).toEqual(of("Grade 2"));
+    expect(of("Grade 3")).toContain("History Quest");
+    expect(of("Grade 6")).toContain("Japanese");
+    expect(of("Grade 7")).toContain("Band");
+    expect(of("Grade 7")).not.toContain("Research");
+    expect(of("Grade 8")).toContain("Song Composition");
+    expect(of("Grade 9")).toEqual(expect.arrayContaining(["Science Investigation", "Research", "Theatre", "Excellence"]));
+    expect(new Set(data.gradeSubjects.map((row) => row.grade_name)).size).toBe(10);
+    expect(data.gradeSubjects.every((row) => row.subject_pillar !== null && /^subject-[a-z0-9-]+$/.test(row.subject_id))).toBe(true);
+    // One name, one id, in every grade.
+    const ids = new Map<string, string>();
+    for (const row of data.gradeSubjects) expect(ids.set(row.subject_name, ids.get(row.subject_name) ?? row.subject_id).get(row.subject_name)).toBe(row.subject_id);
+    expect(new Set(ids.values()).size).toBe(ids.size);
+    expect(PILLARS["Theatre"]).toBe("PASSION");
+    expect(PILLARS["Religion"]).toBe("SPIRITUAL_WELL_BEING");
+    // The homeroom teachers hold what no subject teacher of the grade teaches.
+    const held = (grade: string, name: string) => data.gradeSubjects.find((row) => row.grade_name === grade && row.subject_name === name)!.subject_homeroom_held;
+    expect([held("Grade 1", "Math"), held("Grade 1", "Bahasa Indonesia"), held("Grade 1", "Music"), held("Kindergarten A", "Literacy"), held("Grade 7", "Math"), held("Grade 9", "Math")]).toEqual([false, false, true, false, false, true]);
+  });
+
   it("has the data docs/uat.md asks for", () => {
     const data = world().data;
     const inClass = (key: string) => data.students.filter((student) => student.current_class_id === `dev-class-${key}`);
 
     expect(new Set(data.classes.map((klass) => klass.unit_id)).size).toBe(3);
-    expect(data.classes).toHaveLength(5);
+    // A class in every grade, Grade 1 twice.
+    expect(data.classes).toHaveLength(11);
     // More than one page of ten, so paging shows.
     expect(inClass("g1-alpha")).toHaveLength(12);
     expect(data.students.filter((student) => student.current_class_id === null)).toHaveLength(1);
-    expect(data.students).toHaveLength(37);
+    expect(data.students).toHaveLength(61);
     expect(data.classes.every((klass) => data.assignments.some((row) => row.class_id === klass.class_id && row.role === "HOMEROOM"))).toBe(true);
     const alphaRoles = data.assignments.filter((row) => row.class_id === "dev-class-g1-alpha").map((row) => row.role);
     expect(alphaRoles).toEqual(expect.arrayContaining(["HOMEROOM", "SUPPORTING_HOMEROOM", "SUBJECT_TEACHER"]));

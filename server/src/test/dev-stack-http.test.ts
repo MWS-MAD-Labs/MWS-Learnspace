@@ -192,22 +192,22 @@ describe("the dev stack over HTTP", () => {
 
     it("pages a list by the size asked for, with consistent totals, and every item once", async () => {
       const seen: string[] = [];
-      for (let page = 1; page <= 4; page += 1) {
+      for (let page = 1; page <= 7; page += 1) {
         const body = (await (await central(`${StackPath.STUDENTS}?page=${page}&size=10`)).json()) as { data: { id: string }[]; paging: { size: number; current_page: number; total_page: number; total_item: number } };
-        expect(body.paging).toEqual({ size: 10, current_page: page, total_page: 4, total_item: 37 });
+        expect(body.paging).toEqual({ size: 10, current_page: page, total_page: 7, total_item: 61 });
         seen.push(...body.data.map((student) => student.id));
       }
 
-      expect(seen).toHaveLength(37);
-      expect(new Set(seen).size).toBe(37);
+      expect(seen).toHaveLength(61);
+      expect(new Set(seen).size).toBe(61);
     });
 
     it("answers a page past the end with nothing, and clamps a size that is too big or too small", async () => {
       const past = (await (await central(`${StackPath.STUDENTS}?page=9&size=10`)).json()) as { data: unknown[]; paging: { total_page: number } };
-      expect([past.data.length, past.paging.total_page]).toEqual([0, 4]);
+      expect([past.data.length, past.paging.total_page]).toEqual([0, 7]);
 
       const big = (await (await central(`${StackPath.STUDENTS}?page=1&size=5000`)).json()) as { data: unknown[]; paging: { size: number } };
-      expect([big.data.length, big.paging.size]).toEqual([37, 100]);
+      expect([big.data.length, big.paging.size]).toEqual([61, 100]);
 
       const small = (await (await central(`${StackPath.STUDENTS}?page=1&size=0`)).json()) as { paging: { size: number } };
       expect(small.paging.size).toBe(10);
@@ -215,8 +215,8 @@ describe("the dev stack over HTTP", () => {
 
     it("serves the classes, assignments and supports the same way", async () => {
       for (const [path, total] of [
-        [StackPath.CLASSES, 5],
-        [StackPath.ASSIGNMENTS, 13],
+        [StackPath.CLASSES, 11],
+        [StackPath.ASSIGNMENTS, 19],
         [StackPath.SUPPORTS, 4],
       ] as const) {
         const body = (await (await central(`${path}?page=1&size=100`)).json()) as { data: unknown[]; paging: { total_item: number; total_page: number } };
@@ -258,7 +258,7 @@ describe("the dev stack over HTTP", () => {
       expect(response.status).toBe(302);
       expect(page).toContain("New Student 1 joined Grade 1 Alpha");
       expect(page).toContain("Grade 1 Alpha: 13");
-      expect(stack.world.students()).toHaveLength(38);
+      expect(stack.world.students()).toHaveLength(62);
     });
 
     it("puts everything back, and says a scenario it does not know", async () => {
@@ -269,7 +269,7 @@ describe("the dev stack over HTTP", () => {
       };
 
       expect(await send("reset")).toContain("Everything is back");
-      expect(stack.world.students()).toHaveLength(37);
+      expect(stack.world.students()).toHaveLength(61);
       expect(await send("nonsense")).toContain("Unknown scenario");
     });
 

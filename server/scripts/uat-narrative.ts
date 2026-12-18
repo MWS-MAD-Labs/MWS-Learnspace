@@ -22,14 +22,24 @@ const months = (process.argv.find((arg) => arg.startsWith("--months="))?.slice("
 const reset = process.argv.includes("--reset");
 const stop = process.argv.includes("--stop");
 
-const WRITERS: Record<string, string> = { Mathematics: "guru-math", English: "guru-english", Science: "guru-mapel", Mindfulness: "wali-kelas", "Universal Support": "wali-kelas", PBL: "wali-kelas" };
+// Who writes each subject of Grade 1 Alpha: its subject teacher, else the homeroom teacher.
+const WRITERS: Record<string, string> = { Math: "guru-math", English: "guru-english", "Bahasa Indonesia": "guru-mapel" };
 const OBJECTIVES: Record<string, string[]> = {
-  Mathematics: ["Identify the parts of a circle", "Calculate the area and circumference of a circle", "Find the volume of cubes and prisms"],
-  English: ["Develop dialogue that shows character and emotion", "Use tone and pacing to convey meaning"],
-  Science: ["Describe the parts of a plant", "Explain what plants need to grow", "Record observations of a plant over a week"],
-  Mindfulness: ["Name feelings and where they are felt in the body", "Use a breathing routine to calm down before reacting"],
-  "Universal Support": ["Ask for help in words when a task is hard", "Offer help kindly to a classmate"],
+  "Arts (Painting and Drawing)": ["Mix primary colours to make new ones", "Draw a still life from observation"],
+  Music: ["Keep a steady beat with body percussion", "Sing a short song in tune with the group"],
+  "Physical Education": ["Throw and catch a ball with control", "Move safely in a team game"],
+  MakerSpace: ["Plan a simple model before building it", "Join materials in more than one way"],
+  "Work Habits": ["Get ready for a task without reminders", "Finish a task and tidy the workspace"],
+  Cooking: ["Follow the steps of a simple recipe", "Use kitchen tools safely"],
+  Math: ["Count, read and write numbers to 100", "Add and subtract within 20", "Name and sort 2D shapes"],
+  "Bahasa Indonesia": ["Membaca teks pendek dengan lancar", "Menulis kalimat sederhana dengan huruf kapital dan titik"],
+  English: ["Read short stories and retell them in order", "Write a sentence with a capital letter and a full stop"],
   PBL: ["Plan the steps of a small project with the group", "Present what the group made and what was learned"],
+  "Gardening & Farming": ["Plant seeds and water them on schedule", "Observe and record how a plant grows"],
+  Sustainability: ["Sort waste into the right bins", "Save water and electricity at school"],
+  Religion: ["Tell a story of the faith in own words", "Show respect during prayer time"],
+  "Character Building": ["Keep a promise made to a friend", "Say sorry and make things right"],
+  "Social & Emotional Health": ["Name feelings and where they are felt in the body", "Use a breathing routine to calm down before reacting"],
 };
 
 // What a student gets at an objective: the first of the class are ahead, a few need support, and the
@@ -79,7 +89,7 @@ try {
     const narrative = await ClassNarrativeService.get(target, homeroom);
     let done = 0;
     for (const subject of narrative.subjects) {
-      const writerId = WRITERS[subject.subject_name];
+      const writerId = WRITERS[subject.subject_name] ?? "wali-kelas";
       if (!writerId || !subject.has_writer) continue;
       const writer = await principal(writerId);
       const current = await ClassNarrativeService.get(target, writer);

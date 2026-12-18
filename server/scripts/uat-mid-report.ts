@@ -33,12 +33,21 @@ if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${
 
 // Who writes each activity of Grade 1 Alpha, what it is about, and the skill practised in it.
 const ACTIVITIES = [
-  { name: "Mathematics", writer: "guru-math", topic: "fractions, shapes and word problems", skill: "choosing a strategy and checking the answer" },
-  { name: "English", writer: "guru-english", topic: "reading short stories and writing a paragraph", skill: "organising ideas in order with a clear ending" },
-  { name: "Science", writer: "guru-mapel", topic: "the parts of a plant and what a plant needs to grow", skill: "observing, recording and comparing" },
-  { name: "Mindfulness", writer: "wali-kelas", topic: "naming feelings and calming the body with breathing", skill: "pausing before reacting and asking for help" },
-  { name: "Universal Support", writer: "wali-kelas", topic: "kindness, sharing and helping classmates", skill: "noticing who needs help and offering it" },
+  { name: "Math", writer: "guru-math", topic: "numbers to 100, adding and taking away, and shapes", skill: "choosing a strategy and checking the answer" },
+  { name: "English", writer: "guru-english", topic: "reading short stories and writing a sentence", skill: "organising ideas in order with a clear ending" },
+  { name: "Bahasa Indonesia", writer: "guru-mapel", topic: "membaca teks pendek dan menulis kalimat sederhana", skill: "reading aloud with care and checking the spelling" },
+  { name: "Arts (Painting and Drawing)", writer: "wali-kelas", topic: "mixing colours and drawing from observation", skill: "looking closely before drawing" },
+  { name: "Music", writer: "wali-kelas", topic: "keeping a beat and singing together", skill: "listening to the group while playing" },
+  { name: "Physical Education", writer: "wali-kelas", topic: "throwing, catching and team games", skill: "moving safely and taking turns" },
+  { name: "MakerSpace", writer: "wali-kelas", topic: "planning and building simple models", skill: "trying again when a model does not hold" },
+  { name: "Work Habits", writer: "wali-kelas", topic: "getting ready and finishing tasks", skill: "keeping the workspace tidy" },
+  { name: "Cooking", writer: "wali-kelas", topic: "following simple recipes", skill: "using kitchen tools safely" },
   { name: "PBL", writer: "wali-kelas", topic: "a class project about caring for the school garden", skill: "planning together and sharing the work" },
+  { name: "Gardening & Farming", writer: "wali-kelas", topic: "planting seeds and caring for them", skill: "observing and recording growth" },
+  { name: "Sustainability", writer: "wali-kelas", topic: "sorting waste and saving water", skill: "noticing what can be reused" },
+  { name: "Religion", writer: "wali-kelas", topic: "stories of the faith and prayer time", skill: "showing respect for others" },
+  { name: "Character Building", writer: "wali-kelas", topic: "keeping promises and making things right", skill: "owning a mistake" },
+  { name: "Social & Emotional Health", writer: "wali-kelas", topic: "naming feelings and calming the body with breathing", skill: "pausing before reacting and asking for help" },
 ] as const;
 const PHOTOS = [3, 2, 4, 1, 2, 3];
 
@@ -93,10 +102,10 @@ try {
   const named = (full: string) => students.find((student) => student.full_name === full)!;
   const plan = [
     { student: named("Indra Santoso"), activities: ACTIVITIES.map((activity) => activity.name) },
-    { student: named("Jihan Lestari"), activities: ["Mathematics", "English", "Science"] },
+    { student: named("Jihan Lestari"), activities: ["Math", "English", "Bahasa Indonesia"] },
     // Kirana is the student of the full UAT (see uat:full-student): every activity, with photos.
     { student: named("Kirana Kusuma"), activities: ACTIVITIES.map((activity) => activity.name) },
-    { student: named("Lukman Saputra"), activities: ["Mathematics"] },
+    { student: named("Lukman Saputra"), activities: ["Math"] },
   ];
   const done: Record<string, string[]> = {};
   for (const [studentIndex, row] of plan.entries()) {
@@ -108,7 +117,7 @@ try {
       if (current.accomplishments.trim() === "") await MidSemesterReportService.saveStudent(KIND, klass.id, semester.id, row.student.id, subjectId, { expected_version: current.version, ...texts(row.student.nick_name, activity) }, writer);
       // The gallery: the students with the most written have the photos.
       if (studentIndex < 3 && current.photos.length === 0) {
-        for (let number = 1; number <= PHOTOS[activityIndex]!; number += 1) await MidSemesterPhotoService.upload(KIND, klass.id, semester.id, row.student.id, subjectId, await picture(`${row.student.nick_name} ${activityName} ${number}`, (studentIndex * 90 + activityIndex * 60 + number * 25) % 360), writer);
+        for (let number = 1; number <= PHOTOS[activityIndex % PHOTOS.length]!; number += 1) await MidSemesterPhotoService.upload(KIND, klass.id, semester.id, row.student.id, subjectId, await picture(`${row.student.nick_name} ${activityName} ${number}`, (studentIndex * 90 + activityIndex * 60 + number * 25) % 360), writer);
       }
       (done[row.student.full_name] ??= []).push(activityName);
     }
