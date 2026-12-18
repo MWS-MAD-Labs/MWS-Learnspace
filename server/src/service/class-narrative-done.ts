@@ -1,5 +1,4 @@
 import { NarrativeDoneProblem, type NarrativePart } from "../constants/class-narrative";
-import type { Religion } from "../generated/prisma/client";
 import { unknownTokens } from "../utils/narrative-tokens";
 
 export type DoneInput = {
@@ -19,27 +18,7 @@ export type DoneInput = {
   named: number;
   // The subjects of the class, for {subject_teacher:X}.
   subjects?: readonly string[];
-  // A subject written per religion: students without a religion, and religions of the class without an objective.
-  religion_missing?: number;
-  religions_uncovered?: number;
 };
-
-export type LevelledStudent = { id: string; religion: Religion | null };
-export type LevelledObjective = { id: string; religion?: Religion };
-
-// The students an objective assesses: those of its religion, or all for an objective of no religion, which is for All Religions.
-export const assessedBy = <T extends LevelledStudent>(objective: LevelledObjective, students: readonly T[]): T[] =>
-  objective.religion ? students.filter((student) => student.religion === objective.religion) : [...students];
-
-// What a monthly subject still lacks: cells without a level, and for a subject written per religion the students without one and the religions without an objective.
-// An objective for All Religions assesses every student, so with one no religion and no student is left without an objective.
-export function monthlyCounts(objectives: readonly LevelledObjective[], levels: Record<string, Record<string, number>>, students: readonly LevelledStudent[], byReligion: boolean) {
-  const unleveled = objectives.reduce((sum, objective) => sum + assessedBy(objective, students).filter((student) => levels[objective.id]?.[student.id] === undefined).length, 0);
-  if (!byReligion || objectives.some((objective) => !objective.religion)) return { objectives: objectives.length, unleveled, religion_missing: 0, religions_uncovered: 0 };
-  const present = new Set(students.flatMap((student) => (student.religion ? [student.religion] : [])));
-  const covered = new Set(objectives.flatMap((objective) => (objective.religion ? [objective.religion] : [])));
-  return { objectives: objectives.length, unleveled, religion_missing: students.filter((student) => !student.religion).length, religions_uncovered: [...present].filter((religion) => !covered.has(religion)).length };
-}
 
 // What is still missing before a subject is marked as done; empty when it is complete. A month has no focus for each subject: the summary writes it.
 export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
@@ -47,8 +26,6 @@ export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
   if (input.monthly) {
     if (input.objectives === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
     else if (input.unleveled > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
-    if ((input.religion_missing ?? 0) > 0) found.push(NarrativeDoneProblem.RELIGION_MISSING);
-    if (input.objectives > 0 && (input.religions_uncovered ?? 0) > 0) found.push(NarrativeDoneProblem.RELIGION_NO_OBJECTIVES);
     return found;
   }
   if (input.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);

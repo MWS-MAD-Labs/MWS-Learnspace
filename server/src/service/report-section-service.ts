@@ -12,7 +12,7 @@ const sectionSelect = {
   id: true,
   grade_id: true,
   position: true,
-  subject: { select: { id: true, name: true, by_religion: true } },
+  subject: { select: { id: true, name: true } },
   covers: { select: { subject: { select: { id: true, name: true, pillar: true } } } },
 } as const;
 
@@ -35,7 +35,6 @@ export class ReportSectionService {
         subject_id: row.subject.id,
         name: row.subject.name,
         scale,
-        by_religion: row.subject.by_religion,
         position: row.position,
         subjects: row.covers.map((cover) => cover.subject).sort((a, b) => a.name.localeCompare(b.name)),
       });
@@ -56,7 +55,7 @@ export class ReportSectionService {
     const id = randomUUID();
     const position = others.reduce((max, row) => Math.max(max, row.position), -1) + 1;
     await prismaClient.$transaction(async (tx) => {
-      const subject = await tx.subject.create({ data: { name_key: `section:${id}`, name: request.name, by_religion: request.by_religion, own: true, synced_at: new Date() }, select: { id: true } });
+      const subject = await tx.subject.create({ data: { name_key: `section:${id}`, name: request.name, own: true, synced_at: new Date() }, select: { id: true } });
       await tx.reportSection.create({ data: { id, grade_id: grade.id, subject_id: subject.id, position } });
       if (request.subject_ids.length > 0) await tx.reportSectionSubject.createMany({ data: request.subject_ids.map((subject_id) => ({ section_id: id, subject_id })) });
       await tx.gradeSubject.create({ data: { grade_id: grade.id, subject_id: subject.id, scale: request.scale } });
@@ -69,7 +68,7 @@ export class ReportSectionService {
     const others = (await ReportSectionService.forGrade(section.grade_id)).filter((row) => row.id !== section.id);
     await ReportSectionService.check(section.grade_id, request, others);
     await prismaClient.$transaction(async (tx) => {
-      await tx.subject.update({ where: { id: section.subject_id }, data: { name: request.name, by_religion: request.by_religion } });
+      await tx.subject.update({ where: { id: section.subject_id }, data: { name: request.name } });
       await tx.gradeSubject.upsert({
         where: { grade_id_subject_id: { grade_id: section.grade_id, subject_id: section.subject_id } },
         create: { grade_id: section.grade_id, subject_id: section.subject_id, scale: request.scale },

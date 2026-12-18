@@ -13,7 +13,7 @@ const homeroom = people.create("merge-homeroom");
 const mathTeacher = people.create("merge-math");
 const MONTH = "2026-11";
 
-async function call<T>(method: "GET" | "POST" | "PUT", url: string, cookie: string, body?: unknown) {
+async function call<T>(method: "GET" | "POST", url: string, cookie: string, body?: unknown) {
   const res = await web.request(url, { method, headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
 }
@@ -100,54 +100,5 @@ describe("merging a subject into another", () => {
 
     expect((await merge(other.id, target.id, await signIn(people.create("merge-reader"), [Permission.REPORT_READ]))).status).toBe(403);
     expect(await prismaClient.subject.findUnique({ where: { id: other.id } })).not.toBeNull();
-  });
-});
-
-describe("marking a subject as written per religion", () => {
-  let manager: string;
-
-  beforeAll(async () => {
-    await deleteAllTestData();
-    await syncTestYear();
-    FakeCentral.classes([centralClass("1a")]);
-    FakeCentral.assignments([centralAssignment("1a", { role: TeacherRole.HOMEROOM, subject: null, workforce_member: memberFor(homeroom.email, "merge-homeroom", homeroom.sub) })]);
-    await sync();
-    manager = await signIn(people.create("religion-manager"), [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION]);
-  });
-
-  afterAll(async () => {
-    FakeCentral.resetClasses();
-    await deleteAllTestData();
-    await people.cleanup();
-  });
-
-  const mark = (id: string, body: unknown, cookie = manager) => call<{ id: string; by_religion: boolean }>("PUT", `/api/subjects/${id}/by-religion`, cookie, body);
-
-  it("sets and clears the flag, which a sync of Central leaves as it is", async () => {
-    const religion = await makeSubject("Religion");
-
-    const set = await mark(religion.id, { by_religion: true });
-    expect(set.status).toBe(200);
-    expect(set.body.data).toMatchObject({ id: religion.id, by_religion: true });
-    await sync();
-    expect((await named("Religion")).by_religion).toBe(true);
-
-    expect((await mark(religion.id, { by_religion: false })).body.data?.by_religion).toBe(false);
-    expect((await named("Religion")).by_religion).toBe(false);
-  });
-
-  it("refuses an unknown subject and a body that is not only the flag", async () => {
-    const religion = await named("Religion");
-    expect((await mark(crypto.randomUUID(), { by_religion: true })).status).toBe(404);
-    expect((await mark("not-an-id", { by_religion: true })).status).toBe(400);
-    expect((await mark(religion.id, { by_religion: "yes" })).status).toBe(400);
-    expect((await mark(religion.id, { by_religion: true, extra: 1 })).status).toBe(400);
-    expect((await mark(religion.id, {})).status).toBe(400);
-  });
-
-  it("is for whoever manages the reports", async () => {
-    const religion = await named("Religion");
-    expect((await mark(religion.id, { by_religion: true }, await signIn(people.create("religion-reader"), [Permission.REPORT_READ]))).status).toBe(403);
-    expect((await named("Religion")).by_religion).toBe(false);
   });
 });

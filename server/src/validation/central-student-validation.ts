@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "../constants/limits";
-import { Gender, Religion, SpecialNeedType } from "../generated/prisma/client";
+import { Gender, SpecialNeedType } from "../generated/prisma/client";
 import { centralId } from "./central-academic-validation";
 
 // Central's student status; only active students are requested.
@@ -73,16 +73,3 @@ export const centralSpecialEducationSchema = z.object({
 export type CentralSpecialEducation = z.infer<typeof centralSpecialEducationSchema>;
 
 export type CentralStudent = z.infer<typeof centralStudentSchema>;
-
-// One item of Central's /students/religions list, read with its own scope. A long name of an Other religion is cut to what Learnspace keeps.
-export const centralReligionSchema = z.object({
-  student_id: centralId(),
-  religion: z.enum(Religion),
-  religion_other: z
-    .string()
-    .trim()
-    .nullish()
-    .transform((value) => (value ? value.slice(0, LIMITS.STUDENT_RELIGION_OTHER_MAX) : null)),
-});
-
-export type CentralReligion = z.infer<typeof centralReligionSchema>;

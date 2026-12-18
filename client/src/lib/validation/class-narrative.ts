@@ -2,7 +2,6 @@ import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { FinalCheckKey, DEFAULT_SCALE, NarrativeKind, NarrativePart, NarrativeRevisionStatus, NarrativeStatus, ReviewBlock, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
-import { Religion } from "#lib/constants/religion.ts";
 
 const group = z.object({
   level: z.number().int().min(1).max(LIMITS.SCALE_LEVELS_MAX),
@@ -15,15 +14,13 @@ const subject = z.object({
   subject_id: z.string(),
   subject_name: z.string(),
   homeroom_held: z.boolean(),
-  // The objectives are written per religion of the students.
-  by_religion: z.boolean().default(false),
   // The scale of the levels of a monthly subject; null for a Mid Semester or Semester activity.
   scale: z.enum(ReportScale).nullable().default(null),
   // The names of the levels of that scale, lowest first; null for an activity, missing from an older answer (`levelNamesOf`).
   level_names: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX).nullable().optional(),
   writers: z.array(z.object({ person_id: z.string(), name: z.string() })).default([]),
   focus: z.string(),
-  objectives: z.array(z.object({ id: z.string(), text: z.string(), religion: z.enum(Religion).optional() })).default([]),
+  objectives: z.array(z.object({ id: z.string(), text: z.string() })).default([]),
   objective_levels: z.record(z.string(), z.record(z.string(), z.number().int().min(0).max(LIMITS.SCALE_LEVELS_MAX))).default({}),
   version: z.number().int().min(0),
   done: z.boolean(),

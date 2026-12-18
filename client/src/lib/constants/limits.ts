@@ -236,9 +236,6 @@ export const LIMITS = {
   REPORT_FOCUS_GENERAL_MAX: 8000,
   REPORT_OBJECTIVE_MAX: 300,
   REPORT_OBJECTIVES_MAX: 12,
-  // A subject written per religion: up to REPORT_OBJECTIVES_MAX for each of the seven religions.
-  REPORT_RELIGION_OBJECTIVES_MAX: 84,
-  STUDENT_RELIGION_OTHER_MAX: 50,
   REPORT_TEXT_MAX: 4000,
   // Parts put in at once for a class (the server holds the same), how many go in one request, and how many students are read together.
   REPORT_FILL_ENTRIES_MAX: 2000,

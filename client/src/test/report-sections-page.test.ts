@@ -23,12 +23,12 @@ const GSC = "6a000000-0000-4000-8000-000000000001";
 const AREA = "6a000000-0000-4000-8000-000000000002";
 
 const subjects = [
-  { id: GARDENING, name: "Gardening & Farming", scale: "BEGINNER", by_religion: false, pillar: "NATURALISTIC_ABILITY" },
-  { id: COOKING, name: "Cooking", scale: "BEGINNER", by_religion: false, pillar: "PRACTICAL_SKILLS" },
-  { id: WORK_HABITS, name: "Work Habits", scale: "BEGINNER", by_religion: false, pillar: null },
+  { id: GARDENING, name: "Gardening & Farming", scale: "BEGINNER", pillar: "NATURALISTIC_ABILITY" },
+  { id: COOKING, name: "Cooking", scale: "BEGINNER", pillar: "PRACTICAL_SKILLS" },
+  { id: WORK_HABITS, name: "Work Habits", scale: "BEGINNER", pillar: null },
 ];
-const gsc = { id: GSC, subject_id: "7a000000-0000-4000-8000-000000000001", name: "GSC", scale: "BEGINNER", by_religion: false, position: 0, subjects: [{ id: COOKING, name: "Cooking", pillar: "PRACTICAL_SKILLS" }, { id: GARDENING, name: "Gardening & Farming", pillar: "NATURALISTIC_ABILITY" }] };
-const area = { id: AREA, subject_id: "7a000000-0000-4000-8000-000000000002", name: "I. Social-Emotional Development", scale: "EXPLORING", by_religion: false, position: 1, subjects: [] };
+const gsc = { id: GSC, subject_id: "7a000000-0000-4000-8000-000000000001", name: "GSC", scale: "BEGINNER", position: 0, subjects: [{ id: COOKING, name: "Cooking", pillar: "PRACTICAL_SKILLS" }, { id: GARDENING, name: "Gardening & Farming", pillar: "NATURALISTIC_ABILITY" }] };
+const area = { id: AREA, subject_id: "7a000000-0000-4000-8000-000000000002", name: "I. Social-Emotional Development", scale: "EXPLORING", position: 1, subjects: [] };
 const setup = (sections: unknown[] = []) => ({
   subjects: subjects.map(({ id, name }) => ({ id, name })),
   units: [{ id: UNIT, name: "Elementary", phases: [], chains: [] }],
@@ -104,13 +104,13 @@ describe("the Monthly Sections of a grade in Report Setup", () => {
 
     expect(within(dialog).getByText(/· 2 covered/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect(bodyOf(fetchMock, "POST")).toEqual({ name: "GSC", scale: "BEGINNER", by_religion: false, subject_ids: [GARDENING, COOKING] });
+    expect(bodyOf(fetchMock, "POST")).toEqual({ name: "GSC", scale: "BEGINNER", subject_ids: [GARDENING, COOKING] });
     expect(screen.queryByRole("dialog", { name: "Add Section" })).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Edit Section: GSC" })).toBeInTheDocument();
   });
 
   it("searches and pages the subjects of a grade that has many, and keeps what was ticked on another page", async () => {
-    const many = Array.from({ length: 12 }, (_, index) => ({ id: `5b000000-0000-4000-8000-0000000000${String(index + 10)}`, name: `Subject ${String(index + 10)}`, scale: "BEGINNER", by_religion: false, pillar: "INTELLECT" }));
+    const many = Array.from({ length: 12 }, (_, index) => ({ id: `5b000000-0000-4000-8000-0000000000${String(index + 10)}`, name: `Subject ${String(index + 10)}`, scale: "BEGINNER", pillar: "INTELLECT" }));
     const fetchMock = mockApi({ [ApiPath.GRADES]: [ok({ ...setup(), grades: [{ ...setup().grades[0], subjects: many }] })], [gradeReportSectionsPath(GRADE)]: [{ status: 201, body: { data: [] } }] });
     render(Page);
     await userEvent.click(await screen.findByRole("button", { name: "Add Section" }));
@@ -127,7 +127,7 @@ describe("the Monthly Sections of a grade in Report Setup", () => {
   });
 
   it("changes a section only once something changed", async () => {
-    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup([gsc]))], [reportSectionPath(GSC)]: [ok([{ ...gsc, by_religion: true }])] });
+    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(setup([gsc]))], [reportSectionPath(GSC)]: [ok([{ ...gsc, subjects: gsc.subjects.slice(0, 1) }])] });
     render(Page);
     await userEvent.click(await screen.findByRole("button", { name: "Edit Section: GSC" }));
     const dialog = screen.getByRole("dialog", { name: "Edit Section" });
@@ -135,10 +135,10 @@ describe("the Monthly Sections of a grade in Report Setup", () => {
     expect(within(dialog).getByRole("checkbox", { name: "Covered: Cooking" })).toBeChecked();
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
 
-    await userEvent.click(within(dialog).getByRole("checkbox", { name: "By Religion" }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Covered: Gardening & Farming" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
-    expect(bodyOf(fetchMock, "PUT")).toEqual({ name: "GSC", scale: "BEGINNER", by_religion: true, subject_ids: [COOKING, GARDENING] });
+    expect(bodyOf(fetchMock, "PUT")).toEqual({ name: "GSC", scale: "BEGINNER", subject_ids: [COOKING] });
   });
 
   it("moves a section and sends the whole order", async () => {

@@ -6,7 +6,6 @@ export enum SectionColumn {
   SECTION = "section",
   COVERS = "covers",
   SCALE = "scale",
-  BY_RELIGION = "by-religion",
   ACTIONS = "actions",
 }
 
@@ -14,7 +13,6 @@ export const sectionColumns: readonly TableColumn[] = [
   { key: SectionColumn.SECTION, label: ReportSectionsText.SECTION },
   { key: SectionColumn.COVERS, label: ReportSectionsText.COVERS, align: TableAlignment.CENTER, width: "7rem" },
   { key: SectionColumn.SCALE, label: ReportSectionsText.SCALE },
-  { key: SectionColumn.BY_RELIGION, label: ReportSectionsText.BY_RELIGION, align: TableAlignment.CENTER, width: "8rem" },
   { key: SectionColumn.ACTIONS, label: "", accessibleLabel: ReportSectionsText.ACTIONS, width: "10rem" },
 ];
 
@@ -35,14 +33,14 @@ export const coversGroups = (section: GradeSection) => byPillar(section.subjects
 // A section with no subject is written by the homeroom teachers.
 export const coversLabel = (section: GradeSection) => (section.subjects.length === 0 ? ReportSectionsText.HOMEROOM : String(section.subjects.length));
 
-export const emptySectionForm = (): SaveGradeSection => ({ name: "", scale: ReportScale.BEGINNER, by_religion: false, subject_ids: [] });
+export const emptySectionForm = (): SaveGradeSection => ({ name: "", scale: ReportScale.BEGINNER, subject_ids: [] });
 
-export const sectionFormOf = (section: GradeSection): SaveGradeSection => ({ name: section.name, scale: section.scale, by_religion: section.by_religion, subject_ids: section.subjects.map((subject) => subject.id) });
+export const sectionFormOf = (section: GradeSection): SaveGradeSection => ({ name: section.name, scale: section.scale, subject_ids: section.subjects.map((subject) => subject.id) });
 
 const sameIds = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every((id) => right.includes(id));
 
 export const sectionFormChanged = (form: SaveGradeSection, from: SaveGradeSection) =>
-  form.name.trim() !== from.name.trim() || form.scale !== from.scale || form.by_religion !== from.by_religion || !sameIds(form.subject_ids, from.subject_ids);
+  form.name.trim() !== from.name.trim() || form.scale !== from.scale || !sameIds(form.subject_ids, from.subject_ids);
 
 // The name is taken by another section of the grade, whatever its case and spaces.
 const keyOf = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();

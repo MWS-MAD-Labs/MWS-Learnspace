@@ -96,17 +96,6 @@ describe("what the fake Central holds", () => {
     expect([held("Grade 1", "Math"), held("Grade 1", "Bahasa Indonesia"), held("Grade 1", "Music"), held("Kindergarten A", "Literacy"), held("Grade 7", "Math"), held("Grade 9", "Math")]).toEqual([false, false, true, false, false, false]);
   });
 
-  it("lists the religion of every student apart from the students, several in a class, one Other with its name", () => {
-    const data = world();
-    const rows = data.religions();
-    expect(rows.map((row) => row.student_id)).toEqual(data.data.students.map((student) => student.id));
-    expect(JSON.stringify(data.data.students)).not.toContain("religion");
-    const alpha = new Set(data.data.students.filter((student) => student.current_class_id === "dev-class-g1-alpha").map((student) => student.id));
-    expect(new Set(rows.filter((row) => alpha.has(row.student_id)).map((row) => row.religion)).size).toBeGreaterThan(2);
-    expect(rows.filter((row) => row.religion === "OTHER").every((row) => row.religion_other === "Kejawen")).toBe(true);
-    expect(rows.filter((row) => row.religion !== "OTHER").every((row) => row.religion_other === null)).toBe(true);
-  });
-
   it("has the data docs/uat.md asks for", () => {
     const data = world().data;
     const inClass = (key: string) => data.students.filter((student) => student.current_class_id === `dev-class-${key}`);

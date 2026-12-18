@@ -2,7 +2,7 @@ import { ClassReportCommand } from "../src/constants/class-report";
 import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
-import { ClassReportKind, Religion, ReviewKind } from "../src/generated/prisma/client";
+import { ClassReportKind, ReviewKind } from "../src/generated/prisma/client";
 import { prismaClient } from "../src/lib/prisma";
 import { ClassNarrativeService, type NarrativeTarget } from "../src/service/class-narrative-service";
 import { ClassReportService } from "../src/service/class-report-service";
@@ -24,20 +24,6 @@ const stop = process.argv.includes("--stop");
 
 // Who writes each subject of Grade 1 Alpha: its subject teacher, else the homeroom teacher.
 const WRITERS: Record<string, string> = { Math: "guru-math", English: "guru-english", "Bahasa Indonesia": "guru-mapel" };
-// A subject written per religion (Report Setup, By Religion): its objectives for each religion of the class.
-const RELIGION_OBJECTIVES: Record<Religion, string[]> = {
-  [Religion.ISLAM]: ["Explain the meaning and key messages of Surah Al-'Ashr", "Recite the daily prayers in order"],
-  [Religion.PROTESTANTISM]: ["Retell the parable of the Good Samaritan", "Pray the Lord's Prayer with the class"],
-  [Religion.CATHOLICISM]: ["Name the seven sacraments", "Pray the Our Father with the class"],
-  [Religion.HINDUISM]: ["Tell the story of Rama and Sita", "Name the five principles of Panca Sradha"],
-  [Religion.BUDDHISM]: ["Explain the Five Precepts", "Retell the life of Prince Siddhartha"],
-  [Religion.CONFUCIANISM]: ["Explain filial piety with an example", "Name the five constant virtues"],
-  [Religion.OTHER]: ["Show respect for nature and others", "Tell a story of the family's beliefs"],
-};
-
-// For All Religions: it assesses every student, whatever their religion.
-const GENERIC_RELIGION_OBJECTIVE = "Show respect during prayer time of every faith";
-
 const OBJECTIVES: Record<string, string[]> = {
   "Arts (Painting and Drawing)": ["Mix primary colours to make new ones", "Draw a still life from observation"],
   Music: ["Keep a steady beat with body percussion", "Sing a short song in tune with the group"],
@@ -100,7 +86,7 @@ try {
     const coordinator = await principal("koordinator-se");
     await ClassReportService.get(klass.id, month, homeroom);
 
-    const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true, religion: true } });
+    const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true } });
     const ids = students.map((row) => row.id);
     const third = Math.ceil(ids.length / 3);
     const at3 = ids.slice(0, third);
@@ -125,14 +111,7 @@ try {
         {
           expected_version: own.version,
           focus: `In ${month} the class worked on ${subject.subject_name} through hands-on activities, short discussions and practice tasks.`,
-          objectives: subject.by_religion
-            ? [
-                { text: GENERIC_RELIGION_OBJECTIVE, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, 0)])) },
-                ...[...new Set(students.flatMap((row) => (row.religion ? [row.religion] : [])))].flatMap((religion) =>
-                  RELIGION_OBJECTIVES[religion].map((text, objectiveIndex) => ({ text, religion, levels: Object.fromEntries(ids.flatMap((id, studentIndex) => (students[studentIndex]!.religion === religion ? [[id, levelAt(studentIndex, objectiveIndex)]] : []))) })),
-                ),
-              ]
-            : texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex)])) })),
+          objectives: texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex)])) })),
           groups: [],
         },
         writer,

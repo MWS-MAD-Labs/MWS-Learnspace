@@ -10,7 +10,6 @@ export enum CentralPath {
   STUDENTS = "/students",
   SPECIAL_EDUCATION_STUDENTS = "/students/special-education",
   STUDENT_GUARDIANS = "/students/guardians",
-  STUDENT_RELIGIONS = "/students/religions",
   STUDENT_SUPPORT_ASSIGNMENTS = "/student-support-assignments",
 }
 

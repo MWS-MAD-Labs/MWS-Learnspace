@@ -75,10 +75,6 @@ export class ReportSectionsState {
     if (this.form) this.form.scale = scale;
   }
 
-  setByReligion(on: boolean) {
-    if (this.form) this.form.by_religion = on;
-  }
-
   toggleSubject(id: string, on: boolean) {
     if (!this.form) return;
     const rest = this.form.subject_ids.filter((row) => row !== id);

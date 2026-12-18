@@ -6,8 +6,8 @@
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
-  import { ListPopover, TabList } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, ObjectiveReligionTab, ObjectiveView } from "#lib/constants/class-narrative.ts";
+  import { TabList } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, ObjectiveView } from "#lib/constants/class-narrative.ts";
   import { SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -29,10 +29,6 @@
     { value: ObjectiveView.OBJECTIVES, label: ClassNarrativeText.TAB_OBJECTIVES, count: grid.objectives.length },
     { value: ObjectiveView.LEVELS, label: ClassNarrativeText.TAB_LEVELS, dot: !disabled && complete.complete < complete.total },
   ]);
-  const religionTabs = $derived([
-    { value: ObjectiveReligionTab.ALL as string, label: ClassNarrativeText.RELIGION_TAB_ALL, count: grid.generic.length },
-    ...grid.religionTabs.map((tab) => ({ value: tab.religion as string, label: tab.label, count: tab.objectives })),
-  ]);
   const missing = $derived(subject.can_write && !subject.done && subject.version > 0 ? state.doneProblems(subject.subject_id) : []);
   const writers = $derived(subject.writers.map((writer) => writer.name).join(", "));
   const kicker = $derived([ClassNarrativeText.OBJECTIVES, subject.scale ? SCALE_LABEL[subject.scale] : "", writers ? `${ClassNarrativeText.WRITTEN_BY} ${writers}` : ""].filter(Boolean).join(" · "));
@@ -52,16 +48,6 @@
     {#if reader}
       <div class="content"><NarrativeObjectiveReader {subject} students={state.students} bare /></div>
     {:else}
-      {#if grid.withoutReligion.length > 0}
-        <div class="faith" role="status">
-          <ListPopover id="no-religion-{subject.subject_id}" label="{grid.withoutReligion.length} {ClassNarrativeText.RELIGION_NOT_SET}" dialogLabel={ClassNarrativeText.RELIGION_NOT_SET} groups={[{ items: grid.withoutReligion.map((student) => ({ label: student.full_name })) }]} />
-          <span>{ClassNarrativeText.RELIGION_NOT_SET_HINT}</span>
-        </div>
-      {/if}
-      {#if religionTabs.length > 1 && grid.tab}
-        <div class="religions"><TabList id="objective-religion-{subject.subject_id}" label={ClassNarrativeText.RELIGIONS} tabs={religionTabs} value={grid.tab} onchange={(value) => grid.setTab(value)} /></div>
-      {/if}
-      {#if grid.allReligions}<p class="all-religions">{ClassNarrativeText.ALL_RELIGIONS_HINT}</p>{/if}
       {#if grid.view === ObjectiveView.OBJECTIVES}
         <NarrativeObjectiveList {grid} {disabled} />
       {:else}
@@ -83,28 +69,6 @@
     flex-direction: column;
     gap: var(--space-5);
     padding: var(--space-5) var(--space-6) var(--space-6);
-  }
-
-  .faith {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin: var(--space-4) var(--space-6) 0;
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--color-warning-soft);
-    font-size: var(--text-sm);
-  }
-
-  .all-religions {
-    margin: var(--space-4) var(--space-6) 0;
-    font-size: var(--text-sm);
-    color: var(--color-text-muted);
-  }
-
-  .religions {
-    padding: var(--space-4) var(--space-6) 0;
   }
 
   .before {

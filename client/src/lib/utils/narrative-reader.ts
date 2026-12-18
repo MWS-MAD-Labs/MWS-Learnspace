@@ -1,11 +1,10 @@
-import { ClassNarrativeText, NarrativeKind, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
+import { NarrativeKind, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
 import { SCALE_LABEL } from "#lib/constants/class-report.ts";
 import { LevelTone } from "#lib/constants/ui.ts";
 import type { DistributionLevel } from "#lib/utils/level-distribution.ts";
 import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
-import { religionTabs, type StudentRow } from "#lib/utils/class-narrative.ts";
 
 // The tone of a level of a scale of `count` levels: the lowest, the ones between, and the top.
 const toneOf = (index: number, count: number) => (index === count - 1 ? LevelTone.HIGH : index === 0 ? LevelTone.LOW : LevelTone.MID);
@@ -36,18 +35,4 @@ export function reviewQueue(items: readonly ReportTrackerItem[], kind: Narrative
   const next = index >= 0 ? (waiting[index + 1] ?? null) : (waiting[0] ?? null);
   const text = index >= 0 ? `${index + 1} ${NarrativeReaderText.OF} ${waiting.length} ${NarrativeReaderText.TO_REVIEW}` : `${waiting.length} ${NarrativeReaderText.TO_REVIEW}`;
   return { total: waiting.length, text, previous, next };
-}
-
-// The objectives of a subject as the reader reads them: one block, or for a subject written per religion All Religions then a block per religion with its name.
-// Codes run on through the blocks.
-export function readerBlocks(subject: NarrativeSubject, students: readonly StudentRow[]) {
-  const numbered = subject.objectives.map((objective, index) => ({ objective, index }));
-  if (!subject.by_religion) return [{ key: "all", label: null, rows: numbered }];
-  const generic = { key: "all", label: ClassNarrativeText.RELIGION_TAB_ALL as string, rows: numbered.filter((row) => !row.objective.religion) };
-  const perReligion = religionTabs(students, subject.objectives.map((objective) => ({ ...objective, levels: {} }))).map((tab) => ({
-    key: tab.religion as string,
-    label: tab.label,
-    rows: numbered.filter((row) => row.objective.religion === tab.religion),
-  }));
-  return [generic, ...perReligion].filter((block) => block.rows.length > 0);
 }

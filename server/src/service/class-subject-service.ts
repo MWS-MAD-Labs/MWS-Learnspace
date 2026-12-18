@@ -96,7 +96,7 @@ export class ClassSubjectService {
     const where = scope.all ? {} : scope.unitId ? { unit_id: scope.unitId } : { id: { in: [] } };
     const grades = await prismaClient.grade.findMany({
       where,
-      select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true, by_religion: true, pillar: true, own: true } } } } },
+      select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true, pillar: true, own: true } } } } },
     });
     const subjects = await prismaClient.subject.findMany({ where: { own: false }, select: { id: true, name: true } });
     const sections = await ReportSectionService.ofGrades(grades.map((grade) => grade.id));

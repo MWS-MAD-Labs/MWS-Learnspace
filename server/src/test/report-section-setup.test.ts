@@ -30,7 +30,7 @@ const row = (name: string, pillar: string | null = "INTELLECT") => ({ grade_id: 
 const subjectId = async (name: string) => (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject(name) } })).id;
 const gradeId = async () => (await findTestClasses()).find((klass) => klass.name === "Class 1a")!.grade_id;
 const asManager = () => signIn(manager, [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION]);
-const section = (name: string, subjectIds: string[] = [], scale = "EXPLORING", byReligion = false) => ({ name, scale, by_religion: byReligion, subject_ids: subjectIds });
+const section = (name: string, subjectIds: string[] = [], scale = "EXPLORING") => ({ name, scale, subject_ids: subjectIds });
 
 describe("the sections of the Monthly report of a grade", () => {
   beforeAll(async () => {
@@ -107,12 +107,12 @@ describe("the sections of the Monthly report of a grade", () => {
     expect((await call("POST", `/api/grades/${crypto.randomUUID()}/report-sections`, await asManager(), section("Gone"))).status).toBe(404);
   });
 
-  it("changes a section: its name, scale, religion and the subjects it covers", async () => {
+  it("changes a section: its name, scale and the subjects it covers", async () => {
     const gsc = (await setupGrade()).sections[0]!;
-    const res = await call<ReportSectionResponse[]>("PUT", `/api/report-sections/${gsc.id}`, await asManager(), section("Gardening, Sustainability & Cooking", [await subjectId("Gardening")], "EXPLORING", true));
+    const res = await call<ReportSectionResponse[]>("PUT", `/api/report-sections/${gsc.id}`, await asManager(), section("Gardening, Sustainability & Cooking", [await subjectId("Gardening")], "EXPLORING"));
 
     expect(res.status).toBe(200);
-    expect(res.body.data![0]).toMatchObject({ id: gsc.id, subject_id: gsc.subject_id, name: "Gardening, Sustainability & Cooking", scale: "EXPLORING", by_religion: true, subjects: [{ name: testSubject("Gardening") }] });
+    expect(res.body.data![0]).toMatchObject({ id: gsc.id, subject_id: gsc.subject_id, name: "Gardening, Sustainability & Cooking", scale: "EXPLORING", subjects: [{ name: testSubject("Gardening") }] });
     // Keeping its own name is no clash.
     expect((await call("PUT", `/api/report-sections/${gsc.id}`, await asManager(), section("GSC", [await subjectId("Gardening")]))).status).toBe(200);
   });

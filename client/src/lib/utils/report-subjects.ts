@@ -25,14 +25,12 @@ export enum UnitSubjectColumn {
   SUBJECT = "subject",
   GRADES = "grades",
   SCALE = "scale",
-  BY_RELIGION = "by-religion",
 }
 
 export const unitSubjectColumns: readonly TableColumn[] = [
   { key: UnitSubjectColumn.SUBJECT, label: ReportSubjectsText.SUBJECT },
   { key: UnitSubjectColumn.GRADES, label: ReportSubjectsText.UNIT_GRADES, align: TableAlignment.CENTER, width: "6rem" },
   { key: UnitSubjectColumn.SCALE, label: ReportSubjectsText.SCALE },
-  { key: UnitSubjectColumn.BY_RELIGION, label: ReportSubjectsText.BY_RELIGION, align: TableAlignment.CENTER, width: "8rem" },
 ];
 
 // The item of the list that is a whole unit, All Grades, and the unit it stands for.
@@ -43,28 +41,24 @@ export const unitOfItem = (value: string): string | null => (value.startsWith(UN
 type GradeRow = Pick<SetupGrade, "id" | "name" | "unit" | "subjects">;
 
 // A subject of a unit: the grades that have it, and its scale when every one of them has the same, else null.
-export type UnitSubjectRow = { id: string; name: string; grades: string[]; scale: ReportScale | null; byReligion: boolean };
+export type UnitSubjectRow = { id: string; name: string; grades: string[]; scale: ReportScale | null };
 
 export function unitRows(grades: readonly GradeRow[], unitId: string): UnitSubjectRow[] {
-  const rows = new Map<string, { name: string; grades: string[]; scales: Set<ReportScale>; byReligion: boolean }>();
+  const rows = new Map<string, { name: string; grades: string[]; scales: Set<ReportScale> }>();
   for (const grade of grades.filter((row) => row.unit?.id === unitId)) {
     for (const subject of grade.subjects) {
-      const row = rows.get(subject.id) ?? { name: subject.name, grades: [], scales: new Set<ReportScale>(), byReligion: subject.by_religion };
+      const row = rows.get(subject.id) ?? { name: subject.name, grades: [], scales: new Set<ReportScale>() };
       row.grades.push(grade.name);
       row.scales.add(subject.scale);
       rows.set(subject.id, row);
     }
   }
-  return [...rows].map(([id, row]) => ({ id, name: row.name, grades: row.grades, scale: row.scales.size === 1 ? [...row.scales][0]! : null, byReligion: row.byReligion })).sort((a, b) => a.name.localeCompare(b.name));
+  return [...rows].map(([id, row]) => ({ id, name: row.name, grades: row.grades, scale: row.scales.size === 1 ? [...row.scales][0]! : null })).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // The subjects whose scale is changed for the whole unit, to be sent.
 export const changedScales = (rows: readonly UnitSubjectRow[], chosen: Readonly<Record<string, ReportScale | null>>) =>
   rows.filter((row) => chosen[row.id] && chosen[row.id] !== row.scale).map((row) => ({ subject_id: row.id, scale: chosen[row.id]! }));
-
-// The subjects whose By Religion is changed, to be sent one by one.
-export const changedReligion = (rows: readonly UnitSubjectRow[], chosen: Readonly<Record<string, boolean>>) =>
-  rows.filter((row) => row.id in chosen && chosen[row.id] !== row.byReligion).map((row) => ({ subject_id: row.id, by_religion: chosen[row.id]! }));
 
 // The grades by unit, in the order they come, each with how many subjects are in its report; a unit starts with All Grades, which sets the scales of
 // every grade of it at once.

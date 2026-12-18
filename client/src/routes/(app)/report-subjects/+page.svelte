@@ -61,8 +61,6 @@
                     {subject.name}
                   {:else if column.key === UnitSubjectColumn.GRADES}
                     <ListPopover id="unit-grades-{subject.id}" label={String(subject.grades.length)} dialogLabel="{ReportSubjectsText.UNIT_GRADES}: {subject.name}" groups={[{ items: subject.grades.map((label) => ({ label })) }]} />
-                  {:else if column.key === UnitSubjectColumn.BY_RELIGION}
-                    <Checkbox id="unit-religion-{subject.id}" label="{ReportSubjectsText.BY_RELIGION}: {subject.name}" hideLabel checked={admin.unitReligion[subject.id] ?? false} onchange={(on) => admin.setUnitReligion(subject.id, on)} />
                   {:else}
                     <div class="scale"><Select id="unit-scale-{subject.id}" label="{ReportSubjectsText.SCALE}: {subject.name}" hideLabel placeholder={ReportSubjectsText.VARIES} options={admin.scaleOptions} value={admin.unitChosen[subject.id] ?? ""} onchange={(value) => admin.setUnitScale(subject.id, value as ReportScale)} /></div>
                   {/if}

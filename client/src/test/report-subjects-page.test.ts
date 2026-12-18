@@ -2,7 +2,7 @@ import { render, screen, within, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
-import { ApiPath, gradeSubjectsPath, subjectByReligionPath, subjectMergePath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
+import { ApiPath, gradeSubjectsPath, subjectMergePath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, unitReviewChainPath } from "#lib/constants/api.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -127,42 +127,14 @@ describe("the report subjects page", () => {
     expect(await screen.findByRole("heading", { name: /Elementary · All Grades/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Scale: Mathematics/ })).toHaveTextContent("Varies");
     expect(screen.getByRole("button", { name: /Scale: Art/ })).toHaveTextContent("Beginner Scale");
-    expect(screen.getByRole("button", { name: "Save Subjects for Every Grade" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save Scales for Every Grade" })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: /Scale: Mathematics/ }));
     await userEvent.click(await screen.findByRole("option", { name: /^Beginner Scale/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Save Subjects for Every Grade" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save Scales for Every Grade" }));
 
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Subjects for Every Grade?", message: expect.stringMatching(/^1 subject changes in Elementary\./) }));
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Scales for Every Grade?", message: expect.stringMatching(/^1 subject changes in Elementary\./) }));
     expect(putBody(fetchMock)).toEqual({ subjects: [{ subject_id: MATH, scale: "BEGINNER" }] });
-  });
-
-  it("marks a subject of the unit as written per religion, says it holds in every unit, and sends only that", async () => {
-    const RELIGION = "5a000000-0000-4000-8000-000000000003";
-    const withReligion = { ...setup(), grades: [{ ...setup().grades[0], subjects: [{ id: MATH, name: "Mathematics", scale: "EXPLORING" }, { id: RELIGION, name: "Religion", scale: "BEGINNER" }] }] };
-    const fetchMock = mockApi({ [ApiPath.GRADES]: [ok(withReligion), ok(withReligion)], [subjectByReligionPath(RELIGION)]: [ok({ id: RELIGION, name: "Religion", by_religion: true })] });
-    render(Page);
-    await userEvent.click(within(await screen.findByRole("navigation", { name: "Grades" })).getByRole("button", { name: /All Grades/ }));
-
-    const box = await screen.findByRole("checkbox", { name: "By Religion: Religion" });
-    expect(box).not.toBeChecked();
-    expect(screen.getByRole("columnheader", { name: "By Religion" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save Subjects for Every Grade" })).toBeDisabled();
-    await userEvent.click(box);
-    await userEvent.click(screen.getByRole("button", { name: "Save Subjects for Every Grade" }));
-
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/^1 subject changes in Elementary\..*By Religion holds for the subject in every unit/) }));
-    expect(putBody(fetchMock)).toEqual({ by_religion: true });
-    const puts = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([url]) => String(url));
-    expect(puts).toEqual([expect.stringContaining(subjectByReligionPath(RELIGION))]);
-  });
-
-  it("shows a subject already marked as checked", async () => {
-    const marked = { ...setup(), grades: [{ ...setup().grades[0], subjects: [{ id: ART, name: "Art", scale: "BEGINNER", by_religion: true }] }] };
-    mockApi({ [ApiPath.GRADES]: [ok(marked)] });
-    render(Page);
-    await userEvent.click(within(await screen.findByRole("navigation", { name: "Grades" })).getByRole("button", { name: /All Grades/ }));
-    expect(await screen.findByRole("checkbox", { name: "By Religion: Art" })).toBeChecked();
   });
 
   it("offers no more levels past six, and says why", async () => {

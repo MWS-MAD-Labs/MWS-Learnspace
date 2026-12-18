@@ -19,7 +19,7 @@
       <h3 id="objectives-{grid.subjectId}">{ClassNarrativeText.OBJECTIVES}</h3>
       <p class="hint">{grid.objectives.length} {NarrativeReaderText.OF} {LIMITS.REPORT_OBJECTIVES_MAX} {ClassNarrativeText.AT_MOST} · {ClassNarrativeText.OBJECTIVES_HINT}</p>
     </div>
-    {#if !disabled && grid.canAdd}<AddButton label={ClassNarrativeText.ADD_OBJECTIVE} onclick={() => grid.addObjective()} />{/if}
+    {#if !disabled && grid.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX}<AddButton label={ClassNarrativeText.ADD_OBJECTIVE} onclick={() => grid.addObjective()} />{/if}
   </div>
   {#if grid.objectives.length === 0}
     <p class="muted">{ClassNarrativeText.NO_OBJECTIVES}</p>

@@ -36,12 +36,11 @@ export class ClassReportValidation {
 
   static readonly SECTION_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_SECTION_ID) }).strict();
 
-  // A part of the Monthly report of a grade: its name, scale, whether it is written per religion, and the subjects of the grade it covers (none: the homeroom teachers write it).
+  // A part of the Monthly report of a grade: its name, scale, and the subjects of the grade it covers (none: the homeroom teachers write it).
   static readonly SAVE_SECTION = z
     .object({
       name: z.string(ClassReportErrorMessage.SECTION_NAME_REQUIRED).trim().min(1, ClassReportErrorMessage.SECTION_NAME_REQUIRED).max(LIMITS.REPORT_SECTION_NAME_MAX),
       scale: z.enum(ReportScale, { error: ClassReportErrorMessage.INVALID_SCALE }),
-      by_religion: z.boolean(),
       subject_ids: z
         .array(z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID))
         .max(LIMITS.REPORT_SUBJECTS_MAX)
@@ -58,9 +57,6 @@ export class ClassReportValidation {
         .refine((ids) => new Set(ids).size === ids.length, ClassReportErrorMessage.SECTION_ORDER_MISMATCH),
     })
     .strict();
-
-  // Whether a subject is written per religion of the students.
-  static readonly SUBJECT_BY_RELIGION = z.object({ by_religion: z.boolean() }).strict();
 
   static readonly MONTH_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }).strict();
 
@@ -135,7 +131,6 @@ export class ClassReportValidation {
 }
 
 export type MergeSubjectRequest = z.infer<typeof ClassReportValidation.MERGE_SUBJECT>;
-export type SubjectByReligionRequest = z.infer<typeof ClassReportValidation.SUBJECT_BY_RELIGION>;
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
 export type SetUnitScalesRequest = z.infer<typeof ClassReportValidation.SET_UNIT_SCALES>;
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;

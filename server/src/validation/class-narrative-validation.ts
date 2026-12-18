@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
-import { ClassReportKind, Religion, ReportScale } from "../generated/prisma/client";
+import { ClassReportKind, ReportScale } from "../generated/prisma/client";
 import { IepNarrativeErrorMessage, isClassReviewKind, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
 import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
@@ -48,8 +48,8 @@ export class ClassNarrativeValidation {
       focus: z.string().trim().max(LIMITS.REPORT_FOCUS_MAX),
       // The objectives of a monthly report, each with its id once it has one.
       objectives: z
-        .array(z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_OBJECTIVE_ID).optional(), text: z.string().trim().min(1).max(LIMITS.REPORT_OBJECTIVE_MAX), religion: z.enum(Religion).optional(), levels: objectiveLevels.default({}) }).strict())
-        .max(LIMITS.REPORT_RELIGION_OBJECTIVES_MAX)
+        .array(z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_OBJECTIVE_ID).optional(), text: z.string().trim().min(1).max(LIMITS.REPORT_OBJECTIVE_MAX), levels: objectiveLevels.default({}) }).strict())
+        .max(LIMITS.REPORT_OBJECTIVES_MAX)
         .default([]),
       groups: z.array(group).max(LIMITS.NARRATIVE_GROUPS_MAX).default([]),
     })

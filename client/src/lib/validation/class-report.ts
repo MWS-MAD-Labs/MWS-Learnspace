@@ -3,12 +3,10 @@ import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, Repor
 import { NarrativeKind, NarrativeStatus, ReviewBlock, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { Religion } from "#lib/constants/religion.ts";
 import { studentWordsSchema } from "./iep-report.ts";
 
 // Shapes from docs/server/api-class-reports.md.
-// `religion` is set on the objectives of a subject written per religion.
-const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX), religion: z.enum(Religion).optional() });
+const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX) });
 const photos = z.array(z.object({ id: z.uuid(), name: z.string().max(255), is_main: z.boolean() })).max(LIMITS.REPORT_PHOTOS_MAX);
 const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) });
 // The subject of a report, with the pillar of the philosophy of the school it is under (none while Central has not placed it).
@@ -25,7 +23,7 @@ export const reportSectionSchema = z.object({
   scale: z.enum(ReportScale),
   level_names: levelNames,
   focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
-  objectives: z.array(objective).max(LIMITS.REPORT_RELIGION_OBJECTIVES_MAX),
+  objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
   version: z.number().int().min(1),
   writers: z.array(writer).max(LIMITS.ROSTER_LIST_MAX),
   can_write: z.boolean(),
@@ -65,7 +63,7 @@ export const reportOverviewResponseSchema = z.object({
     status: z.enum(ClassReportStatus),
     subjects: z.array(reportSubject).max(LIMITS.REPORT_SUBJECTS_MAX),
     students: z
-      .array(z.object({ id: z.uuid(), nis: z.string().nullable().default(null), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), religion: z.enum(Religion).nullable().default(null), religion_other: z.string().max(LIMITS.STUDENT_RELIGION_OTHER_MAX).nullable().default(null), homeroom: z.enum(ReportProgress), photos: z.number().int().min(0).default(0), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
+      .array(z.object({ id: z.uuid(), nis: z.string().nullable().default(null), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), homeroom: z.enum(ReportProgress), photos: z.number().int().min(0).default(0), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
       .max(LIMITS.ROSTER_LIST_MAX),
   }),
 });
@@ -139,7 +137,6 @@ export const gradeSectionSchema = z.object({
   subject_id: z.uuid(),
   name: z.string().max(LIMITS.REPORT_SECTION_NAME_MAX),
   scale: z.enum(ReportScale),
-  by_religion: z.boolean(),
   position: z.number().int().min(0),
   subjects: z.array(subject.extend({ pillar: z.enum(ReportPillar).nullable() })).max(LIMITS.REPORT_SUBJECTS_MAX),
 });
@@ -151,7 +148,6 @@ export const saveGradeSectionSchema = z
   .object({
     name: z.string().trim().min(1).max(LIMITS.REPORT_SECTION_NAME_MAX),
     scale: z.enum(ReportScale),
-    by_religion: z.boolean(),
     subject_ids: z.array(z.uuid()).max(LIMITS.REPORT_SUBJECTS_MAX).refine((ids) => new Set(ids).size === ids.length),
   })
   .strict();
@@ -169,7 +165,7 @@ export const gradeSetupResponseSchema = z.object({
           // Central lists the subjects of the grade: they are not chosen here, only their scale.
           from_central: z.boolean().default(false),
           unit: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-          subjects: z.array(subject.extend({ scale: z.enum(ReportScale), by_religion: z.boolean().default(false), pillar: z.enum(ReportPillar).nullable().default(null) })).max(LIMITS.REPORT_SUBJECTS_MAX),
+          subjects: z.array(subject.extend({ scale: z.enum(ReportScale), pillar: z.enum(ReportPillar).nullable().default(null) })).max(LIMITS.REPORT_SUBJECTS_MAX),
           sections: z.array(gradeSectionSchema).max(LIMITS.REPORT_SECTIONS_MAX).default([]),
         }),
       )

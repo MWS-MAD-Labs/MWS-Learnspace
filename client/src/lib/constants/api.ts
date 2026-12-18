@@ -324,7 +324,6 @@ export type ApiUrl =
   | NarrativeBatchPath
   | MidReportPath
   | SubjectMergePath
-  | SubjectByReligionPath
   | GradeReportSectionsPath
   | GradeReportSectionsOrderPath
   | ReportSectionPath
@@ -415,7 +414,6 @@ export type ClassAttentionPath = `${ApiPath.CLASSES}/${string}/attention`;
 export type ClassSubjectsPath = `${ApiPath.CLASSES}/${string}/subjects`;
 export type SubjectMergePath = `/api/subjects/${string}/merge`;
 export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
-export type SubjectByReligionPath = `/api/subjects/${string}/by-religion`;
 // The parts of the Monthly report of a grade.
 export type GradeReportSectionsPath = `/api/grades/${string}/report-sections`;
 export const gradeReportSectionsPath = (gradeId: string): GradeReportSectionsPath => `/api/grades/${encodeURIComponent(gradeId)}/report-sections`;
@@ -423,7 +421,6 @@ export type GradeReportSectionsOrderPath = `/api/grades/${string}/report-section
 export const gradeReportSectionsOrderPath = (gradeId: string): GradeReportSectionsOrderPath => `/api/grades/${encodeURIComponent(gradeId)}/report-sections/order`;
 export type ReportSectionPath = `/api/report-sections/${string}`;
 export const reportSectionPath = (sectionId: string): ReportSectionPath => `/api/report-sections/${encodeURIComponent(sectionId)}`;
-export const subjectByReligionPath = (subjectId: string): SubjectByReligionPath => `/api/subjects/${encodeURIComponent(subjectId)}/by-religion`;
 export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export const narrativesApprovePath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;

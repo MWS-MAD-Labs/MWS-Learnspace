@@ -39,11 +39,6 @@ export type CentralStudentRow = {
   enrollment_start_date: string | null;
 };
 export type CentralSupportRow = { student_id: string; role: "SPECIAL_ED"; workforce_member: CentralMember };
-export type CentralReligionRow = { student_id: string; religion: string; religion_other: string | null };
-
-// The religion of the students in turn, most of them Muslim, so a class has several religions to write Religion for. One names an Other religion.
-const RELIGION_TURNS = ["ISLAM", "ISLAM", "PROTESTANTISM", "ISLAM", "CATHOLICISM", "ISLAM", "HINDUISM", "ISLAM", "BUDDHISM", "ISLAM", "ISLAM", "OTHER"] as const;
-
 export type CentralGuardianRow = {
   id: string;
   student_id: string;
@@ -420,14 +415,6 @@ export class DevWorld {
 
   // A mother and a father for every student, the father shared by the first two students (one parent of two children). The last student has none,
   // so a student without a guardian shows.
-  // Central's religion list, read with its own scope.
-  religions(): CentralReligionRow[] {
-    return this.data.students.map((student, index) => {
-      const religion = RELIGION_TURNS[index % RELIGION_TURNS.length]!;
-      return { student_id: student.id, religion, religion_other: religion === "OTHER" ? "Kejawen" : null };
-    });
-  }
-
   guardians(): CentralGuardianRow[] {
     const students = this.data.students;
     const shared = students.slice(0, 2);

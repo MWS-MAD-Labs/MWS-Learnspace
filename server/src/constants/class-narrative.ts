@@ -34,9 +34,6 @@ export enum NarrativeRevisionStatus {
 export enum ClassNarrativeErrorMessage {
   LEVEL_NOT_IN_SCALE = "This level is not in the scale of the unit",
   OBJECTIVE_LEVEL_NOT_IN_SCALE = "This level is not in the scale of the subject",
-  OBJECTIVE_RELIGION_NOT_HERE = "This subject is not written per religion",
-  OBJECTIVES_OF_RELIGION_MAX = "A religion has at most 12 objectives",
-  LEVEL_OTHER_RELIGION = "An objective of a religion assesses only the students of that religion",
   // Followed by the class and how many other narratives, then MOVE_STUDENTS.
   SCALE_LEVEL_IN_USE = "A level taken away is still used in the narrative of",
   SCALE_LEVEL_IN_USE_MORE = "and",
@@ -130,8 +127,4 @@ export enum NarrativeDoneProblem {
   EVENT_TEXT_MISSING = "EVENT_TEXT_MISSING",
   // A text has a word between braces that nothing fills.
   UNKNOWN_TOKEN = "UNKNOWN_TOKEN",
-  // A subject written per religion: a student has no religion from Central.
-  RELIGION_MISSING = "RELIGION_MISSING",
-  // A subject written per religion: a religion of the class has no objective.
-  RELIGION_NO_OBJECTIVES = "RELIGION_NO_OBJECTIVES",
 }

@@ -14,10 +14,4 @@ export class SubjectController {
     const request = Validation.validate(ClassReportValidation.MERGE_SUBJECT, await c.req.json().catch(() => ({})));
     return c.json({ data: await SubjectMergeService.merge(params.id, request) });
   }
-
-  static async setByReligion(c: Context) {
-    const params = Validation.validate(ClassReportValidation.MERGE_PARAMS, c.req.param());
-    const request = Validation.validate(ClassReportValidation.SUBJECT_BY_RELIGION, await c.req.json().catch(() => ({})));
-    return c.json({ data: await SubjectService.setByReligion(params.id, request) });
-  }
 }

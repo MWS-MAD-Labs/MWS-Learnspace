@@ -1,4 +1,4 @@
-import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectByReligion, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
+import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
@@ -10,7 +10,7 @@ import { TableViewState } from "#lib/stores/table-view.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { fitsRole, reviewPhaseName, reviewPhaseRole } from "#lib/utils/class-narrative.ts";
-import { chainMessage, changedReligion, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
+import { chainMessage, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
 import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -56,10 +56,8 @@ export class ReportSubjectsAdminState {
   // All Grades of a unit: the unit, and the scale chosen for each subject of its grades (null while they differ).
   unitId = $state("");
   unitChosen = $state<Record<string, ReportScale | null>>({});
-  // Whether each subject of the unit is written per religion; the flag is the subject's, in every unit.
-  unitReligion = $state<Record<string, boolean>>({});
   savingUnit = $state(false);
-  readonly #unitBaseline = new Baseline(() => ({ scales: this.unitChosen, religion: this.unitReligion }));
+  readonly #unitBaseline = new Baseline(() => this.unitChosen);
   readonly #scaleBaseline = new Baseline(() => this.levels);
   readonly #subjectScaleBaseline = new Baseline(() => this.subjectLevels);
   readonly #baseline = new Baseline(() => this.chosen);
@@ -95,11 +93,7 @@ export class ReportSubjectsAdminState {
   }
 
   get canSaveUnit() {
-    return this.unitDirty && !this.savingUnit && changedScales(this.unitRows, this.unitChosen).length + changedReligion(this.unitRows, this.unitReligion).length > 0;
-  }
-
-  setUnitReligion(subjectId: string, on: boolean) {
-    this.unitReligion = { ...this.unitReligion, [subjectId]: on };
+    return this.unitDirty && !this.savingUnit && changedScales(this.unitRows, this.unitChosen).length > 0;
   }
 
   setUnitScale(subjectId: string, scale: ReportScale) {
@@ -108,21 +102,15 @@ export class ReportSubjectsAdminState {
 
   async saveUnit() {
     if (!this.canSaveUnit) return;
-    const scales = changedScales(this.unitRows, this.unitChosen);
-    const religion = changedReligion(this.unitRows, this.unitReligion);
-    const count = new Set([...scales, ...religion].map((row) => row.subject_id)).size;
-    const effect = religion.length > 0 ? `${ReportSetupConfirmText.UNIT_EFFECT} ${ReportSetupConfirmText.RELIGION_EFFECT}` : ReportSetupConfirmText.UNIT_EFFECT;
-    const sure = await confirm.ask({ title: ReportSetupConfirmText.UNIT_TITLE, message: subjectsMessage(count, this.unit?.name ?? "", effect), confirmLabel: ReportSetupConfirmText.SAVE });
+    const count = changedScales(this.unitRows, this.unitChosen).length;
+    const sure = await confirm.ask({ title: ReportSetupConfirmText.UNIT_TITLE, message: subjectsMessage(count, this.unit?.name ?? "", ReportSetupConfirmText.UNIT_EFFECT), confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingUnit = true;
     this.refusal = null;
-    const results = [...(scales.length > 0 ? [await saveUnitSubjectScales(this.unitId, scales)] : [])];
-    for (const row of religion) results.push(await saveSubjectByReligion(row.subject_id, row.by_religion));
+    const result = await saveUnitSubjectScales(this.unitId, changedScales(this.unitRows, this.unitChosen));
     this.savingUnit = false;
-    const failed = results.find((result) => result.status !== LoadStatus.OK);
-    if (failed) {
-      this.refusal = "message" in failed ? failed.message : ReportSubjectsText.SAVE_FAILED;
-      await this.load();
+    if (result.status !== LoadStatus.OK) {
+      this.refusal = "message" in result ? result.message : ReportSubjectsText.SAVE_FAILED;
       return;
     }
     toast.success(ReportSubjectsText.SAVED);
@@ -525,7 +513,6 @@ export class ReportSubjectsAdminState {
     const unitId = unitOfItem(value);
     this.unitId = unitId ?? "";
     this.unitChosen = Object.fromEntries(this.unitRows.map((row) => [row.id, row.scale]));
-    this.unitReligion = Object.fromEntries(this.unitRows.map((row) => [row.id, row.byReligion]));
     this.#unitBaseline.reset();
     const gradeId = unitId === null ? value : "";
     this.gradeId = gradeId;

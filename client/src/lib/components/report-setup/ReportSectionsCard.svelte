@@ -37,8 +37,6 @@
           {/if}
         {:else if column.key === SectionColumn.SCALE}
           {SCALE_LABEL[row.scale]}
-        {:else if column.key === SectionColumn.BY_RELIGION}
-          {row.by_religion ? ReportSectionsText.YES : ReportSectionsText.NO}
         {:else}
           {@const index = sections.sections.indexOf(row)}
           <div class="actions">
@@ -77,13 +75,7 @@
         error={sections.nameTaken ? ReportSectionsText.NAME_TAKEN : undefined}
         oninput={(value) => sections.setName(value)}
       />
-      <div class="pair">
-        <Select id="report-section-scale" label={ReportSectionsText.SCALE} required options={scaleOptions} value={form.scale} onchange={(value) => sections.setScale(value)} />
-        <div class="religion">
-          <Checkbox id="report-section-religion" label={ReportSectionsText.BY_RELIGION} checked={form.by_religion} onchange={(on) => sections.setByReligion(on)} />
-          <p class="muted">{ReportSectionsText.BY_RELIGION_HINT}</p>
-        </div>
-      </div>
+      <Select id="report-section-scale" label={ReportSectionsText.SCALE} required options={scaleOptions} value={form.scale} onchange={(value) => sections.setScale(value)} />
       <div class="subjects">
         <div class="subjects-head">
           <p class="label">{ReportSectionsText.SUBJECTS} <span class="count">· {sections.coveredCount} {ReportSectionsText.COVERED_COUNT}</span></p>
@@ -147,29 +139,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
-  }
-
-  // Scale and By Religion share a row; the checkbox sits level with the select box.
-  .pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: var(--space-4);
-    align-items: start;
-
-    @include below-desktop {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .religion {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-    padding-top: var(--space-6);
-
-    @include below-desktop {
-      padding-top: 0;
-    }
   }
 
   .subjects {
