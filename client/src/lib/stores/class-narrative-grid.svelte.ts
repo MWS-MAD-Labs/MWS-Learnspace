@@ -6,7 +6,7 @@ import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import { CLEAR_KEYS, afterTyping, levelOfKey, moveCell, type GridCell } from "#lib/utils/class-narrative-grid.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { Religion } from "#lib/constants/religion.ts";
-import { religionTabs, unsetObjectives, withoutReligion } from "#lib/utils/class-narrative.ts";
+import { genericObjectives, religionTabs, withoutReligion } from "#lib/utils/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 
 const DEFAULT_LEVELS = ["", "", ""];
@@ -71,39 +71,37 @@ export class ObjectiveGridState {
     return this.byReligion ? religionTabs(this.narrative.students, this.narrative.draft(this.subjectId).objectives) : [];
   }
 
-  // The objectives written before the subject was per religion, which have none yet.
-  get unset() {
-    return this.byReligion ? unsetObjectives(this.narrative.draft(this.subjectId).objectives) : [];
+  // The objectives for All Religions, which assess every student.
+  get generic() {
+    return this.byReligion ? genericObjectives(this.narrative.draft(this.subjectId).objectives) : [];
   }
 
-  // The tab shown: a religion, or Not Set while it has objectives.
+  // The tab shown: All Religions or a religion; All Religions until one is chosen while it has objectives, else the first religion.
   get tab(): Religion | ObjectiveReligionTab | null {
-    if (this.chosenReligion === ObjectiveReligionTab.NOT_SET && this.unset.length > 0) return ObjectiveReligionTab.NOT_SET;
+    if (!this.byReligion) return null;
     const tabs = this.religionTabs;
-    return tabs.find((tab) => tab.religion === this.chosenReligion)?.religion ?? tabs[0]?.religion ?? (this.unset.length > 0 ? ObjectiveReligionTab.NOT_SET : null);
+    const chosen = this.chosenReligion === ObjectiveReligionTab.ALL ? ObjectiveReligionTab.ALL : tabs.find((tab) => tab.religion === this.chosenReligion)?.religion;
+    if (chosen) return chosen;
+    return this.generic.length > 0 ? ObjectiveReligionTab.ALL : (tabs[0]?.religion ?? ObjectiveReligionTab.ALL);
   }
 
   get religion(): Religion | null {
     const tab = this.tab;
-    return tab === ObjectiveReligionTab.NOT_SET ? null : tab;
+    return tab === ObjectiveReligionTab.ALL ? null : tab;
   }
 
-  get notSet() {
-    return this.tab === ObjectiveReligionTab.NOT_SET;
+  get allReligions() {
+    return this.tab === ObjectiveReligionTab.ALL;
   }
 
-  // An objective is added to a religion, up to the most each has; none to Not Set.
+  // Each tab has up to the most objectives a subject has.
   get canAdd() {
-    return !this.notSet && this.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX;
+    return this.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX;
   }
 
-  setObjectiveReligion(objectiveId: string, religion: Religion) {
-    this.narrative.setObjectiveReligion(this.subjectId, objectiveId, religion);
-  }
-
-  // A tab of the tab row: a religion of the class, or Not Set.
+  // A tab of the tab row: All Religions or a religion of the class.
   setTab(value: string) {
-    const known = [...this.religionTabs.map((tab) => tab.religion as string), ObjectiveReligionTab.NOT_SET as string];
+    const known = [ObjectiveReligionTab.ALL as string, ...this.religionTabs.map((tab) => tab.religion as string)];
     if (known.includes(value)) this.setReligion(value as Religion | ObjectiveReligionTab);
   }
 
@@ -120,13 +118,12 @@ export class ObjectiveGridState {
   // The objectives and the students of the religion shown, or all of them.
   get objectives() {
     const all = this.narrative.draft(this.subjectId).objectives;
-    if (this.notSet) return unsetObjectives(all);
+    if (this.allReligions) return genericObjectives(all);
     const religion = this.religion;
     return religion ? all.filter((row) => row.religion === religion) : all;
   }
 
   get students() {
-    if (this.notSet) return [];
     const religion = this.religion;
     return religion ? this.narrative.students.filter((student) => student.religion === religion) : this.narrative.students;
   }

@@ -34,7 +34,6 @@ export enum NarrativeRevisionStatus {
 export enum ClassNarrativeErrorMessage {
   LEVEL_NOT_IN_SCALE = "This level is not in the scale of the unit",
   OBJECTIVE_LEVEL_NOT_IN_SCALE = "This level is not in the scale of the subject",
-  OBJECTIVE_RELIGION_NEEDED = "Every objective of this subject is for one religion",
   OBJECTIVE_RELIGION_NOT_HERE = "This subject is not written per religion",
   OBJECTIVES_OF_RELIGION_MAX = "A religion has at most 12 objectives",
   LEVEL_OTHER_RELIGION = "An objective of a religion assesses only the students of that religion",
@@ -135,6 +134,4 @@ export enum NarrativeDoneProblem {
   RELIGION_MISSING = "RELIGION_MISSING",
   // A subject written per religion: a religion of the class has no objective.
   RELIGION_NO_OBJECTIVES = "RELIGION_NO_OBJECTIVES",
-  // A subject written per religion: an objective written before it was has no religion.
-  OBJECTIVE_RELIGION_MISSING = "OBJECTIVE_RELIGION_MISSING",
 }

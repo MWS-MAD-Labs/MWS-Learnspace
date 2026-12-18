@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Trash2 } from "@lucide/svelte";
-  import { AddButton, Button, IconButton, Select, Textarea } from "#lib/components/ui/index.ts";
-  import { religionOptions } from "#lib/utils/class-narrative.ts";
+  import { AddButton, Button, IconButton, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NarrativeReaderText, ObjectiveView } from "#lib/constants/class-narrative.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
@@ -33,9 +32,6 @@
             <p class="text">{row.text}</p>
           {:else}
             <Textarea id="objective-{grid.subjectId}-{row.id}" label="{ClassNarrativeText.OBJECTIVE} {objectiveCode(col)}" hideLabel placeholder={ClassNarrativeText.OBJECTIVE_PLACEHOLDER} maxlength={LIMITS.REPORT_OBJECTIVE_MAX} rows={rowsFor(row.text)} value={row.text} oninput={(value) => grid.setTextAt(col, value)} />
-            {#if grid.notSet}
-              <Select id="objective-religion-{grid.subjectId}-{row.id}" label="{ClassNarrativeText.OBJECTIVE_RELIGION} {objectiveCode(col)}" hideLabel options={religionOptions()} value={row.religion} onchange={(value) => grid.setObjectiveReligion(row.id, value)} />
-            {/if}
             <IconButton label="{ClassNarrativeText.REMOVE_OBJECTIVE} {objectiveCode(col)}" icon={Trash2} variant={ButtonVariant.GHOST} onclick={() => void grid.removeAt(col)} />
           {/if}
         </li>

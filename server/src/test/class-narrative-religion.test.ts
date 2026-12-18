@@ -49,26 +49,30 @@ describe("what a subject written per religion needs before it is done", () => {
 
   it("counts only the students of the religion of an objective, and asks for an objective of every religion of the class", () => {
     const counts = monthlyCounts([{ id: "o1", religion: Religion.ISLAM }], { o1: { a: 2 } }, students, true);
-    expect(counts).toEqual({ objectives: 1, unleveled: 0, religion_missing: 0, religions_uncovered: 1, religion_unset: 0 });
+    expect(counts).toEqual({ objectives: 1, unleveled: 0, religion_missing: 0, religions_uncovered: 1 });
     expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 2, named: 0, ...counts })).toEqual([NarrativeDoneProblem.RELIGION_NO_OBJECTIVES]);
   });
 
   it("asks for the religion of every student, and leaves other subjects as they were", () => {
     const counts = monthlyCounts([{ id: "o1", religion: Religion.ISLAM }], { o1: { a: 2 } }, [...students.slice(0, 1), { id: "c", religion: null }], true);
     expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 2, named: 0, ...counts })).toEqual([NarrativeDoneProblem.RELIGION_MISSING]);
-    expect(monthlyCounts([{ id: "o1" }], { o1: { a: 2 } }, students, false)).toEqual({ objectives: 1, unleveled: 1, religion_missing: 0, religions_uncovered: 0, religion_unset: 0 });
+    expect(monthlyCounts([{ id: "o1" }], { o1: { a: 2 } }, students, false)).toEqual({ objectives: 1, unleveled: 1, religion_missing: 0, religions_uncovered: 0 });
   });
 
-  it("holds back a subject that still has an objective written before it was per religion", () => {
-    const counts = monthlyCounts([{ id: "o1", religion: Religion.ISLAM }, { id: "o2" }, { id: "o3", religion: Religion.CATHOLICISM }], { o1: { a: 2 }, o2: { a: 1, b: 1 }, o3: { b: 3 } }, students, true);
-    expect(counts.religion_unset).toBe(1);
-    expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 2, named: 0, ...counts })).toEqual([NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING]);
+  it("takes an objective for All Religions as one for every student: no religion and no student is left without one", () => {
+    const generic = [{ id: "o1", religion: Religion.ISLAM }, { id: "o2" }];
+    const counts = monthlyCounts(generic, { o1: { a: 2 }, o2: { a: 1 } }, [...students, { id: "c", religion: null }], true);
+    expect(counts).toEqual({ objectives: 2, unleveled: 2, religion_missing: 0, religions_uncovered: 0 });
+    expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 3, named: 0, ...counts })).toEqual([NarrativeDoneProblem.LEVELS_MISSING]);
   });
 
   it("names a subject after the religion of the student, with its objectives only", () => {
     const objectives = [{ id: "1", text: "Surah Al-'Ashr", religion: Religion.ISLAM }, { id: "2", text: "The Lord's Prayer", religion: Religion.CATHOLICISM }];
     expect(subjectForStudent("Religion", objectives, { religion: Religion.ISLAM, religion_other: null })).toEqual({ name: "Islamic", objectives: objectives.slice(0, 1) });
     expect(subjectForStudent("Religion", objectives, { religion: null, religion_other: null })).toEqual({ name: "Religion", objectives: [] });
+    const withGeneric = [...objectives, { id: "4", text: "Shows respect during prayer time" }];
+    expect(subjectForStudent("Religion", withGeneric, { religion: Religion.CATHOLICISM, religion_other: null }).objectives.map((row) => row.id)).toEqual(["2", "4"]);
+    expect(subjectForStudent("Religion", withGeneric, { religion: null, religion_other: null })).toEqual({ name: "Religion", objectives: withGeneric.slice(2) });
     expect(subjectForStudent("Math", [{ id: "3", text: "Counting" }], { religion: Religion.ISLAM, religion_other: null }).name).toBe("Math");
     expect([religionLabel(Religion.PROTESTANTISM, null), religionLabel(Religion.OTHER, " Kejawen "), religionLabel(Religion.OTHER, null)]).toEqual(["Christian", "Kejawen", "Religion"]);
   });
@@ -118,13 +122,13 @@ describe("a monthly subject written per religion", () => {
     ]);
   });
 
-  it("wants a religion on every objective of the subject and on none of another, a level only for the students of that religion, and twelve objectives at most for each religion", async () => {
+  it("takes an objective for All Religions, wants no religion on an objective of another subject, a level only for the students of that religion, and twelve objectives at most for each religion", async () => {
     const refused = async (subjectId: string, objectives: unknown[], message: string) => {
       const res = await save(subjectId, objectives);
       expect(res.status).toBe(400);
       expect(res.body.errors).toBe(message);
     };
-    await refused(religion, [{ text: "Prayer", levels: {} }], ClassNarrativeErrorMessage.OBJECTIVE_RELIGION_NEEDED);
+    expect((await save(religion, [{ text: "Respects prayer time", levels: { [ana]: 2, [budi]: 3 } }])).status).toBe(200);
     await refused(math, [{ text: "Counting", religion: Religion.ISLAM, levels: {} }], ClassNarrativeErrorMessage.OBJECTIVE_RELIGION_NOT_HERE);
     await refused(religion, [{ text: "Prayer", religion: Religion.ISLAM, levels: { [budi]: 2 } }], ClassNarrativeErrorMessage.LEVEL_OTHER_RELIGION);
     await refused(religion, Array.from({ length: 13 }, (_, at) => ({ text: `O${at}`, religion: Religion.ISLAM, levels: {} })), ClassNarrativeErrorMessage.OBJECTIVES_OF_RELIGION_MAX);

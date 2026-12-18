@@ -30,8 +30,8 @@
     { value: ObjectiveView.LEVELS, label: ClassNarrativeText.TAB_LEVELS, dot: !disabled && complete.complete < complete.total },
   ]);
   const religionTabs = $derived([
-    ...grid.religionTabs.map((tab): { value: string; label: string; count: number; dot?: boolean } => ({ value: tab.religion, label: tab.label, count: tab.objectives })),
-    ...(grid.unset.length > 0 ? [{ value: ObjectiveReligionTab.NOT_SET, label: ClassNarrativeText.RELIGION_TAB_NOT_SET, count: grid.unset.length, dot: true }] : []),
+    { value: ObjectiveReligionTab.ALL as string, label: ClassNarrativeText.RELIGION_TAB_ALL, count: grid.generic.length },
+    ...grid.religionTabs.map((tab) => ({ value: tab.religion as string, label: tab.label, count: tab.objectives })),
   ]);
   const missing = $derived(subject.can_write && !subject.done && subject.version > 0 ? state.doneProblems(subject.subject_id) : []);
   const writers = $derived(subject.writers.map((writer) => writer.name).join(", "));
@@ -61,7 +61,7 @@
       {#if religionTabs.length > 1 && grid.tab}
         <div class="religions"><TabList id="objective-religion-{subject.subject_id}" label={ClassNarrativeText.RELIGIONS} tabs={religionTabs} value={grid.tab} onchange={(value) => grid.setTab(value)} /></div>
       {/if}
-      {#if grid.notSet}<p class="not-set" role="status">{ClassNarrativeText.NOT_SET_HINT}</p>{/if}
+      {#if grid.allReligions}<p class="all-religions">{ClassNarrativeText.ALL_RELIGIONS_HINT}</p>{/if}
       {#if grid.view === ObjectiveView.OBJECTIVES}
         <NarrativeObjectiveList {grid} {disabled} />
       {:else}
@@ -97,7 +97,7 @@
     font-size: var(--text-sm);
   }
 
-  .not-set {
+  .all-religions {
     margin: var(--space-4) var(--space-6) 0;
     font-size: var(--text-sm);
     color: var(--color-text-muted);

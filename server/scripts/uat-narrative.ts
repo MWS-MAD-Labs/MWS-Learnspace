@@ -35,6 +35,9 @@ const RELIGION_OBJECTIVES: Record<Religion, string[]> = {
   [Religion.OTHER]: ["Show respect for nature and others", "Tell a story of the family's beliefs"],
 };
 
+// For All Religions: it assesses every student, whatever their religion.
+const GENERIC_RELIGION_OBJECTIVE = "Show respect during prayer time of every faith";
+
 const OBJECTIVES: Record<string, string[]> = {
   "Arts (Painting and Drawing)": ["Mix primary colours to make new ones", "Draw a still life from observation"],
   Music: ["Keep a steady beat with body percussion", "Sing a short song in tune with the group"],
@@ -123,9 +126,12 @@ try {
           expected_version: own.version,
           focus: `In ${month} the class worked on ${subject.subject_name} through hands-on activities, short discussions and practice tasks.`,
           objectives: subject.by_religion
-            ? [...new Set(students.flatMap((row) => (row.religion ? [row.religion] : [])))].flatMap((religion) =>
-                RELIGION_OBJECTIVES[religion].map((text, objectiveIndex) => ({ text, religion, levels: Object.fromEntries(ids.flatMap((id, studentIndex) => (students[studentIndex]!.religion === religion ? [[id, levelAt(studentIndex, objectiveIndex)]] : []))) })),
-              )
+            ? [
+                { text: GENERIC_RELIGION_OBJECTIVE, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, 0)])) },
+                ...[...new Set(students.flatMap((row) => (row.religion ? [row.religion] : [])))].flatMap((religion) =>
+                  RELIGION_OBJECTIVES[religion].map((text, objectiveIndex) => ({ text, religion, levels: Object.fromEntries(ids.flatMap((id, studentIndex) => (students[studentIndex]!.religion === religion ? [[id, levelAt(studentIndex, objectiveIndex)]] : []))) })),
+                ),
+              ]
             : texts.map((text, objectiveIndex) => ({ text, levels: Object.fromEntries(ids.map((id, studentIndex) => [id, levelAt(studentIndex, objectiveIndex)])) })),
           groups: [],
         },

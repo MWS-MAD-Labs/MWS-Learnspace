@@ -1,7 +1,7 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { FinalCheckKey, ReviewBlock, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { RELIGION_LABEL, Religion, religionLabel } from "#lib/constants/religion.ts";
+import { Religion, religionLabel } from "#lib/constants/religion.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
 import { midEventSectionId, midSectionId } from "#lib/utils/mid-report.ts";
@@ -20,28 +20,15 @@ export type ObjectiveRow = { id: string; text: string; religion?: Religion; leve
 export type SubjectDraft = { focus: string; objectives: ObjectiveRow[]; groups: GroupDraft[] };
 export type StudentRow = { id: string; full_name: string; religion?: Religion | null; religion_other?: string | null };
 
-// The students an objective assesses: those of its religion, or all for an objective of no religion.
+// The students an objective assesses: those of its religion, or all for an objective of no religion, which is for All Religions.
 export const assessedBy = <T extends StudentRow>(row: Pick<ObjectiveRow, "religion">, students: readonly T[]): T[] =>
   row.religion ? students.filter((student) => student.religion === row.religion) : [...students];
 
 // The students Central gives no religion.
 export const withoutReligion = <T extends StudentRow>(students: readonly T[]): T[] => students.filter((student) => !student.religion);
 
-// The objectives of a subject written per religion that have no religion yet.
-export const unsetObjectives = <T extends Pick<ObjectiveRow, "religion">>(objectives: readonly T[]): T[] => objectives.filter((row) => !row.religion);
-
-// The religions an objective can be for, by the names a report gives them.
-export const religionOptions = () => Object.values(Religion).map((religion) => ({ value: religion, label: RELIGION_LABEL[religion] }));
-
-// An objective given a religion keeps only the levels of the students of that religion.
-export const setObjectiveReligion = (draft: SubjectDraft, objectiveId: string, religion: Religion, students: readonly StudentRow[]): SubjectDraft => ({
-  ...draft,
-  objectives: draft.objectives.map((row) => {
-    if (row.id !== objectiveId) return row;
-    const kept = new Set(students.filter((student) => student.religion === religion).map((student) => student.id));
-    return { ...row, religion, levels: Object.fromEntries(Object.entries(row.levels).filter(([id]) => kept.has(id))) };
-  }),
-});
+// The objectives of a subject written per religion that are for All Religions: those with no religion.
+export const genericObjectives = <T extends Pick<ObjectiveRow, "religion">>(objectives: readonly T[]): T[] => objectives.filter((row) => !row.religion);
 
 export type ReligionTab = { religion: Religion; label: string; students: number; objectives: number };
 
@@ -526,9 +513,10 @@ export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, student
     const written = draft.objectives.filter((row) => row.text.trim() !== "");
     if (written.length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
     else if (unleveled(draft, students) > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
-    if (byReligion && withoutReligion(students).length > 0) found.push(NarrativeDoneProblem.RELIGION_MISSING);
-    if (byReligion && written.length > 0 && religionTabs(students, written).some((tab) => tab.objectives === 0)) found.push(NarrativeDoneProblem.RELIGION_NO_OBJECTIVES);
-    if (byReligion && unsetObjectives(written).length > 0) found.push(NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING);
+    // An objective for All Religions assesses every student, so with one no religion and no student is left without an objective.
+    const perReligion = byReligion && genericObjectives(written).length === 0;
+    if (perReligion && withoutReligion(students).length > 0) found.push(NarrativeDoneProblem.RELIGION_MISSING);
+    if (perReligion && written.length > 0 && religionTabs(students, written).some((tab) => tab.objectives === 0)) found.push(NarrativeDoneProblem.RELIGION_NO_OBJECTIVES);
     return found;
   }
   if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);

@@ -1,4 +1,4 @@
-import { NarrativeKind, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, NarrativeKind, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
 import { SCALE_LABEL } from "#lib/constants/class-report.ts";
 import { LevelTone } from "#lib/constants/ui.ts";
 import type { DistributionLevel } from "#lib/utils/level-distribution.ts";
@@ -38,11 +38,16 @@ export function reviewQueue(items: readonly ReportTrackerItem[], kind: Narrative
   return { total: waiting.length, text, previous, next };
 }
 
-// The objectives of a subject as the reader reads them: one block, or one block per religion with its name for a subject written per religion. Codes run on through the blocks.
+// The objectives of a subject as the reader reads them: one block, or for a subject written per religion All Religions then a block per religion with its name.
+// Codes run on through the blocks.
 export function readerBlocks(subject: NarrativeSubject, students: readonly StudentRow[]) {
   const numbered = subject.objectives.map((objective, index) => ({ objective, index }));
   if (!subject.by_religion) return [{ key: "all", label: null, rows: numbered }];
-  return religionTabs(students, subject.objectives.map((objective) => ({ ...objective, levels: {} })))
-    .map((tab) => ({ key: tab.religion, label: tab.label, rows: numbered.filter((row) => row.objective.religion === tab.religion) }))
-    .filter((block) => block.rows.length > 0);
+  const generic = { key: "all", label: ClassNarrativeText.RELIGION_TAB_ALL as string, rows: numbered.filter((row) => !row.objective.religion) };
+  const perReligion = religionTabs(students, subject.objectives.map((objective) => ({ ...objective, levels: {} }))).map((tab) => ({
+    key: tab.religion as string,
+    label: tab.label,
+    rows: numbered.filter((row) => row.objective.religion === tab.religion),
+  }));
+  return [generic, ...perReligion].filter((block) => block.rows.length > 0);
 }

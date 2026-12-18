@@ -249,7 +249,6 @@ export class ClassNarrativeService {
     const given = request.objectives.flatMap((objective) => (objective.id === undefined ? [] : [objective.id]));
     if (new Set(given).size !== given.length) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_REPEATED);
     const objectives: ReportObjective[] = request.objectives.map((objective) => ({ id: objective.id ?? crypto.randomUUID(), text: objective.text, ...(objective.religion ? { religion: objective.religion } : {}) }));
-    if (section.by_religion && request.objectives.some((objective) => !objective.religion)) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVE_RELIGION_NEEDED);
     if (!section.by_religion && request.objectives.some((objective) => objective.religion)) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVE_RELIGION_NOT_HERE);
     const perReligion = Map.groupBy(request.objectives, (objective) => objective.religion ?? "");
     if ([...perReligion.values()].some((rows) => rows.length > LIMITS.REPORT_OBJECTIVES_MAX)) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVES_OF_RELIGION_MAX);
@@ -272,7 +271,7 @@ export class ClassNarrativeService {
     });
     if (section.by_religion && levelled.size > 0) {
       const religionOf = new Map((await prismaClient.student.findMany({ where: { id: { in: [...levelled] } }, select: { id: true, religion: true } })).map((row) => [row.id, row.religion]));
-      if (request.objectives.some((objective) => Object.keys(objective.levels).some((studentId) => religionOf.has(studentId) && religionOf.get(studentId) !== objective.religion))) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_OTHER_RELIGION);
+      if (request.objectives.some((objective) => objective.religion && Object.keys(objective.levels).some((studentId) => religionOf.has(studentId) && religionOf.get(studentId) !== objective.religion))) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_OTHER_RELIGION);
     }
     if (levelled.size > 0 && (await prismaClient.student.count({ where: { id: { in: [...levelled] }, class_id: target.classId, is_active: true } })) !== levelled.size) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_STUDENT_UNKNOWN);
     // A month has one learning focus, written by the homeroom teacher in the summary: what a subject sends for it is not kept.

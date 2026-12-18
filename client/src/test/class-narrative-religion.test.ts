@@ -1,14 +1,14 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { NarrativeDoneProblem, NarrativeKind, NarrativeProblem, ObjectiveReligionTab, ObjectiveView } from "#lib/constants/class-narrative.ts";
+import { NarrativeDoneProblem, NarrativeKind, ObjectiveReligionTab, ObjectiveView } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Religion, religionLabel } from "#lib/constants/religion.ts";
 import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { placedCount } from "#lib/utils/class-narrative-grid.ts";
-import { doneProblemsOf, religionTabs, requestOf, setEveryone, setObjectiveReligion, withoutLevel, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { doneProblemsOf, religionTabs, requestOf, setEveryone, withoutLevel, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative, NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -88,19 +88,19 @@ describe("the objectives of a subject written per religion", () => {
     expect(state.draft("s").objectives.filter((row) => row.religion === Religion.ISLAM)).toHaveLength(1);
   });
 
-  it("has a tab for each religion and names the students without one behind a count", async () => {
+  it("has All Religions and a tab for each religion, and names the students without one behind a count", async () => {
     render(Sheet, { state: narrativeState([...STUDENTS, DEWI]), subject: subject() });
     const religions = screen.getByRole("tablist", { name: "Religions" });
-    expect(within(religions).getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Islamic 1", "Catholic 1"]);
+    expect(within(religions).getAllByRole("tab").map((tab) => tab.textContent?.replace(/\s+/g, " ").trim())).toEqual(["All Religions 0", "Islamic 1", "Catholic 1"]);
     await userEvent.click(screen.getByRole("button", { name: "1 Religion not set in Central" }));
     expect(await screen.findByText("Dewi Lestari")).toBeInTheDocument();
   });
 
-  it("shows no tab of religions for a class of one religion, nor for another subject", () => {
+  it("keeps All Religions beside the one religion of a class, and shows no tab of religions for another subject", () => {
     const islamOnly = narrativeState([ANA, CITRA]);
     islamOnly.drafts = { s: { ...draft(), objectives: draft().objectives.slice(0, 1) } };
     const { unmount } = render(Sheet, { state: islamOnly, subject: subject() });
-    expect(screen.queryByRole("tablist", { name: "Religions" })).toBeNull();
+    expect(within(screen.getByRole("tablist", { name: "Religions" })).getAllByRole("tab")).toHaveLength(2);
     unmount();
     const plain = narrativeState();
     plain.narrative = { ...plain.narrative!, subjects: [subject({ by_religion: false })] };
@@ -110,38 +110,50 @@ describe("the objectives of a subject written per religion", () => {
     expect(screen.queryByText(/Religion not set/)).toBeNull();
   });
 
-  it("puts the objectives written before the subject was per religion in Not Set, where each is given a religion, and holds Save and Done until all have one", async () => {
-    const state = narrativeState();
-    state.drafts = { s: { ...draft(), objectives: [...draft().objectives, { id: "o3", text: "Tell a story of the faith", levels: { a: 2, b: 1, c: 3 } }] } };
+  it("writes objectives for All Religions, which assess every student and leave no religion nor student without one", async () => {
+    const state = narrativeState([...STUDENTS, DEWI]);
     const grid = new ObjectiveGridState(state, "s");
-    expect(grid.unset.map((row) => row.id)).toEqual(["o3"]);
-    expect(state.problems("s")).toContain(NarrativeProblem.OBJECTIVE_RELIGION_MISSING);
-    expect(doneProblemsOf(state.draft("s"), NarrativeKind.MONTHLY, STUDENTS, [], true)).toContain(NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING);
-    grid.setTab(ObjectiveReligionTab.NOT_SET);
-    expect([grid.notSet, grid.canAdd, grid.objectives.map((row) => row.id), grid.students]).toEqual([true, false, ["o3"], []]);
+    // With none for All Religions yet, it opens on the first religion.
+    expect(grid.tab).toBe(Religion.ISLAM);
+    grid.setTab(ObjectiveReligionTab.ALL);
+    expect([grid.allReligions, grid.objectives, grid.students.map((row) => row.id)]).toEqual([true, [], ["a", "b", "c", "d"]]);
+    grid.addObjective();
+    const added = state.draft("s").objectives.at(-1)!;
+    expect(added.religion).toBeUndefined();
+    grid.setTextAt(0, "Shows respect during prayer time");
+    grid.setEveryoneAt(0, 2);
+    expect(state.draft("s").objectives.at(-1)!.levels).toEqual({ a: 2, b: 2, c: 2, d: 2 });
     grid.setTab("NOT_A_TAB");
-    expect(grid.notSet).toBe(true);
-
-    render(Sheet, { state, subject: subject() });
-    expect(within(screen.getByRole("tablist", { name: "Religions" })).getByRole("tab", { name: /Not Set/ })).toBeInTheDocument();
-    // Given Islam, it keeps the levels of the Muslim students only, and Not Set goes away.
-    grid.setObjectiveReligion("o3", Religion.ISLAM);
-    expect(state.draft("s").objectives[2]).toMatchObject({ religion: Religion.ISLAM, levels: { a: 2, c: 3 } });
-    expect([grid.unset, grid.notSet, state.problems("s")]).toEqual([[], false, []]);
-    expect(setObjectiveReligion(draft(), "o1", Religion.CATHOLICISM, STUDENTS).objectives[0]!.levels).toEqual({});
+    expect(grid.allReligions).toBe(true);
+    // Dewi has no religion, and Kejawen-less classes need no objective of it: the one for All Religions covers both.
+    const levelled = { ...state.draft("s"), objectives: state.draft("s").objectives.map((row) => (row.id === "o1" ? { ...row, levels: { a: 3, c: 1 } } : row)) };
+    expect(doneProblemsOf(levelled, NarrativeKind.MONTHLY, [...STUDENTS, DEWI], [], true)).toEqual([]);
+    expect(requestOf(levelled, 1).objectives.at(-1)).not.toHaveProperty("religion");
   });
 
-  it("chooses the religion of an objective in Not Set from its row", async () => {
+  it("opens on All Religions while it has objectives, and shows them first to the reader", () => {
     const state = narrativeState();
-    state.drafts = { s: { ...draft(), objectives: [{ id: "o3", text: "Tell a story of the faith", levels: {} }] } };
+    state.drafts = { s: { ...draft(), objectives: [...draft().objectives, { id: "o3", text: "Shows respect during prayer time", levels: {} }] } };
+    expect(new ObjectiveGridState(state, "s").tab).toBe(ObjectiveReligionTab.ALL);
+    render(Reader, { subject: subject({ can_write: false, objectives: state.draft("s").objectives.map(({ levels: _levels, ...row }) => row) }), students: STUDENTS });
+    expect(screen.getAllByRole("heading", { level: 3 }).map((row) => row.textContent)).toEqual(["All Religions", "Islamic", "Catholic"]);
+    expect(within(screen.getByRole("list", { name: "All Religions" })).getByText("Shows respect during prayer time")).toBeInTheDocument();
+  });
+
+  it("adds no objective past twelve in All Religions either", () => {
+    const grid = new ObjectiveGridState(narrativeState(), "s");
+    grid.setTab(ObjectiveReligionTab.ALL);
+    for (let at = 0; at < LIMITS.REPORT_OBJECTIVES_MAX + 1; at++) grid.addObjective();
+    expect([grid.objectives.length, grid.canAdd]).toEqual([LIMITS.REPORT_OBJECTIVES_MAX, false]);
+  });
+
+  it("has no Add Objective in a tab that is full", () => {
+    const state = narrativeState();
     const grid = new ObjectiveGridState(state, "s");
+    for (let at = 0; at < LIMITS.REPORT_OBJECTIVES_MAX; at++) grid.addObjective();
     grid.setView(ObjectiveView.OBJECTIVES);
-    grid.setTab(ObjectiveReligionTab.NOT_SET);
     render(List, { grid, disabled: false });
     expect(screen.queryByRole("button", { name: /Add Objective/ })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /Religion of O1/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "Hindu" }));
-    expect(state.draft("s").objectives[0]!.religion).toBe(Religion.HINDUISM);
   });
 
   it("is read one religion after another under its name", () => {
