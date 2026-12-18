@@ -6,7 +6,7 @@
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
-  import { TabList } from "#lib/components/ui/index.ts";
+  import { ListPopover, TabList } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_DONE_TEXT, ObjectiveView } from "#lib/constants/class-narrative.ts";
   import { SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
@@ -29,6 +29,7 @@
     { value: ObjectiveView.OBJECTIVES, label: ClassNarrativeText.TAB_OBJECTIVES, count: grid.objectives.length },
     { value: ObjectiveView.LEVELS, label: ClassNarrativeText.TAB_LEVELS, dot: !disabled && complete.complete < complete.total },
   ]);
+  const religionTabs = $derived(grid.religionTabs.map((tab) => ({ value: tab.religion, label: tab.label, count: tab.objectives })));
   const missing = $derived(subject.can_write && !subject.done && subject.version > 0 ? state.doneProblems(subject.subject_id) : []);
   const writers = $derived(subject.writers.map((writer) => writer.name).join(", "));
   const kicker = $derived([ClassNarrativeText.OBJECTIVES, subject.scale ? SCALE_LABEL[subject.scale] : "", writers ? `${ClassNarrativeText.WRITTEN_BY} ${writers}` : ""].filter(Boolean).join(" · "));
@@ -48,6 +49,15 @@
     {#if reader}
       <div class="content"><NarrativeObjectiveReader {subject} students={state.students} bare /></div>
     {:else}
+      {#if grid.withoutReligion.length > 0}
+        <div class="faith" role="status">
+          <ListPopover id="no-religion-{subject.subject_id}" label="{grid.withoutReligion.length} {ClassNarrativeText.RELIGION_NOT_SET}" dialogLabel={ClassNarrativeText.RELIGION_NOT_SET} groups={[{ items: grid.withoutReligion.map((student) => ({ label: student.full_name })) }]} />
+          <span>{ClassNarrativeText.RELIGION_NOT_SET_HINT}</span>
+        </div>
+      {/if}
+      {#if religionTabs.length > 1 && grid.religion}
+        <div class="religions"><TabList id="objective-religion-{subject.subject_id}" label={ClassNarrativeText.RELIGIONS} tabs={religionTabs} value={grid.religion} onchange={(value) => grid.setReligion(value)} /></div>
+      {/if}
       {#if grid.view === ObjectiveView.OBJECTIVES}
         <NarrativeObjectiveList {grid} {disabled} />
       {:else}
@@ -69,6 +79,22 @@
     flex-direction: column;
     gap: var(--space-5);
     padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+
+  .faith {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    margin: var(--space-4) var(--space-6) 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-soft);
+    font-size: var(--text-sm);
+  }
+
+  .religions {
+    padding: var(--space-4) var(--space-6) 0;
   }
 
   .before {

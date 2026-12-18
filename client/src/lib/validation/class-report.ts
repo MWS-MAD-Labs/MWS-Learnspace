@@ -3,10 +3,12 @@ import { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, Repor
 import { NarrativeKind, NarrativeStatus, ReviewBlock, ReviewKind } from "#lib/constants/class-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Religion } from "#lib/constants/religion.ts";
 import { studentWordsSchema } from "./iep-report.ts";
 
 // Shapes from docs/server/api-class-reports.md.
-const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX) });
+// `religion` is set on the objectives of a subject written per religion.
+const objective = z.object({ id: z.uuid(), text: z.string().max(LIMITS.REPORT_OBJECTIVE_MAX), religion: z.enum(Religion).optional() });
 const photos = z.array(z.object({ id: z.uuid(), name: z.string().max(255), is_main: z.boolean() })).max(LIMITS.REPORT_PHOTOS_MAX);
 const subject = z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX) });
 // The subject of a report, with the pillar of the philosophy of the school it is under (none while Central has not placed it).
@@ -23,7 +25,7 @@ export const reportSectionSchema = z.object({
   scale: z.enum(ReportScale),
   level_names: levelNames,
   focus: z.string().max(LIMITS.REPORT_FOCUS_MAX),
-  objectives: z.array(objective).max(LIMITS.REPORT_OBJECTIVES_MAX),
+  objectives: z.array(objective).max(LIMITS.REPORT_RELIGION_OBJECTIVES_MAX),
   version: z.number().int().min(1),
   writers: z.array(writer).max(LIMITS.ROSTER_LIST_MAX),
   can_write: z.boolean(),
@@ -63,7 +65,7 @@ export const reportOverviewResponseSchema = z.object({
     status: z.enum(ClassReportStatus),
     subjects: z.array(reportSubject).max(LIMITS.REPORT_SUBJECTS_MAX),
     students: z
-      .array(z.object({ id: z.uuid(), nis: z.string().nullable().default(null), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), homeroom: z.enum(ReportProgress), photos: z.number().int().min(0).default(0), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
+      .array(z.object({ id: z.uuid(), nis: z.string().nullable().default(null), full_name: z.string().max(LIMITS.STUDENT_NAME_MAX), nick_name: z.string(), religion: z.enum(Religion).nullable().default(null), religion_other: z.string().max(LIMITS.STUDENT_RELIGION_OTHER_MAX).nullable().default(null), homeroom: z.enum(ReportProgress), photos: z.number().int().min(0).default(0), subjects: z.record(z.string(), z.enum(ReportProgress)) }))
       .max(LIMITS.ROSTER_LIST_MAX),
   }),
 });

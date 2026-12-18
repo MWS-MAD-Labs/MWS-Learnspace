@@ -5,6 +5,8 @@ import { pageOf } from "#lib/utils/table.ts";
 import { levelNamesOf } from "#lib/utils/scale-levels.ts";
 import { CLEAR_KEYS, afterTyping, levelOfKey, moveCell, type GridCell } from "#lib/utils/class-narrative-grid.ts";
 import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+import type { Religion } from "#lib/constants/religion.ts";
+import { religionTabs, withoutReligion } from "#lib/utils/class-narrative.ts";
 
 const DEFAULT_LEVELS = ["", "", ""];
 
@@ -12,6 +14,8 @@ const DEFAULT_LEVELS = ["", "", ""];
 export class ObjectiveGridState {
   cell = $state<GridCell>({ row: 0, col: 0 });
   view = $state<ObjectiveView>(ObjectiveView.LEVELS);
+  // The religion shown of a subject written per religion; the first of the class until one is chosen.
+  chosenReligion = $state<Religion | null>(null);
 
   constructor(
     private readonly narrative: ClassNarrativeState,
@@ -57,12 +61,40 @@ export class ObjectiveGridState {
     return names.length > 0 ? names : DEFAULT_LEVELS;
   }
 
+  get byReligion() {
+    return this.narrative.narrative?.subjects.find((row) => row.subject_id === this.subjectId)?.by_religion ?? false;
+  }
+
+  // The religions of the class, one tab each; none for a subject not written per religion.
+  get religionTabs() {
+    return this.byReligion ? religionTabs(this.narrative.students, this.narrative.draft(this.subjectId).objectives) : [];
+  }
+
+  get religion(): Religion | null {
+    const tabs = this.religionTabs;
+    return tabs.find((tab) => tab.religion === this.chosenReligion)?.religion ?? tabs[0]?.religion ?? null;
+  }
+
+  setReligion(religion: Religion) {
+    this.chosenReligion = religion;
+    this.cell = { row: 0, col: 0 };
+  }
+
+  // The students Central gives no religion, whom no objective of a subject written per religion assesses.
+  get withoutReligion() {
+    return this.byReligion ? withoutReligion(this.narrative.students) : [];
+  }
+
+  // The objectives and the students of the religion shown, or all of them.
   get objectives() {
-    return this.narrative.draft(this.subjectId).objectives;
+    const all = this.narrative.draft(this.subjectId).objectives;
+    const religion = this.religion;
+    return religion ? all.filter((row) => row.religion === religion) : all;
   }
 
   get students() {
-    return this.narrative.students;
+    const religion = this.religion;
+    return religion ? this.narrative.students.filter((student) => student.religion === religion) : this.narrative.students;
   }
 
   // The column chosen, which the panel beside the grid edits; null when there is none.
@@ -143,7 +175,7 @@ export class ObjectiveGridState {
   }
 
   addObjective() {
-    this.narrative.addObjective(this.subjectId);
+    this.narrative.addObjective(this.subjectId, this.religion ?? undefined);
     this.cell = { row: this.cell.row, col: Math.max(this.objectives.length - 1, 0) };
   }
 

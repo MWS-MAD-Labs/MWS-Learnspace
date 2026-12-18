@@ -1,13 +1,15 @@
 <script lang="ts">
   import { LevelDistribution } from "#lib/components/ui/index.ts";
   import { NarrativeReaderText } from "#lib/constants/class-narrative.ts";
-  import { objectiveCode, objectiveLevels, subjectMeta } from "#lib/utils/narrative-reader.ts";
+  import { objectiveCode, objectiveLevels, readerBlocks, subjectMeta } from "#lib/utils/narrative-reader.ts";
+  import type { StudentRow } from "#lib/utils/class-narrative.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
   // A subject of a month as the reviewer reads it: each objective on a wide row with its text in full and how the class stands at it, the students of a level behind its count.
   // `bare` drops the card and the heading, for a subject already inside a sheet with its own title.
-  let { subject, students, bare = false }: { subject: NarrativeSubject; students: readonly { id: string; full_name: string }[]; bare?: boolean } = $props();
+  let { subject, students, bare = false }: { subject: NarrativeSubject; students: readonly StudentRow[]; bare?: boolean } = $props();
 
+  const blocks = $derived(readerBlocks(subject, students));
   const legend = $derived(subject.objectives.length > 0 ? objectiveLevels(subject, subject.objectives[0]!.id, []) : []);
 </script>
 
@@ -24,15 +26,18 @@
     <ul class="legend">
       {#each legend as level (level.key)}<li><span class="key {level.tone}" aria-hidden="true"></span>{level.label}</li>{/each}
     </ul>
-    <ol class="objectives">
-      {#each subject.objectives as objective, index (objective.id)}
-        <li class="objective">
-          <span class="code">{objectiveCode(index)}</span>
-          <span class="text">{objective.text}</span>
-          <LevelDistribution id="reader-{subject.subject_id}-{objective.id}" levels={objectiveLevels(subject, objective.id, students)} />
-        </li>
-      {/each}
-    </ol>
+    {#each blocks as block (block.key)}
+      {#if block.label}<h3 class="religion">{block.label}</h3>{/if}
+      <ol class="objectives" aria-label={block.label ?? undefined}>
+        {#each block.rows as { objective, index } (objective.id)}
+          <li class="objective">
+            <span class="code">{objectiveCode(index)}</span>
+            <span class="text">{objective.text}</span>
+            <LevelDistribution id="reader-{subject.subject_id}-{objective.id}" levels={objectiveLevels(subject, objective.id, students)} />
+          </li>
+        {/each}
+      </ol>
+    {/each}
   {/if}
 </article>
 
@@ -50,6 +55,12 @@
       padding: 0;
       border: 0;
     }
+  }
+
+  .religion {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   .head {

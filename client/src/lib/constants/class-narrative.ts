@@ -137,6 +137,8 @@ export enum NarrativeDoneProblem {
   SUMMARY_LEVELS_MISSING = "SUMMARY_LEVELS_MISSING",
   LEVEL_NOT_IN_SCALE = "LEVEL_NOT_IN_SCALE",
   UNKNOWN_TOKEN = "UNKNOWN_TOKEN",
+  RELIGION_MISSING = "RELIGION_MISSING",
+  RELIGION_NO_OBJECTIVES = "RELIGION_NO_OBJECTIVES",
 }
 
 export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
@@ -150,6 +152,8 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING]: "Complete every level",
   [NarrativeDoneProblem.LEVEL_NOT_IN_SCALE]: "Move the students of a level the unit no longer has",
   [NarrativeDoneProblem.UNKNOWN_TOKEN]: "Fix the words between braces that are not on the Insert Word list",
+  [NarrativeDoneProblem.RELIGION_MISSING]: "Ask for the religion of every student to be set in Central",
+  [NarrativeDoneProblem.RELIGION_NO_OBJECTIVES]: "Add at least one objective for every religion of the class",
 };
 
 // What a Mid Semester or Semester subject still needs, where it differs from the homeroom summary.
@@ -275,6 +279,9 @@ export enum ClassNarrativeText {
   OBJECTIVES = "Learning Objectives",
   OBJECTIVE = "Objective",
   ADD_OBJECTIVE = "Add Objective",
+  RELIGIONS = "Religions",
+  RELIGION_NOT_SET = "Religion not set in Central",
+  RELIGION_NOT_SET_HINT = "These students have no religion in Central, so no objective assesses them yet.",
   REMOVE_OBJECTIVE = "Remove Objective",
   NO_OBJECTIVES = "No objective yet. Add one, then choose the level of each student at it.",
   NO_GROUPS = "No group yet. Add a level to write for the students who are at it.",

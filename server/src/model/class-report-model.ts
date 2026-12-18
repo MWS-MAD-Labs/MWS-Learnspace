@@ -1,7 +1,7 @@
 import type { ReviewBlock } from "../constants/iep-narrative";
 import type { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
 import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportRailStage, ReportScale, ReportSubjectSource } from "../constants/class-report";
-import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
+import type { Religion, ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
 import type { ReviewChainResponse } from "./class-narrative-model";
 
@@ -34,7 +34,8 @@ export type GradeSetupResponse = {
   grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; by_religion: boolean; scale: ReportScale }[] }[];
 };
 
-export type ReportObjective = { id: string; text: string };
+// `religion` is set on the objectives of a subject written per religion: they assess only the students of that religion.
+export type ReportObjective = { id: string; text: string; religion?: Religion };
 
 // One subject of the monthly report of a class: what it taught and aimed at in the month, the same for every student of the class.
 export type ClassReportSectionResponse = {
@@ -153,7 +154,8 @@ export type ReportOverviewResponse = {
   status: ClassReportStatus;
   subjects: { id: string; name: string; pillar: ReportPillar | null }[];
   // `photos` is how many photos of the highlights the student has: the homeroom teacher adds them.
-  students: { id: string; nis: string | null; full_name: string; nick_name: string; homeroom: ReportProgress; photos: number; subjects: Record<string, ReportProgress> }[];
+  // `religion` decides which objectives of a subject written per religion assess the student.
+  students: { id: string; nis: string | null; full_name: string; nick_name: string; religion: Religion | null; religion_other: string | null; homeroom: ReportProgress; photos: number; subjects: Record<string, ReportProgress> }[];
 };
 
 export type ReportProgressSubject = {

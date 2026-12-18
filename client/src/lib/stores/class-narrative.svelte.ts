@@ -1,3 +1,4 @@
+import type { Religion } from "#lib/constants/religion.ts";
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { returnNarrative, addNarrativeEvent, markEventDone, removeNarrativeEvent, reopenEvent, saveNarrativeEvent, closeNarrativeRevision, decideNarrative, fetchNarrative, fetchNarrativeStatuses, fetchNarrativeReviews, markNarrativeDone, markSummaryDone, reopenNarrative, reopenSummary, resolveNarrativeRevision, saveNarrativeSubject, saveNarrativeSummary } from "#lib/api/class-narrative-api.ts";
 import { fetchMidOverview, fetchReportOverview } from "#lib/api/class-report-api.ts";
@@ -81,7 +82,7 @@ export class ClassNarrativeState {
       this.status = overview.status;
       return;
     }
-    this.students = overview.data.students.map((row) => ({ id: row.id, full_name: row.full_name }));
+    this.students = overview.data.students.map((row) => ({ id: row.id, full_name: row.full_name, ...("religion" in row ? { religion: row.religion, religion_other: row.religion_other } : {}) }));
     this.overview = overview.data;
     this.reviews = reviews.status === LoadStatus.OK ? reviews.data : [];
     this.take(narrative.data);
@@ -135,7 +136,11 @@ export class ClassNarrativeState {
   }
 
   setFocus = (subjectId: string, focus: string) => this.edit(subjectId, (draft) => ({ ...draft, focus }));
-  addObjective = (subjectId: string) => this.edit(subjectId, (draft) => (draft.objectives.length >= LIMITS.REPORT_OBJECTIVES_MAX ? draft : { ...draft, objectives: [...draft.objectives, { id: crypto.randomUUID(), text: "", levels: {} }] }));
+  // An objective of a subject written per religion is for the religion given; each religion has up to REPORT_OBJECTIVES_MAX.
+  addObjective = (subjectId: string, religion?: Religion) =>
+    this.edit(subjectId, (draft) =>
+      draft.objectives.filter((row) => row.religion === religion).length >= LIMITS.REPORT_OBJECTIVES_MAX ? draft : { ...draft, objectives: [...draft.objectives, { id: crypto.randomUUID(), text: "", ...(religion ? { religion } : {}), levels: {} }] },
+    );
   setObjective = (subjectId: string, id: string, text: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.map((row) => (row.id === id ? { ...row, text } : row)) }));
   removeObjective = (subjectId: string, id: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.filter((row) => row.id !== id) }));
   // The level of each student at an objective is set group by group, the way the students of a level are chosen.
@@ -297,7 +302,7 @@ export class ClassNarrativeState {
   // What is still missing before the subject can be marked as done.
   doneProblems(subjectId: string): NarrativeDoneProblem[] {
     if (!this.unit(subjectId)) return [];
-    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students, this.levels, this.subjectNames) : doneProblemsOf(this.draft(subjectId), this.kind, this.students, this.subjectNames);
+    return subjectId === SUMMARY_KEY ? summaryDoneProblemsOf(this.draft(subjectId), this.students, this.levels, this.subjectNames) : doneProblemsOf(this.draft(subjectId), this.kind, this.students, this.subjectNames, this.narrative?.subjects.find((row) => row.subject_id === subjectId)?.by_religion ?? false);
   }
 
   // The subjects of the class, for {subject_teacher:X}.

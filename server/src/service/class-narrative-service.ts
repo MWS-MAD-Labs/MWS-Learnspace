@@ -1,4 +1,4 @@
-import { doneProblems, summaryProblems } from "./class-narrative-done";
+import { doneProblems, monthlyCounts, summaryProblems } from "./class-narrative-done";
 import { ReportFinalCheckService } from "./report-final-check-service";
 import { SubjectScaleService } from "./subject-scale-service";
 import { ReportScaleService } from "./report-scale-service";
@@ -81,7 +81,7 @@ export type NarrativeContext = {
   names: Map<string, { person_id: string; name: string }[]>;
   homeroom: string[];
   homeroomNames: { person_id: string; name: string }[];
-  sections: { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null; level_names: string[] | null }[];
+  sections: { subject_id: string; subject_name: string; homeroom_held: boolean; by_religion: boolean; scale: ReportScale | null; level_names: string[] | null }[];
   monthKey: Date;
   semesterId: string | null;
   period: string;
@@ -161,6 +161,7 @@ export class ClassNarrativeService {
         subject_id: section.subject_id,
         subject_name: section.subject_name,
         homeroom_held: section.homeroom_held,
+        by_religion: section.by_religion,
         scale: section.scale,
         level_names: section.level_names,
         focus: own?.focus ?? "",
@@ -247,7 +248,11 @@ export class ClassNarrativeService {
     if (isPeriod(context.kind) && request.objectives.length > 0) throw new ResponseError(400, ClassNarrativeErrorMessage.FROM_NARRATIVE);
     const given = request.objectives.flatMap((objective) => (objective.id === undefined ? [] : [objective.id]));
     if (new Set(given).size !== given.length) throw new ResponseError(400, ClassReportErrorMessage.OBJECTIVE_REPEATED);
-    const objectives: ReportObjective[] = request.objectives.map((objective) => ({ id: objective.id ?? crypto.randomUUID(), text: objective.text }));
+    const objectives: ReportObjective[] = request.objectives.map((objective) => ({ id: objective.id ?? crypto.randomUUID(), text: objective.text, ...(objective.religion ? { religion: objective.religion } : {}) }));
+    if (section.by_religion && request.objectives.some((objective) => !objective.religion)) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVE_RELIGION_NEEDED);
+    if (!section.by_religion && request.objectives.some((objective) => objective.religion)) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVE_RELIGION_NOT_HERE);
+    const perReligion = Map.groupBy(request.objectives, (objective) => objective.religion ?? "");
+    if ([...perReligion.values()].some((rows) => rows.length > LIMITS.REPORT_OBJECTIVES_MAX)) throw new ResponseError(400, ClassNarrativeErrorMessage.OBJECTIVES_OF_RELIGION_MAX);
     const allowed = partsFor(context.kind);
     if (!isPeriod(context.kind) && request.groups.length > 0) throw new ResponseError(400, ClassNarrativeErrorMessage.GROUPS_NOT_FOR_MONTH);
     if (request.groups.some((group) => Object.keys(group.texts).some((part) => !allowed.includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
@@ -265,6 +270,10 @@ export class ClassNarrativeService {
       objectiveLevels[objectives[index]!.id] = objective.levels;
       for (const studentId of Object.keys(objective.levels)) levelled.add(studentId);
     });
+    if (section.by_religion && levelled.size > 0) {
+      const religionOf = new Map((await prismaClient.student.findMany({ where: { id: { in: [...levelled] } }, select: { id: true, religion: true } })).map((row) => [row.id, row.religion]));
+      if (request.objectives.some((objective) => Object.keys(objective.levels).some((studentId) => religionOf.has(studentId) && religionOf.get(studentId) !== objective.religion))) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_OTHER_RELIGION);
+    }
     if (levelled.size > 0 && (await prismaClient.student.count({ where: { id: { in: [...levelled] }, class_id: target.classId, is_active: true } })) !== levelled.size) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_STUDENT_UNKNOWN);
     // A month has one learning focus, written by the homeroom teacher in the summary: what a subject sends for it is not kept.
     const focus = isPeriod(context.kind) ? request.focus : "";
@@ -302,16 +311,16 @@ export class ClassNarrativeService {
       if (!own) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
       // Saving is free while it is a draft; marking as done needs the subject to be complete.
       const stored = await tx.classNarrativeSubject.findUniqueOrThrow({ where: { id: own.id }, select: { focus: true, objectives: true, objective_levels: true } });
-      const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
+      const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true, religion: true } });
       const objectives = stored.objectives as unknown as ReportObjective[];
       const levels = stored.objective_levels as Record<string, Record<string, number>>;
-      // Every student has a level (or is marked as not assessed) at every objective.
-      const unleveled = objectives.reduce((sum, objective) => sum + students.filter((student) => levels[objective.id]?.[student.id] === undefined).length, 0);
+      // Every student has a level (or is marked as not assessed) at every objective that assesses them.
+      const counts = monthlyCounts(objectives, levels, students, !isPeriod(context.kind) && (context.sections.find((row) => row.subject_id === subjectId)?.by_religion ?? false));
       const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { level: true, is_rest: true, texts: true } });
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { student_id: true } });
       const ids = new Set(students.map((student) => student.id));
       const named = members.filter((member) => ids.has(member.student_id)).length;
-      const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
+      const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, ...counts, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
       if (problems.length > 0) throw new ResponseError(409, problems.includes(NarrativeDoneProblem.UNKNOWN_TOKEN) ? ClassNarrativeErrorMessage.UNKNOWN_TOKEN : ClassNarrativeErrorMessage.NOT_READY);
       await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date() } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
@@ -663,7 +672,7 @@ export class ClassNarrativeService {
       const context = await StudentReportService.open(target.classId, target.key, principal);
       const homeroomRows = await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true, member_name: true }, orderBy: { member_name: "asc" } });
       const subjectNames = await SubjectScaleService.forReport(target.classId, target.kind, monthStart(target.key));
-      const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, subject: { select: { homeroom_held: true } } }, orderBy: { subject_name: "asc" } });
+      const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, subject: { select: { homeroom_held: true, by_religion: true } } }, orderBy: { subject_name: "asc" } });
       return {
         kind: target.kind,
         classId: target.classId,
@@ -673,7 +682,7 @@ export class ClassNarrativeService {
         names: context.names,
         homeroom: context.homeroom,
         homeroomNames: homeroomRows.map((row) => ({ person_id: row.member_person_id, name: row.member_name })),
-        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held, scale: row.scale, level_names: subjectNames[row.scale] })),
+        sections: sections.map((row) => ({ subject_id: row.subject_id, subject_name: row.subject_name, homeroom_held: row.subject.homeroom_held, by_religion: row.subject.by_religion, scale: row.scale, level_names: subjectNames[row.scale] })),
         monthKey: monthStart(target.key),
         semesterId: null,
         period: monthLabel(target.key),
@@ -693,7 +702,7 @@ export class ClassNarrativeService {
       names: new Map(context.activities.map((row) => [row.subject.id, row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))])),
       homeroom,
       homeroomNames: [],
-      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, scale: null, level_names: null })),
+      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, by_religion: false, scale: null, level_names: null })),
       monthKey: context.semester.start_date,
       semesterId: context.semester.id,
       period: context.semester.name,

@@ -11,7 +11,7 @@ const { default: Reader } = await import("#lib/components/class-narrative/Narrat
 
 const students = [{ id: "a", full_name: "Ana Lestari" }, { id: "b", full_name: "Budi Santoso" }, { id: "c", full_name: "Citra Ayu" }];
 const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject => ({
-  subject_id: "s", subject_name: "Mathematics", homeroom_held: false, scale: ReportScale.EXPLORING, focus: "", version: 1, done: false, revision_parts: [], revision_levels: [], can_reopen: false, has_writer: true, can_write: false, groups: [],
+  subject_id: "s", subject_name: "Mathematics", homeroom_held: false, by_religion: false, scale: ReportScale.EXPLORING, focus: "", version: 1, done: false, revision_parts: [], revision_levels: [], can_reopen: false, has_writer: true, can_write: false, groups: [],
   writers: [{ person_id: "p", name: "Rina Hapsari" }],
   objectives: [{ id: "o1", text: "Count to 100." }, { id: "o2", text: "Add and subtract to 20." }],
   objective_levels: { o1: { a: 3, b: 1 }, o2: { a: 2, b: 2 } },

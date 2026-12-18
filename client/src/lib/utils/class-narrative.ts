@@ -1,6 +1,7 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { FinalCheckKey, ReviewBlock, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Religion, religionLabel } from "#lib/constants/religion.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
 import { midEventSectionId, midSectionId } from "#lib/utils/mid-report.ts";
@@ -14,9 +15,32 @@ import type { NarrativeSaveBody } from "#lib/api/class-narrative-api.ts";
 
 export type GroupDraft = { level: number; is_rest: boolean; student_ids: string[]; texts: Record<NarrativePart, string> };
 // `levels` is the level of each student at the objective, by student; a student with no entry has none yet.
-export type ObjectiveRow = { id: string; text: string; levels: Record<string, number> };
+// `religion` is set on an objective of a subject written per religion: it assesses only the students of that religion.
+export type ObjectiveRow = { id: string; text: string; religion?: Religion; levels: Record<string, number> };
 export type SubjectDraft = { focus: string; objectives: ObjectiveRow[]; groups: GroupDraft[] };
-export type StudentRow = { id: string; full_name: string };
+export type StudentRow = { id: string; full_name: string; religion?: Religion | null; religion_other?: string | null };
+
+// The students an objective assesses: those of its religion, or all for an objective of no religion.
+export const assessedBy = <T extends StudentRow>(row: Pick<ObjectiveRow, "religion">, students: readonly T[]): T[] =>
+  row.religion ? students.filter((student) => student.religion === row.religion) : [...students];
+
+// The students Central gives no religion.
+export const withoutReligion = <T extends StudentRow>(students: readonly T[]): T[] => students.filter((student) => !student.religion);
+
+export type ReligionTab = { religion: Religion; label: string; students: number; objectives: number };
+
+// The religions of a subject written per religion: those of the students of the class, and any an objective still has, in the order of the enum.
+export function religionTabs(students: readonly StudentRow[], objectives: readonly ObjectiveRow[]): ReligionTab[] {
+  const present = new Set([...students.flatMap((student) => (student.religion ? [student.religion] : [])), ...objectives.flatMap((row) => (row.religion ? [row.religion] : []))]);
+  return Object.values(Religion)
+    .filter((religion) => present.has(religion))
+    .map((religion) => ({
+      religion,
+      label: religionLabel(religion, students.find((student) => student.religion === religion)?.religion_other),
+      students: students.filter((student) => student.religion === religion).length,
+      objectives: objectives.filter((row) => row.religion === religion).length,
+    }));
+}
 
 const emptyTexts = (): Record<NarrativePart, string> => ({
   [NarrativePart.HIGHLIGHTS]: "",
@@ -76,7 +100,7 @@ export function requestOf(draft: SubjectDraft, version: number): NarrativeSaveBo
   return {
     expected_version: version,
     focus: draft.focus.trim(),
-    objectives: draft.objectives.filter((row) => row.text.trim() !== "").map((row) => ({ id: row.id, text: row.text.trim(), levels: row.levels })),
+    objectives: draft.objectives.filter((row) => row.text.trim() !== "").map((row) => ({ id: row.id, text: row.text.trim(), ...(row.religion ? { religion: row.religion } : {}), levels: row.levels })),
     groups: requestGroups(draft).filter((group) => group.is_rest || group.student_ids.length > 0),
   };
 }
@@ -445,7 +469,7 @@ export const withStatus = (value: string, label: string, status: string | undefi
 export const studentsAt = (row: ObjectiveRow, level: number, students: readonly StudentRow[]): StudentRow[] => students.filter((student) => row.levels[student.id] === level);
 
 // The students with no level yet at the objective.
-export const withoutLevel = (row: ObjectiveRow, students: readonly StudentRow[]): StudentRow[] => students.filter((student) => row.levels[student.id] === undefined);
+export const withoutLevel = (row: ObjectiveRow, students: readonly StudentRow[]): StudentRow[] => assessedBy(row, students).filter((student) => row.levels[student.id] === undefined);
 
 // How many students still need a level, over every objective with words.
 export const unleveled = (draft: SubjectDraft, students: readonly StudentRow[]): number => draft.objectives.filter((row) => row.text.trim() !== "").reduce((sum, row) => sum + withoutLevel(row, students).length, 0);
@@ -467,7 +491,7 @@ export const levelName = (names: readonly string[], level: number): string => na
 // Every student of the class at the objective goes to the level, whatever they had.
 export const setEveryone = (draft: SubjectDraft, objectiveId: string, level: number, students: readonly StudentRow[]): SubjectDraft => ({
   ...draft,
-  objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(students.map((student) => [student.id, level])) } } : row)),
+  objectives: draft.objectives.map((row) => (row.id === objectiveId ? { ...row, levels: { ...row.levels, ...Object.fromEntries(assessedBy(row, students).map((student) => [student.id, level])) } } : row)),
 });
 
 const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], students: readonly StudentRow[], subjects: readonly string[]): NarrativeDoneProblem[] => {
@@ -480,11 +504,14 @@ const groupProblems = (draft: SubjectDraft, parts: readonly NarrativePart[], stu
 
 // What is still missing before the subject can be marked as done; the rules of the server. A monthly subject: an objective and a level for every student at
 // every objective (its learning focus is the one of the summary). A Mid Semester or Semester one: the learning focus, every student in a level or The Rest, and every text of every level.
-export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, students: readonly StudentRow[], subjects: readonly string[] = []): NarrativeDoneProblem[] {
+export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, students: readonly StudentRow[], subjects: readonly string[] = [], byReligion = false): NarrativeDoneProblem[] {
   const found: NarrativeDoneProblem[] = [];
   if (!isPeriodKind(kind)) {
-    if (draft.objectives.filter((row) => row.text.trim() !== "").length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
+    const written = draft.objectives.filter((row) => row.text.trim() !== "");
+    if (written.length === 0) found.push(NarrativeDoneProblem.NO_OBJECTIVES);
     else if (unleveled(draft, students) > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
+    if (byReligion && withoutReligion(students).length > 0) found.push(NarrativeDoneProblem.RELIGION_MISSING);
+    if (byReligion && written.length > 0 && religionTabs(students, written).some((tab) => tab.objectives === 0)) found.push(NarrativeDoneProblem.RELIGION_NO_OBJECTIVES);
     return found;
   }
   if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);
