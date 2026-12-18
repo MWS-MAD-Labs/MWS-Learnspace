@@ -68,7 +68,12 @@ try {
     const actor = actorById(id)!;
     return principalOf(actor, unitCentralId.get(actor.unit)!);
   };
-  const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true } });
+  const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true, grade: { select: { unit_id: true } } } });
+  // A unit with no Review Phases for the monthly report gets one, the SE coordinator, who approves below; phases set in Report Setup are kept.
+  if ((await prismaClient.unitReviewPhase.count({ where: { unit_id: klass.grade.unit_id, kind: "CLASS_REPORT" } })) === 0) {
+    const editor = await principal("koordinator-se");
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: klass.grade.unit_id, kind: "CLASS_REPORT", position: 0, reviewers: { create: [{ user_id: editor.user.id }] } } });
+  }
   const monthStart = (value: string) => new Date(`${value}-01T00:00:00.000Z`);
   if (reset) {
     await prismaClient.classNarrative.deleteMany({ where: { class_id: klass.id, kind: ClassReportKind.MONTHLY, month: { in: months.map(monthStart) } } });
@@ -86,7 +91,8 @@ try {
     const at3 = ids.slice(0, third);
     const at1 = ids.slice(third, third + Math.max(2, Math.floor(third / 2)));
 
-    const narrative = await ClassNarrativeService.get(target, homeroom);
+    // The coordinator sees every subject; the homeroom teacher only the ones they write.
+    const narrative = await ClassNarrativeService.get(target, coordinator);
     let done = 0;
     for (const subject of narrative.subjects) {
       const writerId = WRITERS[subject.subject_name] ?? "wali-kelas";
