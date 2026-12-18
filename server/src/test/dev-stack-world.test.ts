@@ -88,11 +88,12 @@ describe("what the fake Central holds", () => {
     const ids = new Map<string, string>();
     for (const row of data.gradeSubjects) expect(ids.set(row.subject_name, ids.get(row.subject_name) ?? row.subject_id).get(row.subject_name)).toBe(row.subject_id);
     expect(new Set(ids.values()).size).toBe(ids.size);
+    for (const name of ids.keys()) expect(new Set(data.gradeSubjects.filter((row) => row.subject_name === name).map((row) => row.subject_homeroom_held)).size).toBe(1);
     expect(PILLARS["Theatre"]).toBe("PASSION");
     expect(PILLARS["Religion"]).toBe("SPIRITUAL_WELL_BEING");
-    // The homeroom teachers hold what no subject teacher of the grade teaches.
+    // Held by Homeroom is the same for a subject in every grade: what no subject teacher teaches.
     const held = (grade: string, name: string) => data.gradeSubjects.find((row) => row.grade_name === grade && row.subject_name === name)!.subject_homeroom_held;
-    expect([held("Grade 1", "Math"), held("Grade 1", "Bahasa Indonesia"), held("Grade 1", "Music"), held("Kindergarten A", "Literacy"), held("Grade 7", "Math"), held("Grade 9", "Math")]).toEqual([false, false, true, false, false, true]);
+    expect([held("Grade 1", "Math"), held("Grade 1", "Bahasa Indonesia"), held("Grade 1", "Music"), held("Kindergarten A", "Literacy"), held("Grade 7", "Math"), held("Grade 9", "Math")]).toEqual([false, false, true, false, false, false]);
   });
 
   it("has the data docs/uat.md asks for", () => {

@@ -276,12 +276,12 @@ function build(today: string): Data {
     return plan.positions.map((position) => ({ student_id: inClass[position]!.id, role: "SPECIAL_ED" as const, workforce_member: member(actorById(plan.teacher)!) }));
   });
 
-  // The subjects of each grade, with the electives of MANY_SUBJECTS. The homeroom teachers hold the ones no subject teacher of the grade teaches, so each has
-  // someone who writes it.
-  const gradeSubjects: CentralGradeSubjectRow[] = Object.values(GRADES).flatMap((grade) => {
-    const taught = new Set(assignments.filter((row) => row.subject_name !== null && classes.some((klass) => klass.class_id === row.class_id && klass.grade_id === grade.id)).map((row) => row.subject_name));
-    return [...grade.subjects, ...ELECTIVES].map((name) => ({ grade_id: grade.id, grade_name: grade.name, subject_id: subjectId(name), subject_name: name, subject_pillar: pillarOf(name), subject_homeroom_held: !taught.has(name) }));
-  });
+  // The subjects of each grade, with the electives of MANY_SUBJECTS. Held by Homeroom is one value for a subject in every grade: the homeroom teachers hold
+  // every subject no subject teacher of the dev stack teaches; a taught one in a class without its teacher falls to the homeroom teacher anyway.
+  const taught = new Set(assignments.map((row) => row.subject_name).filter((name) => name !== null));
+  const gradeSubjects: CentralGradeSubjectRow[] = Object.values(GRADES).flatMap((grade) =>
+    [...grade.subjects, ...ELECTIVES].map((name) => ({ grade_id: grade.id, grade_name: grade.name, subject_id: subjectId(name), subject_name: name, subject_pillar: pillarOf(name), subject_homeroom_held: !taught.has(name) })),
+  );
 
   return { year, classes, assignments, gradeSubjects, students, supports, withoutPermissions: new Map() };
 }
