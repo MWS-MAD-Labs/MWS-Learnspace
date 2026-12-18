@@ -49,14 +49,20 @@ describe("what a subject written per religion needs before it is done", () => {
 
   it("counts only the students of the religion of an objective, and asks for an objective of every religion of the class", () => {
     const counts = monthlyCounts([{ id: "o1", religion: Religion.ISLAM }], { o1: { a: 2 } }, students, true);
-    expect(counts).toEqual({ objectives: 1, unleveled: 0, religion_missing: 0, religions_uncovered: 1 });
+    expect(counts).toEqual({ objectives: 1, unleveled: 0, religion_missing: 0, religions_uncovered: 1, religion_unset: 0 });
     expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 2, named: 0, ...counts })).toEqual([NarrativeDoneProblem.RELIGION_NO_OBJECTIVES]);
   });
 
   it("asks for the religion of every student, and leaves other subjects as they were", () => {
     const counts = monthlyCounts([{ id: "o1", religion: Religion.ISLAM }], { o1: { a: 2 } }, [...students.slice(0, 1), { id: "c", religion: null }], true);
     expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 2, named: 0, ...counts })).toEqual([NarrativeDoneProblem.RELIGION_MISSING]);
-    expect(monthlyCounts([{ id: "o1" }], { o1: { a: 2 } }, students, false)).toEqual({ objectives: 1, unleveled: 1, religion_missing: 0, religions_uncovered: 0 });
+    expect(monthlyCounts([{ id: "o1" }], { o1: { a: 2 } }, students, false)).toEqual({ objectives: 1, unleveled: 1, religion_missing: 0, religions_uncovered: 0, religion_unset: 0 });
+  });
+
+  it("holds back a subject that still has an objective written before it was per religion", () => {
+    const counts = monthlyCounts([{ id: "o1", religion: Religion.ISLAM }, { id: "o2" }, { id: "o3", religion: Religion.CATHOLICISM }], { o1: { a: 2 }, o2: { a: 1, b: 1 }, o3: { b: 3 } }, students, true);
+    expect(counts.religion_unset).toBe(1);
+    expect(doneProblems({ monthly: true, focus: "", parts: [], groups: [], scale: 3, students: 2, named: 0, ...counts })).toEqual([NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING]);
   });
 
   it("names a subject after the religion of the student, with its objectives only", () => {

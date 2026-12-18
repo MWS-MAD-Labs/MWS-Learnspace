@@ -1,7 +1,7 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
 import { FinalCheckKey, ReviewBlock, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { Religion, religionLabel } from "#lib/constants/religion.ts";
+import { RELIGION_LABEL, Religion, religionLabel } from "#lib/constants/religion.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
 import { midEventSectionId, midSectionId } from "#lib/utils/mid-report.ts";
@@ -26,6 +26,22 @@ export const assessedBy = <T extends StudentRow>(row: Pick<ObjectiveRow, "religi
 
 // The students Central gives no religion.
 export const withoutReligion = <T extends StudentRow>(students: readonly T[]): T[] => students.filter((student) => !student.religion);
+
+// The objectives of a subject written per religion that have no religion yet.
+export const unsetObjectives = <T extends Pick<ObjectiveRow, "religion">>(objectives: readonly T[]): T[] => objectives.filter((row) => !row.religion);
+
+// The religions an objective can be for, by the names a report gives them.
+export const religionOptions = () => Object.values(Religion).map((religion) => ({ value: religion, label: RELIGION_LABEL[religion] }));
+
+// An objective given a religion keeps only the levels of the students of that religion.
+export const setObjectiveReligion = (draft: SubjectDraft, objectiveId: string, religion: Religion, students: readonly StudentRow[]): SubjectDraft => ({
+  ...draft,
+  objectives: draft.objectives.map((row) => {
+    if (row.id !== objectiveId) return row;
+    const kept = new Set(students.filter((student) => student.religion === religion).map((student) => student.id));
+    return { ...row, religion, levels: Object.fromEntries(Object.entries(row.levels).filter(([id]) => kept.has(id))) };
+  }),
+});
 
 export type ReligionTab = { religion: Religion; label: string; students: number; objectives: number };
 
@@ -512,6 +528,7 @@ export function doneProblemsOf(draft: SubjectDraft, kind: NarrativeKind, student
     else if (unleveled(draft, students) > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
     if (byReligion && withoutReligion(students).length > 0) found.push(NarrativeDoneProblem.RELIGION_MISSING);
     if (byReligion && written.length > 0 && religionTabs(students, written).some((tab) => tab.objectives === 0)) found.push(NarrativeDoneProblem.RELIGION_NO_OBJECTIVES);
+    if (byReligion && unsetObjectives(written).length > 0) found.push(NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING);
     return found;
   }
   if (draft.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);

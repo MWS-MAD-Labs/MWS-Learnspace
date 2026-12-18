@@ -125,6 +125,8 @@ export enum NarrativeProblem {
   GROUP_WITHOUT_STUDENTS = "GROUP_WITHOUT_STUDENTS",
   STUDENT_REPEATED = "STUDENT_REPEATED",
   TOO_LONG = "TOO_LONG",
+  // An objective of a subject written per religion has no religion: the server refuses it.
+  OBJECTIVE_RELIGION_MISSING = "OBJECTIVE_RELIGION_MISSING",
 }
 
 // What a subject still needs before it can be marked as done; the same rules the server holds.
@@ -139,6 +141,12 @@ export enum NarrativeDoneProblem {
   UNKNOWN_TOKEN = "UNKNOWN_TOKEN",
   RELIGION_MISSING = "RELIGION_MISSING",
   RELIGION_NO_OBJECTIVES = "RELIGION_NO_OBJECTIVES",
+  OBJECTIVE_RELIGION_MISSING = "OBJECTIVE_RELIGION_MISSING",
+}
+
+// The tab of a subject written per religion that holds the objectives written before it was, which have no religion yet.
+export enum ObjectiveReligionTab {
+  NOT_SET = "NOT_SET",
 }
 
 export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
@@ -154,6 +162,7 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.UNKNOWN_TOKEN]: "Fix the words between braces that are not on the Insert Word list",
   [NarrativeDoneProblem.RELIGION_MISSING]: "Ask for the religion of every student to be set in Central",
   [NarrativeDoneProblem.RELIGION_NO_OBJECTIVES]: "Add at least one objective for every religion of the class",
+  [NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING]: "Choose the religion of every objective",
 };
 
 // What a Mid Semester or Semester subject still needs, where it differs from the homeroom summary.
@@ -168,6 +177,7 @@ export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
     "A group needs at least one student, or is The Rest",
   [NarrativeProblem.STUDENT_REPEATED]: "A student is in two groups",
   [NarrativeProblem.TOO_LONG]: "A text is longer than it can be",
+  [NarrativeProblem.OBJECTIVE_RELIGION_MISSING]: "Choose the religion of every objective",
 };
 
 export enum ClassNarrativeText {
@@ -280,6 +290,9 @@ export enum ClassNarrativeText {
   OBJECTIVE = "Objective",
   ADD_OBJECTIVE = "Add Objective",
   RELIGIONS = "Religions",
+  RELIGION_TAB_NOT_SET = "Not Set",
+  OBJECTIVE_RELIGION = "Religion of",
+  NOT_SET_HINT = "Written before Religion was written per religion: choose the religion of each, or remove it.",
   RELIGION_NOT_SET = "Religion not set in Central",
   RELIGION_NOT_SET_HINT = "These students have no religion in Central, so no objective assesses them yet.",
   REMOVE_OBJECTIVE = "Remove Objective",

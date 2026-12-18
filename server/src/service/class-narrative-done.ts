@@ -22,6 +22,8 @@ export type DoneInput = {
   // A subject written per religion: students without a religion, and religions of the class without an objective.
   religion_missing?: number;
   religions_uncovered?: number;
+  // Objectives with no religion, written before the subject was per religion.
+  religion_unset?: number;
 };
 
 export type LevelledStudent = { id: string; religion: Religion | null };
@@ -34,10 +36,10 @@ export const assessedBy = <T extends LevelledStudent>(objective: LevelledObjecti
 // What a monthly subject still lacks: cells without a level, and for a subject written per religion the students without one and the religions without an objective.
 export function monthlyCounts(objectives: readonly LevelledObjective[], levels: Record<string, Record<string, number>>, students: readonly LevelledStudent[], byReligion: boolean) {
   const unleveled = objectives.reduce((sum, objective) => sum + assessedBy(objective, students).filter((student) => levels[objective.id]?.[student.id] === undefined).length, 0);
-  if (!byReligion) return { objectives: objectives.length, unleveled, religion_missing: 0, religions_uncovered: 0 };
+  if (!byReligion) return { objectives: objectives.length, unleveled, religion_missing: 0, religions_uncovered: 0, religion_unset: 0 };
   const present = new Set(students.flatMap((student) => (student.religion ? [student.religion] : [])));
   const covered = new Set(objectives.flatMap((objective) => (objective.religion ? [objective.religion] : [])));
-  return { objectives: objectives.length, unleveled, religion_missing: students.filter((student) => !student.religion).length, religions_uncovered: [...present].filter((religion) => !covered.has(religion)).length };
+  return { objectives: objectives.length, unleveled, religion_missing: students.filter((student) => !student.religion).length, religions_uncovered: [...present].filter((religion) => !covered.has(religion)).length, religion_unset: objectives.filter((objective) => !objective.religion).length };
 }
 
 // What is still missing before a subject is marked as done; empty when it is complete. A month has no focus for each subject: the summary writes it.
@@ -48,6 +50,7 @@ export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
     else if (input.unleveled > 0) found.push(NarrativeDoneProblem.LEVELS_MISSING);
     if ((input.religion_missing ?? 0) > 0) found.push(NarrativeDoneProblem.RELIGION_MISSING);
     if (input.objectives > 0 && (input.religions_uncovered ?? 0) > 0) found.push(NarrativeDoneProblem.RELIGION_NO_OBJECTIVES);
+    if ((input.religion_unset ?? 0) > 0) found.push(NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING);
     return found;
   }
   if (input.focus.trim() === "") found.push(NarrativeDoneProblem.NO_FOCUS);

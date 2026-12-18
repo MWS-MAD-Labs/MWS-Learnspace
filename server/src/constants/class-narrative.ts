@@ -135,4 +135,6 @@ export enum NarrativeDoneProblem {
   RELIGION_MISSING = "RELIGION_MISSING",
   // A subject written per religion: a religion of the class has no objective.
   RELIGION_NO_OBJECTIVES = "RELIGION_NO_OBJECTIVES",
+  // A subject written per religion: an objective written before it was has no religion.
+  OBJECTIVE_RELIGION_MISSING = "OBJECTIVE_RELIGION_MISSING",
 }

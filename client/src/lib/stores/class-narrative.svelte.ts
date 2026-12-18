@@ -9,7 +9,7 @@ import { ClassNarrativeText, eventKey, NarrativeCommand, NarrativeDoneProblem, N
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { addGroup, photosShort, availableFor, scaleLevels, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { addGroup, setObjectiveReligion, unsetObjectives, photosShort, availableFor, scaleLevels, doneProblemsOf, draftOf, draftOfSummary, restCount, leftOut, moveSummaryStudents, problemsOf, removeGroup, requestOf, sendRevisionMessage, setEveryone, unclearLeftMessage, unclearReply, setLevel, setObjectiveStudents, setRest, setStudents, setSummaryEveryone, setSummarySelected, setText, summaryDoneProblemsOf, summaryMoves, summaryRequestOf, toggleStudent, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { NarrativePart } from "#lib/constants/class-narrative.ts";
 import { setStudentLevel } from "#lib/utils/class-narrative-grid.ts";
 import { readRevisionDrafts, writeRevisionDrafts } from "#lib/utils/narrative-revision-drafts.ts";
@@ -142,6 +142,7 @@ export class ClassNarrativeState {
       draft.objectives.filter((row) => row.religion === religion).length >= LIMITS.REPORT_OBJECTIVES_MAX ? draft : { ...draft, objectives: [...draft.objectives, { id: crypto.randomUUID(), text: "", ...(religion ? { religion } : {}), levels: {} }] },
     );
   setObjective = (subjectId: string, id: string, text: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.map((row) => (row.id === id ? { ...row, text } : row)) }));
+  setObjectiveReligion = (subjectId: string, id: string, religion: Religion) => this.edit(subjectId, (draft) => setObjectiveReligion(draft, id, religion, this.students));
   removeObjective = (subjectId: string, id: string) => this.edit(subjectId, (draft) => ({ ...draft, objectives: draft.objectives.filter((row) => row.id !== id) }));
   // The level of each student at an objective is set group by group, the way the students of a level are chosen.
   setObjectiveStudents = (subjectId: string, objectiveId: string, level: number, ids: string[]) => this.edit(subjectId, (draft) => setObjectiveStudents(draft, objectiveId, level, ids));
@@ -209,7 +210,8 @@ export class ClassNarrativeState {
   }
 
   problems(subjectId: string): NarrativeProblem[] {
-    const problems = problemsOf(this.draft(subjectId));
+    const byReligion = this.narrative?.subjects.find((row) => row.subject_id === subjectId)?.by_religion ?? false;
+    const problems = [...problemsOf(this.draft(subjectId)), ...(byReligion && unsetObjectives(this.draft(subjectId).objectives).length > 0 ? [NarrativeProblem.OBJECTIVE_RELIGION_MISSING] : [])];
     // A level page no student is in yet is not sent.
     return this.pagedLevels(subjectId) ? problems.filter((problem) => problem !== NarrativeProblem.GROUP_WITHOUT_STUDENTS) : problems;
   }

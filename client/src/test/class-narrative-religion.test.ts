@@ -1,20 +1,21 @@
 import { render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { NarrativeDoneProblem, NarrativeKind } from "#lib/constants/class-narrative.ts";
+import { NarrativeDoneProblem, NarrativeKind, NarrativeProblem, ObjectiveReligionTab, ObjectiveView } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Religion, religionLabel } from "#lib/constants/religion.ts";
 import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { placedCount } from "#lib/utils/class-narrative-grid.ts";
-import { doneProblemsOf, religionTabs, requestOf, setEveryone, withoutLevel, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { doneProblemsOf, religionTabs, requestOf, setEveryone, setObjectiveReligion, withoutLevel, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative, NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const { default: Sheet } = await import("#lib/components/class-narrative/NarrativeObjectiveSheet.svelte");
+const { default: List } = await import("#lib/components/class-narrative/NarrativeObjectiveList.svelte");
 const { default: Reader } = await import("#lib/components/class-narrative/NarrativeObjectiveReader.svelte");
 
 const ANA = { id: "a", full_name: "Ana Lestari", religion: Religion.ISLAM, religion_other: null };
@@ -107,6 +108,40 @@ describe("the objectives of a subject written per religion", () => {
     render(Sheet, { state: plain, subject: subject({ by_religion: false }) });
     expect(screen.queryByRole("tablist", { name: "Religions" })).toBeNull();
     expect(screen.queryByText(/Religion not set/)).toBeNull();
+  });
+
+  it("puts the objectives written before the subject was per religion in Not Set, where each is given a religion, and holds Save and Done until all have one", async () => {
+    const state = narrativeState();
+    state.drafts = { s: { ...draft(), objectives: [...draft().objectives, { id: "o3", text: "Tell a story of the faith", levels: { a: 2, b: 1, c: 3 } }] } };
+    const grid = new ObjectiveGridState(state, "s");
+    expect(grid.unset.map((row) => row.id)).toEqual(["o3"]);
+    expect(state.problems("s")).toContain(NarrativeProblem.OBJECTIVE_RELIGION_MISSING);
+    expect(doneProblemsOf(state.draft("s"), NarrativeKind.MONTHLY, STUDENTS, [], true)).toContain(NarrativeDoneProblem.OBJECTIVE_RELIGION_MISSING);
+    grid.setTab(ObjectiveReligionTab.NOT_SET);
+    expect([grid.notSet, grid.canAdd, grid.objectives.map((row) => row.id), grid.students]).toEqual([true, false, ["o3"], []]);
+    grid.setTab("NOT_A_TAB");
+    expect(grid.notSet).toBe(true);
+
+    render(Sheet, { state, subject: subject() });
+    expect(within(screen.getByRole("tablist", { name: "Religions" })).getByRole("tab", { name: /Not Set/ })).toBeInTheDocument();
+    // Given Islam, it keeps the levels of the Muslim students only, and Not Set goes away.
+    grid.setObjectiveReligion("o3", Religion.ISLAM);
+    expect(state.draft("s").objectives[2]).toMatchObject({ religion: Religion.ISLAM, levels: { a: 2, c: 3 } });
+    expect([grid.unset, grid.notSet, state.problems("s")]).toEqual([[], false, []]);
+    expect(setObjectiveReligion(draft(), "o1", Religion.CATHOLICISM, STUDENTS).objectives[0]!.levels).toEqual({});
+  });
+
+  it("chooses the religion of an objective in Not Set from its row", async () => {
+    const state = narrativeState();
+    state.drafts = { s: { ...draft(), objectives: [{ id: "o3", text: "Tell a story of the faith", levels: {} }] } };
+    const grid = new ObjectiveGridState(state, "s");
+    grid.setView(ObjectiveView.OBJECTIVES);
+    grid.setTab(ObjectiveReligionTab.NOT_SET);
+    render(List, { grid, disabled: false });
+    expect(screen.queryByRole("button", { name: /Add Objective/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Religion of O1/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Hindu" }));
+    expect(state.draft("s").objectives[0]!.religion).toBe(Religion.HINDUISM);
   });
 
   it("is read one religion after another under its name", () => {
