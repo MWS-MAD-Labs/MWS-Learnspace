@@ -1,11 +1,15 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
+import { gradeReportSectionsOrderPath, gradeReportSectionsPath, reportSectionPath } from "#lib/constants/api.ts";
 import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, subjectByReligionPath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
   gradeSetupResponseSchema,
+  gradeSectionsResponseSchema,
+  type GradeSection,
+  type SaveGradeSection,
   reviewCandidatesResponseSchema,
   reportTrackerResponseSchema,
   type ReportTracker,
@@ -187,3 +191,25 @@ export async function deleteMidMainPhoto(classId: string, semesterId: string, st
 }
 
 // Texts put into many students at once: the server fills only the parts that are still empty and tells what it left.
+
+const sectionsOf = (body: unknown) => {
+  const parsed = gradeSectionsResponseSchema.safeParse(body);
+  return parsed.success ? parsed.data.data : null;
+};
+
+// The parts of the Monthly report of a grade; each answer is every section of the grade, in order.
+export async function createReportSection(gradeId: string, body: SaveGradeSection): Promise<ChangeResult<GradeSection[]>> {
+  return change(await postJsonWithRefresh(gradeReportSectionsPath(gradeId), body), [HttpStatus.CREATED], sectionsOf);
+}
+
+export async function updateReportSection(sectionId: string, body: SaveGradeSection): Promise<ChangeResult<GradeSection[]>> {
+  return change(await putJsonWithRefresh(reportSectionPath(sectionId), body), [HttpStatus.OK], sectionsOf);
+}
+
+export async function removeReportSection(sectionId: string): Promise<ChangeResult<GradeSection[]>> {
+  return change(await deleteJsonWithRefresh(reportSectionPath(sectionId)), [HttpStatus.OK], sectionsOf);
+}
+
+export async function orderReportSections(gradeId: string, ids: string[]): Promise<ChangeResult<GradeSection[]>> {
+  return change(await putJsonWithRefresh(gradeReportSectionsOrderPath(gradeId), { ids }), [HttpStatus.OK], sectionsOf);
+}

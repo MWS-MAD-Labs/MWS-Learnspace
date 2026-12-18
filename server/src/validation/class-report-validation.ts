@@ -34,6 +34,31 @@ export class ClassReportValidation {
 
   static readonly MERGE_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
 
+  static readonly SECTION_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_SECTION_ID) }).strict();
+
+  // A part of the Monthly report of a grade: its name, scale, whether it is written per religion, and the subjects of the grade it covers (none: the homeroom teachers write it).
+  static readonly SAVE_SECTION = z
+    .object({
+      name: z.string(ClassReportErrorMessage.SECTION_NAME_REQUIRED).trim().min(1, ClassReportErrorMessage.SECTION_NAME_REQUIRED).max(LIMITS.REPORT_SECTION_NAME_MAX),
+      scale: z.enum(ReportScale, { error: ClassReportErrorMessage.INVALID_SCALE }),
+      by_religion: z.boolean(),
+      subject_ids: z
+        .array(z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID))
+        .max(LIMITS.REPORT_SUBJECTS_MAX)
+        .refine((ids) => new Set(ids).size === ids.length, ClassReportErrorMessage.SUBJECT_REPEATED),
+    })
+    .strict();
+
+  // Every section of a grade, in the order they are read.
+  static readonly ORDER_SECTIONS = z
+    .object({
+      ids: z
+        .array(z.uuid(ClassReportErrorMessage.INVALID_SECTION_ID))
+        .max(LIMITS.REPORT_SECTIONS_MAX)
+        .refine((ids) => new Set(ids).size === ids.length, ClassReportErrorMessage.SECTION_ORDER_MISMATCH),
+    })
+    .strict();
+
   // Whether a subject is written per religion of the students.
   static readonly SUBJECT_BY_RELIGION = z.object({ by_religion: z.boolean() }).strict();
 
@@ -118,3 +143,5 @@ export type SaveStudentSubjectRequest = z.infer<typeof ClassReportValidation.SAV
 export type DeliveryRequest = z.infer<typeof ClassReportValidation.DELIVERY>;
 export type SaveReportSubjectRequest = z.infer<typeof ClassReportValidation.SAVE_SUBJECT>;
 export type ClassReportTrackerQuery = z.infer<typeof ClassReportValidation.TRACKER_QUERY>;
+export type SaveReportSectionRequest = z.infer<typeof ClassReportValidation.SAVE_SECTION>;
+export type OrderReportSectionsRequest = z.infer<typeof ClassReportValidation.ORDER_SECTIONS>;

@@ -133,6 +133,30 @@ const subjectScale = z.object({ scale: z.enum(ReportScale), levels: z.array(z.st
 export const subjectScaleResponseSchema = z.object({ data: subjectScale });
 export type SubjectScaleSet = z.infer<typeof subjectScale>;
 
+// A part of the Monthly report of a grade: a TK area, subjects together (GSC), or a subject under the name the report gives it.
+export const gradeSectionSchema = z.object({
+  id: z.uuid(),
+  subject_id: z.uuid(),
+  name: z.string().max(LIMITS.REPORT_SECTION_NAME_MAX),
+  scale: z.enum(ReportScale),
+  by_religion: z.boolean(),
+  position: z.number().int().min(0),
+  subjects: z.array(subject.extend({ pillar: z.enum(ReportPillar).nullable() })).max(LIMITS.REPORT_SUBJECTS_MAX),
+});
+export type GradeSection = z.infer<typeof gradeSectionSchema>;
+export const gradeSectionsResponseSchema = z.object({ data: z.array(gradeSectionSchema).max(LIMITS.REPORT_SECTIONS_MAX) });
+
+// What is sent for a section, checked as the server checks it.
+export const saveGradeSectionSchema = z
+  .object({
+    name: z.string().trim().min(1).max(LIMITS.REPORT_SECTION_NAME_MAX),
+    scale: z.enum(ReportScale),
+    by_religion: z.boolean(),
+    subject_ids: z.array(z.uuid()).max(LIMITS.REPORT_SUBJECTS_MAX).refine((ids) => new Set(ids).size === ids.length),
+  })
+  .strict();
+export type SaveGradeSection = z.infer<typeof saveGradeSectionSchema>;
+
 export const gradeSetupResponseSchema = z.object({
   data: z.object({
     subjects: z.array(subject).max(LIMITS.SUBJECTS_MAX),
@@ -145,7 +169,8 @@ export const gradeSetupResponseSchema = z.object({
           // Central lists the subjects of the grade: they are not chosen here, only their scale.
           from_central: z.boolean().default(false),
           unit: z.object({ id: z.uuid(), name: z.string() }).nullable(),
-          subjects: z.array(subject.extend({ scale: z.enum(ReportScale), by_religion: z.boolean().default(false) })).max(LIMITS.REPORT_SUBJECTS_MAX),
+          subjects: z.array(subject.extend({ scale: z.enum(ReportScale), by_religion: z.boolean().default(false), pillar: z.enum(ReportPillar).nullable().default(null) })).max(LIMITS.REPORT_SUBJECTS_MAX),
+          sections: z.array(gradeSectionSchema).max(LIMITS.REPORT_SECTIONS_MAX).default([]),
         }),
       )
       .max(LIMITS.GRADES_MAX),

@@ -119,7 +119,7 @@ describe("the subjects of a class for its monthly report", () => {
 
     expect(res.status).toBe(200);
     const grade = res.body.data!.grades.find((row) => row.id === gradeOfClass)!;
-    expect(grade.subjects).toEqual([{ id: art, name: testSubject("Art"), by_religion: false, scale: "EXPLORING" }]);
+    expect(grade.subjects).toEqual([{ id: art, name: testSubject("Art"), by_religion: false, pillar: null, scale: "EXPLORING" }]);
     expect(res.body.data!.subjects.map((row) => row.name)).toEqual(expect.arrayContaining([testSubject("Art"), testSubject("Math")]));
     // A unit with no chain of its own has the coordinator only.
     expect(res.body.data!.units.find((row) => row.id === grade.unit?.id)).toMatchObject({ phases: [] });

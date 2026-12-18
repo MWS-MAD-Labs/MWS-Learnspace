@@ -17,6 +17,7 @@ import { mtssRouter } from "./mtss-router";
 import { schoolHourRouter } from "./school-hour-router";
 import { observationRouter } from "./observation-router";
 import { subjectRouter } from "./subject-router";
+import { reportSectionRouter } from "./report-section-router";
 import { supportStudentRouter } from "./support-student-router";
 import { teachingAssignmentRouter } from "./teaching-assignment-router";
 
@@ -34,6 +35,7 @@ apiRouter.route("/units", unitRouter);
 apiRouter.route("/class-reports", classReportRouter);
 apiRouter.route("/directory", directoryRouter);
 apiRouter.route("/subjects", subjectRouter);
+apiRouter.route("/report-sections", reportSectionRouter);
 apiRouter.route("/teaching-assignments", teachingAssignmentRouter);
 apiRouter.route("/support-students", supportStudentRouter);
 apiRouter.route("/attendance", attendanceRouter);

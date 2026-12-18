@@ -110,6 +110,8 @@ export async function deleteTestClassData(run = TEST_RUN_ID) {
   await prismaClient.student.deleteMany({ where: ofRun(run) });
   await prismaClient.teachingAssignment.deleteMany({ where: { class: ofRun(run) } });
   await prismaClient.class.deleteMany({ where: ofRun(run) });
+  // The subjects of the report sections of the grades of this run carry no run id.
+  await prismaClient.subject.deleteMany({ where: { own: true, report_section: { grade: ofRun(run) } } });
   await prismaClient.grade.deleteMany({ where: ofRun(run) });
   await prismaClient.unit.deleteMany({ where: ofRun(run) });
   await prismaClient.subject.deleteMany({ where: { name_key: { startsWith: run } } });

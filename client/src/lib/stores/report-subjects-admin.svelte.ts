@@ -13,7 +13,7 @@ import { chainMessage, changedReligion, changedScales, changedSubjectCount, leve
 import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import type { ChainVersion, GradeSetup, ReviewCandidate } from "#lib/validation/class-report.ts";
+import type { ChainVersion, GradeSetup, GradeSection, ReviewCandidate } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
 export class ReportSubjectsAdminState {
@@ -508,6 +508,12 @@ export class ReportSubjectsAdminState {
   }
 
   // A grade, or All Grades of a unit (`unitItem`).
+  // The sections of a grade as the server keeps them, after one was added, changed, moved or taken out.
+  setSections(gradeId: string, sections: GradeSection[]) {
+    const grade = this.setup?.grades.find((row) => row.id === gradeId);
+    if (grade) grade.sections = sections;
+  }
+
   pick(value: string) {
     const unitId = unitOfItem(value);
     this.unitId = unitId ?? "";

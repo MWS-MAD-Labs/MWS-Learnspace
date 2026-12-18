@@ -13,7 +13,7 @@ export class SubjectService {
     const cached = await Cache.get<SubjectResponse[]>(SUBJECTS_LIST_KEY);
     if (cached) return cached;
 
-    const response = await prismaClient.subject.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } });
+    const response = await prismaClient.subject.findMany({ where: { own: false }, select: { id: true, name: true }, orderBy: { name: "asc" } });
     await Cache.set(SUBJECTS_LIST_KEY, response, ACADEMIC_CACHE_TTL_SECONDS);
     return response;
   }

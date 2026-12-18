@@ -17,7 +17,7 @@ const keyOf = (label: string) => label.trim().toLowerCase();
 export class IepCatalogService {
   static async list(query: { kind?: IepCatalogKind; include_inactive?: "true" | "false" }): Promise<{ items: IepCatalogItemResponse[] }> {
     // The subjects are those of Central, listed by name and always on.
-    const subjects = query.kind === undefined || query.kind === IepCatalogKind.SUBJECT ? await prismaClient.subject.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true }, take: LIMITS.IEP_CATALOG_ITEMS_MAX }) : [];
+    const subjects = query.kind === undefined || query.kind === IepCatalogKind.SUBJECT ? await prismaClient.subject.findMany({ where: { own: false }, orderBy: { name: "asc" }, select: { id: true, name: true }, take: LIMITS.IEP_CATALOG_ITEMS_MAX }) : [];
     const fromCentral = subjects.map((row, index) => ({ id: row.id, kind: IepCatalogKind.SUBJECT, label: row.name, position: index + 1, is_active: true, version: 1, central_id: row.id }));
     const rows = await prismaClient.iepCatalogItem.findMany({
       where: { ...(query.kind ? { kind: query.kind } : { kind: { not: IepCatalogKind.SUBJECT } }), ...(query.include_inactive === "true" ? {} : { is_active: true }) },

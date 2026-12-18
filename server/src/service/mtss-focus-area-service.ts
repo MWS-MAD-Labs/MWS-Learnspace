@@ -19,7 +19,7 @@ const ruleData = (rules: MtssFocusAreaRequest["rules"]) =>
 // The names a rule can show: a subject by its name and a job position as Central writes it, when the sync knows it.
 async function labels() {
   const [subjects, positions] = await Promise.all([
-    prismaClient.subject.findMany({ select: { name_key: true, name: true } }),
+    prismaClient.subject.findMany({ where: { own: false }, select: { name_key: true, name: true } }),
     prismaClient.teachingAssignment.findMany({ where: { member_job_position: { not: null } }, distinct: ["member_job_position"], select: { member_job_position: true } }),
   ]);
   return {
@@ -111,7 +111,7 @@ export class MtssFocusAreaService {
   // What an administrator can pick for a rule: the subjects, the job positions teachers have in Central, and the roles.
   static async options(): Promise<MtssRuleOptions> {
     const [subjects, positions] = await Promise.all([
-      prismaClient.subject.findMany({ select: { name_key: true, name: true }, orderBy: { name_key: "asc" } }),
+      prismaClient.subject.findMany({ where: { own: false }, select: { name_key: true, name: true }, orderBy: { name_key: "asc" } }),
       prismaClient.teachingAssignment.findMany({ where: { member_job_position: { not: null } }, distinct: ["member_job_position"], select: { member_job_position: true } }),
     ]);
     const seen = new Map<string, string>();

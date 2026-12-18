@@ -382,6 +382,8 @@ model Grade {
   additional_classes  ClassAdditionalGrade[]
   students            Student[]
   subjects            GradeSubject[]
+  // The parts of the Monthly report of the grade, when it has its own: none means every subject is its own part.
+  report_sections     ReportSection[]
   // The last time Central listed the subjects of the grade. From then on the subjects of the grade are Central's, and only their scale is chosen here.
   subjects_central_at DateTime?
   synced_at           DateTime
@@ -453,6 +455,10 @@ model Subject {
   homeroom_held           Boolean                 @default(false)
   // Written per religion of the students (Religion): each student reads the part of their own.
   by_religion             Boolean                 @default(false)
+  // Made in Learnspace for a part of the Monthly report (ReportSection), never by Central: a sync leaves it alone.
+  own                     Boolean                 @default(false)
+  report_section          ReportSection?          @relation("ReportSectionSubject")
+  covered_by              ReportSectionSubject[]
   aliases                 SubjectAlias[]
   teaching_assignments    TeachingAssignment[]
   grades                  GradeSubject[]
@@ -492,6 +498,35 @@ model GradeSubject {
 
   @@unique([grade_id, subject_id])
   @@map("grade_subjects")
+}
+
+// A part of the Monthly report of a grade: a TK area, several subjects together (GSC), or one subject under the name the report gives it.
+// Its words are kept on a subject of its own, so the Monthly report handles it as any subject.
+model ReportSection {
+  id         String                 @id @default(uuid()) @db.Uuid
+  grade_id   String                 @db.Uuid
+  grade      Grade                  @relation(fields: [grade_id], references: [id], onDelete: Cascade)
+  subject_id String                 @unique @db.Uuid
+  subject    Subject                @relation("ReportSectionSubject", fields: [subject_id], references: [id], onDelete: Cascade)
+  position   Int
+  // The subjects of Central it covers; their teachers write it, the homeroom teachers when it covers none.
+  covers     ReportSectionSubject[]
+  created_at DateTime               @default(now())
+  updated_at DateTime               @updatedAt
+
+  @@index([grade_id, position])
+  @@map("report_sections")
+}
+
+model ReportSectionSubject {
+  section_id String        @db.Uuid
+  section    ReportSection @relation(fields: [section_id], references: [id], onDelete: Cascade)
+  subject_id String        @db.Uuid
+  subject    Subject       @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+
+  @@id([section_id, subject_id])
+  @@index([subject_id])
+  @@map("report_section_subjects")
 }
 
 enum ReportScale {
@@ -638,6 +673,8 @@ model ClassReportSubject {
   // The name and the scale of the subject as they were when the section was made, so a report stays as it was written.
   subject_name  String      @db.VarChar(100)
   scale         ReportScale
+  // The place of a part of the report of a grade with its own parts, as it was when the section was made; null orders by pillar and name.
+  position      Int?
   focus         String      @default("") @db.VarChar(4000)
   // [{ id, text }]
   objectives    Json        @default("[]")

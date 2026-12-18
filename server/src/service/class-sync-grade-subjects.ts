@@ -31,11 +31,11 @@ export async function syncGradeSubjects(): Promise<{ linked: number; unlinked: n
         const subjectIds = await writeSubjectRows(tx, subjects, matches, syncedAt);
         for (const grade of grades) {
           const keep = [...wanted.get(grade.central_id)!].map((token) => subjectIds.get(token)!);
-          const have = await tx.gradeSubject.findMany({ where: { grade_id: grade.id }, select: { subject_id: true } });
+          const have = await tx.gradeSubject.findMany({ where: { grade_id: grade.id, subject: { own: false } }, select: { subject_id: true } });
           const haveIds = new Set(have.map((row) => row.subject_id));
           const add = keep.filter((id) => !haveIds.has(id));
           if (add.length > 0) await tx.gradeSubject.createMany({ data: add.map((subject_id) => ({ grade_id: grade.id, subject_id })), skipDuplicates: true });
-          const gone = await tx.gradeSubject.deleteMany({ where: { grade_id: grade.id, subject_id: { notIn: keep } } });
+          const gone = await tx.gradeSubject.deleteMany({ where: { grade_id: grade.id, subject_id: { notIn: keep }, subject: { own: false } } });
           await tx.grade.update({ where: { id: grade.id }, data: { subjects_central_at: syncedAt } });
           linked += add.length;
           unlinked += gone.count;

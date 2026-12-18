@@ -12,6 +12,7 @@ import { Permission } from "../permissions";
 import type { SetGradeSubjectsRequest, SetUnitScalesRequest } from "../validation/class-report-validation";
 import { ClassAccessService } from "./class-access-service";
 import { UnitScopeService } from "./unit-scope-service";
+import { ReportSectionService } from "./report-section-service";
 
 const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name);
 
@@ -45,7 +46,7 @@ export class ClassSubjectService {
   // The same without asking who is looking.
   static async compose(classId: string): Promise<ClassReportSubjectResponse[]> {
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade_id: true } });
-    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id }, select: { scale: true, subject: { select: { id: true, name: true, homeroom_held: true } } } });
+    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id, subject: { own: false } }, select: { scale: true, subject: { select: { id: true, name: true, homeroom_held: true } } } });
     const teachers = await prismaClient.teachingAssignment.findMany({
       where: { class_id: classId, role: TeacherRole.SUBJECT_TEACHER, subject_id: { not: null } },
       select: { member_person_id: true, member_name: true, subject: { select: { id: true, name: true } } },
@@ -95,22 +96,23 @@ export class ClassSubjectService {
     const where = scope.all ? {} : scope.unitId ? { unit_id: scope.unitId } : { id: { in: [] } };
     const grades = await prismaClient.grade.findMany({
       where,
-      select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true, by_religion: true } } } } },
+      select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true, by_religion: true, pillar: true, own: true } } } } },
     });
-    const subjects = await prismaClient.subject.findMany({ select: { id: true, name: true } });
+    const subjects = await prismaClient.subject.findMany({ where: { own: false }, select: { id: true, name: true } });
+    const sections = await ReportSectionService.ofGrades(grades.map((grade) => grade.id));
     const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_phases: phaseSelect, report_scales: { select: { kind: true, levels: true } }, subject_scales: { select: { scale: true, levels: true } } } });
     return {
       subjects: subjects.sort(byName),
       units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.described(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT), ReviewKind.CLASS_REPORT).phases, chains: ReviewChainService.chains(unit.review_phases), scales: ReportScaleService.all(unit.report_scales), subject_scales: SubjectScaleService.all(unit.subject_scales) })).sort(byName),
       grades: grades
-        .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, subjects: grade.subjects.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) }))
+        .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, subjects: grade.subjects.filter((row) => !row.subject.own).map(({ scale, subject: { own: _own, ...subject } }) => ({ ...subject, scale })).sort(byName), sections: sections.get(grade.id) ?? [] }))
         .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),
     };
   }
 
   static async forGrade(gradeId: string, principal: AuthPrincipal): Promise<GradeSubjectsResponse> {
     const grade = await ClassSubjectService.gradeInScope(gradeId, principal);
-    const rows = await prismaClient.gradeSubject.findMany({ where: { grade_id: gradeId }, select: { scale: true, subject: { select: { id: true, name: true } } } });
+    const rows = await prismaClient.gradeSubject.findMany({ where: { grade_id: gradeId, subject: { own: false } }, select: { scale: true, subject: { select: { id: true, name: true } } } });
     return { grade: { id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null }, subjects: rows.map((row) => ({ ...row.subject, scale: row.scale })).sort(byName) };
   }
 
@@ -118,11 +120,11 @@ export class ClassSubjectService {
   static async setForGrade(gradeId: string, request: SetGradeSubjectsRequest, principal: AuthPrincipal): Promise<GradeSubjectsResponse> {
     const grade = await ClassSubjectService.gradeInScope(gradeId, principal);
     const ids = request.subjects.map((row) => row.subject_id);
-    const found = await prismaClient.subject.count({ where: { id: { in: ids } } });
+    const found = await prismaClient.subject.count({ where: { id: { in: ids }, own: false } });
     if (found !== ids.length) throw new ResponseError(400, ClassReportErrorMessage.SUBJECT_NOT_FOUND);
     // A grade whose subjects Central lists keeps them: only the scale of each is chosen here.
     if (grade.subjects_central_at !== null) {
-      const have = new Set((await prismaClient.gradeSubject.findMany({ where: { grade_id: grade.id }, select: { subject_id: true } })).map((row) => row.subject_id));
+      const have = new Set((await prismaClient.gradeSubject.findMany({ where: { grade_id: grade.id, subject: { own: false } }, select: { subject_id: true } })).map((row) => row.subject_id));
       if (ids.length !== have.size || !ids.every((id) => have.has(id))) throw new ResponseError(409, ClassReportErrorMessage.GRADE_SUBJECTS_FROM_CENTRAL);
       await prismaClient.$transaction(async (tx) => {
         for (const row of request.subjects) await tx.gradeSubject.update({ where: { grade_id_subject_id: { grade_id: grade.id, subject_id: row.subject_id } }, data: { scale: row.scale } });
@@ -130,7 +132,7 @@ export class ClassSubjectService {
       return ClassSubjectService.forGrade(gradeId, principal);
     }
     await prismaClient.$transaction(async (tx) => {
-      await tx.gradeSubject.deleteMany({ where: { grade_id: grade.id } });
+      await tx.gradeSubject.deleteMany({ where: { grade_id: grade.id, subject: { own: false } } });
       if (ids.length > 0) await tx.gradeSubject.createMany({ data: request.subjects.map((row) => ({ grade_id: grade.id, subject_id: row.subject_id, scale: row.scale })) });
     });
     return ClassSubjectService.forGrade(gradeId, principal);
@@ -150,7 +152,7 @@ export class ClassSubjectService {
   }
 
   // The grade of a unit the person sees; the subjects are chosen by whoever has the permission, for the grades of their own unit.
-  private static async gradeInScope(gradeId: string, principal: AuthPrincipal) {
+  static async gradeInScope(gradeId: string, principal: AuthPrincipal) {
     const grade = await prismaClient.grade.findUnique({ where: { id: gradeId }, select: { id: true, name: true, unit_id: true, subjects_central_at: true } });
     if (!grade) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);

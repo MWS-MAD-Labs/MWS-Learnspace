@@ -31,8 +31,11 @@ export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
   // The review chain and the scales of each unit the person sees.
   units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"]; versions: ReviewChainResponse["versions"] }[]; scales: ReportScaleResponse[]; subject_scales: SubjectScaleResponse[] }[];
-  grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; by_religion: boolean; scale: ReportScale }[] }[];
+  grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; by_religion: boolean; pillar: ReportPillar | null; scale: ReportScale }[]; sections: ReportSectionResponse[] }[];
 };
+
+// A part of the Monthly report of a grade; `subject_id` keeps its words, `subjects` are the subjects of Central it covers.
+export type ReportSectionResponse = { id: string; subject_id: string; name: string; scale: ReportScale; by_religion: boolean; position: number; subjects: { id: string; name: string; pillar: ReportPillar | null }[] };
 
 // `religion` is set on the objectives of a subject written per religion: they assess only the students of that religion.
 export type ReportObjective = { id: string; text: string; religion?: Religion };

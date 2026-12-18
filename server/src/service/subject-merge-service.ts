@@ -25,6 +25,11 @@ export async function mergeSubjectsInTx(tx: Tx, fromId: string, intoId: string):
   await tx.gradeSubject.deleteMany({ where: { subject_id: fromId, grade_id: { in: gradesOfTarget.map((row) => row.grade_id) } } });
   await tx.gradeSubject.updateMany({ where: { subject_id: fromId }, data: { subject_id: intoId } });
 
+  // A report section that covers both keeps one.
+  const coveringTarget = await tx.reportSectionSubject.findMany({ where: { subject_id: intoId }, select: { section_id: true } });
+  await tx.reportSectionSubject.deleteMany({ where: { subject_id: fromId, section_id: { in: coveringTarget.map((row) => row.section_id) } } });
+  await tx.reportSectionSubject.updateMany({ where: { subject_id: fromId }, data: { subject_id: intoId } });
+
   // A report that has both writes one: the one with something written, the one that stays when both or neither have.
   const sections = await tx.classReportSubject.findMany({ where: { subject_id: { in: [fromId, intoId] } }, select: { id: true, report_id: true, subject_id: true, focus: true, objectives: true } });
   const byReport = new Map<string, { source?: (typeof sections)[number]; target?: (typeof sections)[number] }>();
@@ -77,7 +82,7 @@ export async function mergeSubjectsInTx(tx: Tx, fromId: string, intoId: string):
 export class SubjectMergeService {
   static async merge(subjectId: string, request: MergeSubjectRequest): Promise<{ id: string; name: string }> {
     if (subjectId === request.into_id) throw new ResponseError(400, ClassReportErrorMessage.MERGE_SAME_SUBJECT);
-    const found = await prismaClient.subject.findMany({ where: { id: { in: [subjectId, request.into_id] } }, select: { id: true, name: true } });
+    const found = await prismaClient.subject.findMany({ where: { id: { in: [subjectId, request.into_id] }, own: false }, select: { id: true, name: true } });
     const into = found.find((row) => row.id === request.into_id);
     if (!into || found.length !== 2) throw new ResponseError(404, ClassReportErrorMessage.SUBJECT_NOT_FOUND);
     await prismaClient.$transaction((tx) => mergeSubjectsInTx(tx, subjectId, request.into_id), { timeout: 30_000 });

@@ -127,6 +127,43 @@ export enum ReportSubjectsText {
   MERGE_WARNING = "Its reports, grades and teacher assignments move to the subject that stays. This cannot be undone.",
 }
 
+// The parts of the Monthly report of a grade, when it has its own instead of one per subject.
+export enum ReportSectionsText {
+  TITLE = "Monthly Sections",
+  ADD = "Add Section",
+  CAPTION = "Sections of the Monthly report of the grade",
+  NONE = "No sections: every subject is its own part of the Monthly report.",
+  SOME = "The Monthly report has these parts, in this order. A subject outside every section is not in its learning objectives.",
+  SECTION = "Section",
+  COVERS = "Covers",
+  SCALE = "Scale",
+  BY_RELIGION = "By Religion",
+  ACTIONS = "Actions",
+  YES = "Yes",
+  NO = "No",
+  HOMEROOM = "Homeroom",
+  COVERS_TITLE = "Subjects Covered",
+  EDIT = "Edit Section",
+  MOVE_UP = "Move Up",
+  MOVE_DOWN = "Move Down",
+  REMOVE = "Remove Section",
+  ADD_TITLE = "Add Section",
+  EDIT_TITLE = "Edit Section",
+  NAME = "Name",
+  SUBJECTS = "Subjects Covered",
+  SUBJECTS_HINT = "Their teachers write the section. With none, the homeroom teachers write it.",
+  BY_RELIGION_HINT = "Each student reads the objectives of their own religion.",
+  SAVE = "Save",
+  CANCEL = "Cancel",
+  SAVED = "Section saved.",
+  REMOVED = "Section removed.",
+  FAILED = "The section could not be saved.",
+  REMOVE_TITLE = "Remove Section",
+  REMOVE_MESSAGE = "The section leaves the Monthly report of the grade from the next report on. Reports already made keep it.",
+  REMOVE_CONFIRM = "Remove",
+  NAME_TAKEN = "Another section of this grade has this name.",
+}
+
 // The levels of each subject scale of a unit: what a subject is marked on at each objective of the monthly report.
 export enum SubjectScaleText {
   TITLE = "Subject Scales",
