@@ -70,24 +70,30 @@
         error={sections.nameTaken ? ReportSectionsText.NAME_TAKEN : undefined}
         oninput={(value) => sections.setName(value)}
       />
-      <Select id="report-section-scale" label={ReportSectionsText.SCALE} required options={scaleOptions} value={form.scale} onchange={(value) => sections.setScale(value)} />
-      <div class="religion">
-        <Checkbox id="report-section-religion" label={ReportSectionsText.BY_RELIGION} checked={form.by_religion} onchange={(on) => sections.setByReligion(on)} />
-        <p class="muted">{ReportSectionsText.BY_RELIGION_HINT}</p>
+      <div class="pair">
+        <Select id="report-section-scale" label={ReportSectionsText.SCALE} required options={scaleOptions} value={form.scale} onchange={(value) => sections.setScale(value)} />
+        <div class="religion">
+          <Checkbox id="report-section-religion" label={ReportSectionsText.BY_RELIGION} checked={form.by_religion} onchange={(on) => sections.setByReligion(on)} />
+          <p class="muted">{ReportSectionsText.BY_RELIGION_HINT}</p>
+        </div>
       </div>
       <div class="subjects">
-        <p class="label">{ReportSectionsText.SUBJECTS}</p>
-        <p class="muted">{ReportSectionsText.SUBJECTS_HINT}</p>
-        {#each sections.subjectGroups as group (group.title)}
-          {@const ids = group.subjects.map((subject) => subject.id)}
-          <CheckboxGroup
-            id="report-section-subjects-{group.pillar ?? 'none'}"
-            legend={group.title}
-            options={group.subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
-            values={form.subject_ids.filter((id) => ids.includes(id))}
-            onchange={(ticked) => sections.setPillarSubjects(ids, ticked)}
-          />
-        {/each}
+        <div class="subjects-head">
+          <p class="label">{ReportSectionsText.SUBJECTS}</p>
+          <p class="muted">{ReportSectionsText.SUBJECTS_HINT}</p>
+        </div>
+        <div class="pillars">
+          {#each sections.subjectGroups as group (group.title)}
+            {@const ids = group.subjects.map((subject) => subject.id)}
+            <CheckboxGroup
+              id="report-section-subjects-{group.pillar ?? 'none'}"
+              legend={group.title}
+              options={group.subjects.map((subject) => ({ value: subject.id, label: subject.name }))}
+              values={form.subject_ids.filter((id) => ids.includes(id))}
+              onchange={(ticked) => sections.setPillarSubjects(ids, ticked)}
+            />
+          {/each}
+        </div>
       </div>
       {#if sections.refusal}<p class="refusal" role="alert">{sections.refusal}</p>{/if}
     </form>
@@ -124,21 +130,59 @@
     justify-content: flex-end;
   }
 
-  .fields,
-  .subjects {
+  .fields {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
+    gap: var(--space-5);
   }
 
-  .subjects {
-    gap: var(--space-3);
+  // Scale and By Religion share a row; the checkbox sits level with the select box.
+  .pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+
+    @include below-desktop {
+      grid-template-columns: 1fr;
+    }
   }
 
   .religion {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
+    padding-top: var(--space-6);
+
+    @include below-desktop {
+      padding-top: 0;
+    }
+  }
+
+  .subjects {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .subjects-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  // The pillars in one box, two to a row, each with room under its subjects.
+  .pillars {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-6);
+    padding: var(--space-4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+
+    @include below-desktop {
+      grid-template-columns: 1fr;
+    }
   }
 
   .label {
