@@ -12,7 +12,7 @@
 
   // The photos of the highlights of the month of a student, as the homeroom teacher keeps them: the ones added, the main one marked, and room for another
   // while there is room. Others see the photos and nothing to change. The shape of the box is the box of the photos of the IEP.
-  let { photos, photoState, src, editable }: { photos: readonly ReportPhoto[]; photoState: ClassReportPhotosState; src: (photo: ReportPhoto) => string; editable: boolean } = $props();
+  let { photos, photoState, src, editable, note = null }: { photos: readonly ReportPhoto[]; photoState: ClassReportPhotosState; note?: string | null; src: (photo: ReportPhoto) => string; editable: boolean } = $props();
 
   const shown = $derived(orderedPhotos(photos));
   const full = $derived(photoSlotsLeft(photos.length) === 0);
@@ -28,7 +28,7 @@
 <div class="photos">
   <header class="head">
     <Badge label={photoSlotsLabel(photos.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
-    {#if editable}<span class="muted">{ClassReportText.PHOTO_NOTE}</span>{/if}
+    {#if editable}<span class="muted">{ClassReportText.PHOTO_NOTE}</span>{:else if note}<span class="muted" role="note">{note}</span>{/if}
   </header>
 
   {#if shown.length === 0}

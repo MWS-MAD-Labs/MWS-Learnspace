@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { photosElsewhereNote } from "#lib/utils/class-report.ts";
   import IepDocSection from "#lib/components/iep/IepDocSection.svelte";
   import MidGallery from "#lib/components/class-report/MidGallery.svelte";
   import { MidPhotoSlot, midReportMainPhotoPath } from "#lib/constants/api.ts";
@@ -12,7 +13,8 @@
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
 
   // The two parts of a student that are not an activity: the formal photo of the cover, the signature photo of the Life @ Millennia WS page, and the health with its measures, days away and vaccines.
-  let { document, active = null }: { document: MidDocumentState; active?: string | null } = $props();
+  // photosEditable: false on the report page, where the photos are only shown.
+  let { document, active = null, photosEditable = true }: { document: MidDocumentState; active?: string | null; photosEditable?: boolean } = $props();
   const show = (id: string) => active === null || active === id;
 
   // A photo that is not in a gallery: one of its slot, added and taken away by the homeroom teacher while the report is a draft.
@@ -33,11 +35,11 @@
 </script>
 
 {#if show("mid-formal-photo")}<IepDocSection plain id="mid-formal-photo" number={1} title={MidHealthText.FORMAL_PHOTO}>
-  <MidGallery photos={formal} photoState={formalState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.FORMAL, document.kind) + `?v=${photo.id}`} />
+  <MidGallery photos={formal} photoState={formalState} editable={photosEditable && document.student!.can_write_main_photo} note={photosEditable ? null : photosElsewhereNote(document.student!.can_write_main_photo)} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.FORMAL, document.kind) + `?v=${photo.id}`} />
 </IepDocSection>{/if}
 
 {#if show("mid-signature-photo")}<IepDocSection plain id="mid-signature-photo" number={2} title={MidHealthText.SIGNATURE_PHOTO}>
-  <MidGallery photos={signature} photoState={signatureState} editable={document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE, document.kind) + `?v=${photo.id}`} />
+  <MidGallery photos={signature} photoState={signatureState} editable={photosEditable && document.student!.can_write_main_photo} note={photosEditable ? null : photosElsewhereNote(document.student!.can_write_main_photo)} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE, document.kind) + `?v=${photo.id}`} />
 </IepDocSection>{/if}
 
 {#if show("mid-health")}<IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE} canEdit={health.canWrite} onedit={() => health.edit()}>

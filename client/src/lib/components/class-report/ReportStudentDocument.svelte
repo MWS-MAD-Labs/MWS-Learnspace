@@ -8,14 +8,14 @@
   import { levelNamesOf } from "#lib/utils/scale-levels.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
-  import { REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend } from "#lib/utils/class-report.ts";
+  import { REPORT_FOCUS_ID, REPORT_PHOTOS_ID, REPORT_SUMMARY_ID, monthLabel, objectiveRows, reportSectionId, scaleLegend, photosElsewhereNote } from "#lib/utils/class-report.ts";
   import { neighbours, type NarrativeSection } from "#lib/utils/class-narrative-sections.ts";
   import ClassReportPhotos from "./ClassReportPhotos.svelte";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
   import { classReportPhotoPath } from "#lib/constants/api.ts";
 
   // One section of the report of a student for one month at a time: where it belongs and its name with the arrows to the sections around it, then
-  // what it says, read as the narrative was approved. The photos are added here by the homeroom teacher.
+  // what it says, read as the narrative was approved. The photos are only shown: they are added in the Narrative view.
   let { document, active, sections, onpick }: { document: ReportDocumentState; active: string; sections: readonly NarrativeSection[]; onpick: (key: string) => void } = $props();
 
   // The photos are added by the homeroom teacher who may write the student, and are done as they are asked, with no Save.
@@ -77,7 +77,7 @@
         {#if document.narrativeApproved}<NarrativeLockNote classId={document.classId} view={{ month: document.month }} />{/if}
       {/if}
     {:else if active === REPORT_PHOTOS_ID}
-      <ClassReportPhotos photos={student.photos} {photoState} editable={document.canEditPhotos} src={(photo) => classReportPhotoPath(document.classId, document.month, document.studentId, photo.id)} />
+      <ClassReportPhotos photos={student.photos} {photoState} editable={false} note={photosElsewhereNote(document.canEditPhotos)} src={(photo) => classReportPhotoPath(document.classId, document.month, document.studentId, photo.id)} />
     {/if}
   </div>
 </section>

@@ -265,3 +265,6 @@ export function defaultOpenGroups(groups: readonly { key: string; items: readonl
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   return Object.fromEntries(groups.map((group) => [group.key, group.key === "mine" || group.key === "homeroom" || total <= MANY_SUBJECTS]));
 }
+
+// The photos on a report page are only shown: they are added in the Narrative view. Whoever could add them is told where.
+export const photosElsewhereNote = (canEdit: boolean) => (canEdit ? ClassReportText.PHOTOS_IN_NARRATIVE : null);

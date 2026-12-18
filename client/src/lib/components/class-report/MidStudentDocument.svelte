@@ -39,7 +39,7 @@
 </script>
 
 <section class="document" aria-label={student.student.full_name}>
-  {#if show("mid-formal-photo") || show("mid-signature-photo") || show("mid-health")}<MidHealthSection {document} {active} />{/if}
+  {#if show("mid-formal-photo") || show("mid-signature-photo") || show("mid-health")}<MidHealthSection {document} {active} photosEditable={false} />{/if}
   {#if show("mid-mtss")}<MidMtssSection mtss={student.mtss} classId={document.classId} number={4} />{/if}
   {#each activities as { pillar: _key, label, activity: entry }, index (entry.subject.id)}
     {@const subjectId = entry.subject.id}
@@ -48,7 +48,7 @@
       {@const parts = ACTIVITY_PARTS.filter((part) => part.value !== MidTextField.CLOSING || entry.closing.trim() !== "")}
       {#snippet content(part: ActivityPart)}
         {#if part === "gallery"}
-          <MidActivityGallery {document} {subjectId} />
+          <MidActivityGallery {document} {subjectId} photosEditable={false} />
         {:else if entry[part].trim() !== ""}
           <p class="text">{entry[part]}</p>
         {:else}
@@ -83,7 +83,7 @@
     {#if show(midEventSectionId(event.id))}<IepDocSection plain id={midEventSectionId(event.id)} number={activities.length + index + 5} title={event.title}>
       {#if event.text.trim() !== ""}<p class="text">{event.text}</p>{:else}<p class="muted">{ClassNarrativeText.WAITING}</p>{/if}
       <p class="sub">{MidReportText.GALLERY}</p>
-      <MidEventGallery {document} eventId={event.id} />
+      <MidEventGallery {document} eventId={event.id} photosEditable={false} />
     </IepDocSection>{/if}
   {/each}
 

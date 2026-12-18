@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { classReportMainPhotoPath, classReportOverviewPath, classReportPath, classReportPhotoPath, classReportPhotosPath, classReportPublicationsPath, classReportStudentPath } from "#lib/constants/api.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { ClassReportStatus, ReportScale } from "#lib/constants/class-report.ts";
+import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
@@ -25,6 +26,7 @@ vi.mock("$app/state", () => ({
 }));
 
 const { default: StudentPage } = await import("../routes/(app)/classes/[id]/monthly-report/students/[studentId]/+page.svelte");
+const { default: NarrativePhotos } = await import("#lib/components/class-narrative/NarrativeStudentPhotos.svelte");
 
 const MONTH = "2026-11";
 const ANA = "a0000000-0000-4000-8000-000000000001";
@@ -58,6 +60,9 @@ const routes = (canWrite: boolean, photos: ReturnType<typeof photo>[] = []) => (
 });
 const calls = (fetchMock: ReturnType<typeof mockApi>, method: string) => (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === method);
 
+// The photos are added in the Narrative view, under Photos: the same gallery of the student, read through the narrative.
+const renderNarrative = () => render(NarrativePhotos, { state: { refreshPhotos: vi.fn() } as never, classId: CLASS_ID, kind: NarrativeKind.MONTHLY, key: MONTH, studentId: ANA });
+
 describe("the photos of the highlights of the month in the report of a student", () => {
   beforeEach(() => {
     session.user = validMe();
@@ -78,9 +83,19 @@ describe("the photos of the highlights of the month in the report of a student",
     expect(screen.getByText("2 of 7 photos")).toBeInTheDocument();
   });
 
+  it("only shows them on the report page, telling the one who writes that they are added in the Narrative view", async () => {
+    mockApi(routes(true, [photo(P1, "a.jpg", true)]));
+    render(StudentPage);
+
+    await screen.findByRole("list", { name: "Photos of the highlights of the month" });
+    expect(screen.getByRole("note")).toHaveTextContent("Photos are added in the Narrative view, under Photos.");
+    expect(screen.queryByLabelText("Choose Photo")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove Photo|Make Main/ })).toBeNull();
+  });
+
   it("says when there are none, and gives the one who writes a place to add one", async () => {
     mockApi(routes(true));
-    render(StudentPage);
+    renderNarrative();
 
     expect(await screen.findByText("No photo has been added yet.")).toBeInTheDocument();
     expect(screen.getByLabelText("Choose Photo")).toBeInTheDocument();
@@ -89,7 +104,7 @@ describe("the photos of the highlights of the month in the report of a student",
   it("adds a photo as a file the moment it is chosen, with no Save, and shows it", async () => {
     const added = student(true, [photo(P1, "highlight.jpg", true)]);
     const fetchMock = mockApi({ ...routes(true), [classReportPhotosPath(CLASS_ID, MONTH, ANA)]: [{ status: 201, body: { data: added } }] });
-    render(StudentPage);
+    renderNarrative();
     const input = await screen.findByLabelText("Choose Photo");
 
     await userEvent.upload(input, new File([new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])], "highlight.jpg", { type: "image/jpeg" }));
@@ -102,7 +117,7 @@ describe("the photos of the highlights of the month in the report of a student",
 
   it("refuses at once what the server would refuse, saying why, and sends nothing", async () => {
     const fetchMock = mockApi(routes(true));
-    render(StudentPage);
+    renderNarrative();
     const input = await screen.findByLabelText("Choose Photo");
 
     await userEvent.upload(input, new File(["not a picture"], "notes.txt", { type: "text/plain" }), { applyAccept: false });
@@ -114,7 +129,7 @@ describe("the photos of the highlights of the month in the report of a student",
   it("stops asking for photos at seven", async () => {
     const seven = Array.from({ length: LIMITS.REPORT_PHOTOS_MAX }, (_, index) => photo(`b1000000-0000-4000-8000-00000000010${index}`, `p${index}.jpg`, index === 0));
     mockApi(routes(true, seven));
-    render(StudentPage);
+    renderNarrative();
 
     expect(await screen.findByText("The student has the most photos. Remove one to add another.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Choose Photo")).toBeNull();
@@ -129,7 +144,7 @@ describe("the photos of the highlights of the month in the report of a student",
       [classReportMainPhotoPath(CLASS_ID, MONTH, ANA, P2)]: [ok(swapped)],
       [classReportPhotoPath(CLASS_ID, MONTH, ANA, P2)]: [ok(removed)],
     });
-    render(StudentPage);
+    renderNarrative();
     await userEvent.click(await screen.findByRole("button", { name: "Make Main: b.jpg" }));
     await vi.waitFor(() => expect(calls(fetchMock, "PUT").map(([url]) => String(url))).toEqual([classReportMainPhotoPath(CLASS_ID, MONTH, ANA, P2)]));
 
@@ -143,7 +158,7 @@ describe("the photos of the highlights of the month in the report of a student",
 
   it("does not remove a photo when the answer is no", async () => {
     const fetchMock = mockApi(routes(true, [photo(P1, "a.jpg", true)]));
-    render(StudentPage);
+    renderNarrative();
 
     const clicked = userEvent.click(await screen.findByRole("button", { name: "Remove Photo: a.jpg" }));
     await vi.waitFor(() => expect(confirm.request).not.toBeNull());
