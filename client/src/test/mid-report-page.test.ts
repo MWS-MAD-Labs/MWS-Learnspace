@@ -293,14 +293,14 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.queryByRole("button", { name: /Edit Section/ })).toBeNull();
   });
 
-  it("only shows the gallery of an activity on the report page, telling the one who writes that photos are added in the Narrative view", async () => {
+  it("only shows the gallery of an activity on the report page, even to the one who writes it", async () => {
     at(`mid-activity-${DANCE}`);
     mockApi(routes(true));
     render(StudentPage);
 
     await screen.findByRole("heading", { name: /Dance/ });
     await userEvent.click(screen.getByRole("tab", { name: "Gallery" }));
-    expect(screen.getAllByRole("note").some((note) => note.textContent?.includes("Photos are added in the Narrative view, under Photos."))).toBe(true);
+    expect(screen.getByRole("tabpanel", { name: "Gallery" })).toBeInTheDocument();
     expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 

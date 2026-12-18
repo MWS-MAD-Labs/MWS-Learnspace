@@ -5,7 +5,7 @@ import NarrativePhotosSheet from "#lib/components/class-narrative/NarrativePhoto
 import { NarrativeKind, PHOTOS_KEY } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { sectionsOf } from "#lib/utils/class-narrative-sections.ts";
-import { photosComplete, photoStudentNeighbours, photoStudentOptions, photoStudentsOf, pickPhotoStudent } from "#lib/utils/narrative-photos.ts";
+import { photosComplete, photoStudentNeighbours, photoStudentOptions, galleryProgress, galleryStudentOptions, galleryStudentsOf, photoStudentsOf, pickPhotoStudent } from "#lib/utils/narrative-photos.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 import type { ReportOverview } from "#lib/validation/class-report.ts";
 import type { MidOverview } from "#lib/validation/mid-report.ts";
@@ -22,9 +22,17 @@ const mid = {
 } as unknown as MidOverview;
 
 describe("the Photos section of the narrative", () => {
-  it("counts the photos each student needs: a highlight for a month; the formal, the signature and one in every event for a semester", () => {
+  it("counts the photos the Photos section needs: a highlight for a month; the formal and the signature for a semester, its galleries being in their cards", () => {
     expect(photoStudentsOf(monthly)).toEqual([{ id: "a", name: "Ana", have: 1, need: 1 }, { id: "b", name: "Budi", have: 0, need: 1 }]);
-    expect(photoStudentsOf(mid, [{ id: "e1" }])).toEqual([{ id: "a", name: "Ana", have: 3, need: 3 }, { id: "b", name: "Budi", have: 1, need: 3 }]);
+    expect(photoStudentsOf(mid)).toEqual([{ id: "a", name: "Ana", have: 2, need: 2 }, { id: "b", name: "Budi", have: 1, need: 2 }]);
+    // An event needs one photo of each student, an activity none: it is listed by how many there are.
+    const event = galleryStudentsOf(mid, "e1", 1);
+    expect(event.map((row) => row.have)).toEqual([1, 0]);
+    expect(galleryStudentOptions(event).map((row) => row.label)).toEqual(["Ana · 1/1", "Budi · 0/1"]);
+    expect(galleryProgress(event)).toBe("1 of 2 have a photo");
+    const dance = galleryStudentsOf(mid, "dance", 0);
+    expect(galleryStudentOptions(dance).map((row) => row.label)).toEqual(["Ana · 3 photos", "Budi · 1 photo"]);
+    expect(galleryProgress(dance)).toBeNull();
     expect(photoStudentsOf(null)).toEqual([]);
   });
 

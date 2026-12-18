@@ -1,7 +1,6 @@
 <script lang="ts">
   import MidGallery from "#lib/components/class-report/MidGallery.svelte";
   import { midReportPhotoPath } from "#lib/constants/api.ts";
-  import { photosElsewhereNote } from "#lib/utils/class-report.ts";
   import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
 
@@ -14,4 +13,4 @@
   const photos = $derived(document.entry(subjectId)?.photos ?? []);
 </script>
 
-<MidGallery {photos} photoState={state} editable={photosEditable && document.canEdit(subjectId)} note={photosEditable ? null : photosElsewhereNote(document.canEdit(subjectId))} src={(photo) => midReportPhotoPath(document.classId, document.semesterId, document.studentId, subjectId, photo.id, document.kind)} />
+<MidGallery {photos} photoState={state} editable={photosEditable && document.canEdit(subjectId)} src={(photo) => midReportPhotoPath(document.classId, document.semesterId, document.studentId, subjectId, photo.id, document.kind)} />

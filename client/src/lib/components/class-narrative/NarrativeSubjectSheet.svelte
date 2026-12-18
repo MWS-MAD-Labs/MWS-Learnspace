@@ -6,8 +6,10 @@
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeTokenText from "./NarrativeTokenText.svelte";
+  import NarrativeStudentGallery from "./NarrativeStudentGallery.svelte";
   import { ActionsMenu, Textarea } from "#lib/components/ui/index.ts";
-  import { ClassNarrativeText, NARRATIVE_DONE_TEXT, PERIOD_PARTS, SUBJECT_DONE_TEXT } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, isPeriodKind, NARRATIVE_DONE_TEXT, PERIOD_PARTS, SUBJECT_DONE_TEXT } from "#lib/constants/class-narrative.ts";
+  import { MidPhotoPart } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
@@ -83,6 +85,10 @@
         {/if}
       </div>
     {/if}
+    {#if isPeriodKind(narrativeState.kind) && key}
+      <!-- The gallery of this activity for each student, in the card of its subject. -->
+      <div class="photos"><NarrativeStudentGallery state={narrativeState} part={MidPhotoPart.ACTIVITY} targetId={key} need={0} /></div>
+    {/if}
   {/snippet}
 </NarrativeSheetFrame>
 
@@ -93,6 +99,11 @@
     gap: var(--space-4);
     width: 100%;
     padding: var(--space-5) var(--space-6) var(--space-6);
+  }
+
+  .photos {
+    width: 100%;
+    padding: 0 var(--space-6) var(--space-6);
   }
 
   .before {

@@ -274,7 +274,6 @@ export enum ClassReportText {
   HOMEROOM_PARTS = "Homeroom Parts",
   PHOTOS = "Highlights of This Month",
   PHOTOS_NONE = "No photo has been added yet.",
-  PHOTOS_IN_NARRATIVE = "Photos are added in the Narrative view, under Photos.",
   PHOTOS_LIST = "Photos of the highlights of the month",
   PHOTO_MAIN = "Main",
   PHOTO_MAKE_MAIN = "Make Main",
@@ -436,7 +435,7 @@ export enum MidReportText {
   ACTIVITIES = "Activities",
   FOCUS_BADGE = "Focus Saved",
   FOCUS_BADGE_NOT = "Focus Not Saved",
-  ACTIVITIES_HINT = "The words of every activity are written in the Narrative tab by the teachers named on its card. Activity photos are added in the Narrative view, under Photos.",
+  ACTIVITIES_HINT = "The words of every activity are written in the Narrative tab by the teachers named on its card. Activity photos are added in the Narrative view, in the card of each subject.",
   LEARNING_FOCUS = "Learning Focus",
   FOCUS_NOTE = "The learning focus is the same for every student of the class.",
   ACCOMPLISHMENTS = "Accomplishments",
@@ -703,6 +702,14 @@ export enum ReportTrackerText {
 export enum MidPhotoSection {
   FORMAL = "mid-formal-photo",
   SIGNATURE = "mid-signature-photo",
+}
+
+// Which photos of a Mid Semester or Semester student are shown together in the narrative: the formal and signature photo (Photos), the gallery of one
+// activity (its subject), or the photo of one event (its Excellence card).
+export enum MidPhotoPart {
+  MAIN = "MAIN",
+  ACTIVITY = "ACTIVITY",
+  EVENT = "EVENT",
 }
 
 // The two looks of a report tab: the narrative its teachers write, and the report of each student.

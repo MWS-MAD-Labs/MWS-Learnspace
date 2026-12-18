@@ -6,7 +6,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { classReportPhotoPath } from "#lib/constants/api.ts";
   import { ClassNarrativeText, isPeriodKind, type NarrativeKind } from "#lib/constants/class-narrative.ts";
-  import type { PeriodKind } from "#lib/constants/class-report.ts";
+  import { MidPhotoPart, type PeriodKind } from "#lib/constants/class-report.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { ClassReportPhotosState } from "#lib/stores/class-report-photos.svelte.ts";
@@ -15,7 +15,8 @@
 
   // The photos of one student in the Photos section of the narrative, with the same parts as the page of the student. When one is added or taken away the
   // narrative reads the photos of the class again, so the list and the Final Check follow.
-  let { state, classId, kind, key, studentId }: { state: ClassNarrativeState; classId: string; kind: NarrativeKind; key: string; studentId: string } = $props();
+  // part, targetId: which photos of a Mid Semester or Semester student (MidStudentPhotos).
+  let { state, classId, kind, key, studentId, part = MidPhotoPart.MAIN, targetId = "" }: { state: ClassNarrativeState; classId: string; kind: NarrativeKind; key: string; studentId: string; part?: MidPhotoPart; targetId?: string } = $props();
 
   // svelte-ignore state_referenced_locally
   const monthly = isPeriodKind(kind) ? null : new ReportDocumentState(classId, key, studentId);
@@ -47,5 +48,5 @@
 {:else if monthly && photoState}
   <ClassReportPhotos photos={monthly.student!.photos} {photoState} editable={monthly.canEditPhotos} src={(photo) => classReportPhotoPath(classId, key, studentId, photo.id)} />
 {:else if mid}
-  <MidStudentPhotos document={mid} />
+  <MidStudentPhotos document={mid} {part} {targetId} />
 {/if}

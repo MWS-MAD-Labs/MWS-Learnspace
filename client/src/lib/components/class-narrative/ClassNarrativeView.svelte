@@ -33,7 +33,7 @@
   const loaded = $derived(state?.narrative != null);
   // The pages of the summary follow its draft, so a level added before Save has its page at once.
   // The Photos section: every student with the photos the report needs, one of them open.
-  const photoStudents = $derived(photoStudentsOf(state.overview, period ? (state.narrative?.events ?? []) : []));
+  const photoStudents = $derived(photoStudentsOf(state.overview));
   const photoStudent = $derived(pickPhotoStudent(photoStudents, page.url.searchParams.get("photo_student")));
   const photoSection = $derived({ done: photosComplete(photoStudents), started: photoStudents.some((row) => row.have > 0) });
   const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined, photoSection) : []);

@@ -2,7 +2,6 @@
   import MidGallery from "#lib/components/class-report/MidGallery.svelte";
   import { deleteMidEventPhoto, uploadMidEventPhoto } from "#lib/api/class-report-api.ts";
   import { midReportEventPhotoPath } from "#lib/constants/api.ts";
-  import { photosElsewhereNote } from "#lib/utils/class-report.ts";
   import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
 
@@ -19,4 +18,4 @@
   const photos = $derived(event()?.photos ?? []);
 </script>
 
-<MidGallery {photos} photoState={state} editable={photosEditable && (event()?.can_write ?? false)} note={photosEditable ? null : photosElsewhereNote(event()?.can_write ?? false)} src={(photo) => midReportEventPhotoPath(document.classId, document.semesterId, document.studentId, eventId, photo.id, document.kind)} />
+<MidGallery {photos} photoState={state} editable={photosEditable && (event()?.can_write ?? false)} src={(photo) => midReportEventPhotoPath(document.classId, document.semesterId, document.studentId, eventId, photo.id, document.kind)} />

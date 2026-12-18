@@ -6,6 +6,8 @@ import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { draftOf, requestOf, scaleLevels } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative, NarrativeSubject } from "#lib/validation/class-narrative.ts";
+import type { MidOverview } from "#lib/validation/mid-report.ts";
+import { mockApi } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
@@ -23,6 +25,26 @@ const stateWith = (subject: NarrativeSubject) => {
 };
 
 describe("a subject of a Mid Semester or Semester narrative", () => {
+  it("holds the gallery of its activity for each student, one at a time, and a monthly subject has none", async () => {
+    mockApi({});
+    const state = stateWith(math());
+    state.overview = { students: [{ id: "a", full_name: "Ana Lestari", photos: { formal: true, signature: true, gallery: { m: 2 } } }, { id: "b", full_name: "Budi Santoso", photos: { formal: false, signature: false, gallery: {} } }] } as unknown as MidOverview;
+    const { unmount } = render(NarrativeSubjectSheet, { state, subject: state.narrative!.subjects[0]!, level: null, period: "Semester 1" });
+
+    expect(screen.getByRole("heading", { name: "Photos" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /^Student/ }));
+    expect(await screen.findByRole("option", { name: "Ana Lestari · 2 photos" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Budi Santoso · 0 photos" })).toBeTruthy();
+    unmount();
+
+    const monthly = new ClassNarrativeState("class", "2026-11", NarrativeKind.MONTHLY);
+    monthly.narrative = state.narrative;
+    monthly.drafts = state.drafts;
+    render(NarrativeSubjectSheet, { state: monthly, subject: state.narrative!.subjects[0]!, level: null, period: "November 2026" });
+    expect(screen.queryByRole("heading", { name: "Photos" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("has a page for every level of the scale of the unit, and sends only the levels a student is in", () => {
     const draft = draftOf(math({ groups: [{ level: 2, is_rest: true, student_ids: [], texts: { accomplishments: "#N counts." } }] }), scaleLevels(SCALE));
     expect(draft.groups.map((group) => group.level)).toEqual([1, 2, 3, 4]);

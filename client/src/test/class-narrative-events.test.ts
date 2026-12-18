@@ -8,6 +8,8 @@ import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { revisionLabel } from "#lib/utils/class-narrative.ts";
 import { sectionsOf } from "#lib/utils/class-narrative-sections.ts";
 import type { ClassNarrative, NarrativeEvent } from "#lib/validation/class-narrative.ts";
+import type { MidOverview } from "#lib/validation/mid-report.ts";
+import { mockApi } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
@@ -24,6 +26,19 @@ const stateWith = (events: NarrativeEvent[], canAdd = true) => {
 };
 
 describe("the events of a Mid Semester or Semester narrative", () => {
+  it("holds the photo of the event for each student, saying how many have one", () => {
+    mockApi({});
+    const state = stateWith([event()]);
+    state.overview = { students: [{ id: "a", full_name: "Ana Lestari", photos: { formal: true, signature: true, gallery: { [EVENT]: 1 } } }, { id: "b", full_name: "Budi Santoso", photos: { formal: false, signature: false, gallery: {} } }] } as unknown as MidOverview;
+    render(NarrativeEventSheet, { state, event: state.narrative!.events[0]!, period: "Semester 1" });
+
+    expect(screen.getByRole("heading", { name: "Photos" })).toBeTruthy();
+    expect(screen.getByText("1 of 2 have a photo")).toBeTruthy();
+    // The first student still without a photo is shown.
+    expect(screen.getByRole("button", { name: /^Student/ })).toHaveTextContent("Budi Santoso · 0/1");
+    vi.unstubAllGlobals();
+  });
+
   it("are listed under Excellence after the subjects, each its own page", () => {
     const rows = sectionsOf(narrative([event({ text: "We raised the flag." }), event({ id: "e2", title: "Book Week", done: true, can_write: false })]));
     expect(rows.map((row) => [row.key, row.label, row.group, row.started, row.done])).toEqual([

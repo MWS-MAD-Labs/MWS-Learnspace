@@ -12,8 +12,7 @@
   type Photo = { id: string; name: string };
 
   // The Gallery of an activity for a student: the photos added, and room for another while there is room. Others see the photos and nothing to change.
-  // note: said when the photos are only shown here, such as where they are added.
-  let { photos, photoState, src, editable, note = null }: { photos: readonly Photo[]; photoState: MidGalleryState; src: (photo: Photo) => string; editable: boolean; note?: string | null } = $props();
+  let { photos, photoState, src, editable }: { photos: readonly Photo[]; photoState: MidGalleryState; src: (photo: Photo) => string; editable: boolean } = $props();
 
   const shown = $derived(photos);
   // The main photo holds one and is replaced by the next, so it is never full.
@@ -30,7 +29,6 @@
 <div class="photos">
   <header class="head">
     {#if !photoState.replacing}<Badge label={midSlotsLabel(photoState.total)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />{/if}
-    {#if !editable && note}<span class="muted" role="note">{note}</span>{/if}
   </header>
 
   {#if shown.length === 0}

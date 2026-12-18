@@ -4,8 +4,10 @@
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeTokenText from "./NarrativeTokenText.svelte";
+  import NarrativeStudentGallery from "./NarrativeStudentGallery.svelte";
   import { ActionsMenu, Button, IconButton, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, eventKey } from "#lib/constants/class-narrative.ts";
+  import { MidPhotoPart } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
@@ -82,6 +84,7 @@
           </ul>
         </div>
       {/if}
+      <NarrativeStudentGallery state={narrativeState} part={MidPhotoPart.EVENT} targetId={event.id} need={1} />
     </div>
   {/snippet}
 </NarrativeSheetFrame>

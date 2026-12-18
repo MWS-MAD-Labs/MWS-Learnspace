@@ -83,12 +83,11 @@ describe("the photos of the highlights of the month in the report of a student",
     expect(screen.getByText("2 of 7 photos")).toBeInTheDocument();
   });
 
-  it("only shows them on the report page, telling the one who writes that they are added in the Narrative view", async () => {
+  it("only shows them on the report page, even to the one who writes them", async () => {
     mockApi(routes(true, [photo(P1, "a.jpg", true)]));
     render(StudentPage);
 
     await screen.findByRole("list", { name: "Photos of the highlights of the month" });
-    expect(screen.getByRole("note")).toHaveTextContent("Photos are added in the Narrative view, under Photos.");
     expect(screen.queryByLabelText("Choose Photo")).toBeNull();
     expect(screen.queryByRole("button", { name: /Remove Photo|Make Main/ })).toBeNull();
   });
