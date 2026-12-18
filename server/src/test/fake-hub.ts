@@ -29,6 +29,7 @@ const GRADE_SUBJECTS_PATH = "/api/internal/grade-subjects";
 const STUDENTS_PATH = "/api/internal/students";
 const SPECIAL_EDUCATION_PATH = "/api/internal/students/special-education";
 const GUARDIANS_PATH = "/api/internal/students/guardians";
+const RELIGIONS_PATH = "/api/internal/students/religions";
 const SUPPORTS_PATH = "/api/internal/student-support-assignments";
 const PC_ROOMS_PATH = "/api/internal/pc-activity-rooms";
 const PC_PLACEMENTS_PATH = "/api/internal/pc-assignments";
@@ -41,6 +42,7 @@ const pagedLists = new Map<string, FakeList>([
   [STUDENTS_PATH, emptyList()],
   [SPECIAL_EDUCATION_PATH, emptyList()],
   [GUARDIANS_PATH, emptyList()],
+  [RELIGIONS_PATH, emptyList()],
   [SUPPORTS_PATH, emptyList()],
   [PC_ROOMS_PATH, emptyList()],
   [PC_PLACEMENTS_PATH, emptyList()],
@@ -269,6 +271,12 @@ export const FakeCentral = {
   guardiansRaw(response: FakeResponse) {
     pagedLists.set(GUARDIANS_PATH, { ...emptyList(), raw: response });
   },
+  religions(items: unknown[]) {
+    pagedLists.set(RELIGIONS_PATH, { items, delayMs: 0 });
+  },
+  religionsRaw(response: FakeResponse) {
+    pagedLists.set(RELIGIONS_PATH, { ...emptyList(), raw: response });
+  },
   resetGuardians() {
     pagedLists.set(GUARDIANS_PATH, emptyList());
   },
@@ -281,6 +289,7 @@ export const FakeCentral = {
   resetStudents() {
     pagedLists.set(STUDENTS_PATH, emptyList());
     pagedLists.set(SPECIAL_EDUCATION_PATH, emptyList());
+    pagedLists.set(RELIGIONS_PATH, emptyList());
   },
   supports(items: unknown[], options: FakeListOptions = {}) {
     pagedLists.set(SUPPORTS_PATH, { items, delayMs: options.delayMs ?? 0, totalItem: options.totalItem });

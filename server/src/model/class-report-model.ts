@@ -31,7 +31,7 @@ export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
   // The review chain and the scales of each unit the person sees.
   units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"]; versions: ReviewChainResponse["versions"] }[]; scales: ReportScaleResponse[]; subject_scales: SubjectScaleResponse[] }[];
-  grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; scale: ReportScale }[] }[];
+  grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; by_religion: boolean; scale: ReportScale }[] }[];
 };
 
 export type ReportObjective = { id: string; text: string };

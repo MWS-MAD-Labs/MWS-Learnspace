@@ -1,4 +1,4 @@
-import type { Gender, SpecialNeedType, Student } from "../generated/prisma/client";
+import type { Gender, Religion, SpecialNeedType, Student } from "../generated/prisma/client";
 import type { StudentSyncSummary } from "../model/academic-sync-model";
 import type { CentralStudent } from "../validation/central-student-validation";
 
@@ -26,6 +26,9 @@ export type StudentRow = {
   phone?: string | null;
   iep_principal_name?: string | null;
   iep_se_head_name?: string | null;
+  // Left out when Central's religion list could not be read (no scope, or an older Central), so the stored values stay.
+  religion?: Religion | null;
+  religion_other?: string | null;
 };
 
 export type SpecialEducationContext = {
@@ -37,7 +40,10 @@ export type SpecialEducationContext = {
 
 export type SpecialEducationMap = Map<string, SpecialEducationContext>;
 
-export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds: IdMap, specialEducation?: SpecialEducationMap): StudentRow {
+// The religion of each student by Central id; a student Central does not list has none.
+export type ReligionMap = Map<string, { religion: Religion; religionOther: string | null }>;
+
+export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds: IdMap, specialEducation?: SpecialEducationMap, religions?: ReligionMap): StudentRow {
   return {
     central_id: student.id,
     central_person_id: student.person_id,
@@ -68,6 +74,7 @@ export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds:
           };
         })()
       : {}),
+    ...(religions ? { religion: religions.get(student.id)?.religion ?? null, religion_other: religions.get(student.id)?.religionOther ?? null } : {}),
   };
 }
 
@@ -92,7 +99,8 @@ const sameStudent = (local: Student, row: StudentRow) =>
         local.phone === row.phone &&
         local.iep_principal_name === row.iep_principal_name &&
         local.iep_se_head_name === row.iep_se_head_name))
-  ));
+  )) &&
+  (row.religion === undefined || (local.religion === row.religion && local.religion_other === row.religion_other));
 
 // Counts what a student sync would change, without touching the database.
 export function planStudentSync(existing: Student[], rows: StudentRow[], activeElsewhere: number): StudentSyncSummary {

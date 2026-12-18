@@ -324,6 +324,7 @@ export type ApiUrl =
   | NarrativeBatchPath
   | MidReportPath
   | SubjectMergePath
+  | SubjectByReligionPath
   | MtssPath
   | ClassAttendancePath
   | AttendanceOverviewPath
@@ -411,6 +412,8 @@ export type ClassAttentionPath = `${ApiPath.CLASSES}/${string}/attention`;
 export type ClassSubjectsPath = `${ApiPath.CLASSES}/${string}/subjects`;
 export type SubjectMergePath = `/api/subjects/${string}/merge`;
 export const subjectMergePath = (subjectId: string): SubjectMergePath => `/api/subjects/${encodeURIComponent(subjectId)}/merge`;
+export type SubjectByReligionPath = `/api/subjects/${string}/by-religion`;
+export const subjectByReligionPath = (subjectId: string): SubjectByReligionPath => `/api/subjects/${encodeURIComponent(subjectId)}/by-religion`;
 export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export const narrativesApprovePath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;

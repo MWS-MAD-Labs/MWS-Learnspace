@@ -34,6 +34,9 @@ export class ClassReportValidation {
 
   static readonly MERGE_PARAMS = z.object({ id: z.uuid(ClassReportErrorMessage.INVALID_SUBJECT_ID) }).strict();
 
+  // Whether a subject is written per religion of the students.
+  static readonly SUBJECT_BY_RELIGION = z.object({ by_religion: z.boolean() }).strict();
+
   static readonly MONTH_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID), month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH) }).strict();
 
   // The month the tracker of every class looks at; its semester gives the Mid Semester and Semester reports.
@@ -107,6 +110,7 @@ export class ClassReportValidation {
 }
 
 export type MergeSubjectRequest = z.infer<typeof ClassReportValidation.MERGE_SUBJECT>;
+export type SubjectByReligionRequest = z.infer<typeof ClassReportValidation.SUBJECT_BY_RELIGION>;
 export type SetGradeSubjectsRequest = z.infer<typeof ClassReportValidation.SET_SUBJECTS>;
 export type SetUnitScalesRequest = z.infer<typeof ClassReportValidation.SET_UNIT_SCALES>;
 export type SaveStudentReportRequest = z.infer<typeof ClassReportValidation.SAVE_STUDENT>;

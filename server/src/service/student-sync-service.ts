@@ -1,4 +1,5 @@
 import { CentralPath } from "../constants/central";
+import { Religion } from "../generated/prisma/client";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { SyncJob, SYNC_LOCK_TTL_SECONDS, SYNC_TRANSACTION_TIMEOUT_MS, SyncStatus } from "../constants/sync";
 import { Cache } from "../lib/cache";
@@ -9,11 +10,11 @@ import type { StudentSyncResult, StudentSyncSummary } from "../model/academic-sy
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { todayIn } from "../utils/date";
 import { unique } from "../validation/central-academic-validation";
-import { centralSpecialEducationSchema, centralStudentSchema, type CentralStudent } from "../validation/central-student-validation";
+import { centralReligionSchema, centralSpecialEducationSchema, centralStudentSchema, type CentralStudent } from "../validation/central-student-validation";
 import { AcademicSyncValidationError, fetchAllPages } from "./central-sync-fetch";
 import { STUDENT_ROSTER_PREFIX } from "./student-service";
 import { StudentPeriodService } from "./student-period-service";
-import { hasStudentChanges, planStudentSync, toStudentRow, type SpecialEducationMap, type StudentRow } from "./student-sync-plan";
+import { hasStudentChanges, planStudentSync, toStudentRow, type ReligionMap, type SpecialEducationMap, type StudentRow } from "./student-sync-plan";
 
 // Central id to Learnspace id for the classes and grades the students point at.
 async function resolveIds(students: CentralStudent[]) {
@@ -77,6 +78,17 @@ async function fetchSpecialEducation(): Promise<SpecialEducationMap | undefined>
   }
 }
 
+// The same for religions: read with their own scope, so a Central that refuses leaves the stored ones.
+async function fetchReligions(): Promise<ReligionMap | undefined> {
+  try {
+    const items = await fetchAllPages(CentralPath.STUDENT_RELIGIONS, centralReligionSchema);
+    return new Map(items.map((item) => [item.student_id, { religion: item.religion, religionOther: item.religion === Religion.OTHER ? item.religion_other : null }]));
+  } catch (error) {
+    logger.warn("Student religions not read, kept as they were", { error: error instanceof Error ? error.message : String(error) });
+    return undefined;
+  }
+}
+
 async function run(dryRun: boolean): Promise<StudentSyncSummary> {
   const students = await fetchAllPages(CentralPath.STUDENTS, centralStudentSchema);
   // A repeat means a row moved between pages and another may be missing.
@@ -86,7 +98,8 @@ async function run(dryRun: boolean): Promise<StudentSyncSummary> {
 
   const { classIds, gradeIds } = await resolveIds(students);
   const specialEducation = await fetchSpecialEducation();
-  const rows = students.map((student) => toStudentRow(student, classIds, gradeIds, specialEducation));
+  const religions = await fetchReligions();
+  const rows = students.map((student) => toStudentRow(student, classIds, gradeIds, specialEducation, religions));
   const centralIds = rows.map((row) => row.central_id);
   const [existing, activeElsewhere] = await Promise.all([
     prismaClient.student.findMany({ where: { central_id: { in: centralIds } } }),

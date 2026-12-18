@@ -2,7 +2,7 @@ import { ClassReportCommand } from "../src/constants/class-report";
 import { actorById } from "../src/dev-stack/actors";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
-import { ClassReportKind } from "../src/generated/prisma/client";
+import { ClassReportKind, ReviewKind } from "../src/generated/prisma/client";
 import { prismaClient } from "../src/lib/prisma";
 import { ClassNarrativeService, type NarrativeTarget } from "../src/service/class-narrative-service";
 import { ClassReportService } from "../src/service/class-report-service";
@@ -70,9 +70,10 @@ try {
   };
   const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true, grade: { select: { unit_id: true } } } });
   // A unit with no Review Phases for the monthly report gets one, the SE coordinator, who approves below; phases set in Report Setup are kept.
-  if ((await prismaClient.unitReviewPhase.count({ where: { unit_id: klass.grade.unit_id, kind: "CLASS_REPORT" } })) === 0) {
+  const unitId = klass.grade.unit_id;
+  if (unitId && (await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: ReviewKind.CLASS_REPORT } })) === 0) {
     const editor = await principal("koordinator-se");
-    await prismaClient.unitReviewPhase.create({ data: { unit_id: klass.grade.unit_id, kind: "CLASS_REPORT", position: 0, reviewers: { create: [{ user_id: editor.user.id }] } } });
+    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: ReviewKind.CLASS_REPORT, position: 0, reviewers: { create: [{ user_id: editor.user.id }] } } });
   }
   const monthStart = (value: string) => new Date(`${value}-01T00:00:00.000Z`);
   if (reset) {

@@ -14,3 +14,4 @@ subjectRouter.get("/", authMiddleware, requirePermission(Permission.USE), (c) =>
 
 // The subject in the address is merged into the one in the body, which stays.
 subjectRouter.post("/:id/merge", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => SubjectController.merge(c));
+subjectRouter.put("/:id/by-religion", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => SubjectController.setByReligion(c));

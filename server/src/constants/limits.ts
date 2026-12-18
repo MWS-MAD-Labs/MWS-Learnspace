@@ -113,6 +113,7 @@ export const LIMITS = {
   LEARNING_SUPPORT_SUMMARY_MAX: 500,
   STUDENT_ADDRESS_MAX: 1000,
   STUDENT_PHONE_MAX: 50,
+  STUDENT_RELIGION_OTHER_MAX: 50,
   CLASSROOM_ACCOMMODATIONS_MAX: 1000,
   IEP_REASON_MAX: 500,
   // How far ahead a weekly report may be scheduled for the guardians, in days.
