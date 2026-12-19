@@ -7,12 +7,13 @@
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeTokenText from "./NarrativeTokenText.svelte";
   import NarrativeStudentGallery from "./NarrativeStudentGallery.svelte";
-  import { ActionsMenu, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, TabList, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, isPeriodKind, NARRATIVE_DONE_TEXT, PERIOD_PARTS, SUBJECT_DONE_TEXT } from "#lib/constants/class-narrative.ts";
   import { MidPhotoPart } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
+  import { levelName } from "#lib/utils/class-narrative.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
@@ -22,9 +23,10 @@
 
   const key = $derived(subject.subject_id);
   const draft = $derived(narrativeState.draft(key));
-  const disabled = $derived(!subject.can_write || subject.done);
+  const activeSubject = $derived(narrativeState.subjectView(subject));
+  const disabled = $derived(!subject.can_write || activeSubject.done);
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
-  const missing = $derived(subject.can_write && !subject.done && subject.version > 0 ? narrativeState.doneProblems(key) : []);
+  const missing = $derived(subject.can_write && !activeSubject.done && subject.version > 0 ? narrativeState.doneProblems(key) : []);
   const reader = $derived(readsOnly(subject));
   const textId = $derived(`narrative-focus-${key}`);
   const tokens = CLASS_TOKEN_GROUPS.flatMap((tokenGroup) => tokenGroup.tokens);
@@ -45,18 +47,26 @@
     });
   };
   const scaleName = $derived(level === null ? "" : (narrativeState.scale[level - 1] ?? ""));
+  const levelLabel = $derived(level === null ? "" : levelName(narrativeState.scale, level));
 </script>
+
+{#snippet religionTabs()}
+  {#if subject.is_religion_subject && (subject.religions ?? []).length > 0}
+    <TabList id="religion-view-{subject.subject_id}" label="Religion" tabs={subject.religions!.map((religion) => ({ value: religion.code, label: religion.name, count: religion.student_ids.length }))} value={narrativeState.religionOf(subject.subject_id)?.code ?? subject.religions?.[0]?.code ?? ""} onchange={(value) => narrativeState.selectReligion(subject.subject_id, value)} />
+  {/if}
+{/snippet}
 
 <NarrativeSheetFrame
   id="narrative-{key}"
   kicker={group ? `${subject.subject_name} · ${scaleName}` : `${subject.subject_name} · ${ClassNarrativeText.SUBJECT_SUMMARY_KICKER}`}
-  title={group ? `${ClassNarrativeText.LEVEL} ${group.level}` : ClassNarrativeText.SUBJECT_SUMMARY}
+  title={group ? levelLabel : ClassNarrativeText.SUBJECT_SUMMARY}
   month={period}
   status={unitStatus(subject)}
+  tabRow={religionTabs}
 >
   {#snippet actions()}
     {@render nav?.()}
-    <NarrativeUnitActions state={narrativeState} unitKey={key} unit={subject} doneLabel={ClassNarrativeText.DONE} saveLevel={level} />
+    <NarrativeUnitActions state={narrativeState} unitKey={key} unit={activeSubject} doneLabel={ClassNarrativeText.DONE} saveLevel={level} />
   {/snippet}
   {#snippet main()}
     {#if group}

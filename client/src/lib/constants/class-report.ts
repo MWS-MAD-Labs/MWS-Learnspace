@@ -750,6 +750,8 @@ export enum MidPhotoSection {
 // activity (its subject), or the photo of one event (its Excellence card).
 export enum MidPhotoPart {
   MAIN = "MAIN",
+  FORMAL = "FORMAL",
+  SIGNATURE = "SIGNATURE",
   ACTIVITY = "ACTIVITY",
   EVENT = "EVENT",
 }

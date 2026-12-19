@@ -53,10 +53,10 @@ export class ClassReportTrackerService {
     const narrativeOf = new Map(narratives.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
     const reportOf = new Map(reports.map((row) => [key(row.class_id, row.kind, row.semester_id), row]));
     const chains = new Map<string, ReviewChain>();
-    // The chain a narrative is reviewed by: of its unit and kind, the version used for its month.
-    const chainOf = async (unitId: string | null, kind: ClassReportKind, period: Date) => {
-      const key = `${unitId ?? ""}:${classReviewKind(kind)}:${period.toISOString()}`;
-      if (!chains.has(key)) chains.set(key, await ReviewChainService.forUnit(unitId, classReviewKind(kind), period));
+    // The chain a narrative is reviewed by: a class override when it has one, otherwise its unit chain.
+    const chainOf = async (classId: string, kind: ClassReportKind, period: Date) => {
+      const key = `${classId}:${classReviewKind(kind)}:${period.toISOString()}`;
+      if (!chains.has(key)) chains.set(key, await ReviewChainService.forClass(classId, kind, period));
       return chains.get(key)!;
     };
     const { id: userId, permissions } = principal.user;
@@ -75,7 +75,7 @@ export class ClassReportTrackerService {
       }
       if (narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW) {
         const classTeachers = teachers.get(klass.id) ?? new Set<string>();
-        const chain = ReviewChainService.excluding(await chainOf(klass.grade.unit_id, kind, narrative.month), classTeachers);
+        const chain = ReviewChainService.excluding(await chainOf(klass.id, kind, narrative.month), classTeachers);
         const phase = ReviewChainService.current(chain, narrative.review_phase);
         const approved = new Set(approvals.filter((row) => row.narrative_id === narrative.id && row.phase === phase).map((row) => row.user_id));
         review = {

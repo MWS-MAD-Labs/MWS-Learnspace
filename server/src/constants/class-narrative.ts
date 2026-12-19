@@ -84,6 +84,14 @@ export enum ClassNarrativeErrorMessage {
   SUBJECT_DONE = "This subject is marked as done: reopen it to change it",
   NOT_COMPLETE = "Every subject must have its narrative written before it is sent",
   NOT_READY = "The subject is not complete yet: the learning focus, the objectives, every student in a group and the words of every group are needed",
+  LEARNING_OBJECTIVE_REQUIRED = "Add at least one Learning Objective owned by a Homeroom or Supporting Homeroom teacher",
+  LEARNING_OBJECTIVE_TITLE_REQUIRED = "A Learning Objective title is required",
+  LEARNING_OBJECTIVE_TITLE_LOCKED = "A subject Learning Objective title cannot be changed",
+  LEARNING_OBJECTIVE_DUPLICATE = "This subject already has a Learning Objective in the narrative",
+  LEARNING_OBJECTIVE_SOURCE_REQUIRED = "Choose a subject or use Custom mode",
+  LEARNING_OBJECTIVE_LIMIT = "This narrative has as many Learning Objectives as it can",
+  LEARNING_OBJECTIVE_NOT_APPLICABLE_RELIGION = "Religion Learning Objectives must be completed for each religion tab",
+  LEARNING_OBJECTIVE_NOT_SAVED = "Save the Learning Objective before deleting it",
   PART_NOT_FOR_SUBJECT = "This part is not written for this subject",
   GROUPS_NOT_FOR_MONTH = "A monthly subject writes the levels of its objectives, not groups of words",
   LEVEL_STUDENT_UNKNOWN = "A level names a student who is not in this class",
@@ -106,13 +114,19 @@ export enum ClassNarrativeErrorMessage {
   REASON_REQUIRED = "A reason is required to write a part for one student",
   UNKNOWN_TOKEN = "A text has a word between braces that is not on the Insert Word list",
   TOKENS_MISSING = "Some students have nothing for a word of the text: complete their details in Central, or send the part back for revision",
-  PHOTOS_MISSING = "Every student needs at least one highlight photo before the narrative is approved",
-  PERIOD_PHOTOS_MISSING = "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is approved",
+  PHOTOS_MISSING = "Every student needs at least one highlight photo before the narrative is sent to review",
+  PERIOD_PHOTOS_MISSING = "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is sent to review",
 }
 
 // What is still missing from a subject before it can be marked as done.
 // The name of the homeroom summary where a part of the narrative is named.
 export const SUMMARY_SECTION = "Homeroom Summary";
+
+export enum NarrativeRequiredSection {
+  PHOTOS_KEY = "photos",
+  PHOTOS = "Photos",
+  MONTHLY_PHOTOS = "Highlight Of The Month",
+}
 
 export enum NarrativeDoneProblem {
   NO_FOCUS = "NO_FOCUS",

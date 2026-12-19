@@ -183,10 +183,10 @@ describe("the pages of a Mid Semester or Semester subject", () => {
     const rows = sectionsOf(period(), undefined, undefined, pages);
     expect(rows.map((row) => [row.key, row.label, row.group, row.hint ?? ""])).toEqual([
       ["m", "Subject Summary", "Math", ""],
-      ["m:4", "Level 4", "Math", "Bridging Over"],
-      ["m:3", "Level 3", "Math", "Thriving"],
-      ["m:2", "Level 2", "Math", "Emerging"],
-      ["m:1", "Level 1", "Math", "Exploring"],
+      ["m:4", "Bridging Over", "Math", "Bridging Over"],
+      ["m:3", "Thriving", "Math", "Thriving"],
+      ["m:2", "Emerging", "Math", "Emerging"],
+      ["m:1", "Exploring", "Math", "Exploring"],
     ]);
     expect(rows.find((row) => row.key === "m:4")).toMatchObject({ count: 2, started: true });
   });

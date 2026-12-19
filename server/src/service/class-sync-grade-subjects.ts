@@ -16,7 +16,7 @@ export async function syncGradeSubjects(): Promise<{ linked: number; unlinked: n
     const rows = await fetchAllPages(CentralPath.GRADE_SUBJECTS, centralGradeSubjectSchema);
     if (rows.length === 0) return { linked: 0, unlinked: 0 };
 
-    const subjects = new Map<string, IncomingSubject>(rows.map((row) => [row.subject_id, { centralId: row.subject_id, name: row.subject_name, pillar: row.subject_pillar, homeroomHeld: row.subject_homeroom_held }]));
+    const subjects = new Map<string, IncomingSubject>(rows.map((row) => [row.subject_id, { centralId: row.subject_id, name: row.subject_name, pillar: row.subject_pillar, homeroomHeld: row.subject_homeroom_held, isReligionSubject: row.subject_is_religion, religionCoverageMode: row.subject_religion_coverage_mode, religionCodes: row.subject_religion_codes }]));
     const wanted = new Map<string, Set<string>>();
     for (const row of rows) wanted.set(row.grade_id, (wanted.get(row.grade_id) ?? new Set()).add(row.subject_id));
 

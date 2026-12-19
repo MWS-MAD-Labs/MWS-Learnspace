@@ -16,11 +16,13 @@
   import { Route, classNarrativeReaderRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
+  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { MidReportState } from "#lib/stores/mid-report.svelte.ts";
   import { NarrativeReaderState } from "#lib/stores/narrative-reader.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { monthLabel, readMonth } from "#lib/utils/class-report.ts";
+  import { monthlyMonth } from "#lib/utils/school-date.ts";
   import { narrativeSteps, narrativeTrail, readKind } from "#lib/utils/class-narrative.ts";
   import { isSummaryKey, levelOfSummaryKey, pickSection, sectionsOf, sectionUnit, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
   import { canTrackReports } from "#lib/utils/report-tracker.ts";
@@ -30,7 +32,7 @@
   const classId = $derived(page.params.id ?? "");
   const kind = $derived(readKind(page.url.searchParams.get("kind")));
   const period = $derived(isPeriodKind(kind));
-  const month = $derived(readMonth(page.url.searchParams.get("month")));
+  const month = $derived(monthlyMonth(readMonth(page.url.searchParams.get("month")), schoolYear.periodMonths));
   const asked = $derived(page.url.searchParams.get("semester"));
   const semesters = $derived(period ? new MidReportState(classId, schoolToday(), kind as unknown as PeriodKind) : null);
   const key = $derived(period ? (semesters?.status === LoadStatus.OK ? semesters.semesterId : "") : month);
@@ -57,7 +59,10 @@
   });
   $effect(() => {
     const current = state;
-    if (current) untrack(() => void current.load());
+    if (current && (period || schoolYear.loaded)) untrack(() => void current.load());
+  });
+  $effect(() => {
+    if (!period) void schoolYear.load();
   });
   $effect(() => {
     const current = reader;
@@ -100,7 +105,7 @@
       <EmptyState title={ClassNarrativeText.NO_SUBJECTS} />
     {:else}
       <div class="reader">
-        <aside class="rail"><NarrativeSectionList {sections} {active} onpick={open} plain /></aside>
+        <aside class="rail"><NarrativeSectionList {sections} {active} onpick={open} plain defaultGroup={period ? ClassNarrativeText.SUBJECTS : ClassNarrativeText.OBJECTIVES} /></aside>
         <div class="body">
           {#if isSummaryKey(active) && state.narrative.summary}
             <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} />
@@ -113,7 +118,7 @@
         <aside class="review" aria-label={NarrativeReaderText.REVIEW}>
           <section aria-labelledby="reader-next">
             <h3 id="reader-next">{ClassNarrativeText.NEXT_TITLE}</h3>
-            <StepList steps={narrativeSteps(state.narrative, state.reviews, true)} label={ClassNarrativeText.NEXT_CAPTION} />
+            <StepList steps={narrativeSteps(state.narrative, state.reviews)} label={ClassNarrativeText.NEXT_CAPTION} />
           </section>
           <!-- The points asked for, so the editor answers an unclear one here too. -->
           <NarrativeRevisionList {state} />

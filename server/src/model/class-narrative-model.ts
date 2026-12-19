@@ -1,12 +1,13 @@
 import type { ReviewBlock, ReviewPhaseRole } from "../constants/iep-narrative";
 import type { FinalCheck } from "../service/report-final-check-service";
 import type { ReportObjective } from "./class-report-model";
-import type { ClassNarrativeStatus, ClassReportDeliveryState, ClassReportKind, ReportScale, ReviewKind } from "../generated/prisma/client";
+import type { ClassNarrativeLearningObjectiveSource, ClassNarrativeLearningObjectiveStatus, ClassNarrativeStatus, ClassReportDeliveryState, ClassReportKind, ReportScale, ReviewKind } from "../generated/prisma/client";
 import type { NarrativePart, NarrativeRevisionStatus } from "../constants/class-narrative";
 
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
+export type NarrativeReligionResponse = { code: string; name: string; student_ids: string[]; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; groups: NarrativeGroupResponse[] };
 
-export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; scale: ReportScale | null; level_names: string[] | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[]; religions: NarrativeReligionResponse[]; scale: ReportScale | null; level_names: string[] | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[]; learning_objective_source?: ClassNarrativeLearningObjectiveSource; learning_objective_status: ClassNarrativeLearningObjectiveStatus; can_mark_learning_objectives_not_applicable: boolean };
 
 // An event of a Mid Semester or Semester narrative: its name and one text for every student, written by the homeroom teacher.
 export type NarrativeEventResponse = { id: string; title: string; text: string; version: number; done: boolean; can_write: boolean; can_reopen: boolean };
@@ -19,7 +20,7 @@ export type ReviewPhaseResponse = { position: number; name: string | null; revie
 export type ReviewPhaseItem = { position: number; name: string | null; role: ReviewPhaseRole | null; reviewers: { id: string; name: string }[] };
 // One version of a chain: the phases used from its start (null from the start, else "YYYY-MM") until the next version.
 export type ReviewChainVersion = { effective_from: string | null; phases: ReviewPhaseItem[] };
-export type ReviewChainResponse = { unit_id: string; kind: ReviewKind; phases: ReviewPhaseItem[]; versions: ReviewChainVersion[] };
+export type ReviewChainResponse = { unit_id: string; class_id?: string; inherited?: boolean; kind: ReviewKind; phases: ReviewPhaseItem[]; versions: ReviewChainVersion[] };
 export type ReviewCandidateResponse = { id: string; name: string; can_review: boolean; can_sign_off: boolean };
 
 export type ClassNarrativeResponse = {
@@ -28,6 +29,8 @@ export type ClassNarrativeResponse = {
   sees_all: boolean;
   // Over every subject that has a writer and the summary, whatever the person sees.
   progress: { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] };
+  photos_done: boolean;
+  photos_can_reopen: boolean;
   // Every section by name with its writers, whatever the person sees: the points of a revision on another teacher's section are named with it.
   sections: { key: string; name: string; writers: string[] }[];
   // For a reviewer while it waits: the words of the text a student has nothing for, by part of the narrative.
@@ -39,6 +42,9 @@ export type ClassNarrativeResponse = {
   // The names of the levels of the unit for this kind of report, lowest first: level n is at n - 1.
   scale: string[];
   subjects: NarrativeSubjectResponse[];
+  learning_objective_options?: { id: string; name: string; can_add: boolean }[];
+  can_add_custom_learning_objective?: boolean;
+  can_add_learning_objective?: boolean;
   // The events of a Mid Semester or Semester narrative, in order; empty for a monthly one.
   events: NarrativeEventResponse[];
   // Whether the person may add an event: the homeroom teacher, while the narrative is written and has room for one.

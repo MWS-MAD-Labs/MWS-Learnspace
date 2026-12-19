@@ -17,6 +17,7 @@ import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
 import { ClassAccessService } from "./class-access-service";
 import { cleanFileName } from "./iep-attachment-service";
 import { MidSemesterReportService } from "./mid-semester-report-service";
+import { assertNarrativePhotosEditable } from "./class-narrative-photo-lock";
 
 // Whose Gallery a photo is in: an activity, or an event of the narrative (Excellence).
 export type GalleryOwner = { subject_id: string } | { event_id: string };
@@ -77,6 +78,7 @@ export class MidSemesterPhotoService {
   // The part of an upload after the assigned teacher has been checked.
   static async add(reportId: string, report: { status: ClassReportStatus; delivery_state: string | null }, studentId: string, owner: GalleryOwner, file: File, userId: string): Promise<void> {
     if (!openFor(owner, report)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable(reportId);
     if (file.size === 0) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
     if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, ClassReportErrorMessage.PHOTO_TOO_BIG);
     const original = new Uint8Array(await file.arrayBuffer());
@@ -122,6 +124,7 @@ export class MidSemesterPhotoService {
   private static async dropOf(reportId: string, report: { status: ClassReportStatus; delivery_state: string | null }, studentId: string, owner: GalleryOwner, photoId: string): Promise<void> {
     const photo = await MidSemesterPhotoService.photoOf(reportId, studentId, owner, photoId);
     if (!openFor(owner, report)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable(reportId);
     await prismaClient.classReportPhoto.delete({ where: { id: photo.id } });
     await mediaStorage.delete(photo.storage_key);
   }
@@ -155,6 +158,7 @@ export class MidSemesterPhotoService {
     await MidSemesterPhotoService.assertHomeroom(classId, principal);
     await MidSemesterPhotoService.student(classId, studentId);
     if (!openFor("slot", context)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable(context.reportId);
     if (file.size === 0) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
     if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, ClassReportErrorMessage.PHOTO_TOO_BIG);
     const original = new Uint8Array(await file.arrayBuffer());
@@ -194,6 +198,7 @@ export class MidSemesterPhotoService {
     await MidSemesterPhotoService.assertHomeroom(classId, principal);
     const photo = await MidSemesterPhotoService.mainOf(context.reportId, studentId, slot);
     if (!openFor("slot", context)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable(context.reportId);
     await prismaClient.classReportPhoto.delete({ where: { id: photo.id } });
     await mediaStorage.delete(photo.storage_key);
   }

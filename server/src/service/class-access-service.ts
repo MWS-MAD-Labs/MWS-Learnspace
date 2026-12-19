@@ -6,6 +6,7 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { Permission } from "../permissions";
 import { UnitScopeService } from "./unit-scope-service";
+import { ReviewChainService } from "./review-chain-service";
 
 const HOMEROOM_ROLES: readonly TeacherRole[] = [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM];
 
@@ -40,6 +41,7 @@ export class ClassAccessService {
 
   // Any teacher of the class, or anyone allowed to see every class of its unit.
   static async assertCanSee(classId: string, principal: AuthPrincipal) {
+    if (await ReviewChainService.canReviewClass(classId, principal)) return;
     if (
       principal.user.permissions.includes(Permission.STUDENTS_READ_ALL) &&
       (await ClassAccessService.inUnitScope(classId, principal))

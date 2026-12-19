@@ -159,23 +159,22 @@ describe("the review panel of a narrative", () => {
     expect(state.decisionHint).toContain("Complete their details in Central");
   });
 
-  it("holds Approve while a student is missing a photo the report needs, and counts the short ones in the steps", () => {
+  it("does not add a separate photo check to the editor review", () => {
     const state = stateOf("EDITOR_REVIEW", []);
     state.narrative = { ...state.narrative!, can_decide: true, token_gaps: [], delivery: { state: null, send_on: null, note: null, photos: null, checks: [{ key: "FORMAL", have: 1, total: 2 }] } } as unknown as ClassNarrative;
     render(NarrativeReviewPanel, { state });
 
-    expect(state.decisionBlocked).toBe(true);
-    expect(state.decisionHint).toBe("Some students are missing a photo the report needs. Add it, or send a point back for revision.");
-    expect(screen.getByText("Formal Photos 1 of 2")).toBeInTheDocument();
+    expect(state.decisionBlocked).toBe(false);
+    expect(screen.queryByText("Formal Photos 1 of 2")).toBeNull();
   });
 
-  it("lets an earlier phase approve with a photo missing: the photos hold only the last phase, the sign-off", () => {
+  it("does not use the review phase to decide photo readiness", () => {
     const state = stateOf("EDITOR_REVIEW", []);
     const phases = [{ position: 0, name: null, reviewers: [] }, { position: 1, name: "Principal Sign-off", reviewers: [] }];
     state.narrative = { ...state.narrative!, can_decide: true, token_gaps: [], review: { phases, phase: 0 }, delivery: { state: null, send_on: null, note: null, photos: null, checks: [{ key: "FORMAL", have: 1, total: 2 }] } } as unknown as ClassNarrative;
-    expect([state.atLastPhase, state.decisionBlocked]).toEqual([false, false]);
+    expect(state.decisionBlocked).toBe(false);
     state.narrative = { ...state.narrative!, review: { phases, phase: 1 } } as unknown as ClassNarrative;
-    expect([state.atLastPhase, state.decisionBlocked]).toEqual([true, true]);
+    expect(state.decisionBlocked).toBe(false);
   });
 
   it("shows nothing of the missing details to who does not decide", () => {

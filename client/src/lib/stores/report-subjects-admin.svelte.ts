@@ -1,8 +1,8 @@
-import { fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
+import { fetchClassReviewCandidates, fetchClassReviewChain, fetchGradeSetup, fetchReviewCandidates, mergeSubject, saveClassReviewChain, saveGradeSubjects, saveReportScale, saveReviewChain, saveSubjectScale, saveUnitSubjectScales } from "#lib/api/class-report-api.ts";
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind, ReviewPhaseRole } from "#lib/constants/class-narrative.ts";
+import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, ReportScaleText, ReviewChainText, ReviewKind, ReviewPhaseRole, ReviewScope } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
@@ -14,7 +14,7 @@ import { chainMessage, changedScales, changedSubjectCount, levelsMessage, savedS
 import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import type { ChainVersion, GradeSetup, GradeSection, ReviewCandidate } from "#lib/validation/class-report.ts";
+import type { ChainVersion, GradeSetup, GradeSection, ReviewCandidate, ReviewChainSetup } from "#lib/validation/class-report.ts";
 
 // /report-subjects: the subjects of one grade at a time, each with the scale it is marked on.
 export class ReportSubjectsAdminState {
@@ -55,6 +55,9 @@ export class ReportSubjectsAdminState {
   savingSubjectScale = $state(false);
   // All Grades of a unit: the unit, and the scale chosen for each subject of its grades (null while they differ).
   unitId = $state("");
+  classId = $state("");
+  classScope = $state<ReviewScope>(ReviewScope.UNIT);
+  classChain = $state<ReviewChainSetup | null>(null);
   unitChosen = $state<Record<string, ReportScale | null>>({});
   savingUnit = $state(false);
   readonly #unitBaseline = new Baseline(() => this.unitChosen);
@@ -123,12 +126,22 @@ export class ReportSubjectsAdminState {
     return id ? (this.setup?.units.find((row) => row.id === id) ?? null) : null;
   }
 
+  get classes() {
+    const unitId = this.unitId || this.grade?.unit?.id;
+    return this.setup?.grades.filter((grade) => grade.unit?.id === unitId).flatMap((grade) => grade.classes.map((klass) => ({ ...klass, gradeId: grade.id, gradeName: grade.name }))) ?? [];
+  }
+
+  get activeClass() {
+    return this.classes.find((klass) => klass.id === this.classId) ?? null;
+  }
+
   get chainDirty() {
     return this.unit !== null && this.#chainBaseline.dirty;
   }
 
   // Every version of the chain of the document chosen, oldest first.
   get versions(): ChainVersion[] {
+    if (this.classScope === ReviewScope.CLASS && this.classChain) return this.classChain.versions.length > 0 ? this.classChain.versions : this.classChain.phases.length > 0 ? [{ effective_from: null, phases: this.classChain.phases }] : [];
     const chain = this.unit?.chains.find((row) => row.kind === this.kind);
     if (!chain) return [];
     return chain.versions.length > 0 ? chain.versions : chain.phases.length > 0 ? [{ effective_from: null, phases: chain.phases }] : [];
@@ -167,7 +180,8 @@ export class ReportSubjectsAdminState {
   showKind(kind: ReviewKind) {
     if (kind !== this.kind) this.period = FROM_START;
     this.kind = kind;
-    this.#showPhases();
+    if (this.classScope === ReviewScope.CLASS && this.classId) void this.loadClassChain();
+    else this.#showPhases();
     void this.loadCandidates();
   }
 
@@ -199,7 +213,7 @@ export class ReportSubjectsAdminState {
     const message = removeVersionMessage(periodName(this.periodOptions, this.period), previous ? sinceName(this.periodOptions, startOf(previous)) : null);
     if (!(await confirm.ask({ title: ReportSetupConfirmText.REMOVE_VERSION_TITLE, message, confirmLabel: ReportSetupConfirmText.REMOVE }))) return;
     this.savingChain = true;
-    const result = await saveReviewChain(unit.id, this.kind, [], this.period);
+    const result = this.classScope === ReviewScope.CLASS && this.classId ? await saveClassReviewChain(this.classId, this.kind, [], this.period) : await saveReviewChain(unit.id, this.kind, [], this.period);
     this.savingChain = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
     toast.success(ReviewChainText.VERSION_REMOVED);
@@ -316,7 +330,7 @@ export class ReportSubjectsAdminState {
     const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingChain = true;
-    const result = await saveReviewChain(unit.id, this.kind, this.phases, from);
+    const result = this.classScope === ReviewScope.CLASS && this.classId ? await saveClassReviewChain(this.classId, this.kind, this.phases, from) : await saveReviewChain(unit.id, this.kind, this.phases, from);
     this.savingChain = false;
     if (result.status !== LoadStatus.OK) return void toast.error("message" in result ? result.message : ReviewChainText.FAILED);
     toast.success(ReviewChainText.SAVED);
@@ -494,7 +508,7 @@ export class ReportSubjectsAdminState {
   async loadCandidates() {
     const unit = this.unit;
     if (!unit) return void (this.candidates = []);
-    const result = await fetchReviewCandidates(unit.id, this.kind);
+    const result = this.classScope === ReviewScope.CLASS && this.classId ? await fetchClassReviewCandidates(this.classId, this.kind) : await fetchReviewCandidates(unit.id, this.kind);
     const known = new Map(this.savedPhases.flatMap((phase) => phase.reviewers).map((row) => [row.id, row.name]));
     const listed = result.status === LoadStatus.OK ? result.data : [];
     this.candidates = [...listed, ...[...known].filter(([id]) => !listed.some((row) => row.id === id)).map(([id, name]) => ({ id, name, can_review: false, can_sign_off: false }))];
@@ -511,6 +525,9 @@ export class ReportSubjectsAdminState {
     this.gradeView.setSearch("");
     this.unitView.setSearch("");
     const unitId = unitOfItem(value);
+    this.classId = "";
+    this.classScope = ReviewScope.UNIT;
+    this.classChain = null;
     this.unitId = unitId ?? "";
     this.unitChosen = Object.fromEntries(this.unitRows.map((row) => [row.id, row.scale]));
     this.#unitBaseline.reset();
@@ -526,6 +543,38 @@ export class ReportSubjectsAdminState {
 
   pickUnit(unitId: string) {
     this.pick(unitItem(unitId));
+  }
+
+  async pickClass(classId: string) {
+    const klass = this.classes.find((row) => row.id === classId);
+    if (!klass) return;
+    this.pick(klass.gradeId);
+    this.classId = classId;
+    this.classScope = ReviewScope.CLASS;
+    await this.loadClassChain();
+    await this.loadCandidates();
+  }
+
+  async setReviewScope(scope: ReviewScope) {
+    if (scope === ReviewScope.UNIT) {
+      this.classId = "";
+      this.classScope = ReviewScope.UNIT;
+      this.classChain = null;
+      this.#showPhases();
+      await this.loadCandidates();
+      return;
+    }
+    const first = this.classes[0];
+    if (first) await this.pickClass(first.id);
+  }
+
+  async loadClassChain() {
+    if (!this.classId) return;
+    const result = await fetchClassReviewChain(this.classId, this.kind);
+    if (result.status === LoadStatus.OK) {
+      this.classChain = result.data;
+      this.#showPhases();
+    }
   }
 
   toggle(subjectId: string, on: boolean) {

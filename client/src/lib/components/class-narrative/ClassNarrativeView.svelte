@@ -7,11 +7,12 @@
   import NarrativeSubjectCard from "#lib/components/class-narrative/NarrativeSubjectCard.svelte";
   import NarrativeSubjectSheet from "#lib/components/class-narrative/NarrativeSubjectSheet.svelte";
   import NarrativeEventAdd from "#lib/components/class-narrative/NarrativeEventAdd.svelte";
+  import NarrativeLearningObjectiveAdd from "#lib/components/class-narrative/NarrativeLearningObjectiveAdd.svelte";
   import NarrativeEventSheet from "#lib/components/class-narrative/NarrativeEventSheet.svelte";
   import NarrativeEditsSheet from "#lib/components/class-narrative/NarrativeEditsSheet.svelte";
   import NarrativePhotosSheet from "#lib/components/class-narrative/NarrativePhotosSheet.svelte";
   import NarrativePhotoRevisionDialog from "#lib/components/class-narrative/NarrativePhotoRevisionDialog.svelte";
-  import { photosComplete, photoStudentsOf, pickPhotoStudent } from "#lib/utils/narrative-photos.ts";
+  import { photoStudentsOf, pickPhotoStudent } from "#lib/utils/narrative-photos.ts";
   import NarrativeSectionList from "#lib/components/class-narrative/NarrativeSectionList.svelte";
   import NarrativeReviewPanel from "#lib/components/class-narrative/NarrativeReviewPanel.svelte";
   import { ChevronLeft, ChevronRight, Plus } from "@lucide/svelte";
@@ -35,8 +36,8 @@
   // The Photos section: every student with the photos the report needs, one of them open.
   const photoStudents = $derived(photoStudentsOf(state.overview));
   const photoStudent = $derived(pickPhotoStudent(photoStudents, page.url.searchParams.get("photo_student")));
-  const photoSection = $derived({ done: photosComplete(photoStudents), started: photoStudents.some((row) => row.have > 0) });
-  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined, photoSection) : []);
+  const photoSection = $derived({ done: state.narrative?.photos_done === true, started: photoStudents.some((row) => row.have > 0) });
+  const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined, photoSection, kind) : []);
   const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
   const around = $derived(neighbours(sections, active));
   const listed = $derived(state ? visibleSections(sections, state.expanded, active) : sections);
@@ -125,6 +126,10 @@
   <IconButton label={ClassNarrativeText.EVENT_ADD} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!state?.canAddEvent} onclick={() => state && (state.addingEvent = true)} />
 {/snippet}
 
+{#snippet addLearningObjective()}
+  <IconButton label={ClassNarrativeText.LEARNING_OBJECTIVE_ADD} icon={Plus} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!state?.canAddLearningObjective} onclick={() => state && (state.addingLearningObjective = true)} />
+{/snippet}
+
 {#snippet review()}
   {#if state?.narrative}
     <NarrativeReviewPanel {state} {beside} />
@@ -135,18 +140,19 @@
   <InlineLoader label={ClassNarrativeText.LOADING} />
   {:else if state.status !== LoadStatus.OK || !state.narrative}
     <ErrorState title={ClassNarrativeText.FAILED} onretry={() => void state.load()} />
-  {:else if state.narrative.subjects.length === 0}
+  {:else if period && state.narrative.subjects.length === 0}
     <EmptyState title={ClassNarrativeText.NO_SUBJECTS} />
   {:else}
     <div class="layout" class:beside>
       <div class="workspace" class:single={!showsSections(sections)}>
         {#if showsSections(sections)}
           <div class="rail">
-            <NarrativeSectionList sections={listed} {active} onpick={open} expanded={state.expanded} ontoggle={(id) => state.toggleLevels(id)} extra={showsExcellence(state.narrative) ? { group: ClassNarrativeText.EXCELLENCE, empty: ClassNarrativeText.EVENTS_NONE, before: ClassNarrativeText.EDITS_GROUP, action: state.narrative.can_add_event ? addEvent : undefined } : undefined} />
+            <NarrativeSectionList sections={listed} {active} onpick={open} expanded={state.expanded} ontoggle={(id) => state.toggleLevels(id)} defaultGroup={period ? ClassNarrativeText.SUBJECTS : ClassNarrativeText.OBJECTIVES} defaultAction={!period && state.narrative.can_add_learning_objective ? addLearningObjective : undefined} extra={showsExcellence(state.narrative) ? { group: ClassNarrativeText.EXCELLENCE, empty: ClassNarrativeText.EVENTS_NONE, before: ClassNarrativeText.EDITS_GROUP, action: state.narrative.can_add_event ? addEvent : undefined } : undefined} />
           </div>
           <div class="picker">
             <Select id="narrative-section" label={ClassNarrativeText.SECTION} hideLabel options={sectionOptions(sections)} value={active} onchange={open} />
             {#if state.narrative.can_add_event}{@render addEvent()}{/if}
+            {#if state.narrative.can_add_learning_objective}{@render addLearningObjective()}{/if}
           </div>
         {/if}
         <div class="editor">
@@ -171,6 +177,7 @@
 
 {#if state}
 {#if state.narrative?.can_add_event}<NarrativeEventAdd {state} bind:open={state.addingEvent} onadded={(id) => open(eventKey(id))} />{/if}
+{#if state.narrative?.can_add_learning_objective}<NarrativeLearningObjectiveAdd {state} bind:open={state.addingLearningObjective} onadded={(id) => open(id)} />{/if}
 <NarrativeRevisionDialog
   id="narrative-revision"
   open={state.asking && !state.askingPhoto}

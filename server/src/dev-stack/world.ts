@@ -23,8 +23,8 @@ export type CentralClassRow = {
   unit_name: string;
   academic_year_id: string;
 };
-export type CentralGradeSubjectRow = { grade_id: string; grade_name: string; subject_id: string; subject_name: string; subject_pillar: string | null; subject_homeroom_held: boolean };
-export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; subject_id: string | null; subject_name: string | null; subject_pillar: string | null; subject_homeroom_held?: boolean; workforce_member: CentralMember };
+export type CentralGradeSubjectRow = { grade_id: string; grade_name: string; subject_id: string; subject_name: string; subject_pillar: string | null; subject_homeroom_held: boolean; subject_is_religion?: boolean; subject_religion_coverage_mode?: "ALL" | "SELECTED"; subject_religion_codes?: string[] };
+export type CentralAssignmentRow = { class_id: string; role: "HOMEROOM" | "SUPPORTING_HOMEROOM" | "SUBJECT_TEACHER"; subject: string | null; subject_id: string | null; subject_name: string | null; subject_pillar: string | null; subject_homeroom_held?: boolean; subject_is_religion?: boolean; subject_religion_coverage_mode?: "ALL" | "SELECTED"; subject_religion_codes?: string[]; workforce_member: CentralMember };
 export type CentralStudentRow = {
   id: string;
   person_id: string;
@@ -37,6 +37,8 @@ export type CentralStudentRow = {
   current_grade_id: string;
   current_class_id: string | null;
   enrollment_start_date: string | null;
+  religion_code?: string;
+  religion_other_name?: string | null;
 };
 export type CentralSupportRow = { student_id: string; role: "SPECIAL_ED"; workforce_member: CentralMember };
 export type CentralGuardianRow = {
@@ -226,6 +228,8 @@ function build(today: string): Data {
       current_grade_id: gradeId,
       current_class_id: klass?.class_id ?? null,
       enrollment_start_date: null,
+      religion_code: ["ISLAM", "PROTESTANT", "CATHOLIC", "HINDU", "BUDDHIST"][counter % 5]!,
+      religion_other_name: null,
     });
   };
   CLASS_SPECS.forEach((spec) => {
@@ -280,7 +284,7 @@ function build(today: string): Data {
   // every subject no subject teacher of the dev stack teaches; a taught one in a class without its teacher falls to the homeroom teacher anyway.
   const taught = new Set(assignments.map((row) => row.subject_name).filter((name) => name !== null));
   const gradeSubjects: CentralGradeSubjectRow[] = Object.values(GRADES).flatMap((grade) =>
-    [...grade.subjects, ...ELECTIVES].map((name) => ({ grade_id: grade.id, grade_name: grade.name, subject_id: subjectId(name), subject_name: name, subject_pillar: pillarOf(name), subject_homeroom_held: !taught.has(name) })),
+    [...grade.subjects, ...ELECTIVES].map((name) => ({ grade_id: grade.id, grade_name: grade.name, subject_id: subjectId(name), subject_name: name, subject_pillar: pillarOf(name), subject_homeroom_held: !taught.has(name), ...(name === "Religion" ? { subject_is_religion: true, subject_religion_coverage_mode: "ALL" as const, subject_religion_codes: [] } : {}) })),
   );
 
   return { year, classes, assignments, gradeSubjects, students, supports, withoutPermissions: new Map() };

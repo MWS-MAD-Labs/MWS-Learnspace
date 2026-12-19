@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { FinalCheckKey, DEFAULT_SCALE, NarrativeKind, NarrativePart, NarrativeRevisionStatus, NarrativeStatus, ReviewBlock, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+import { FinalCheckKey, DEFAULT_SCALE, LearningObjectiveStatus, NarrativeKind, NarrativePart, NarrativeRevisionStatus, NarrativeStatus, ReviewBlock, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { ReportScale } from "#lib/constants/class-report.ts";
 
 const group = z.object({
@@ -30,6 +30,13 @@ const subject = z.object({
   has_writer: z.boolean(),
   can_write: z.boolean(),
   groups: z.array(group),
+  learning_objective_source: z.enum(["SUBJECT", "CUSTOM"]).optional(),
+  learning_objective_status: z.enum(LearningObjectiveStatus).optional(),
+  can_mark_learning_objectives_not_applicable: z.boolean().optional(),
+  is_religion_subject: z.boolean().optional(),
+  religion_coverage_mode: z.enum(["ALL", "SELECTED"]).optional(),
+  religion_codes: z.array(z.string()).optional(),
+  religions: z.array(z.object({ code: z.string(), name: z.string(), student_ids: z.array(z.string()), focus: z.string(), objectives: z.array(z.object({ id: z.string(), text: z.string() })), objective_levels: z.record(z.string(), z.record(z.string(), z.number().int())), version: z.number().int().min(0), done: z.boolean(), groups: z.array(group) })).optional(),
 });
 
 const summary = z.object({
@@ -49,7 +56,29 @@ const summary = z.object({
 const narrativeEvent = z.object({ id: z.uuid(), title: z.string().max(LIMITS.EVENT_TITLE_MAX), text: z.string().max(LIMITS.EVENT_TEXT_MAX), version: z.number().int().min(0), done: z.boolean(), can_write: z.boolean(), can_reopen: z.boolean() });
 
 export const classNarrativeResponseSchema = z.object({
-  data: z.object({ summary: summary.nullable().default(null), sees_all: z.boolean().default(true), progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0), pending: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).default([]) }).nullable().default(null), sections: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).max(LIMITS.REPORT_SUBJECTS_MAX + LIMITS.NARRATIVE_EVENTS_MAX + 1).default([]), token_gaps: z.array(z.object({ student_id: z.uuid(), student_name: z.string().max(LIMITS.STUDENT_NAME_MAX), section: z.string().max(LIMITS.SUBJECT_NAME_MAX), token: z.string().max(82) })).max(LIMITS.NARRATIVE_TOKEN_GAPS_MAX).default([]), can_return: z.boolean().default(false), status: z.enum(NarrativeStatus).nullable(), version: z.number().int().min(0), scale: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX).default([...DEFAULT_SCALE]), subjects: z.array(subject), events: z.array(narrativeEvent).max(LIMITS.NARRATIVE_EVENTS_MAX).default([]), can_add_event: z.boolean().default(false), can_decide: z.boolean(), teaches_class: z.boolean().default(false), review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable().default(null), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable(), blocked: z.enum(ReviewBlock).nullable().default(null) }).default({ phases: [], phase: null, blocked: null }), delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable(), photos: z.object({ have: z.number().int().min(0), total: z.number().int().min(0) }).nullable().default(null), checks: z.array(z.object({ key: z.enum(FinalCheckKey), have: z.number().int().min(0), total: z.number().int().min(0) })).max(LIMITS.FINAL_CHECKS_MAX).nullable().default(null) }).nullable().default(null) }),
+  data: z.object({
+    summary: summary.nullable().default(null),
+    sees_all: z.boolean().default(true),
+    progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0), pending: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).default([]) }).nullable().default(null),
+    photos_done: z.boolean().optional(),
+    photos_can_reopen: z.boolean().optional(),
+    sections: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).max(LIMITS.REPORT_SUBJECTS_MAX + LIMITS.NARRATIVE_EVENTS_MAX + 1).default([]),
+    token_gaps: z.array(z.object({ student_id: z.uuid(), student_name: z.string().max(LIMITS.STUDENT_NAME_MAX), section: z.string().max(LIMITS.SUBJECT_NAME_MAX), token: z.string().max(82) })).max(LIMITS.NARRATIVE_TOKEN_GAPS_MAX).default([]),
+    can_return: z.boolean().default(false),
+    status: z.enum(NarrativeStatus).nullable(),
+    version: z.number().int().min(0),
+    scale: z.array(z.string().max(LIMITS.SCALE_LEVEL_NAME_MAX)).min(LIMITS.SCALE_LEVELS_MIN).max(LIMITS.SCALE_LEVELS_MAX).default([...DEFAULT_SCALE]),
+    subjects: z.array(subject),
+    learning_objective_options: z.array(z.object({ id: z.string(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), can_add: z.boolean() })).optional(),
+    can_add_custom_learning_objective: z.boolean().optional(),
+    can_add_learning_objective: z.boolean().optional(),
+    events: z.array(narrativeEvent).max(LIMITS.NARRATIVE_EVENTS_MAX).default([]),
+    can_add_event: z.boolean().default(false),
+    can_decide: z.boolean(),
+    teaches_class: z.boolean().default(false),
+    review: z.object({ phases: z.array(z.object({ position: z.number().int().min(0), name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable().default(null), reviewers: z.array(z.object({ id: z.uuid(), name: z.string().max(200), approved: z.boolean() })).max(LIMITS.REVIEWERS_PER_PHASE_MAX) })).max(LIMITS.REVIEW_PHASES_MAX), phase: z.number().int().min(0).nullable(), blocked: z.enum(ReviewBlock).nullable().default(null) }).default({ phases: [], phase: null, blocked: null }),
+    delivery: z.object({ state: z.string().nullable(), send_on: z.string().nullable(), note: z.string().nullable(), photos: z.object({ have: z.number().int().min(0), total: z.number().int().min(0) }).nullable().default(null), checks: z.array(z.object({ key: z.enum(FinalCheckKey), have: z.number().int().min(0), total: z.number().int().min(0) })).max(LIMITS.FINAL_CHECKS_MAX).nullable().default(null) }).nullable().default(null),
+  }),
 });
 export type ClassNarrative = z.infer<typeof classNarrativeResponseSchema>["data"];
 export type NarrativeSubject = ClassNarrative["subjects"][number];

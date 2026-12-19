@@ -7,17 +7,10 @@
   import { ClassText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
-  import ReportSectionsCard from "#lib/components/report-setup/ReportSectionsCard.svelte";
-  import { ReportSectionsState } from "#lib/stores/report-sections.svelte.ts";
   import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
   import { SubjectColumn, UnitSubjectColumn, gradeGroups, paged, subjectColumns, unitSubjectColumns } from "#lib/utils/report-subjects.ts";
 
   const admin = new ReportSubjectsAdminState();
-  const sections = new ReportSectionsState(
-    () => admin.grade,
-    (gradeId, list) => admin.setSections(gradeId, list),
-  );
-
   onMount(() => void admin.load());
 </script>
 
@@ -90,9 +83,6 @@
                 {/if}
               {/snippet}
             </Table>
-          {/if}
-          {#if !admin.unitId && admin.grade}
-            <ReportSectionsCard {sections} scaleOptions={admin.scaleOptions} />
           {/if}
         </div>
       </div>

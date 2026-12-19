@@ -16,16 +16,18 @@
   import { ClassText } from "#lib/constants/copy.ts";
   import { classMonthlyReportGuardianRoute, classMonthlyReportStudentRoute } from "#lib/constants/routes.ts";
   import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
+  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { ReportDocumentState } from "#lib/stores/class-report-document.svelte.ts";
   import { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
   import { narrativeBadge, studentNeighbours } from "#lib/utils/class-monthly-page.ts";
   import { monthLabel, readMonth, reportStudentSections } from "#lib/utils/class-report.ts";
+  import { monthlyMonth } from "#lib/utils/school-date.ts";
   import { pickSection, sectionOptions } from "#lib/utils/class-narrative-sections.ts";
 
   // The report of one student for one month: identity and status, the family view, then the sections and narrative review.
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
-  const month = $derived(readMonth(page.url.searchParams.get("month")));
+  const month = $derived(monthlyMonth(readMonth(page.url.searchParams.get("month")), schoolYear.periodMonths));
   const review = new ClassReportReviewState();
   const document = $derived(new ReportDocumentState(classId, month, studentId));
   const narrative = $derived(new ClassNarrativeState(classId, month));
@@ -44,12 +46,15 @@
   $effect(() => {
     const current = document;
     void review.changes;
-    untrack(() => void current.load());
+    if (schoolYear.loaded) untrack(() => void current.load());
   });
   $effect(() => {
     const current = narrative;
     void review.changes;
-    untrack(() => void current.load());
+    if (schoolYear.loaded) untrack(() => void current.load());
+  });
+  $effect(() => {
+    void schoolYear.load();
   });
 </script>
 

@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
 import { gradeReportSectionsOrderPath, gradeReportSectionsPath, reportSectionPath } from "#lib/constants/api.ts";
-import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, subjectMergePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, classReviewChainPath, classReviewChainQueryPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, classReviewCandidatesPath, subjectMergePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -11,6 +11,7 @@ import {
   type GradeSection,
   type SaveGradeSection,
   reviewCandidatesResponseSchema,
+  reviewChainResponseSchema,
   reportTrackerResponseSchema,
   type ReportTracker,
   reportProgressResponseSchema,
@@ -80,6 +81,11 @@ export async function saveSubjectScale(unitId: string, scale: string, levels: st
 
 // The people who can be chosen as reviewers of a unit.
 export const fetchReviewCandidates = (unitId: string, kind: string) => read(unitReviewCandidatesPath(unitId, kind), reviewCandidatesResponseSchema);
+export const fetchClassReviewChain = (classId: string, kind: string) => read(classReviewChainQueryPath(classId, kind), reviewChainResponseSchema);
+export const fetchClassReviewCandidates = (classId: string, kind: string) => read(classReviewCandidatesPath(classId, kind), reviewCandidatesResponseSchema);
+export async function saveClassReviewChain(classId: string, kind: string, phases: string[][], effectiveFrom: string | null = null): Promise<ChangeResult<true>> {
+  return change(await putJsonWithRefresh(classReviewChainPath(classId), { kind, effective_from: effectiveFrom, phases: phases.map((reviewer_ids) => ({ reviewer_ids })) }), [HttpStatus.OK], () => true as const);
+}
 
 // The subject is merged into the one that stays: its reports, grades and assignments move there.
 export async function mergeSubject(subjectId: string, intoId: string): Promise<ChangeResult<true>> {

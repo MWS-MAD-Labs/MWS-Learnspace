@@ -7,17 +7,21 @@
 
   // Photos of one student for a Mid Semester or Semester report, as the narrative shows them where they belong: the formal and the signature photo in
   // its Photos section, the gallery of an activity in the card of its subject, the photo of an event in its Excellence card.
-  let { document, part = MidPhotoPart.MAIN, targetId = "" }: { document: MidDocumentState; part?: MidPhotoPart; targetId?: string } = $props();
+  let { document, part = MidPhotoPart.MAIN, targetId = "", photosEditable = true }: { document: MidDocumentState; part?: MidPhotoPart; targetId?: string; photosEditable?: boolean } = $props();
 </script>
 
 <div class="photos">
   {#if part === MidPhotoPart.MAIN}
-    <MidHealthSection {document} active={MidPhotoSection.FORMAL} />
-    <MidHealthSection {document} active={MidPhotoSection.SIGNATURE} />
+    <MidHealthSection {document} active={MidPhotoSection.FORMAL} {photosEditable} />
+    <MidHealthSection {document} active={MidPhotoSection.SIGNATURE} {photosEditable} />
+  {:else if part === MidPhotoPart.FORMAL}
+    <MidHealthSection {document} active={MidPhotoSection.FORMAL} {photosEditable} />
+  {:else if part === MidPhotoPart.SIGNATURE}
+    <MidHealthSection {document} active={MidPhotoSection.SIGNATURE} {photosEditable} />
   {:else if part === MidPhotoPart.ACTIVITY}
-    <MidActivityGallery {document} subjectId={targetId} />
+    <MidActivityGallery {document} subjectId={targetId} {photosEditable} />
   {:else}
-    <MidEventGallery {document} eventId={targetId} />
+    <MidEventGallery {document} eventId={targetId} {photosEditable} />
   {/if}
 </div>
 

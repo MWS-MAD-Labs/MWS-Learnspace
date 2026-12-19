@@ -43,4 +43,13 @@ describe("who sees which part of a narrative", () => {
     });
     expect(progressOf([], null)).toEqual({ done: 0, total: 0, pending: [] });
   });
+
+  it("counts required photos before the narrative can be sent to review", () => {
+    expect(progressOf([], null, [], { name: "Highlight Of The Month", done: false })).toEqual({
+      done: 0,
+      total: 1,
+      pending: [{ key: "photos", name: "Highlight Of The Month", writers: [] }],
+    });
+    expect(progressOf([], null, [], { name: "Photos", done: true })).toEqual({ done: 1, total: 1, pending: [] });
+  });
 });

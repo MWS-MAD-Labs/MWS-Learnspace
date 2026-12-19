@@ -80,6 +80,8 @@ export enum ClassReportErrorMessage {
   NOT_EDITABLE = "The report is with the reviewers and cannot be changed",
   PHOTOS_MISSING = "Every student needs at least one highlight photo before the report is sent",
   PERIOD_PHOTOS_MISSING = "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the report is sent",
+  PHOTOS_DONE_LOCKED = "Photos are marked as Done. Reopen Photos before changing them",
+  PHOTOS_REVIEW_LOCKED = "Photos cannot be changed while the narrative is with the editor",
   NOT_APPROVED = "Only an approved report is sent to the guardians",
   ALREADY_SENT = "The report was already sent to the guardians",
   NO_GUARDIAN = "No student of the class has a guardian to send the report to",

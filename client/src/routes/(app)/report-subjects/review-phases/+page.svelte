@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { ArrowDown, ArrowUp, CalendarX2, ClipboardPaste, Copy, Trash2 } from "@lucide/svelte";
   import { AddButton, Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Section, Select } from "#lib/components/ui/index.ts";
-  import { REVIEW_KIND_LABEL, ReviewChainText, ReviewKind } from "#lib/constants/class-narrative.ts";
+  import { REVIEW_KIND_LABEL, ReviewChainText, ReviewKind, ReviewScope } from "#lib/constants/class-narrative.ts";
   import { unitGroups } from "#lib/utils/report-subjects.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportSubjectsText } from "#lib/constants/class-report.ts";
@@ -37,6 +37,10 @@
         {#if admin.unit}
           <div class="content">
             <div class="kind">
+              <Select id="review-scope" label={ReviewChainText.SCOPE} hideLabel prefix={ReviewChainText.SCOPE} options={[{ value: ReviewScope.UNIT, label: ReviewChainText.UNIT_SCOPE }, { value: ReviewScope.CLASS, label: ReviewChainText.CLASS_SCOPE }]} value={admin.classScope} disabled={admin.chainDirty} onchange={(value) => void admin.setReviewScope(value as ReviewScope)} />
+              {#if admin.classScope === ReviewScope.CLASS}
+                <Select id="review-class" label={ReviewChainText.CLASS} hideLabel prefix={ReviewChainText.CLASS} options={admin.classes.map((klass) => ({ value: klass.id, label: `${klass.gradeName} · ${klass.name}` }))} value={admin.classId} disabled={admin.chainDirty} onchange={(value) => void admin.pickClass(value)} />
+              {/if}
               <Select id="review-kind" label={ReviewChainText.KIND} hideLabel prefix={ReviewChainText.KIND} options={kindOptions} value={admin.kind} disabled={admin.chainDirty} onchange={(value) => admin.showKind(value)} />
               {#if admin.hasPeriods}
                 <Select id="review-period" label={ReviewChainText.EFFECTIVE_FROM} hideLabel prefix={ReviewChainText.EFFECTIVE_FROM} options={admin.periodOptions} value={admin.period} disabled={admin.chainDirty} onchange={(value) => admin.pickPeriod(value)} />
@@ -45,6 +49,7 @@
                 {/if}
               {/if}
             </div>
+            {#if admin.classScope === ReviewScope.CLASS && admin.classChain?.inherited}<p class="muted" role="note">{ReviewChainText.INHERITED}</p>{/if}
             {#if admin.periodNote}<p class="muted" role="note">{admin.periodNote}</p>{/if}
             <ol class="phases">
               {#each admin.phases as ids, index (index)}

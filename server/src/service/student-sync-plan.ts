@@ -15,6 +15,8 @@ export type StudentRow = {
   gender: Gender;
   class_id: string | null;
   grade_id: string | null;
+  religion_code?: string | null;
+  religion_other_name?: string | null;
   // Left out when Central's Special Education roster could not be read, so the stored values stay.
   special_needs?: boolean;
   special_need_types?: SpecialNeedType[];
@@ -48,6 +50,7 @@ export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds:
     gender: student.gender,
     class_id: student.current_class_id === null ? null : (classIds.get(student.current_class_id) ?? null),
     grade_id: gradeIds.get(student.current_grade_id) ?? null,
+    ...(student.religion_code !== undefined ? { religion_code: student.religion_code, religion_other_name: student.religion_other_name ?? null } : {}),
     ...(specialEducation
       ? (() => {
           const context = specialEducation.get(student.id);
@@ -81,6 +84,7 @@ const sameStudent = (local: Student, row: StudentRow) =>
   local.gender === row.gender &&
   local.class_id === row.class_id &&
   local.grade_id === row.grade_id &&
+  (row.religion_code === undefined || (local.religion_code === row.religion_code && local.religion_other_name === row.religion_other_name)) &&
   (row.special_needs === undefined || (
     local.special_needs === row.special_needs &&
     JSON.stringify(local.special_need_types) === JSON.stringify(row.special_need_types) &&

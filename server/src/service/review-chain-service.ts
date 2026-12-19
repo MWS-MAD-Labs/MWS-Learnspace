@@ -90,7 +90,10 @@ export class ReviewChainService {
   // The chain of the unit of a class for one kind of its reports, for the period of a narrative (its month).
   static async forClass(classId: string, kind: ClassReportKind, period?: Date): Promise<ReviewChain> {
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
-    return ReviewChainService.forUnit(klass.grade.unit_id, classReviewKind(kind), period);
+    const reviewKind = classReviewKind(kind);
+    const rows = await prismaClient.classReviewPhase.findMany({ where: { class_id: classId, kind: reviewKind }, ...phaseSelect });
+    const own = ReviewChainService.inForce(rows, period ?? ReviewChainService.today());
+    return own.length > 0 ? ReviewChainService.read(own, reviewKind) : ReviewChainService.forUnit(klass.grade.unit_id, reviewKind, period);
   }
 
   static count(chain: ReviewChain) {
@@ -159,6 +162,17 @@ export class ReviewChainService {
     return { chain: ReviewChainService.excluding(full, teachers), full, teachers };
   }
 
+  // A reviewer may open an assigned class report only when the class is still in the person's unit scope.
+  static async canReviewClass(classId: string, principal: AuthPrincipal): Promise<boolean> {
+    if (!principal.user.permissions.includes(Permission.REPORT_READ)) return false;
+    if (!UnitScopeService.classInScope(await UnitScopeService.of(principal), classId)) return false;
+    for (const kind of [ClassReportKind.MONTHLY, ClassReportKind.MID_SEMESTER, ClassReportKind.SEMESTER]) {
+      const chain = await ReviewChainService.forClass(classId, kind);
+      if (chain.phases.some((phase) => phase.reviewers.some((reviewer) => reviewer.id === principal.user.id) && (!phase.role || holdsRole(phase.role, principal.user.permissions)))) return true;
+    }
+    return false;
+  }
+
   static async unitInScope(unitId: string, principal: AuthPrincipal) {
     if (!principal.user.permissions.includes(Permission.REPORT_MANAGE)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     if (!UnitScopeService.includesUnit(await UnitScopeService.of(principal), unitId)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
@@ -199,9 +213,26 @@ export class ReviewChainService {
       .sort(byName);
   }
 
+  static async classCandidates(classId: string, kind: ReviewKind, principal: AuthPrincipal): Promise<ReviewCandidateResponse[]> {
+    const klass = await prismaClient.class.findUnique({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
+    const unitId = klass?.grade.unit_id;
+    if (!unitId) throw new ResponseError(404, "Class unit not found");
+    return ReviewChainService.candidates(unitId, kind, principal);
+  }
+
   static async get(unitId: string, kind: ReviewKind = ReviewKind.CLASS_REPORT): Promise<ReviewChainResponse> {
     const rows = await prismaClient.unitReviewPhase.findMany({ where: { unit_id: unitId, kind }, ...phaseSelect });
     return { unit_id: unitId, kind, ...ReviewChainService.described(rows, kind) };
+  }
+
+  static async getClass(classId: string, kind: ReviewKind = ReviewKind.CLASS_REPORT, principal?: AuthPrincipal): Promise<ReviewChainResponse> {
+    const klass = await prismaClient.class.findUnique({ where: { id: classId }, select: { id: true, grade: { select: { unit_id: true } } } });
+    const unitId = klass?.grade.unit_id;
+    if (!unitId) throw new ResponseError(404, "Class unit not found");
+    if (principal) await ReviewChainService.unitInScope(unitId, principal);
+    const rows = await prismaClient.classReviewPhase.findMany({ where: { class_id: classId, kind }, ...phaseSelect });
+    if (rows.length === 0) return { ...(await ReviewChainService.get(unitId, kind)), class_id: classId, inherited: true };
+    return { unit_id: unitId, class_id: classId, inherited: false, kind, ...ReviewChainService.described(rows, kind) };
   }
 
   // Where a later version may start: a monthly chain from any month up to a year ahead, a Mid Semester or Semester one from the month a semester starts.
@@ -243,5 +274,31 @@ export class ReviewChainService {
       await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
     });
     return ReviewChainService.get(unitId, request.kind);
+  }
+
+  static async setClass(classId: string, request: SetReviewPhasesRequest, principal: AuthPrincipal): Promise<ReviewChainResponse> {
+    const klass = await prismaClient.class.findUnique({ where: { id: classId }, select: { id: true, grade: { select: { unit_id: true } } } });
+    const unitId = klass?.grade.unit_id;
+    if (!unitId) throw new ResponseError(404, "Class unit not found");
+    await ReviewChainService.unitInScope(unitId, principal);
+    if (!isClassReviewKind(request.kind)) throw new ResponseError(400, ClassNarrativeErrorMessage.EFFECTIVE_FROM_IEP);
+    const from = request.effective_from ? parseIsoDate(`${request.effective_from}-01`) : SINCE_START;
+    if (request.effective_from) await ReviewChainService.assertStart(request.kind, from);
+    if (request.phases.length === 0 && (await prismaClient.classReviewPhase.count({ where: { class_id: classId, kind: request.kind, effective_from: from } })) === 0) throw new ResponseError(404, ClassNarrativeErrorMessage.VERSION_NOT_FOUND);
+    const next = await prismaClient.classReviewPhase.findFirst({ where: { class_id: classId, kind: request.kind, effective_from: { gt: from } }, orderBy: { effective_from: "asc" }, select: { effective_from: true } });
+    const wanted = request.phases.flatMap((phase) => phase.reviewer_ids);
+    const candidates = new Map((await ReviewChainService.classCandidates(classId, request.kind, principal)).map((candidate) => [candidate.id, candidate]));
+    if (wanted.some((id) => !candidates.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
+    const fits = (id: string, role: ReviewPhaseRole | null) => role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidates.get(id)!.can_sign_off : candidates.get(id)!.can_review);
+    if (request.phases.some((phase, position) => phase.reviewer_ids.some((id) => !fits(id, reviewPhaseRole(request.kind, position, request.phases.length))))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_ROLE);
+    await prismaClient.$transaction(async (tx) => {
+      await tx.classReviewPhase.deleteMany({ where: { class_id: classId, kind: request.kind, effective_from: from } });
+      for (const [position, phase] of request.phases.entries()) await tx.classReviewPhase.create({ data: { class_id: classId, kind: request.kind, position, effective_from: from, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
+      const month = { gte: from, ...(next ? { lt: next.effective_from } : {}) };
+      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, month, class_id: classId };
+      await tx.classNarrativeApproval.deleteMany({ where: { narrative: open } });
+      await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
+    });
+    return ReviewChainService.getClass(classId, request.kind, principal);
   }
 }

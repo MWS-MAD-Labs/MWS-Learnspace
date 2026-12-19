@@ -45,6 +45,8 @@ export class ClassNarrativeValidation {
   static readonly SAVE_SUBJECT = z
     .object({
       expected_version: z.number().int().min(0),
+      religion_code: z.string().trim().min(1).max(40).optional(),
+      title: z.string().trim().min(1).max(LIMITS.LEARNING_OBJECTIVE_TITLE_MAX).optional(),
       focus: z.string().trim().max(LIMITS.REPORT_FOCUS_MAX),
       // The objectives of a monthly report, each with its id once it has one.
       objectives: z
@@ -57,6 +59,20 @@ export class ClassNarrativeValidation {
     .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
     .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
     .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
+
+  static readonly ADD_LEARNING_OBJECTIVE = z
+    .object({
+      mode: z.enum(["CUSTOM", "SUBJECT"]),
+      title: z.string().trim().max(LIMITS.LEARNING_OBJECTIVE_TITLE_MAX).optional(),
+      subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID).optional(),
+    })
+    .strict()
+    .refine((value) => value.mode !== "CUSTOM" || (value.title?.length ?? 0) > 0, { message: ClassNarrativeErrorMessage.LEARNING_OBJECTIVE_TITLE_REQUIRED, path: ["title"] })
+    .refine((value) => value.mode !== "SUBJECT" || value.subject_id !== undefined, { message: ClassNarrativeErrorMessage.LEARNING_OBJECTIVE_SOURCE_REQUIRED, path: ["subject_id"] });
+
+  static readonly NOT_APPLICABLE = z
+    .object({ expected_version: z.number().int().min(0) })
+    .strict();
 
   // The homeroom summary of a monthly narrative: the general learning focus and the words for each group of students, level by level.
   static readonly SAVE_SUMMARY = z
@@ -176,6 +192,8 @@ export class ClassNarrativeValidation {
 }
 
 export type SaveNarrativeSubjectRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUBJECT>;
+export type AddLearningObjectiveRequest = z.infer<typeof ClassNarrativeValidation.ADD_LEARNING_OBJECTIVE>;
+export type NotApplicableLearningObjectiveRequest = z.infer<typeof ClassNarrativeValidation.NOT_APPLICABLE>;
 export type SaveNarrativeSummaryRequest = z.infer<typeof ClassNarrativeValidation.SAVE_SUMMARY>;
 export type DecideNarrativeRequest = z.infer<typeof ClassNarrativeValidation.DECIDE>;
 export type ApproveNarrativesRequest = z.infer<typeof ClassNarrativeValidation.APPROVE_MANY>;

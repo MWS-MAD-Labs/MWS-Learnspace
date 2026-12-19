@@ -1,8 +1,8 @@
-import { ClassNarrativeText, EDITS_KEY, PHOTOS_KEY, eventKey, eventOfKey, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, NarrativeKind, PHOTOS_KEY, eventKey, eventOfKey, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
-import { restCount, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
+import { levelName, restCount, type StudentRow, type SubjectDraft } from "#lib/utils/class-narrative.ts";
 import { NARRATIVE_TOKEN_GROUPS, NarrativeToken, fillTokens } from "#lib/utils/iep-narrative-tokens.ts";
 
 // One page of the narrative: a page of the homeroom summary or a subject. The page shows one at a time. `group` heads the pages that belong
@@ -45,7 +45,7 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
 function levelSections(base: Omit<NarrativeSection, "key" | "label" | "started">, unitKey: string, scale: readonly string[], pages: SummaryPages, canWrite: boolean): NarrativeSection[] {
   const levels = scale.map((_, index) => pages.levels.find((row) => row.level === index + 1) ?? { level: index + 1, count: 0, started: false });
   const visible = canWrite ? levels : levels.filter((row) => row.started);
-  return visible.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: levelKey(unitKey, row.level), label: `${ClassNarrativeText.LEVEL} ${row.level}`, hint: scale[row.level - 1], started: row.started, count: row.count }));
+  return visible.sort((a, b) => b.level - a.level).map((row) => ({ ...base, key: levelKey(unitKey, row.level), label: levelName(scale, row.level), hint: scale[row.level - 1], started: row.started, count: row.count }));
 }
 
 // A subject of a Mid Semester or Semester report: its Subject Summary, then its levels, under the name of the subject.
@@ -58,7 +58,7 @@ function periodSubjectSections(narrative: ClassNarrative, subject: ClassNarrativ
 // `edits` is how many parts are written for one student; given, the page of Student Edits comes last. `subjectPages`: given for a Mid Semester or
 // Semester narrative, whose subjects are written page by page.
 // `photos`: whether every student has the photos the report needs; the Photos section is listed after Excellence when given.
-export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number, subjectPages?: Record<string, SummaryPages>, photos?: { done: boolean; started: boolean }): NarrativeSection[] => [
+export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { focus: narrative.summary?.focus_general ?? "", levels: [] }, edits?: number, subjectPages?: Record<string, SummaryPages>, photos?: { done: boolean; started: boolean }, kind: NarrativeKind = NarrativeKind.MONTHLY): NarrativeSection[] => [
   ...summarySections(narrative, pages),
   ...narrative.subjects.flatMap((subject) => {
     const own = subjectPages?.[subject.subject_id];
@@ -66,7 +66,7 @@ export const sectionsOf = (narrative: ClassNarrative, pages: SummaryPages = { fo
     return [{ key: subject.subject_id, label: subject.subject_name, own: subject.can_write || subject.can_reopen, done: subject.done, started: subject.version > 0, writer: writerOf(subject.writers) }];
   }),
   ...narrative.events.map((event) => ({ key: eventKey(event.id), label: event.title, own: event.can_write || event.can_reopen, done: event.done, started: event.text.trim() !== "", writer: "", group: ClassNarrativeText.EXCELLENCE })),
-  ...(photos === undefined ? [] : [{ key: PHOTOS_KEY, label: ClassNarrativeText.PHOTOS_TITLE, own: narrative.summary !== null || narrative.can_add_event, done: photos.done, started: photos.started, writer: "", group: ClassNarrativeText.PHOTOS_TITLE }]),
+  ...(photos === undefined ? [] : [{ key: PHOTOS_KEY, label: kind === NarrativeKind.MONTHLY ? ClassNarrativeText.MONTHLY_PHOTOS_TITLE : ClassNarrativeText.PHOTOS_TITLE, own: narrative.summary !== null || narrative.can_add_event, done: photos.done, started: photos.started, writer: "", group: kind === NarrativeKind.MONTHLY ? ClassNarrativeText.MONTHLY_PHOTOS_TITLE : ClassNarrativeText.PHOTOS_TITLE }]),
   ...(edits === undefined ? [] : [{ key: EDITS_KEY, label: ClassNarrativeText.EDITS_TITLE, own: false, done: false, started: edits > 0, writer: "", group: ClassNarrativeText.EDITS_GROUP, count: edits, plain: true }]),
 ];
 
@@ -175,7 +175,7 @@ export const summaryLevelRows = (draft: SubjectDraft, students: readonly Student
 // The review (progress, what happens next, the trail) sits in the panel beside every page, as in the monthly narrative.
 export function reviewBeside(narrative: ClassNarrative, key: string): boolean {
   if (isSummaryKey(key)) return narrative.summary !== null;
-  if (key === EDITS_KEY) return narrative.summary === null || readsOnly(narrative.summary);
+  if (key === EDITS_KEY) return true;
   if (key === PHOTOS_KEY) return true;
   if (eventOfKey(key) !== null) return true;
   return narrative.subjects.some((row) => row.subject_id === sectionUnit(key).unit);

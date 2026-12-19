@@ -28,7 +28,6 @@
 <div class="photos">
   <header class="head">
     <Badge label={photoSlotsLabel(photos.length)} tone={full ? BadgeTone.WARNING : BadgeTone.NEUTRAL} dot={false} />
-    {#if editable}<span class="muted">{ClassReportText.PHOTO_NOTE}</span>{/if}
   </header>
 
   {#if shown.length === 0}

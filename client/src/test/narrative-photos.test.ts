@@ -50,7 +50,7 @@ describe("the Photos section of the narrative", () => {
   it("is listed after the subjects, the homeroom teacher's, done once every student has every photo", () => {
     const narrative = { summary: null, status: null, version: 0, scale: [], subjects: [], events: [], can_add_event: true, can_decide: false, review: { phases: [], phase: null } } as unknown as ClassNarrative;
     expect(sectionsOf(narrative).some((row) => row.key === PHOTOS_KEY)).toBe(false);
-    expect(sectionsOf(narrative, undefined, undefined, undefined, { done: true, started: true }).find((row) => row.key === PHOTOS_KEY)).toMatchObject({ label: "Photos", own: true, done: true });
+    expect(sectionsOf(narrative, undefined, undefined, undefined, { done: true, started: true }).find((row) => row.key === PHOTOS_KEY)).toMatchObject({ label: "Highlight Of The Month", own: true, done: true });
     expect(sectionsOf({ ...narrative, can_add_event: false }, undefined, undefined, undefined, { done: false, started: false }).find((row) => row.key === PHOTOS_KEY)).toMatchObject({ own: false, done: false });
   });
 
@@ -61,7 +61,7 @@ describe("the Photos section of the narrative", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     render(NarrativePhotosSheet, { state, classId: "class", kind: NarrativeKind.MONTHLY, key: "2026-12", students: photoStudentsOf(monthly), studentId: "b", onstudent });
 
-    expect(screen.getByRole("heading", { name: /Photos/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Highlight Of The Month/ })).toBeInTheDocument();
     expect(screen.getByText("1 of 2 students have every photo")).toBeInTheDocument();
     expect(screen.queryByText(/locked with the approved narrative/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Previous Student" }));

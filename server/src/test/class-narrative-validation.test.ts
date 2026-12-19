@@ -73,6 +73,12 @@ describe("narrative validation", () => {
     expect(V.CUSTOM_REASON.safeParse("Needs a different focus.").success).toBe(true);
   });
 
+  it("accepts only the version when a subject teacher marks Learning Objectives not applicable", () => {
+    expect(V.NOT_APPLICABLE.safeParse({ expected_version: 2 }).success).toBe(true);
+    expect(V.NOT_APPLICABLE.safeParse({ expected_version: 2, reason: "Not needed." }).success).toBe(false);
+    expect(V.NOT_APPLICABLE.safeParse({ expected_version: 2, extra: true }).success).toBe(false);
+  });
+
   it("writes one part of one student with a reason", () => {
     const own = { field: "accomplishments", subject_id: ANA, text: "Own words.", reason: "Led it." };
     expect(V.EDIT.safeParse(own).success).toBe(true);

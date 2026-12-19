@@ -35,14 +35,27 @@ export class ClassNarrativeController {
     return c.json({ data: await ClassNarrativeService.saveSubject(target, target.subject_id!, request, c.get("principal")) });
   };
 
+  addLearningObjective = async (c: C) => {
+    const request = Validation.validate(ClassNarrativeValidation.ADD_LEARNING_OBJECTIVE, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeService.addLearningObjective(this.target(c), request, c.get("principal")) }, 201);
+  };
+
+  removeLearningObjective = async (c: C) => c.json({ data: await ClassNarrativeService.removeLearningObjective(this.target(c), this.target(c).subject_id!, c.get("principal")) });
+
   done = async (c: C) => {
     const target = this.target(c);
-    return c.json({ data: await ClassNarrativeService.markDone(target, target.subject_id!, c.get("principal")) });
+    return c.json({ data: await ClassNarrativeService.markDone(target, target.subject_id!, c.get("principal"), c.req.query("religion_code")) });
+  };
+
+  noLearningObjectives = async (c: C) => {
+    const target = this.target(c);
+    const request = Validation.validate(ClassNarrativeValidation.NOT_APPLICABLE, await c.req.json().catch(() => null));
+    return c.json({ data: await ClassNarrativeService.markLearningObjectivesNotApplicable(target, target.subject_id!, request, c.get("principal")) });
   };
 
   reopen = async (c: C) => {
     const target = this.target(c);
-    return c.json({ data: await ClassNarrativeService.reopen(target, target.subject_id!, c.get("principal")) });
+    return c.json({ data: await ClassNarrativeService.reopen(target, target.subject_id!, c.get("principal"), c.req.query("religion_code")) });
   };
 
   addEvent = async (c: C) => {
@@ -77,6 +90,10 @@ export class ClassNarrativeController {
   };
 
   summaryDone = async (c: C) => c.json({ data: await ClassNarrativeService.markSummaryDone(this.target(c), c.get("principal")) });
+
+  photosDone = async (c: C) => c.json({ data: await ClassNarrativeService.markPhotosDone(this.target(c), c.get("principal")) });
+
+  photosReopen = async (c: C) => c.json({ data: await ClassNarrativeService.reopenPhotos(this.target(c), c.get("principal")) });
 
   summaryReopen = async (c: C) => c.json({ data: await ClassNarrativeService.reopenSummary(this.target(c), c.get("principal")) });
 

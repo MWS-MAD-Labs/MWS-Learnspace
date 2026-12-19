@@ -46,7 +46,7 @@
 {:else if !document.student}
   <ErrorState title={ClassNarrativeText.FAILED} onretry={() => void document.load()} />
 {:else if monthly && photoState}
-  <ClassReportPhotos photos={monthly.student!.photos} {photoState} editable={monthly.canEditPhotos} src={(photo) => classReportPhotoPath(classId, key, studentId, photo.id)} />
+  <ClassReportPhotos photos={monthly.student!.photos} {photoState} editable={monthly.canEditPhotos && state.canEditPhotos} src={(photo) => classReportPhotoPath(classId, key, studentId, photo.id)} />
 {:else if mid}
-  <MidStudentPhotos document={mid} {part} {targetId} />
+  <MidStudentPhotos document={mid} {part} {targetId} photosEditable={state.canEditPhotos} />
 {/if}

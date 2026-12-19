@@ -1,6 +1,18 @@
 import type { ReviewBlock } from "../constants/iep-narrative";
-import type { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
-import type { ClassReportDecision, ClassReportDeliveryState, ClassReportStatus, ReportProgress, ReportRailStage, ReportScale, ReportSubjectSource } from "../constants/class-report";
+import type {
+  ClassNarrativeStatus,
+  ClassReportKind,
+  ReviewKind,
+} from "../generated/prisma/client";
+import type {
+  ClassReportDecision,
+  ClassReportDeliveryState,
+  ClassReportStatus,
+  ReportProgress,
+  ReportRailStage,
+  ReportScale,
+  ReportSubjectSource,
+} from "../constants/class-report";
 import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
 import type { ReviewChainResponse } from "./class-narrative-model";
@@ -8,17 +20,40 @@ import type { ReviewChainResponse } from "./class-narrative-model";
 export type ReportWriterResponse = { person_id: string; name: string };
 
 // A subject of a class for its monthly report, the scale it is marked on, and who writes it: the subject teachers of the class for it, or its homeroom teachers.
-export type ClassReportSubjectResponse = { subject: { id: string; name: string }; scale: ReportScale; level_names: string[]; source: ReportSubjectSource; writers: ReportWriterResponse[]; homeroom_held: boolean };
+export type ClassReportSubjectResponse = {
+  subject: {
+    id: string;
+    name: string;
+    is_religion_subject?: boolean;
+    religion_coverage_mode?: "ALL" | "SELECTED";
+    religion_codes?: string[];
+  };
+  scale: ReportScale;
+  level_names: string[];
+  source: ReportSubjectSource;
+  writers: ReportWriterResponse[];
+  homeroom_held: boolean;
+};
 
 // A subject of a class as the Subjects tab shows it: the pillar it is under (none while Central has not placed it), who teaches it and as what.
 export type ClassSubjectListItem = {
-  subject: { id: string; name: string; pillar: ReportPillar | null };
+  subject: {
+    id: string;
+    name: string;
+    pillar: ReportPillar | null;
+    is_religion_subject: boolean;
+    religion_coverage_mode: "ALL" | "SELECTED";
+    religion_codes: string[];
+  };
   homeroom_held: boolean;
   source: ReportSubjectSource;
   writers: { person_id: string; name: string; role: TeacherRole }[];
 };
 
-export type GradeSubjectsResponse = { grade: { id: string; name: string; from_central: boolean }; subjects: { id: string; name: string; scale: ReportScale }[] };
+export type GradeSubjectsResponse = {
+  grade: { id: string; name: string; from_central: boolean };
+  subjects: { id: string; name: string; scale: ReportScale }[];
+};
 
 // What the screen that sets the subjects of the grades needs: the grades the person manages with the subjects each has, and every subject that can be chosen.
 // The names of the levels of the narrative of one kind of report, lowest first.
@@ -30,12 +65,43 @@ export type SubjectScaleResponse = { scale: ReportScale; levels: string[] };
 export type GradeSetupResponse = {
   subjects: { id: string; name: string }[];
   // The review chain and the scales of each unit the person sees.
-  units: { id: string; name: string; phases: ReviewChainResponse["phases"]; chains: { kind: ReviewKind; phases: ReviewChainResponse["phases"]; versions: ReviewChainResponse["versions"] }[]; scales: ReportScaleResponse[]; subject_scales: SubjectScaleResponse[] }[];
-  grades: { id: string; name: string; from_central: boolean; unit: { id: string; name: string } | null; subjects: { id: string; name: string; pillar: ReportPillar | null; scale: ReportScale }[]; sections: ReportSectionResponse[] }[];
+  units: {
+    id: string;
+    name: string;
+    phases: ReviewChainResponse["phases"];
+    chains: {
+      kind: ReviewKind;
+      phases: ReviewChainResponse["phases"];
+      versions: ReviewChainResponse["versions"];
+    }[];
+    scales: ReportScaleResponse[];
+    subject_scales: SubjectScaleResponse[];
+  }[];
+  grades: {
+    id: string;
+    name: string;
+    from_central: boolean;
+    unit: { id: string; name: string } | null;
+    classes: { id: string; name: string }[];
+    subjects: {
+      id: string;
+      name: string;
+      pillar: ReportPillar | null;
+      scale: ReportScale;
+    }[];
+    sections: ReportSectionResponse[];
+  }[];
 };
 
 // A part of the Monthly report of a grade; `subject_id` keeps its words, `subjects` are the subjects of Central it covers.
-export type ReportSectionResponse = { id: string; subject_id: string; name: string; scale: ReportScale; position: number; subjects: { id: string; name: string; pillar: ReportPillar | null }[] };
+export type ReportSectionResponse = {
+  id: string;
+  subject_id: string;
+  name: string;
+  scale: ReportScale;
+  position: number;
+  subjects: { id: string; name: string; pillar: ReportPillar | null }[];
+};
 
 export type ReportObjective = { id: string; text: string };
 
@@ -57,7 +123,12 @@ export type ClassReportSectionResponse = {
   can_write: boolean;
 };
 
-export type ClassReportReviewResponse = { decision: ClassReportDecision; comment: string; actor_name: string; created_at: string };
+export type ClassReportReviewResponse = {
+  decision: ClassReportDecision;
+  comment: string;
+  actor_name: string;
+  created_at: string;
+};
 
 // Where the sending of an approved report to the guardians stands: when, how many guardians, how many have read it.
 export type ClassReportDeliveryResponse = {
@@ -80,7 +151,17 @@ export type ClassReportPublicationResponse = {
   status: "PUBLISHED" | "SUPERSEDED";
   published_at: string;
   published_by: { name: string };
-  guardians: { id: string; full_name: string; relationship: string; acknowledged_at: string | null; notice: { state: "SENT" | "FAILED" | "SKIPPED"; at: string; error: string | null } | null }[];
+  guardians: {
+    id: string;
+    full_name: string;
+    relationship: string;
+    acknowledged_at: string | null;
+    notice: {
+      state: "SENT" | "FAILED" | "SKIPPED";
+      at: string;
+      error: string | null;
+    } | null;
+  }[];
 };
 
 export type ClassReportResponse = {
@@ -114,7 +195,11 @@ export type StudentReportSubjectResponse = {
   can_write: boolean;
 };
 
-export type ClassReportPhotoItem = { id: string; name: string; is_main: boolean };
+export type ClassReportPhotoItem = {
+  id: string;
+  name: string;
+  is_main: boolean;
+};
 
 export type StudentReportResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
@@ -156,7 +241,15 @@ export type ReportOverviewResponse = {
   status: ClassReportStatus;
   subjects: { id: string; name: string; pillar: ReportPillar | null }[];
   // `photos` is how many photos of the highlights the student has: the homeroom teacher adds them.
-  students: { id: string; nis: string | null; full_name: string; nick_name: string; homeroom: ReportProgress; photos: number; subjects: Record<string, ReportProgress> }[];
+  students: {
+    id: string;
+    nis: string | null;
+    full_name: string;
+    nick_name: string;
+    homeroom: ReportProgress;
+    photos: number;
+    subjects: Record<string, ReportProgress>;
+  }[];
 };
 
 export type ReportProgressSubject = {
@@ -172,7 +265,6 @@ export type ReportProgressSubject = {
   average: number | null;
 };
 
-
 // Where one report of a class stands: its narrative (null before anyone writes it) and its sending to the guardians (null before it is approved).
 // While it is written, how many of its parts are done: the subjects that have a writer and, for a monthly one with a homeroom teacher, the homeroom summary.
 // While it is with the editor, the phase that holds it (0 is the first) of how many, who in it has still to approve, and whether that is the person asking.
@@ -181,33 +273,72 @@ export type ClassReportTrackerCell = {
   delivery_state: ClassReportDeliveryState | null;
   send_on: string | null;
   progress: { done: number; total: number } | null;
-  review: { phase: number; phase_name: string | null; phases: number; blocked: ReviewBlock | null; reviewers: { id: string; name: string }[]; waiting_for_me: boolean; version: number } | null;
+  review: {
+    phase: number;
+    phase_name: string | null;
+    phases: number;
+    blocked: ReviewBlock | null;
+    reviewers: { id: string; name: string }[];
+    waiting_for_me: boolean;
+    version: number;
+  } | null;
 };
 
 // One class in the tracker with the one report of the month: the Mid Semester or Semester report in the month its period ends (`semester` names it),
 // the monthly report in every other month.
 export type ClassReportTrackerItem = {
-  class: { id: string; name: string; grade_name: string; unit_name: string | null };
+  class: {
+    id: string;
+    name: string;
+    grade_name: string;
+    unit_name: string | null;
+  };
   homeroom: ReportWriterResponse[];
   kind: ClassReportKind;
   semester: { id: string; name: string } | null;
   report: ClassReportTrackerCell;
 };
 
-export type ClassReportTrackerResponse = { month: string; items: ClassReportTrackerItem[] };
+export type ClassReportTrackerResponse = {
+  month: string;
+  items: ClassReportTrackerItem[];
+};
 
 // How a class stands over the months of its reports, and for one month how far it is written and who needs attention.
 export type ClassReportProgressResponse = {
   month: string | null;
   // `stage` is how far the month is written, from the narrative and the report; `narrative_status` is where the narrative of the month stands, if it has one.
-  months: { month: string; status: ClassReportStatus; narrative_status: ClassNarrativeStatus | null; stage: ReportRailStage; students: number; subjects: ReportProgressSubject[] }[];
-  completion: { students: number; students_done: number; subjects: number; subjects_done: number; status: ClassReportStatus } | null;
-  attention: { student: { id: string; full_name: string }; subjects: string[] }[];
+  months: {
+    month: string;
+    status: ClassReportStatus;
+    narrative_status: ClassNarrativeStatus | null;
+    stage: ReportRailStage;
+    students: number;
+    subjects: ReportProgressSubject[];
+  }[];
+  completion: {
+    students: number;
+    students_done: number;
+    subjects: number;
+    subjects_done: number;
+    status: ClassReportStatus;
+  } | null;
+  attention: {
+    student: { id: string; full_name: string };
+    subjects: string[];
+  }[];
 };
 
 // One student for one month, whole, as the sheet and the PDF are made from it.
 // The profile on the cover of a report.
-export type StudentProfile = { birth_date: string | null; father: string | null; mother: string | null; father_phone: string | null; mother_phone: string | null; address: string | null };
+export type StudentProfile = {
+  birth_date: string | null;
+  father: string | null;
+  mother: string | null;
+  father_phone: string | null;
+  mother_phone: string | null;
+  address: string | null;
+};
 
 export type ClassReportSheetResponse = {
   student: { id: string; full_name: string; nick_name: string; gender: string };
@@ -219,7 +350,15 @@ export type ClassReportSheetResponse = {
   // Missing from the copies kept before the general focus existed.
   focus_general?: string;
   // `level_names` is missing from the copies kept before a unit could name the levels: they used the default names.
-  subjects: { subject: { id: string; name: string }; scale: ReportScale; level_names?: string[]; focus: string; objectives: ReportObjective[]; highlight: string; levels: Record<string, number> }[];
+  subjects: {
+    subject: { id: string; name: string };
+    scale: ReportScale;
+    level_names?: string[];
+    focus: string;
+    objectives: ReportObjective[];
+    highlight: string;
+    levels: Record<string, number>;
+  }[];
   // Missing from the copies kept before the highlights were one text for the student.
   highlights?: string;
   areas_of_growth: string;

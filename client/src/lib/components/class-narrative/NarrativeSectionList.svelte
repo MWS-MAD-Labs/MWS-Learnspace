@@ -12,8 +12,8 @@
   // `expanded` and `ontoggle`: the levels of a subject are opened and closed from its Subject Summary. `extra`: a group kept in the list while it is empty
   // (with `empty` said under it, placed before the group `before`), with its action at the right of its name.
   type Extra = { group: string; empty: string; before?: string; action?: Snippet };
-  type Props = { sections: readonly NarrativeSection[]; active: string; onpick: (key: string) => void; plain?: boolean; expanded?: ReadonlySet<string>; ontoggle?: (key: string) => void; extra?: Extra };
-  let { sections, active, onpick, plain = false, expanded, ontoggle, extra }: Props = $props();
+  type Props = { sections: readonly NarrativeSection[]; active: string; onpick: (key: string) => void; plain?: boolean; expanded?: ReadonlySet<string>; ontoggle?: (key: string) => void; extra?: Extra; defaultGroup?: string; defaultAction?: Snippet };
+  let { sections, active, onpick, plain = false, expanded, ontoggle, extra, defaultGroup = ClassNarrativeText.SUBJECTS, defaultAction }: Props = $props();
   const extraEmpty = $derived(extra !== undefined && !sections.some((row) => row.group === extra.group));
   const extraAt = $derived(extra && extraEmpty ? sections.findIndex((row) => row.group === extra.before) : -1);
 </script>
@@ -35,7 +35,7 @@
       {#if row.group && row.group !== sections[index - 1]?.group}
         {#if extra && row.group === extra.group}{@render extraHead(extra)}{:else}<li class="group">{row.group}</li>{/if}
       {/if}
-      {#if !row.group && sections[index - 1]?.group}<li class="group">{ClassNarrativeText.SUBJECTS}</li>{/if}
+      {#if !row.group && sections[index - 1]?.group}<li class="group with-action"><span>{defaultGroup}</span>{#if defaultAction}{@render defaultAction()}{/if}</li>{/if}
       {@const open = row.children !== undefined && (expanded?.has(row.key) || sections[index + 1]?.parent === row.key)}
       <li class:toggles={row.children !== undefined && ontoggle} class:child={row.parent !== undefined}>
         <button type="button" class:active={row.key === active} aria-current={row.key === active ? "true" : undefined} title={row.hint} onclick={() => onpick(row.key)}>
@@ -51,6 +51,9 @@
         {/if}
       </li>
     {/each}
+    {#if defaultAction && !sections.some((row) => !row.group)}
+      <li class="group with-action"><span>{defaultGroup}</span>{@render defaultAction()}</li>
+    {/if}
     {#if extra && extraEmpty && extraAt === -1}{@render extraEmptyRows(extra)}{/if}
   </ul>
 </nav>

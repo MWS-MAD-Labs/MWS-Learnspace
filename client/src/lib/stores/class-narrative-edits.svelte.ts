@@ -59,15 +59,17 @@ export class ClassNarrativeEditsState {
   // The students, each with how many parts of their own they have.
   get studentOptions() {
     const counts = editCounts(this.rows);
-    return [{ value: "", label: "" }, ...this.narrative.students.map((row) => {
+    const options = this.narrative.students.map((row) => {
       const count = counts.get(row.id) ?? 0;
       return count > 0 ? { value: row.id, label: row.full_name, tone: "neutral" as const, hint: partCountLabel(count) } : { value: row.id, label: row.full_name };
-    })];
+    });
+    return options.length > 0 ? options : [{ value: "", label: ClassNarrativeText.EDIT_NONE }];
   }
 
   // The parts of the chosen subject, marked where the chosen student already has words of their own.
   get partChoices() {
-    return [{ value: "", label: "" }, ...this.parts.map((part) => (existingEdit(this.rows, this.subjects, { studentId: this.studentId, subjectId: this.subjectId, field: part }) ? { value: part, label: NARRATIVE_PART_LABEL[part], tone: "neutral" as const, hint: ClassNarrativeText.EDIT_HAS } : { value: part, label: NARRATIVE_PART_LABEL[part] }))];
+    const options = this.parts.map((part) => (existingEdit(this.rows, this.subjects, { studentId: this.studentId, subjectId: this.subjectId, field: part }) ? { value: part, label: NARRATIVE_PART_LABEL[part], tone: "neutral" as const, hint: ClassNarrativeText.EDIT_HAS } : { value: part, label: NARRATIVE_PART_LABEL[part] }));
+    return options.length > 0 ? options : [{ value: "", label: ClassNarrativeText.EDIT_NONE }];
   }
 
   // What the class gets for the chosen part, which the words written here replace for the student.
@@ -135,12 +137,13 @@ export class ClassNarrativeEditsState {
 
   openForm() {
     this.shown = null;
-    this.studentId = "";
-    this.subjectId = "";
-    this.field = "";
+    this.studentId = this.narrative.students[0]?.id ?? "";
+    this.subjectId = this.kind === NarrativeKind.MONTHLY ? "" : (this.subjects.find((subject) => subject.can_write)?.subject_id ?? this.subjects[0]?.subject_id ?? "");
+    this.field = this.parts[0] ?? "";
     this.text = "";
     this.reason = "";
     this.open = true;
+    this.fill();
   }
 
   // Cancel puts back the words written for the part, or empties a new one.

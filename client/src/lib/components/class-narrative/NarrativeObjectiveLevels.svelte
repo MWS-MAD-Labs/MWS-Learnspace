@@ -29,7 +29,6 @@ import { ButtonVariant } from "#lib/constants/ui.ts";
 
 {#if grid.objectives.length === 0}
   <div class="empty">
-    <p>{ClassNarrativeText.WRITE_FIRST}</p>
     <AddButton label={ClassNarrativeText.ADD_OBJECTIVE} disabled={disabled} onclick={() => grid.addObjective()} />
   </div>
 {:else}
@@ -94,7 +93,7 @@ import { ButtonVariant } from "#lib/constants/ui.ts";
   .empty {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: flex-end;
     gap: var(--space-3);
     padding: var(--space-5) var(--space-6) var(--space-6);
     color: var(--color-text-muted);

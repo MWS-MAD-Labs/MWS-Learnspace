@@ -6,7 +6,7 @@ import { mergeSubjectsInTx } from "./subject-merge-service";
 type Db = Pick<Prisma.TransactionClient, "subject" | "subjectAlias">;
 type Tx = Prisma.TransactionClient;
 
-export type MatchedSubject = { id: string; name: string; name_key: string; central_id: string | null; pillar: ReportPillar | null; homeroom_held: boolean };
+export type MatchedSubject = { id: string; name: string; name_key: string; central_id: string | null; pillar: ReportPillar | null; homeroom_held: boolean; is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[] };
 
 // Each subject Central sends, with the row it lands on, or null when it is new.
 export type SubjectMatches = Map<string, MatchedSubject | null>;
@@ -17,7 +17,7 @@ export async function matchSubjects(db: Db, subjects: Map<string, IncomingSubjec
   const incoming = [...subjects.values()];
   const centralIds = incoming.flatMap((item) => (item.centralId ? [item.centralId] : []));
   const nameKeys = incoming.map((item) => subjectKey(item.name));
-  const select = { id: true, name: true, name_key: true, central_id: true, pillar: true, homeroom_held: true } as const;
+  const select = { id: true, name: true, name_key: true, central_id: true, pillar: true, homeroom_held: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } as const;
   const rows = await db.subject.findMany({ where: { OR: [{ central_id: { in: centralIds } }, { name_key: { in: nameKeys } }] }, select });
   const aliases = await db.subjectAlias.findMany({ where: { OR: [{ central_id: { in: centralIds } }, { name_key: { in: nameKeys } }] }, select: { name_key: true, central_id: true, subject: { select } } });
 
@@ -51,7 +51,7 @@ export function rekeyAssignments(catalog: ClassCatalog, matches: SubjectMatches,
 }
 
 // A subject sent with no id only finds its row; it never renames it, as it may be an old name of a subject that was merged.
-export const subjectChanged = (match: MatchedSubject, item: IncomingSubject) => item.centralId !== null && (match.name !== item.name || match.name_key !== subjectKey(item.name) || match.central_id !== item.centralId || (item.pillar !== undefined && match.pillar !== item.pillar) || (item.homeroomHeld !== undefined && match.homeroom_held !== item.homeroomHeld));
+export const subjectChanged = (match: MatchedSubject, item: IncomingSubject) => item.centralId !== null && (match.name !== item.name || match.name_key !== subjectKey(item.name) || match.central_id !== item.centralId || (item.pillar !== undefined && match.pillar !== item.pillar) || (item.homeroomHeld !== undefined && match.homeroom_held !== item.homeroomHeld) || (item.isReligionSubject !== undefined && match.is_religion_subject !== item.isReligionSubject));
 
 // Writes the subjects Central sends: the ones there are follow Central (a rename too), the new ones are made. Gives the id of each.
 export async function writeSubjectRows(tx: Tx, subjects: Map<string, IncomingSubject>, matches: SubjectMatches, syncedAt: Date): Promise<Map<string, string>> {
@@ -71,16 +71,16 @@ export async function writeSubjectRows(tx: Tx, subjects: Map<string, IncomingSub
         continue;
       } else {
         // A subject with an id that has the name of one without: it takes that subject over.
-        await tx.subject.update({ where: { id: other.id }, data: { central_id: item.centralId, synced_at: syncedAt, ...(item.pillar !== undefined ? { pillar: item.pillar } : {}), ...(item.homeroomHeld !== undefined ? { homeroom_held: item.homeroomHeld } : {}) } });
+        await tx.subject.update({ where: { id: other.id }, data: { central_id: item.centralId, synced_at: syncedAt, ...(item.pillar !== undefined ? { pillar: item.pillar } : {}), ...(item.homeroomHeld !== undefined ? { homeroom_held: item.homeroomHeld } : {}), ...(item.isReligionSubject !== undefined ? { is_religion_subject: item.isReligionSubject, religion_coverage_mode: item.religionCoverageMode ?? "ALL", religion_codes: item.religionCodes ?? [] } : {}) } });
         ids.set(token, other.id);
         continue;
       }
     }
     if (current) {
-      await tx.subject.update({ where: { id: current.id }, data: item.centralId ? { name: item.name, name_key: nameKey, central_id: item.centralId, synced_at: syncedAt, ...(item.pillar !== undefined ? { pillar: item.pillar } : {}), ...(item.homeroomHeld !== undefined ? { homeroom_held: item.homeroomHeld } : {}) } : { synced_at: syncedAt } });
+      await tx.subject.update({ where: { id: current.id }, data: item.centralId ? { name: item.name, name_key: nameKey, central_id: item.centralId, synced_at: syncedAt, ...(item.pillar !== undefined ? { pillar: item.pillar } : {}), ...(item.homeroomHeld !== undefined ? { homeroom_held: item.homeroomHeld } : {}), ...(item.isReligionSubject !== undefined ? { is_religion_subject: item.isReligionSubject, religion_coverage_mode: item.religionCoverageMode ?? "ALL", religion_codes: item.religionCodes ?? [] } : {}) } : { synced_at: syncedAt } });
       ids.set(token, current.id);
     } else {
-      const created = await tx.subject.create({ data: { central_id: item.centralId, name_key: nameKey, name: item.name, pillar: item.pillar ?? null, homeroom_held: item.homeroomHeld ?? false, synced_at: syncedAt }, select: { id: true } });
+      const created = await tx.subject.create({ data: { central_id: item.centralId, name_key: nameKey, name: item.name, pillar: item.pillar ?? null, homeroom_held: item.homeroomHeld ?? false, is_religion_subject: item.isReligionSubject ?? false, religion_coverage_mode: item.religionCoverageMode ?? "ALL", religion_codes: item.religionCodes ?? [], synced_at: syncedAt }, select: { id: true } });
       ids.set(token, created.id);
     }
   }

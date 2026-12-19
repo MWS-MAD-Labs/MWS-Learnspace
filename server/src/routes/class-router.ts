@@ -11,6 +11,7 @@ import { requirePermission, requireAnyPermission } from "../middleware/permissio
 import { readLimiterMiddleware, writeLimiterMiddleware } from "../middleware/rate-limiter";
 import { Permission } from "../permissions";
 import { ClassNarrativeController } from "../controller/class-narrative-controller";
+import { ReviewChainController } from "../controller/review-chain-controller";
 import { ClassReportKind } from "../generated/prisma/client";
 import type { AuthVariables } from "../type/hono-context";
 
@@ -24,6 +25,9 @@ classRouter.get("/", readLimiterMiddleware, ...canUse, (c) => ClassController.li
 classRouter.get("/:id/students", readLimiterMiddleware, ...canUse, (c) => ClassController.listStudents(c));
 
 classRouter.get("/:id/report-subjects", readLimiterMiddleware, ...canUse, (c) => ClassReportController.classSubjects(c));
+classRouter.get("/:id/review-chain", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ReviewChainController.classGet(c));
+classRouter.get("/:id/review-candidates", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ReviewChainController.classCandidates(c));
+classRouter.put("/:id/review-chain", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_MANAGE), (c) => ReviewChainController.classSet(c));
 
 classRouter.get("/:id/report-progress", readLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.progress(c));
 
@@ -68,7 +72,10 @@ for (const [kind, base] of narrativeBases) {
   classRouter.post(`${base}/narrative/revision-items/:review_id/:item_index`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.resolveRevision);
   classRouter.post(`${base}/narrative/revision-items/:review_id/:item_index/close`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.closeRevision);
   classRouter.put(`${base}/narrative/subjects/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSubject);
+  if (kind === ClassReportKind.MONTHLY) classRouter.delete(`${base}/narrative/subjects/:subject_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.removeLearningObjective);
+  if (kind === ClassReportKind.MONTHLY) classRouter.post(`${base}/narrative/learning-objectives`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.addLearningObjective);
   classRouter.post(`${base}/narrative/subjects/:subject_id/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.done);
+  if (kind === ClassReportKind.MONTHLY) classRouter.post(`${base}/narrative/subjects/:subject_id/no-learning-objectives`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.noLearningObjectives);
   classRouter.post(`${base}/narrative/subjects/:subject_id/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.reopen);
   classRouter.post(`${base}/narrative/events`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.addEvent);
   classRouter.put(`${base}/narrative/events/:event_id`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveEvent);
@@ -77,6 +84,8 @@ for (const [kind, base] of narrativeBases) {
   classRouter.post(`${base}/narrative/events/:event_id/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.eventReopen);
   classRouter.put(`${base}/narrative/summary`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.saveSummary);
   classRouter.post(`${base}/narrative/summary/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.summaryDone);
+  classRouter.post(`${base}/narrative/photos/done`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.photosDone);
+  classRouter.post(`${base}/narrative/photos/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.photosReopen);
   classRouter.post(`${base}/narrative/summary/reopen`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_WRITE), narrative.summaryReopen);
   classRouter.post(`${base}/narrative/decision`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.decide);
   classRouter.post(`${base}/narrative/return`, writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), narrative.returnToDraft);

@@ -15,6 +15,7 @@ import { serializable } from "../utils/iep-transaction";
 import { PhotoError, processEvidencePhoto } from "../utils/image-processing";
 import { ClassAccessService } from "./class-access-service";
 import { cleanFileName } from "./iep-attachment-service";
+import { assertNarrativePhotosEditable } from "./class-narrative-photo-lock";
 
 const monthStart = (month: string) => new Date(`${month}-01T00:00:00.000Z`);
 
@@ -59,6 +60,7 @@ export class ClassReportPhotoService {
     await ClassReportPhotoService.assertMayWrite(classId, principal);
     const report = await ClassReportPhotoService.context(classId, month, studentId);
     if (!photosOpen(report)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable(report.id);
     if (file.size === 0) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
     if (file.size > LIMITS.IEP_ATTACHMENT_BYTES_MAX) throw new ResponseError(413, ClassReportErrorMessage.PHOTO_TOO_BIG);
     const original = new Uint8Array(await file.arrayBuffer());
@@ -99,6 +101,7 @@ export class ClassReportPhotoService {
     await ClassReportPhotoService.assertMayWrite(classId, principal);
     const photo = await ClassReportPhotoService.photoOf(classId, month, studentId, photoId);
     if (!photosOpen(photo.student_report.report)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable((await ClassReportPhotoService.context(classId, month, studentId)).id);
     await serializable(async (tx) => {
       await tx.classReportPhoto.delete({ where: { id: photo.id } });
       // When the main one goes, the oldest that is left takes its place.
@@ -114,6 +117,7 @@ export class ClassReportPhotoService {
     await ClassReportPhotoService.assertMayWrite(classId, principal);
     const photo = await ClassReportPhotoService.photoOf(classId, month, studentId, photoId);
     if (!photosOpen(photo.student_report.report)) throw new ResponseError(409, ClassReportErrorMessage.NOT_EDITABLE);
+    await assertNarrativePhotosEditable((await ClassReportPhotoService.context(classId, month, studentId)).id);
     await serializable(async (tx) => {
       await tx.classReportPhoto.updateMany({ where: { student_report_id: photo.student_report_id }, data: { is_main: false } });
       await tx.classReportPhoto.update({ where: { id: photo.id }, data: { is_main: true } });

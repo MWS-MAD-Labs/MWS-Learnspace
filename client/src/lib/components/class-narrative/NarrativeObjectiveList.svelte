@@ -17,13 +17,11 @@
   <div class="title-row">
     <div class="titles">
       <h3 id="objectives-{grid.subjectId}">{ClassNarrativeText.OBJECTIVES}</h3>
-      <p class="hint">{grid.objectives.length} {NarrativeReaderText.OF} {LIMITS.REPORT_OBJECTIVES_MAX} {ClassNarrativeText.AT_MOST} · {ClassNarrativeText.OBJECTIVES_HINT}</p>
+      <p class="hint">{grid.objectives.length} {NarrativeReaderText.OF} {LIMITS.LEARNING_OBJECTIVE_ITEMS_MAX} {ClassNarrativeText.AT_MOST} · {ClassNarrativeText.OBJECTIVES_HINT}</p>
     </div>
-    {#if !disabled && grid.objectives.length < LIMITS.REPORT_OBJECTIVES_MAX}<AddButton label={ClassNarrativeText.ADD_OBJECTIVE} onclick={() => grid.addObjective()} />{/if}
+    {#if !disabled && grid.objectives.length < LIMITS.LEARNING_OBJECTIVE_ITEMS_MAX}<AddButton label={ClassNarrativeText.ADD_OBJECTIVE} onclick={() => grid.addObjective()} />{/if}
   </div>
-  {#if grid.objectives.length === 0}
-    <p class="muted">{ClassNarrativeText.NO_OBJECTIVES}</p>
-  {:else}
+  {#if grid.objectives.length > 0}
     <ol class="list">
       {#each grid.objectives as row, col (row.id)}
         <li>
@@ -74,8 +72,7 @@
     font-weight: 600;
   }
 
-  .hint,
-  .muted {
+  .hint {
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-xs);

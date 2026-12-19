@@ -21,7 +21,10 @@
   const open = $derived(isEditableNarrative(state.narrative?.status));
   const writes = $derived(permissions.includes(Permission.REPORT_WRITE) && open);
   const resets = $derived(open && (writes || permissions.includes(Permission.REPORT_MANAGE)));
-  const subjects = $derived([{ value: "", label: "" }, ...edits.subjects.filter((row) => row.can_write || !writes).map((row) => ({ value: row.subject_id, label: row.subject_name }))]);
+  const subjects = $derived.by(() => {
+    const options = edits.subjects.filter((row) => row.can_write || !writes).map((row) => ({ value: row.subject_id, label: row.subject_name }));
+    return options.length > 0 ? options : [{ value: "", label: ClassNarrativeText.EDIT_NONE }];
+  });
   const max = $derived(edits.field === NarrativePart.CLOSING ? LIMITS.REPORT_CLOSING_MAX : LIMITS.REPORT_TEXT_MAX);
   const chosen = $derived(edits.studentId !== "" && edits.field !== "");
   const first = $derived(edits.studentName.split(" ")[0] ?? "");
@@ -80,7 +83,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    max-width: 52.5rem;
+    width: 100%;
+    box-sizing: border-box;
     padding: var(--space-5) var(--space-6) var(--space-6);
   }
 

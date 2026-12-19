@@ -79,8 +79,9 @@ export class MidSemesterReportController {
     const { file, ...fields } = form;
     Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
     if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
-    await MidSemesterPhotoService.uploadMain(kindOf(c), p.id, p.semester_id, p.student_id, slotOf(p.slot), file, c.get("principal"));
-    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) }, 201);
+    const principal = c.get("principal");
+    await MidSemesterPhotoService.uploadMain(kindOf(c), p.id, p.semester_id, p.student_id, slotOf(p.slot), file, principal);
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, principal) }, 201);
   }
 
   static async removeMain(c: Ctx) {
@@ -102,8 +103,9 @@ export class MidSemesterReportController {
     const { file, ...fields } = form;
     Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
     if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
-    await MidSemesterPhotoService.upload(kindOf(c), p.id, p.semester_id, p.student_id, p.subject_id, file, c.get("principal"));
-    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) }, 201);
+    const principal = c.get("principal");
+    await MidSemesterPhotoService.upload(kindOf(c), p.id, p.semester_id, p.student_id, p.subject_id, file, principal);
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, principal) }, 201);
   }
 
   static async removePhoto(c: Ctx) {
@@ -125,8 +127,9 @@ export class MidSemesterReportController {
     const { file, ...fields } = form;
     Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
     if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
-    await MidSemesterPhotoService.uploadEvent(kindOf(c), p.id, p.semester_id, p.student_id, p.event_id, file, c.get("principal"));
-    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, c.get("principal")) }, 201);
+    const principal = c.get("principal");
+    await MidSemesterPhotoService.uploadEvent(kindOf(c), p.id, p.semester_id, p.student_id, p.event_id, file, principal);
+    return c.json({ data: await MidSemesterReportService.student(kindOf(c), p.id, p.semester_id, p.student_id, principal) }, 201);
   }
 
   static async removeEventPhoto(c: Ctx) {

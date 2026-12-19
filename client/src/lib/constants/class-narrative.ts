@@ -10,7 +10,14 @@ export enum NarrativePart {
 }
 
 export type NarrativeRevisionTarget = {
-  scope: "GENERAL" | "SUMMARY" | "SUMMARY_PART" | "SUBJECT" | "SUBJECT_PART" | "EVENT" | "PHOTO";
+  scope:
+    | "GENERAL"
+    | "SUMMARY"
+    | "SUMMARY_PART"
+    | "SUBJECT"
+    | "SUBJECT_PART"
+    | "EVENT"
+    | "PHOTO";
   subject_id?: string;
   event_id?: string;
   // The student of a PHOTO point.
@@ -24,7 +31,8 @@ export type NarrativeRevisionTarget = {
 // The page of an event of a Mid Semester or Semester narrative is "event:<id>", the key the progress gives it too.
 export const EVENT_KEY = "event";
 export const eventKey = (id: string) => `${EVENT_KEY}:${id}`;
-export const eventOfKey = (key: string): string | null => (key.startsWith(`${EVENT_KEY}:`) ? key.slice(EVENT_KEY.length + 1) : null);
+export const eventOfKey = (key: string): string | null =>
+  key.startsWith(`${EVENT_KEY}:`) ? key.slice(EVENT_KEY.length + 1) : null;
 
 export const NARRATIVE_REVISION_SCOPE_LABEL = {
   GENERAL: "General narrative",
@@ -63,6 +71,12 @@ export enum NarrativeStatus {
   EDITOR_REVIEW = "EDITOR_REVIEW",
   REVISION_REQUESTED = "REVISION_REQUESTED",
   APPROVED = "APPROVED",
+}
+
+export enum LearningObjectiveStatus {
+  PENDING = "PENDING",
+  COMPLETED = "COMPLETED",
+  NOT_APPLICABLE = "NOT_APPLICABLE",
 }
 
 export const NARRATIVE_PART_LABEL: Record<NarrativePart, string> = {
@@ -148,14 +162,17 @@ export const NARRATIVE_DONE_TEXT: Record<NarrativeDoneProblem, string> = {
   [NarrativeDoneProblem.LEVELS_MISSING]:
     "Give every student a level at every objective",
   [NarrativeDoneProblem.SUMMARY_LEVELS_MISSING]: "Complete every level",
-  [NarrativeDoneProblem.LEVEL_NOT_IN_SCALE]: "Move the students of a level the unit no longer has",
-  [NarrativeDoneProblem.UNKNOWN_TOKEN]: "Fix the words between braces that are not on the Insert Word list",
+  [NarrativeDoneProblem.LEVEL_NOT_IN_SCALE]:
+    "Move the students of a level the unit no longer has",
+  [NarrativeDoneProblem.UNKNOWN_TOKEN]:
+    "Fix the words between braces that are not on the Insert Word list",
 };
 
 // What a Mid Semester or Semester subject still needs, where it differs from the homeroom summary.
-export const SUBJECT_DONE_TEXT: Partial<Record<NarrativeDoneProblem, string>> = {
-  [NarrativeDoneProblem.NO_FOCUS]: "Write the Subject Summary",
-};
+export const SUBJECT_DONE_TEXT: Partial<Record<NarrativeDoneProblem, string>> =
+  {
+    [NarrativeDoneProblem.NO_FOCUS]: "Write the Subject Summary",
+  };
 
 export const NARRATIVE_PROBLEM_TEXT: Record<NarrativeProblem, string> = {
   [NarrativeProblem.LEVEL_REPEATED]: "Two groups have the same level",
@@ -181,6 +198,7 @@ export enum ClassNarrativeText {
   EDIT_PART = "Part",
   EDIT_TEXT = "New Text",
   EDIT_REASON = "Reason",
+  EDIT_NONE = "None",
   WAITING = "Waiting for the narrative",
   FROM_NARRATIVE = "These words come from the narrative of the class.",
   EDIT_ONE = "Narrative",
@@ -193,6 +211,7 @@ export enum ClassNarrativeText {
   EDITS_NONE = "No part has been written for a single student.",
   EDITS_TITLE = "Student Edits",
   PHOTOS_TITLE = "Photos",
+  MONTHLY_PHOTOS_TITLE = "Highlight Of The Month",
   GALLERY_TITLE = "Photos",
   GALLERY_PHOTOS = "photos",
   GALLERY_PHOTO = "photo",
@@ -240,6 +259,10 @@ export enum ClassNarrativeText {
   EVENT_REMOVE_TITLE = "Delete Event",
   EVENT_REMOVE_MESSAGE = "Its narrative is deleted with it.",
   EVENT_REMOVED = "Event deleted",
+  LEARNING_OBJECTIVE_REMOVE = "Delete Learning Objective",
+  LEARNING_OBJECTIVE_REMOVE_TITLE = "Delete Learning Objective",
+  LEARNING_OBJECTIVE_REMOVE_MESSAGE = "Its objectives and student levels are deleted with it.",
+  LEARNING_OBJECTIVE_REMOVED = "Learning Objective deleted",
   EVENT_CREATE = "Add",
   EVENT_CANCEL = "Cancel",
   SUBJECT_SUMMARY_NONE = "No subject summary written yet.",
@@ -275,6 +298,18 @@ export enum ClassNarrativeText {
   OBJECTIVES = "Learning Objectives",
   OBJECTIVE = "Objective",
   ADD_OBJECTIVE = "Add Objective",
+  LEARNING_OBJECTIVE_TITLE = "Learning Objective title",
+  LEARNING_OBJECTIVE_ADD = "Add Learning Objective",
+  LEARNING_OBJECTIVE_ADD_TITLE = "Add Learning Objective",
+  LEARNING_OBJECTIVE_CUSTOM = "Custom",
+  LEARNING_OBJECTIVE_SUBJECT = "Subject",
+  LEARNING_OBJECTIVE_SELECT_SUBJECT = "Select a subject",
+  LEARNING_OBJECTIVE_CANCEL = "Cancel",
+  LEARNING_OBJECTIVE_CREATE = "Add",
+  NO_LEARNING_OBJECTIVES = "No Learning Objectives",
+  NO_LEARNING_OBJECTIVES_TITLE = "Mark No Learning Objectives?",
+  NO_LEARNING_OBJECTIVES_MESSAGE = "This subject will be marked as Not Applicable for this month. You can reopen it later if needed.",
+  NO_LEARNING_OBJECTIVES_STATUS = "No Learning Objectives provided this month.",
   REMOVE_OBJECTIVE = "Remove Objective",
   NO_OBJECTIVES = "No objective yet. Add one, then choose the level of each student at it.",
   NO_GROUPS = "No group yet. Add a level to write for the students who are at it.",
@@ -385,7 +420,7 @@ export enum ClassNarrativeText {
   YES = "Yes",
   NO = "No",
   TOKEN_NOTE = "The marked words become the details of each student in their report.",
-  TAB_OBJECTIVES = "Objectives",
+  TAB_OBJECTIVES = "Learning Objectives",
   TAB_LEVELS = "Levels",
   AT_MOST = "at most",
   OBJECTIVES_HINT = "What the class worked on this month, one per line",
@@ -431,6 +466,9 @@ export enum ClassNarrativeText {
   DONE = "Done",
   MARKED_DONE = "Marked as done",
   REOPENED = "Open for writing again",
+  REOPEN_PHOTOS_TITLE = "Reopen Photos?",
+  REOPEN_PHOTOS_MESSAGE = "Reopening Photos will let you add, remove or replace photos. You must mark Photos as Done again before the narrative can be sent.",
+  REOPEN_PHOTOS_CONFIRM = "Reopen",
   PROGRESS = "subjects done",
   REQUIRED_PROGRESS = "Required Sections Done",
   WAITING_FOR_SECTION = "Waiting for",
@@ -490,6 +528,11 @@ export enum ReviewKind {
   IEP_SEMESTER = "IEP_SEMESTER",
 }
 
+export enum ReviewScope {
+  UNIT = "UNIT",
+  CLASS = "CLASS",
+}
+
 export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
   [ReviewKind.CLASS_REPORT]: "Monthly Report",
   [ReviewKind.CLASS_MID_SEMESTER]: "Mid Semester Report",
@@ -531,6 +574,11 @@ export const REVIEW_PANEL_TAB_LABEL: Record<ReviewPanelTab, string> = {
 
 export enum ReviewChainText {
   KIND = "Report Type",
+  SCOPE = "Applies To",
+  UNIT_SCOPE = "Unit Default",
+  CLASS_SCOPE = "Specific Class",
+  CLASS = "Class",
+  INHERITED = "Using Unit Default",
   TITLE = "Review Phases",
   HINT = "Who reviews the narrative of this unit, for the report type chosen. Phases run one after the other: a phase passes when every reviewer in it approves, and any reviewer can request a revision.",
   PHASE = "Phase",

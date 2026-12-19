@@ -1,5 +1,5 @@
 import { classUnknownTokens } from "#lib/utils/class-report-texts.ts";
-import { FinalCheckKey, ReviewBlock, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
+import { ReviewBlock, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ClassNarrativeText, SUMMARY_KEY, NARRATIVE_PART_LABEL, NarrativeRevisionStatus, REVIEW_PANEL_TAB_LABEL, ReviewPanelTab, type NarrativeRevisionTarget, NarrativeDoneProblem, NarrativeStepText, DEFAULT_SCALE, NARRATIVE_LEVEL_NAME, NarrativeKind, NarrativePart, NarrativeProblem, NarrativeStatus, PERIOD_PARTS, ReviewChainText, SUMMARY_PARTS, isPeriodKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { MidPhotoSection } from "#lib/constants/class-report.ts";
 import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
@@ -366,22 +366,7 @@ export function narrativeTrack(narrative: ClassNarrative, reviews: readonly Narr
 }
 
 // The same way to the families as a short list of dots: the teachers writing, each phase of the review, then the families.
-// What the Final Check asks for after approval, each counted on its own; photos for now, more may join the list.
-const CHECK_LABEL: Record<FinalCheckKey, string> = {
-  [FinalCheckKey.HIGHLIGHTS]: NarrativeStepText.CHECK_PHOTOS,
-  [FinalCheckKey.FORMAL]: NarrativeStepText.CHECK_FORMAL,
-  [FinalCheckKey.SIGNATURE]: NarrativeStepText.CHECK_SIGNATURE,
-  [FinalCheckKey.EXCELLENCE]: NarrativeStepText.CHECK_EXCELLENCE,
-};
-// The checks the server counts, or the highlight photos of a monthly report read before it counted them.
-const finalChecks = (delivery: ClassNarrative["delivery"]) =>
-  delivery?.checks ? delivery.checks.map((check) => ({ label: CHECK_LABEL[check.key], have: check.have, total: check.total })) : delivery?.photos ? [{ label: NarrativeStepText.CHECK_PHOTOS, have: delivery.photos.have, total: delivery.photos.total }] : [];
-// A photo the report needs is still missing: nobody approves the narrative before it is there.
-export const photosShort = (delivery: ClassNarrative["delivery"]) => finalChecks(delivery).some((check) => check.have < check.total);
-const checkMeta = (checks: readonly { label: string; have: number; total: number }[]) => checks.map((check) => `${check.label} ${check.have} ${NarrativeStepText.PHOTOS_OF} ${check.total}`).join(" · ");
-
-// `withFinalCheck`: the step where the photos every student needs are counted; they are reviewed with the words, so it comes before the review.
-export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[], withFinalCheck = false): { key: string; label: string; meta?: string; state: StepState }[] {
+export function narrativeSteps(narrative: ClassNarrative, reviews: readonly NarrativeReview[]): { key: string; label: string; meta?: string; state: StepState }[] {
   const needed = [...narrative.subjects.filter((subject) => subject.has_writer), ...(narrative.summary?.has_writer ? [narrative.summary] : [])];
   const doneCount = narrative.progress?.done ?? needed.filter((unit) => unit.done).length;
   const totalCount = narrative.progress?.total ?? needed.length;
@@ -405,29 +390,12 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
     return { key: `phase-${phase.position}`, label, ...(meta ? { meta } : {}), state };
   });
   const delivery = narrative.delivery;
-  const checks = finalChecks(delivery);
-  const counted = inReview || approved;
-  const short = counted && checks.some((check) => check.have < check.total) && delivery?.state !== "SENT";
-  // Before the last phase the check only says how far the photos are; it is the step at hand from the sign-off on.
-  const lastPhase = phases.at(-1)!.position;
-  const reached = approved || (inReview && (narrative.review.phase ?? 0) >= lastPhase);
-  const check = delivery?.state === "SENT" || (reached && checks.length > 0 && !short)
-    ? { state: StepState.DONE, meta: NarrativeStepText.CHECKED }
-    : short
-      ? { state: reached ? StepState.CURRENT : StepState.OPEN, meta: checkMeta(checks.filter((check) => check.have < check.total)) }
-      : counted && checks.length > 0
-        ? { state: StepState.OPEN, meta: NarrativeStepText.CHECKED }
-        : { state: StepState.OPEN, meta: NarrativeStepText.IN_REVIEW };
-  const finalCheck = withFinalCheck ? [{ key: "final-check", label: NarrativeStepText.FINAL_CHECK, ...check }] : [];
   const sent = delivery?.state === "SENT"
     ? { state: StepState.DONE, meta: delivery.send_on ? `${NarrativeStepText.SENT_ON} ${shortDateLabel(delivery.send_on)}` : undefined }
     : delivery?.state === "FAILED"
       ? { state: StepState.CURRENT, meta: delivery.note ?? NarrativeStepText.FAILED }
-      : approved && short && delivery?.send_on && delivery.send_on <= todayIn(SCHOOL_TIME_ZONE)
-        ? { state: StepState.OPEN, meta: NarrativeStepText.WAITING_FOR_PHOTOS }
-        : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
-  // The Final Check is the audit before the last phase, the sign-off.
-  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps.slice(0, -1), ...finalCheck, ...reviewSteps.slice(-1), { key: "sent", label: NarrativeStepText.SENT, ...sent }];
+      : { state: StepState.OPEN, meta: delivery?.send_on ? `${NarrativeStepText.GOES_OUT} ${shortDateLabel(delivery.send_on)}` : NarrativeStepText.AFTER_APPROVAL };
+  return [{ key: "written", label: NarrativeStepText.WRITTEN, ...written }, ...reviewSteps, { key: "sent", label: NarrativeStepText.SENT, ...sent }];
 }
 
 const STATUS_WORD: Record<string, string> = { DRAFT: "Draft", EDITOR_REVIEW: "Editor Review", REVISION_REQUESTED: "Revision Requested", APPROVED: "Approved" };

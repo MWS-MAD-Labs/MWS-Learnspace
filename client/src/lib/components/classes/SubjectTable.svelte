@@ -35,6 +35,7 @@
         {#snippet cell(row: ClassSubject, column: TableColumn)}
           {#if column.key === SubjectColumn.SUBJECT}
             <span class="name">{row.subject.name}</span>
+            {#if row.subject.is_religion_subject}<Badge label="Religion" tone={BadgeTone.SUCCESS} compact />{/if}
           {:else if column.key === SubjectColumn.PILLAR}
             <span class:muted={row.subject.pillar === null}>{pillarText(row)}</span>
           {:else if column.key === SubjectColumn.TYPE}

@@ -63,8 +63,9 @@ export class ClassReportController {
     const { file, ...fields } = body;
     Validation.validate(ClassReportValidation.PHOTO_FORM, fields);
     if (!(file instanceof File)) throw new ResponseError(400, ClassReportErrorMessage.PHOTO_NO_FILE);
-    await ClassReportPhotoService.upload(params.id, params.month, params.student_id, file, c.get("principal"));
-    return c.json({ data: await StudentReportService.get(params.id, params.month, params.student_id, c.get("principal")) }, 201);
+    const principal = c.get("principal");
+    await ClassReportPhotoService.upload(params.id, params.month, params.student_id, file, principal);
+    return c.json({ data: await StudentReportService.get(params.id, params.month, params.student_id, principal) }, 201);
   }
 
   static async removePhoto(c: Context<{ Variables: AuthVariables }>) {

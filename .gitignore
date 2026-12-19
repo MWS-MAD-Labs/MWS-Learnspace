@@ -26,4 +26,6 @@ GEMINI.md
 .codex/
 
 # Docs
-docs/
+docs/*
+!docs/rules.md
+!docs/notes.md

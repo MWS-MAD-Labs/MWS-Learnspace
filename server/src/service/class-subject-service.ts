@@ -32,11 +32,11 @@ export class ClassSubjectService {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
     const rows = await ClassSubjectService.compose(classId);
-    const pillars = new Map((await prismaClient.subject.findMany({ where: { id: { in: rows.map((row) => row.subject.id) } }, select: { id: true, pillar: true } })).map((row) => [row.id, row.pillar]));
+    const pillars = new Map((await prismaClient.subject.findMany({ where: { id: { in: rows.map((row) => row.subject.id) } }, select: { id: true, pillar: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } })).map((row) => [row.id, row]));
     const homeroom = await prismaClient.teachingAssignment.findMany({ where: { class_id: classId, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } }, select: { member_person_id: true, role: true } });
     const roleOf = (personId: string, source: ReportSubjectSource) => (source === ReportSubjectSource.SUBJECT_TEACHER ? TeacherRole.SUBJECT_TEACHER : (homeroom.find((row) => row.member_person_id === personId)?.role ?? TeacherRole.HOMEROOM));
     return rows.map((row) => ({
-      subject: { ...row.subject, pillar: pillars.get(row.subject.id) ?? null },
+      subject: { ...row.subject, pillar: pillars.get(row.subject.id)?.pillar ?? null, is_religion_subject: pillars.get(row.subject.id)?.is_religion_subject ?? false, religion_coverage_mode: pillars.get(row.subject.id)?.religion_coverage_mode ?? "ALL", religion_codes: pillars.get(row.subject.id)?.religion_codes ?? [] },
       homeroom_held: row.homeroom_held,
       source: row.source,
       writers: row.writers.map((writer) => ({ ...writer, role: roleOf(writer.person_id, row.source) })),
@@ -46,10 +46,10 @@ export class ClassSubjectService {
   // The same without asking who is looking.
   static async compose(classId: string): Promise<ClassReportSubjectResponse[]> {
     const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade_id: true } });
-    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id, subject: { own: false } }, select: { scale: true, subject: { select: { id: true, name: true, homeroom_held: true } } } });
+    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id, subject: { own: false } }, select: { scale: true, subject: { select: { id: true, name: true, homeroom_held: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } } });
     const teachers = await prismaClient.teachingAssignment.findMany({
       where: { class_id: classId, role: TeacherRole.SUBJECT_TEACHER, subject_id: { not: null } },
-      select: { member_person_id: true, member_name: true, subject: { select: { id: true, name: true } } },
+      select: { member_person_id: true, member_name: true, subject: { select: { id: true, name: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } },
       orderBy: { member_name: "asc" },
     });
     const homeroom = await prismaClient.teachingAssignment.findMany({
@@ -64,7 +64,7 @@ export class ClassSubjectService {
     // A subject only a teacher of the class has is marked on the scale that needs no choice, until the grade says another.
     const scales = new Map<string, ReportScale>();
     for (const row of chosen) {
-      subjects.set(row.subject.id, { id: row.subject.id, name: row.subject.name });
+      subjects.set(row.subject.id, row.subject);
       scales.set(row.subject.id, row.scale);
     }
     const writers = new Map<string, ReportWriterResponse[]>();
@@ -96,7 +96,7 @@ export class ClassSubjectService {
     const where = scope.all ? {} : scope.unitId ? { unit_id: scope.unitId } : { id: { in: [] } };
     const grades = await prismaClient.grade.findMany({
       where,
-      select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true, pillar: true, own: true } } } } },
+      select: { id: true, name: true, subjects_central_at: true, unit: { select: { id: true, name: true } }, classes: { where: { is_active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }, subjects: { select: { scale: true, subject: { select: { id: true, name: true, pillar: true, own: true } } } } },
     });
     const subjects = await prismaClient.subject.findMany({ where: { own: false }, select: { id: true, name: true } });
     const sections = await ReportSectionService.ofGrades(grades.map((grade) => grade.id));
@@ -105,7 +105,7 @@ export class ClassSubjectService {
       subjects: subjects.sort(byName),
       units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.described(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT), ReviewKind.CLASS_REPORT).phases, chains: ReviewChainService.chains(unit.review_phases), scales: ReportScaleService.all(unit.report_scales), subject_scales: SubjectScaleService.all(unit.subject_scales) })).sort(byName),
       grades: grades
-        .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, subjects: grade.subjects.filter((row) => !row.subject.own).map(({ scale, subject: { own: _own, ...subject } }) => ({ ...subject, scale })).sort(byName), sections: sections.get(grade.id) ?? [] }))
+        .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, classes: grade.classes, subjects: grade.subjects.filter((row) => !row.subject.own).map(({ scale, subject: { own: _own, ...subject } }) => ({ ...subject, scale })).sort(byName), sections: sections.get(grade.id) ?? [] }))
         .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),
     };
   }

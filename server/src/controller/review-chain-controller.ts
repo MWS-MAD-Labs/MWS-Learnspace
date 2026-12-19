@@ -30,4 +30,22 @@ export class ReviewChainController {
     const query = Validation.validate(ClassNarrativeValidation.CANDIDATES_QUERY, c.req.query());
     return c.json({ data: await ReviewChainService.candidates(params.id, query.kind, c.get("principal")) });
   }
+
+  static async classSet(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassNarrativeValidation.CLASS_PARAMS, c.req.param());
+    const request = Validation.validate(ClassNarrativeValidation.SET_PHASES, await c.req.json().catch(() => null));
+    return c.json({ data: await ReviewChainService.setClass(params.id, request, c.get("principal")) });
+  }
+
+  static async classGet(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassNarrativeValidation.CLASS_PARAMS, c.req.param());
+    const query = Validation.validate(ClassNarrativeValidation.CANDIDATES_QUERY, c.req.query());
+    return c.json({ data: await ReviewChainService.getClass(params.id, query.kind, c.get("principal")) });
+  }
+
+  static async classCandidates(c: Context<{ Variables: AuthVariables }>) {
+    const params = Validation.validate(ClassNarrativeValidation.CLASS_PARAMS, c.req.param());
+    const query = Validation.validate(ClassNarrativeValidation.CANDIDATES_QUERY, c.req.query());
+    return c.json({ data: await ReviewChainService.classCandidates(params.id, query.kind, c.get("principal")) });
+  }
 }

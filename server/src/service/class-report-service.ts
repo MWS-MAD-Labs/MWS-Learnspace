@@ -37,11 +37,15 @@ export class ClassReportService {
     const existing = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
     if (!existing && (await ReportMonthService.periodOfClass(classId, month))) throw new ResponseError(409, ClassReportErrorMessage.PERIOD_MONTH);
     await serializable(async (tx) => {
-      const found = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
-      const report = found ?? (await tx.classReport.create({ data: { class_id: classId, month: first, created_by_id: principal.user.id }, select: { id: true } }));
+      const report = await tx.classReport.upsert({
+        where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } },
+        create: { class_id: classId, month: first, created_by_id: principal.user.id },
+        update: {},
+        select: { id: true },
+      });
       const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
       const missing = subjects.filter((row) => !have.has(row.subject.id));
-      if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })) });
+      if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })), skipDuplicates: true });
     });
   }
 

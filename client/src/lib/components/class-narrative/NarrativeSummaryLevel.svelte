@@ -22,7 +22,8 @@
   let part = $state<NarrativePart>(parts[0]!);
   let previewFor = $state<string | null>(null);
   const options = $derived(store.summaryStudentOptions(group.level, unitKey));
-  const members = $derived(group.is_rest ? store.students.filter((student) => !store.draft(unitKey).groups.some((row) => !row.is_rest && row.student_ids.includes(student.id))) : store.students.filter((student) => group.student_ids.includes(student.id)));
+  const students = $derived(unitKey === SUMMARY_KEY ? store.students : store.studentsFor(unitKey));
+  const members = $derived(group.is_rest ? students.filter((student) => !store.draft(unitKey).groups.some((row) => !row.is_rest && row.student_ids.includes(student.id))) : students.filter((student) => group.student_ids.includes(student.id)));
   const shown = $derived(members.find((student) => student.id === previewFor) ?? members[0]);
   const left = $derived(store.leftOut(unitKey));
   const partDisabled = $derived(disabled || (revisionMode && !revisionParts.includes(part)));
@@ -95,7 +96,6 @@
           <div class="reading">
             {#if shown}
               <div class="read-as">
-                <span class="muted">{ClassNarrativeText.PREVIEW_FOR}</span>
                 <Select id={id("preview")} label={ClassNarrativeText.PREVIEW_FOR} hideLabel options={members.map((student) => ({ value: student.id, label: student.full_name }))} value={shown.id} onchange={(value) => (previewFor = value)} />
               </div>
               {#if text.trim() === ""}

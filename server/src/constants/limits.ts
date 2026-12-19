@@ -22,6 +22,9 @@ export const LIMITS = {
   REPORT_FOCUS_GENERAL_MAX: 8000,
   REPORT_OBJECTIVE_MAX: 300,
   REPORT_OBJECTIVES_MAX: 12,
+  LEARNING_OBJECTIVE_TITLE_MAX: 100,
+  LEARNING_OBJECTIVES_MAX: 50,
+  LEARNING_OBJECTIVE_ITEMS_MAX: 20,
   REPORT_TEXT_MAX: 4000,
   // The most parts of a report put in at once for a class: a student has a few parts for each subject.
   REPORT_FILL_ENTRIES_MAX: 2000,

@@ -124,6 +124,7 @@ model User {
   iep_narrative_approvals        IepNarrativeApproval[]        @relation("IepNarrativeApprovedBy")
   iep_narrative_reviews          IepNarrativeReview[]          @relation("IepNarrativeReviewedBy")
   review_phase_seats             UnitReviewPhaseReviewer[]     @relation("UnitReviewPhaseReviewer")
+  class_review_phase_seats       ClassReviewPhaseReviewer[]    @relation("ClassReviewPhaseReviewer")
   narrative_edits                ClassNarrativeSubject[]       @relation("ClassNarrativeSubjectEditedBy")
   narrative_groups_edited        ClassNarrativeGroup[]         @relation("ClassNarrativeGroupEditedBy")
   custom_edits                   ClassReportCustomEdit[]       @relation("ClassReportCustomEditedBy")
@@ -360,6 +361,36 @@ model UnitReviewPhaseReviewer {
   @@map("unit_review_phase_reviewers")
 }
 
+// A class may override the review phases of its unit. If no class phase exists for a kind, the unit chain applies.
+model ClassReviewPhase {
+  id             String                     @id @default(uuid()) @db.Uuid
+  class_id       String                     @db.Uuid
+  class          Class                      @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  kind           ReviewKind                 @default(CLASS_REPORT)
+  position       Int
+  effective_from DateTime                   @default(dbgenerated("'2000-01-01'::date")) @db.Date
+  reviewers      ClassReviewPhaseReviewer[]
+  updated_by_id  String?                    @db.Uuid
+  updated_at     DateTime                   @updatedAt
+  created_at     DateTime                   @default(now())
+
+  @@unique([class_id, kind, effective_from, position])
+  @@map("class_review_phases")
+}
+
+model ClassReviewPhaseReviewer {
+  id         String           @id @default(uuid()) @db.Uuid
+  phase_id   String           @db.Uuid
+  phase      ClassReviewPhase @relation(fields: [phase_id], references: [id], onDelete: Cascade)
+  user_id    String           @db.Uuid
+  user       User             @relation("ClassReviewPhaseReviewer", fields: [user_id], references: [id], onDelete: Cascade)
+  created_at DateTime         @default(now())
+
+  @@unique([phase_id, user_id])
+  @@index([user_id])
+  @@map("class_review_phase_reviewers")
+}
+
 model Grade {
   id                  String                 @id @default(uuid()) @db.Uuid
   central_id          String                 @unique @db.VarChar(64)
@@ -385,6 +416,7 @@ model Grade {
 model Class {
   id                   String                 @id @default(uuid()) @db.Uuid
   narratives           ClassNarrative[]
+  review_phases        ClassReviewPhase[]
   central_id           String                 @unique @db.VarChar(64)
   name                 String                 @db.VarChar(30)
   grade_id             String                 @db.Uuid
@@ -428,6 +460,11 @@ enum ReportPillar {
   SPIRITUAL_WELL_BEING
 }
 
+enum SubjectReligionCoverageMode {
+  ALL
+  SELECTED
+}
+
 model Subject {
   id                      String                  @id @default(uuid()) @db.Uuid
   narrative_subjects      ClassNarrativeSubject[]
@@ -442,6 +479,10 @@ model Subject {
   pillar                  ReportPillar?
   // Held by the homeroom teachers and the supporting homeroom teachers of a class (Universal Support, PBL): they write it, whatever teachers the class has.
   homeroom_held           Boolean                 @default(false)
+  // UAT-compatible flag; Central will own this value once its subject contract is ready.
+  is_religion_subject     Boolean                 @default(false)
+  religion_coverage_mode  SubjectReligionCoverageMode @default(ALL)
+  religion_codes          String[]                @default([]) @db.VarChar(40)
   // Made in Learnspace for a part of the Monthly report (ReportSection), never by Central: a sync leaves it alone.
   own                     Boolean                 @default(false)
   report_section          ReportSection?          @relation("ReportSectionSubject")
@@ -805,6 +846,8 @@ model Student {
   grade_id                  String?                  @db.Uuid
   grade                     Grade?                   @relation(fields: [grade_id], references: [id], onDelete: SetNull)
   is_active                 Boolean                  @default(true)
+  religion_code             String?                  @db.VarChar(40)
+  religion_other_name       String?                  @db.VarChar(100)
   // From Central's Special Education roster; only these students can have a support teacher.
   special_needs             Boolean                  @default(false)
   special_need_types        SpecialNeedType[]
@@ -2417,6 +2460,17 @@ enum ClassNarrativeStatus {
   APPROVED
 }
 
+enum ClassNarrativeLearningObjectiveSource {
+  SUBJECT
+  CUSTOM
+}
+
+enum ClassNarrativeLearningObjectiveStatus {
+  PENDING
+  COMPLETED
+  NOT_APPLICABLE
+}
+
 enum ClassNarrativeDecision {
   SUBMITTED
   APPROVED
@@ -2449,6 +2503,8 @@ model ClassNarrative {
   // The homeroom summary of a monthly narrative (highlights and the parts of the homeroom teacher, by group): its version, and when the homeroom teacher marked it as done.
   summary_version Int                      @default(0)
   summary_done_at DateTime?
+  // When the homeroom teacher explicitly confirms the required photos section.
+  photos_done_at  DateTime?
   // The learning focus of a monthly narrative that is not of one subject: written by the homeroom teacher with the summary, read first in the report.
   focus_general   String                   @default("") @db.VarChar(8000)
   created_by_id   String                   @db.Uuid
@@ -2472,11 +2528,19 @@ model ClassNarrativeSubject {
   narrative        ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
   subject_id       String         @db.Uuid
   subject          Subject        @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  // Monthly narratives may use a custom learning objective title. Custom titles are backed by an own Subject
+  // so the existing report snapshot pipeline can keep using the subject relations.
+  learning_objective_source ClassNarrativeLearningObjectiveSource @default(SUBJECT)
+  learning_objective_status ClassNarrativeLearningObjectiveStatus @default(PENDING)
+  learning_objective_reason String? @db.VarChar(300)
+  writer_person_id          String?        @db.VarChar(64)
   focus            String         @default("") @db.VarChar(4000)
   // The learning objectives of a monthly report, [{ id, text }]; they become the ones of the report when the narrative is approved.
   objectives       Json           @default("[]")
   // The level of each student at each objective of a monthly report: { [objectiveId]: { [studentId]: 0 | 1 | 2 | 3 } }, 0 for a student the objective does not assess.
   objective_levels Json           @default("{}")
+  // Religion-scoped focus, objectives, levels and completion state, keyed by religion code.
+  religion_sections Json           @default("{}")
   version          Int            @default(1)
   // When the writer marked the subject as done; the narrative goes to the editor once every subject is. Saving it again takes the mark away.
   done_at          DateTime?
@@ -2536,6 +2600,7 @@ model ClassNarrativeGroup {
   // Null for the group of the homeroom summary of a monthly narrative.
   subject_id    String?                @db.Uuid
   subject       Subject?               @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  religion_code String?                @db.VarChar(40)
   level         Int
   is_rest       Boolean                @default(false)
   texts         Json                   @default("{}")
@@ -2544,7 +2609,7 @@ model ClassNarrativeGroup {
   updated_by    User?                  @relation("ClassNarrativeGroupEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
   members       ClassNarrativeMember[]
 
-  @@unique([narrative_id, subject_id, level])
+  @@unique([narrative_id, subject_id, religion_code, level])
   @@map("class_narrative_groups")
 }
 

@@ -13,6 +13,7 @@
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
   import { readsOnly, unitStatus } from "#lib/utils/class-narrative-sections.ts";
+  import { levelName } from "#lib/utils/class-narrative.ts";
   import type { NarrativeSummary } from "#lib/validation/class-narrative.ts";
 
   // The homeroom summary, one page at a time: the learning focus of the month for the whole class (level null), or the words for the students at one
@@ -24,6 +25,7 @@
   const revisionLevels = $derived(summary.revision_levels ?? []);
   const disabled = $derived(!summary.can_write || (summary.done && revisionParts.length === 0));
   const group = $derived(level === null ? undefined : draft.groups.find((row) => row.level === level));
+  const levelLabel = $derived(group ? levelName(narrativeState.scale, group.level) : "");
   const missing = $derived(summary.can_write && !summary.done && summary.version > 0 ? narrativeState.doneProblems(SUMMARY_KEY) : []);
   const reader = $derived(readsOnly(summary));
   // The words that change for each student, as the parts of a level have them: each report puts in its own student's.
@@ -51,7 +53,7 @@
 <NarrativeSheetFrame
   id="narrative-summary"
   kicker={group ? ClassNarrativeText.SUMMARY_TITLE : ClassNarrativeText.SUMMARY_FOCUS_KICKER}
-  title={group ? `${ClassNarrativeText.LEVEL} ${group.level}` : ClassNarrativeText.FOCUS}
+  title={group ? levelLabel : ClassNarrativeText.FOCUS}
   month={monthLabel(narrativeState.month)}
   status={unitStatus(summary)}
 >

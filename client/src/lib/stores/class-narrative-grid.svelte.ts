@@ -62,7 +62,7 @@ export class ObjectiveGridState {
   }
 
   get students() {
-    return this.narrative.students;
+    return this.narrative.studentsFor(this.subjectId);
   }
 
   // The column chosen, which the panel beside the grid edits; null when there is none.

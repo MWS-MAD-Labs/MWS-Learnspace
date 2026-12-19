@@ -1,4 +1,4 @@
-import { SUMMARY_SECTION } from "../constants/class-narrative";
+import { NarrativeRequiredSection, SUMMARY_SECTION } from "../constants/class-narrative";
 
 // Who sees which part of a narrative. A teacher who only writes sees the subjects they write, and the homeroom teacher the summary too; the reviewers of the
 // unit and those who manage or read every class see it all.
@@ -32,11 +32,13 @@ export function progressOf(
   summary: { writers: { name: string }[]; has_writer: boolean; done: boolean } | null,
   // The events of a Mid Semester or Semester narrative, each written by the homeroom teacher.
   events: readonly { id: string; title: string; done: boolean }[] = [],
+  requiredSection?: { name: string; done: boolean },
 ): { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] } {
   const needed = [
     ...subjects.filter((row) => row.has_writer).map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name), done: row.done })),
     ...(summary?.has_writer ? [{ key: "summary", name: SUMMARY_SECTION, writers: summary.writers.map((writer) => writer.name), done: summary.done }] : []),
     ...events.map((row) => ({ key: `event:${row.id}`, name: row.title, writers: [], done: row.done })),
+    ...(requiredSection ? [{ key: NarrativeRequiredSection.PHOTOS_KEY, name: requiredSection.name, writers: [], done: requiredSection.done }] : []),
   ];
   return { done: needed.filter((row) => row.done).length, total: needed.length, pending: needed.filter((row) => !row.done).map(({ key, name, writers }) => ({ key, name, writers })) };
 }
