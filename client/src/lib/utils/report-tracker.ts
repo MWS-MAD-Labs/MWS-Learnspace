@@ -23,7 +23,7 @@ const VIEW_OPTIONS = [
 ] as const;
 
 // The views of the Classes page a person has; with one, no switch is shown.
-export const classesViews = (permissions: readonly string[]) => VIEW_OPTIONS.filter((view) => view.value === ClassesView.CLASSES || canTrackReports(permissions));
+export const classesViews = (permissions: readonly string[], reportAttention = false) => VIEW_OPTIONS.filter((view) => view.value === ClassesView.CLASSES || canTrackReports(permissions)).map((view) => view.value === ClassesView.REPORTS && reportAttention ? { ...view, dot: true } : view);
 export const viewOfPath = (path: string) => (path === Route.CLASSES_REPORTS || path.startsWith(`${Route.CLASSES_REPORTS}/`) ? ClassesView.REPORTS : ClassesView.CLASSES);
 export const viewHref = (view: ClassesView) => VIEW_OPTIONS.find((option) => option.value === view)!.href;
 

@@ -4,4 +4,5 @@ export enum AttentionKey {
   IEP = "iep",
   // What an SE teacher still owes for this week.
   IEP_WORK = "iep-work",
+  CLASS_REPORTS = "class-reports",
 }

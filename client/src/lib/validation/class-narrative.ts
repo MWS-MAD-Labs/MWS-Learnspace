@@ -13,6 +13,7 @@ const group = z.object({
 const subject = z.object({
   subject_id: z.string(),
   subject_name: z.string(),
+  grades: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.GRADE_NAME_MAX) })).optional(),
   homeroom_held: z.boolean(),
   // The scale of the levels of a monthly subject; null for a Mid Semester or Semester activity.
   scale: z.enum(ReportScale).nullable().default(null),
@@ -57,6 +58,8 @@ const narrativeEvent = z.object({ id: z.uuid(), title: z.string().max(LIMITS.EVE
 
 export const classNarrativeResponseSchema = z.object({
   data: z.object({
+    grades: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.GRADE_NAME_MAX), student_ids: z.array(z.uuid()) })).default([]),
+    selected_grade_id: z.uuid().nullable().default(null),
     summary: summary.nullable().default(null),
     sees_all: z.boolean().default(true),
     progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0), pending: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).default([]) }).nullable().default(null),

@@ -8,6 +8,7 @@ import { SCHOOL_LETTERHEAD } from "#lib/constants/school.ts";
 import { sheetTables } from "#lib/utils/class-report-sheet.ts";
 import type { ReportSheet } from "#lib/validation/class-report.ts";
 import { session } from "#lib/stores/session.svelte.ts";
+import { schoolYear } from "#lib/stores/school-year.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 
@@ -54,6 +55,8 @@ const sheet: ReportSheet = {
 describe("the sheet of a student for the month", () => {
   beforeEach(() => {
     session.user = validMe();
+    schoolYear.loaded = true;
+    schoolYear.periodMonths = [];
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=${MONTH}`);
     mockApi({ [classReportSheetPath(CLASS_ID, MONTH, ANA)]: [ok(sheet)] });
   });

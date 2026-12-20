@@ -55,7 +55,8 @@ export const midHealthSchema = z.object({
   // The record the report keeps, and the measures of every report of the school year beside it.
   version: z.number().int().min(0).default(0),
   taken_at: z.string().nullable().default(null),
-  can_write: z.boolean().default(false),
+  central_updated_at: z.string().nullable().default(null),
+  can_refresh: z.boolean().default(false),
   history: z.array(midHealthHistoryRow).max(LIMITS.HEALTH_HISTORY_MAX).default([]),
 });
 export type MidHealthHistoryRow = z.infer<typeof midHealthHistoryRow>;

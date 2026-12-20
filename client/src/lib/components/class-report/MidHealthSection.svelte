@@ -3,12 +3,13 @@
   import MidGallery from "#lib/components/class-report/MidGallery.svelte";
   import { MidPhotoSlot, midReportMainPhotoPath } from "#lib/constants/api.ts";
   import { MidHealthText, MidReportText, VACCINE_LABEL } from "#lib/constants/class-report.ts";
-  import { Button, Checkbox, Dialog, Table, Textarea, TextInput } from "#lib/components/ui/index.ts";
-  import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant, InputType } from "#lib/constants/ui.ts";
+  import { Button, Table } from "#lib/components/ui/index.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import { MidHealthState } from "#lib/stores/mid-health.svelte.ts";
-  import { healthColumns, healthRows, measureError } from "#lib/utils/mid-health.ts";
+  import { healthColumns, healthRows } from "#lib/utils/mid-health.ts";
   import { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
+  import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
+  import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
   import type { MidDocumentState } from "#lib/stores/mid-document.svelte.ts";
 
   // The two parts of a student that are not an activity: the formal photo of the cover, the signature photo of the Life @ Millennia WS page, and the health with its measures, days away and vaccines.
@@ -41,7 +42,7 @@
   <MidGallery photos={signature} photoState={signatureState} editable={photosEditable && document.student!.can_write_main_photo} src={(photo) => midReportMainPhotoPath(document.classId, document.semesterId, document.studentId, MidPhotoSlot.SIGNATURE, document.kind) + `?v=${photo.id}`} />
 </IepDocSection>{/if}
 
-{#if show("mid-health")}<IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE} canEdit={health.canWrite} onedit={() => health.edit()}>
+{#if show("mid-health")}<IepDocSection plain id="mid-health" number={3} title={MidHealthText.TITLE}>
   {#if history.length > 0}
     <Table columns={healthColumns(history)} rows={healthRows(history)} rowKey={(row) => row.key} caption={MidHealthText.TABLE_CAPTION} stackOnMobile={false} stickyFirst>
       {#snippet cell(row, column)}{row.cells[column.key] ?? "-"}{/snippet}
@@ -69,31 +70,11 @@
     {/each}
   </ul>
   <p class="muted">{MidHealthText.KEPT_NOTE} {MidHealthText.MEASURES_NOTE}</p>
-  {#if health.canWrite}
-    <div class="refresh"><Button label={MidHealthText.REFRESH} variant={ButtonVariant.OUTLINE} loading={health.busy && !health.open} disabled={health.busy} onclick={() => void health.refresh()} /></div>
+  {#if data.central_updated_at}<p class="muted">{MidHealthText.CENTRAL_UPDATED}: {formatSchoolDateTime(data.central_updated_at, SCHOOL_TIME_ZONE)}</p>{/if}
+  {#if health.canRefresh}
+    <div class="refresh"><Button label={MidHealthText.REFRESH} variant={ButtonVariant.OUTLINE} loading={health.busy} disabled={health.busy} onclick={() => void health.refresh()} /></div>
   {/if}
 </IepDocSection>{/if}
-
-<Dialog id="mid-health-edit" title={MidHealthText.EDIT} open={health.open} onclose={() => health.close()}>
-  <div class="form">
-    <div class="measures">
-      <TextInput id="mid-health-height" label={MidHealthText.HEIGHT_LABEL} type={InputType.NUMBER} min={0} max={LIMITS.HEALTH_HEIGHT_CM_MAX} value={health.draft.height} error={measureError(health.draft.height, LIMITS.HEALTH_HEIGHT_CM_MAX)} oninput={(value) => (health.draft.height = value)} />
-      <TextInput id="mid-health-weight" label={MidHealthText.WEIGHT_LABEL} type={InputType.NUMBER} min={0} max={LIMITS.HEALTH_WEIGHT_KG_MAX} value={health.draft.weight} error={measureError(health.draft.weight, LIMITS.HEALTH_WEIGHT_KG_MAX)} oninput={(value) => (health.draft.weight = value)} />
-    </div>
-    <Textarea id="mid-health-info" label={MidHealthText.INFO} rows={3} maxlength={LIMITS.REPORT_TEXT_MAX} value={health.draft.health_info} oninput={(value) => (health.draft.health_info = value)} />
-    <Textarea id="mid-health-diet" label={MidHealthText.DIET} rows={3} maxlength={LIMITS.REPORT_TEXT_MAX} value={health.draft.dietary_habits} oninput={(value) => (health.draft.dietary_habits = value)} />
-    <fieldset class="checks">
-      <legend>{MidHealthText.VACCINES}</legend>
-      {#each health.draft.vaccines as vaccine (vaccine.vaccine_type)}
-        <Checkbox id="mid-health-vaccine-{vaccine.vaccine_type}" label={VACCINE_LABEL[vaccine.vaccine_type as keyof typeof VACCINE_LABEL].replace(/:$/, "")} checked={vaccine.received} onchange={(checked) => health.setVaccine(vaccine.vaccine_type, checked)} />
-      {/each}
-    </fieldset>
-  </div>
-  {#snippet footer()}
-    <Button label={MidHealthText.CANCEL} variant={ButtonVariant.OUTLINE} onclick={() => health.close()} />
-    <Button label={MidHealthText.SAVE} loading={health.busy} disabled={!health.canSave} onclick={() => void health.save()} />
-  {/snippet}
-</Dialog>
 
 <style lang="scss">
   .sub {
@@ -132,29 +113,6 @@
   .refresh {
     display: flex;
     justify-content: flex-end;
-  }
-  .form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-  .measures {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-    gap: var(--space-3);
-  }
-  .checks {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: var(--space-2) var(--space-4);
-    margin: 0;
-    padding: 0;
-    border: 0;
-    legend {
-      margin-bottom: var(--space-2);
-      font-size: var(--text-sm);
-      font-weight: 700;
-    }
   }
   .vaccines {
     display: grid;

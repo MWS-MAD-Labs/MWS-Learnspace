@@ -26,6 +26,7 @@ export const classTeacherSchema = person.extend({ role: z.enum(TeacherRole), sub
 
 export const classSubjectSchema = z.object({
   subject: z.object({ id: z.uuid(), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), pillar: z.enum(ReportPillar).nullable(), is_religion_subject: z.boolean().optional(), religion_coverage_mode: z.enum(["ALL", "SELECTED"]).optional(), religion_codes: z.array(z.string()).optional() }),
+  grades: z.array(z.object({ id: z.uuid(), name: z.string().max(LIMITS.GRADE_NAME_MAX) })).default([]),
   homeroom_held: z.boolean(),
   source: z.enum(ReportSubjectSource),
   writers: z.array(z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), role: z.enum(TeacherRole) })).max(LIMITS.ROSTER_LIST_MAX),

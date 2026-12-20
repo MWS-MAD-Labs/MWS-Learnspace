@@ -1,3 +1,5 @@
+import { appPath } from "#lib/utils/app-path.ts";
+
 // The school as its letterhead names it, on the sheets of the reports and in the PDF.
 export const SCHOOL_LETTERHEAD = {
   NAME: "Millennia World School",
@@ -7,4 +9,4 @@ export const SCHOOL_LETTERHEAD = {
   EMAIL: "information@millennia21.id",
 } as const;
 
-export const SCHOOL_LOGO_PATH = "/brand/millennia-logo.svg";
+export const SCHOOL_LOGO_PATH = appPath("/brand/millennia-logo.svg");

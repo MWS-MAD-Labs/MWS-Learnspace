@@ -27,7 +27,9 @@
   // The report of one student for one month: identity and status, the family view, then the sections and narrative review.
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
-  const month = $derived(monthlyMonth(readMonth(page.url.searchParams.get("month")), schoolYear.periodMonths));
+  // Monthly report months depend on the active school's calendar. Wait for it before resolving a period month.
+  const requestedMonth = $derived(readMonth(page.url.searchParams.get("month")));
+  const month = $derived(schoolYear.loaded ? monthlyMonth(requestedMonth, schoolYear.periodMonths) : "");
   const review = new ClassReportReviewState();
   const document = $derived(new ReportDocumentState(classId, month, studentId));
   const narrative = $derived(new ClassNarrativeState(classId, month));
@@ -41,7 +43,13 @@
   const openStudent = (id: string) => goto(classMonthlyReportStudentRoute(classId, id, month, active), { replaceState: true });
 
   $effect(() => {
-    void review.point(classId, month);
+    if (schoolYear.loaded) void review.point(classId, month);
+  });
+  $effect(() => {
+    if (!schoolYear.loaded || !month || requestedMonth === month) return;
+    const params = new URLSearchParams(page.url.searchParams.toString());
+    params.set("month", month);
+    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
   });
   $effect(() => {
     const current = document;

@@ -200,7 +200,7 @@ describe("/classes/reports", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Grade 1 Alpha" }));
     const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     await userEvent.click(approve);
-    const posts = () => (fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "POST");
+    const posts = () => (fetch.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([url, init]) => String(url) === narrativesApprovePath() && init?.method === "POST");
     expect(posts()).toHaveLength(0);
 
     await userEvent.click(screen.getByRole("checkbox", { name: "Select Grade 2 Alpha" }));

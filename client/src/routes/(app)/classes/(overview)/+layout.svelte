@@ -5,12 +5,14 @@
   import { Page, PageHeader, SegmentedControl } from "#lib/components/ui/index.ts";
   import { ClassesViewText, ClassText } from "#lib/constants/copy.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { attention } from "#lib/stores/attention.svelte.ts";
+  import { AttentionKey } from "#lib/constants/attention.ts";
   import { classesViews, viewHref, viewOfPath } from "#lib/utils/report-tracker.ts";
 
   let { children }: { children: Snippet } = $props();
 
   // The switch between the classes and the tracker of their reports, only for those who have both.
-  const views = $derived(classesViews(session.user?.permissions ?? []));
+  const views = $derived(classesViews(session.user?.permissions ?? [], attention.flags[AttentionKey.CLASS_REPORTS] === true));
 </script>
 
 {#snippet viewSwitch()}

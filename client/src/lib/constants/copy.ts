@@ -2416,6 +2416,7 @@ export enum ClassSubjectsText {
   LOADING = "Loading subjects",
   COLUMN_SUBJECT = "Subject",
   COLUMN_PILLAR = "Pillar",
+  COLUMN_GRADES = "Grades",
   COLUMN_TYPE = "Type",
   COLUMN_TEACHERS = "Teachers",
   SEARCH = "Search Subject",

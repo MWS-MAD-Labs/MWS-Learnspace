@@ -27,7 +27,7 @@
   const section = $derived(sections.find((row) => row.key === active));
   const around = $derived(neighbours(sections, active));
   const labelOf = (key: string | null) => sections.find((row) => row.key === key)?.label ?? "";
-  const kicker = $derived(subject ? `${ClassNarrativeText.SUBJECTS} · ${SCALE_LABEL[subject.scale]}` : (section?.group ?? ""));
+  const kicker = $derived(subject ? `${ClassNarrativeText.OBJECTIVES} · ${SCALE_LABEL[subject.scale]}` : (section?.group ?? ""));
   const rows = $derived(subject ? objectiveRows(subject) : []);
   const summaryPart = $derived(active.startsWith(`${REPORT_SUMMARY_ID}:`) ? active.slice(REPORT_SUMMARY_ID.length + 1) : SUMMARY_PARTS[0]!);
   const summaryField = $derived(({ highlights: "highlights", accomplishments: "highlights", areas_of_growth: "areas_of_growth", goals_next_month: "goals_next_month", classroom_support: "classroom_support", parental_support: "parental_support", closing: "closing" } as const)[summaryPart as keyof typeof NARRATIVE_PART_LABEL] ?? "highlights");

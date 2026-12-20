@@ -10,6 +10,7 @@
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { monthLabel } from "#lib/utils/class-report.ts";
   import { downloadFromUrl } from "#lib/utils/download.ts";
+  import { appPath } from "#lib/utils/app-path.ts";
   import { monthlyReading, readingSections, sectionOfHash } from "#lib/utils/guardian-monthly.ts";
   import { nameInitials } from "#lib/utils/mid-sheet.ts";
   import { formatSchoolDateTime } from "#lib/utils/school-date.ts";
@@ -118,7 +119,7 @@
           <h2 id="{GuardianReadingSection.PHOTOS}-title">{GuardianReadingText.PHOTOS}</h2>
           <ul class="photos">
             {#each reading.photos as photo (photo.id)}
-              <li class:main={photo.is_main}><img src={photoPath(photo.id)} alt={photo.name} loading="lazy" /></li>
+              <li class:main={photo.is_main}><img src={appPath(photoPath(photo.id))} alt={photo.name} loading="lazy" /></li>
             {/each}
           </ul>
         </section>

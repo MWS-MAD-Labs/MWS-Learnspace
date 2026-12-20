@@ -19,7 +19,10 @@
 
   const permissions = $derived(session.user?.permissions ?? []);
   const open = $derived(isEditableNarrative(state.narrative?.status));
-  const writes = $derived(permissions.includes(Permission.REPORT_WRITE) && open);
+  const isWriter = $derived(state.kind === NarrativeKind.MONTHLY
+    ? state.narrative?.summary?.can_write === true
+    : edits.subjects.some((row) => row.can_write));
+  const writes = $derived(permissions.includes(Permission.REPORT_WRITE) && open && isWriter);
   const resets = $derived(open && (writes || permissions.includes(Permission.REPORT_MANAGE)));
   const subjects = $derived.by(() => {
     const options = edits.subjects.filter((row) => row.can_write || !writes).map((row) => ({ value: row.subject_id, label: row.subject_name }));

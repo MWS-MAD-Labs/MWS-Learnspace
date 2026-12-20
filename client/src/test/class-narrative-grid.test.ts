@@ -119,7 +119,7 @@ describe("the selection in the grid", () => {
     await user.click(within(cell()).getByRole("radio", { name: "Emerging" }));
     expect(grid.levelAt(2, 0)).toBeUndefined();
     // Three levels only: no button for not assessed.
-    expect(within(cell()).getAllByRole("radio").map((radio) => radio.textContent?.trim())).toEqual(["1", "2", "3"]);
+    expect(within(cell()).getAllByRole("radio").map((radio) => radio.textContent?.trim())).toEqual(["Exploring", "Emerging", "Thriving"]);
     // Everyone goes to the level chosen, also who had another one.
     await user.click(screen.getByRole("button", { name: "Set Everyone for O1" }));
     await user.click(screen.getByRole("menuitem", { name: "Everyone to Emerging" }));
@@ -155,7 +155,7 @@ describe("the selection in the grid", () => {
     expect(box.tagName).toBe("TEXTAREA");
     await user.type(box, "Count to 20");
     expect(state.draft("s").objectives[0]!.text).toBe("Count to 20");
-    expect(screen.getByText(/1 of 12 at most/)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 20 at most/)).toBeInTheDocument();
     // A written objective is removed only once that is confirmed.
     const ask = vi.spyOn(confirm, "ask").mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     await user.click(screen.getByRole("button", { name: "Remove Objective O1" }));
@@ -166,8 +166,19 @@ describe("the selection in the grid", () => {
     ask.mockRestore();
   });
 
+  it("starts the Levels tab at the first objective after objectives are added", () => {
+    const state = narrativeState();
+    const grid = new ObjectiveGridState(state, "s");
+    grid.setView(ObjectiveView.OBJECTIVES);
+    grid.addObjective();
+    expect(grid.cell.col).toBe(2);
+    grid.setView(ObjectiveView.LEVELS);
+    expect(grid.cell.col).toBe(0);
+    expect(grid.objective?.text).toBe("Count to 20");
+  });
+
   it("names the buttons of a cell, the line that says what they mean, and counts the students marked at every objective", () => {
-    expect(cellOptions(["Exploring", "Emerging", "Thriving"]).map((option) => option.text)).toEqual(["1", "2", "3"]);
+    expect(cellOptions(["Exploring", "Emerging", "Thriving"]).map((option) => option.text)).toEqual(["Exploring", "Emerging", "Thriving"]);
     expect(cellLegend(["Exploring", "Emerging", "Thriving"])).toBe("1 Exploring · 2 Emerging · 3 Thriving");
     const students = [{ id: "a", full_name: "A" }, { id: "b", full_name: "B" }];
     const draft: SubjectDraft = { focus: "", groups: [], objectives: [{ id: "o1", text: "One", levels: { a: 1, b: 2 } }, { id: "o2", text: "Two", levels: { a: 3 } }, { id: "o3", text: " ", levels: {} }] };

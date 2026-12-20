@@ -1,7 +1,9 @@
+import { appPath } from "#lib/utils/app-path.ts";
+
 // Saves a file the server gives at an address, as a download, in the page that is open.
 export function downloadFromUrl(url: string) {
   const link = document.createElement("a");
-  link.href = url;
+  link.href = appPath(url);
   link.download = "";
   document.body.append(link);
   link.click();

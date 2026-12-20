@@ -5,3 +5,4 @@ build/
 .env.*
 !.env.example
 !.env.uat.example
+!.env.production

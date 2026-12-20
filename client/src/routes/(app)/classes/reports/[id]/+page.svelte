@@ -32,7 +32,9 @@
   const classId = $derived(page.params.id ?? "");
   const kind = $derived(readKind(page.url.searchParams.get("kind")));
   const period = $derived(isPeriodKind(kind));
-  const month = $derived(monthlyMonth(readMonth(page.url.searchParams.get("month")), schoolYear.periodMonths));
+  // Monthly report months depend on the active school's calendar. Do not let the first render ask for a period month before that calendar is loaded.
+  const requestedMonth = $derived(readMonth(page.url.searchParams.get("month")));
+  const month = $derived(period || schoolYear.loaded ? monthlyMonth(requestedMonth, schoolYear.periodMonths) : "");
   const asked = $derived(page.url.searchParams.get("semester"));
   const semesters = $derived(period ? new MidReportState(classId, schoolToday(), kind as unknown as PeriodKind) : null);
   const key = $derived(period ? (semesters?.status === LoadStatus.OK ? semesters.semesterId : "") : month);
@@ -65,8 +67,14 @@
     if (!period) void schoolYear.load();
   });
   $effect(() => {
+    if (period || !schoolYear.loaded || !month || requestedMonth === month) return;
+    const params = new URLSearchParams(page.url.searchParams.toString());
+    params.set("month", month);
+    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
+  });
+  $effect(() => {
     const current = reader;
-    untrack(() => void current.load());
+    if (period || schoolYear.loaded) untrack(() => void current.load());
   });
 </script>
 
@@ -110,7 +118,7 @@
           {#if isSummaryKey(active) && state.narrative.summary}
             <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} />
           {:else if activeSubject && !period}
-            <NarrativeObjectiveReader subject={activeSubject} students={state.students} />
+            <NarrativeObjectiveReader subject={activeSubject} students={state.students} {state} />
           {:else if activeSubject}
             {#key active}<NarrativeSubjectSheet {state} subject={activeSubject} level={activeUnit.level} period={semesterName} />{/key}
           {/if}

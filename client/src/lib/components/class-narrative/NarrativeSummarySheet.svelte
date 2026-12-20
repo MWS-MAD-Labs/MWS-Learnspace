@@ -6,7 +6,7 @@
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeTokenText from "./NarrativeTokenText.svelte";
-  import { ActionsMenu, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Select, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, NARRATIVE_DONE_TEXT, SUMMARY_KEY, SUMMARY_PARTS } from "#lib/constants/class-narrative.ts";
   import { CLASS_TOKEN_GROUPS } from "#lib/utils/class-report-texts.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -58,6 +58,7 @@
   status={unitStatus(summary)}
 >
   {#snippet actions()}
+    {#if narrativeState.narrative && narrativeState.narrative.grades.length > 1}<Select id="narrative-summary-grade" label={ClassNarrativeText.GRADE_SCOPE} hideLabel options={narrativeState.gradeOptions} value={narrativeState.gradeScopeId ?? ""} onchange={(value) => void narrativeState.selectGrade(value)} />{/if}
     {@render nav?.()}
     <NarrativeUnitActions state={narrativeState} unitKey={SUMMARY_KEY} unit={summary} doneLabel={revisionParts.length > 0 ? ClassNarrativeText.MARK_REVISION_DONE : ClassNarrativeText.MARK_SUMMARY_DONE} saveLevel={level} />
   {/snippet}

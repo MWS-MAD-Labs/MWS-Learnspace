@@ -4,6 +4,7 @@
   import { MidPhotoSlot } from "#lib/constants/api.ts";
   import { ClassReportStatus, MidReportText, PERIOD_KIND_CONFIG, PILLAR_LABEL, PeriodKind, ReportPillar, SheetPageText, VACCINE_LABEL, Vaccine } from "#lib/constants/class-report.ts";
   import { SCHOOL_LETTERHEAD, SCHOOL_LOGO_PATH } from "#lib/constants/school.ts";
+  import { appPath } from "#lib/utils/app-path.ts";
   import { CLOUDS, PROFILE_HEIGHTS, SHEET_WIDTH, STRIPES, VACCINES_PER_TABLE, at, galleryLayout, nameInitials, sheetDate, stripePolygon } from "#lib/utils/mid-sheet.ts";
   import type { MidSheet } from "#lib/validation/mid-report.ts";
 
@@ -90,7 +91,7 @@
       {/each}
     </dl>
     <div class="abs circle" style={at(528, 278, 224, 224, 60)}>
-      {#if sheet.formal_photo && photoPath}<img src={photoPath(sheet.formal_photo, { slot: MidPhotoSlot.FORMAL })} alt={sheet.student.full_name} />{:else}<span>{nameInitials(sheet.student.full_name)}</span>{/if}
+      {#if sheet.formal_photo && photoPath}<img src={appPath(photoPath(sheet.formal_photo, { slot: MidPhotoSlot.FORMAL }))} alt={sheet.student.full_name} />{:else}<span>{nameInitials(sheet.student.full_name)}</span>{/if}
     </div>
     <footer class="abs footer" style={at(20, 548, 752, 44, 9)}>{SCHOOL_LETTERHEAD.ADDRESS_LINES.join(", ")} | {SCHOOL_LETTERHEAD.PHONE} | {SCHOOL_LETTERHEAD.WEBSITE}</footer>
   {/snippet}
@@ -111,7 +112,7 @@
   {#if sheet.main_photo}
     {#snippet life()}
       {@render head(SheetPageText.LIFE, null)}
-      {#if photoPath}<img class="abs large" style={at(51, 140, 690, 410)} src={photoPath(sheet.main_photo!, { slot: MidPhotoSlot.SIGNATURE })} alt={SheetPageText.LIFE} />{:else}<p class="abs center note" style={at(60, 320, SHEET_WIDTH - 120, undefined, 12)}>{SheetPageText.NO_PHOTO}</p>{/if}
+      {#if photoPath}<img class="abs large" style={at(51, 140, 690, 410)} src={appPath(photoPath(sheet.main_photo!, { slot: MidPhotoSlot.SIGNATURE }))} alt={SheetPageText.LIFE} />{:else}<p class="abs center note" style={at(60, 320, SHEET_WIDTH - 120, undefined, 12)}>{SheetPageText.NO_PHOTO}</p>{/if}
     {/snippet}
     {@render page(SheetPageText.LIFE, false, true, life)}
   {/if}
@@ -161,7 +162,7 @@
         {#snippet galleryPage()}
           {@render head(SheetPageText.GALLERY, activity.subject.name)}
           <div class="gallery {galleryLayout(activity.photos.length)}">
-            {#each activity.photos as photo (photo.id)}<img src={photoPath(photo, { subjectId: activity.subject.id })} alt="{activity.subject.name}: {photo.name}" />{/each}
+            {#each activity.photos as photo (photo.id)}<img src={appPath(photoPath(photo, { subjectId: activity.subject.id }))} alt="{activity.subject.name}: {photo.name}" />{/each}
           </div>
         {/snippet}
         {@render page(`${SheetPageText.GALLERY}: ${activity.subject.name}`, true, true, galleryPage)}
@@ -182,7 +183,7 @@
       {#snippet eventGalleryPage()}
         {@render head(SheetPageText.GALLERY, event.title)}
         <div class="gallery {galleryLayout(event.photos.length)}">
-          {#each event.photos as photo (photo.id)}<img src={photoPath(photo, { eventId: event.id })} alt="{event.title}: {photo.name}" />{/each}
+          {#each event.photos as photo (photo.id)}<img src={appPath(photoPath(photo, { eventId: event.id }))} alt="{event.title}: {photo.name}" />{/each}
         </div>
       {/snippet}
       {@render page(`${SheetPageText.GALLERY}: ${event.title}`, true, true, eventGalleryPage)}

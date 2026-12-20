@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { LevelDistribution } from "#lib/components/ui/index.ts";
-  import { NarrativeReaderText } from "#lib/constants/class-narrative.ts";
+  import { LevelDistribution, Select } from "#lib/components/ui/index.ts";
+  import { ClassNarrativeText, NarrativeReaderText } from "#lib/constants/class-narrative.ts";
+  import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { objectiveCode, objectiveLevels, subjectMeta } from "#lib/utils/narrative-reader.ts";
   import type { NarrativeSubject } from "#lib/validation/class-narrative.ts";
 
   // A subject of a month as the reviewer reads it: each objective on a wide row with its text in full and how the class stands at it, the students of a level behind its count.
   // `bare` drops the card and the heading, for a subject already inside a sheet with its own title.
-  let { subject, students, bare = false }: { subject: NarrativeSubject; students: readonly { id: string; full_name: string }[]; bare?: boolean } = $props();
+  let { subject, students, bare = false, state }: { subject: NarrativeSubject; students: readonly { id: string; full_name: string }[]; bare?: boolean; state?: ClassNarrativeState } = $props();
 
   const legend = $derived(subject.objectives.length > 0 ? objectiveLevels(subject, subject.objectives[0]!.id, []) : []);
 </script>
@@ -15,6 +16,7 @@
   {#if !bare}
     <div class="head">
       <h2 id="reader-{subject.subject_id}">{subject.subject_name}</h2>
+      {#if state && state.narrative && state.narrative.grades.length > 1}<Select id="reader-{subject.subject_id}-grade" label={ClassNarrativeText.GRADE_SCOPE} hideLabel options={state.gradeOptions} value={state.gradeScopeId ?? ""} onchange={(value) => void state?.selectGrade(value)} />{/if}
       <span class="meta">{subjectMeta(subject, students.length)}</span>
     </div>
   {/if}

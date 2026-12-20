@@ -38,6 +38,7 @@ export class ObjectiveGridState {
   }
 
   setView(view: ObjectiveView) {
+    if (view === ObjectiveView.LEVELS && this.view !== ObjectiveView.LEVELS) this.cell = { row: 0, col: 0 };
     this.view = view;
   }
 

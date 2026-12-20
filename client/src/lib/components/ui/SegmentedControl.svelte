@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends string">
+  import { ShellText } from "#lib/constants/copy.ts";
   // A disabled segment stays visible but cannot be chosen.
-  type Option = { value: T; label: string; disabled?: boolean };
+  type Option = { value: T; label: string; disabled?: boolean; dot?: boolean };
 
   type Props = {
     id: string;
@@ -39,6 +40,7 @@
           onchange={() => pick(option.value)}
         />
         <span class="text">{option.label}</span>
+        {#if option.dot}<span class="dot" role="img" aria-label={ShellText.NEEDS_ATTENTION}></span>{/if}
       </label>
     {/each}
   </div>
@@ -98,6 +100,16 @@
     font-weight: 500;
     white-space: nowrap;
     @include transition(background-color, color);
+  }
+
+  .dot {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: var(--color-danger);
   }
 
   input:disabled + .text {

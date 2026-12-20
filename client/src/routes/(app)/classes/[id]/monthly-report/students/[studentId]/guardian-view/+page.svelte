@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import GuardianMonthlyReading from "#lib/components/guardian/GuardianMonthlyReading.svelte";
   import { EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
@@ -7,17 +8,30 @@
   import { classReportPhotoPath, classReportSheetPdfPath } from "#lib/constants/api.ts";
   import { GuardianPreviewText } from "#lib/constants/class-report.ts";
   import { ReportSheetState } from "#lib/stores/class-report-sheet.svelte.ts";
+  import { schoolYear } from "#lib/stores/school-year.svelte.ts";
   import { readMonth } from "#lib/utils/class-report.ts";
+  import { monthlyMonth } from "#lib/utils/school-date.ts";
 
   // The monthly report of a student as the family sees it in the portal, shown before the report is shared or after.
   const classId = $derived(page.params.id ?? "");
   const studentId = $derived(page.params.studentId ?? "");
-  const month = $derived(readMonth(page.url.searchParams.get("month")));
+  // The preview reads a monthly report too, so it must skip months occupied by a period report.
+  const requestedMonth = $derived(readMonth(page.url.searchParams.get("month")));
+  const month = $derived(schoolYear.loaded ? monthlyMonth(requestedMonth, schoolYear.periodMonths) : "");
   const loaded = $derived(new ReportSheetState(classId, month, studentId));
 
   $effect(() => {
     const current = loaded;
-    untrack(() => void current.load());
+    if (schoolYear.loaded) untrack(() => void current.load());
+  });
+  $effect(() => {
+    if (!schoolYear.loaded || !month || requestedMonth === month) return;
+    const params = new URLSearchParams(page.url.searchParams.toString());
+    params.set("month", month);
+    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
+  });
+  $effect(() => {
+    void schoolYear.load();
   });
 </script>
 

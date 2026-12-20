@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ClassTabLabel } from "#lib/constants/copy.ts";
+import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { AttendanceView, attendanceViewOf, attendanceViews, canUseAttendanceTab, visibleClassTabs } from "#lib/utils/class-tabs.ts";
 
@@ -49,6 +50,20 @@ describe("class tabs", () => {
     expect(labels([Permission.USE, Permission.REPORT_WRITE])).not.toContain(ClassTabLabel.MID_SEMESTER);
     expect(labels([Permission.USE, Permission.REPORT_READ])).not.toContain("Narrative");
     expect(visibleClassTabs([Permission.REPORT_READ], "abc").map((tab) => tab.href)).toEqual(["/classes/abc/overview", "/classes/abc", "/classes/abc/teachers", "/classes/abc/subjects", "/classes/abc/monthly-report", "/classes/abc/mid-semester", "/classes/abc/semester"]);
+  });
+
+  it("shows an unread dot only on the class report tab that has an unread handoff", () => {
+    const tabs = visibleClassTabs([Permission.REPORT_READ], "abc", {
+      [NarrativeKind.MONTHLY]: true,
+      [NarrativeKind.MID_SEMESTER]: false,
+      [NarrativeKind.SEMESTER]: true,
+    });
+    expect(tabs.filter((tab) => tab.dot).map((tab) => tab.label)).toEqual([ClassTabLabel.MONTHLY_REPORT, ClassTabLabel.SEMESTER]);
+    expect(visibleClassTabs([Permission.REPORT_WRITE], "abc", {
+      [NarrativeKind.MONTHLY]: true,
+      [NarrativeKind.MID_SEMESTER]: true,
+      [NarrativeKind.SEMESTER]: true,
+    }).some((tab) => tab.dot)).toBe(false);
   });
 
   it("hides Interventions from someone without MTSS read", () => {

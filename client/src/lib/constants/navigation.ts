@@ -39,7 +39,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     id: NavSectionId.LEARNING,
     label: NavSectionLabel.LEARNING,
     items: [
-      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE },
+      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE, attention: AttentionKey.CLASS_REPORTS },
       {
         label: NavLabel.ATTENDANCE_REQUESTS,
         href: Route.ATTENDANCE_REQUESTS,

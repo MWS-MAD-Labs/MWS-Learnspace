@@ -26,7 +26,9 @@
   // them the review of the narrative, with the delivery to the guardians once it is approved.
   const classId = $derived(page.params.id ?? "");
   // A month of a Mid Semester or Semester report has no monthly one: the last monthly month before it opens instead.
-  const month = $derived(monthlyMonth(readMonth(page.url.searchParams.get("month")), schoolYear.periodMonths));
+  // Do not issue a report request until the school calendar is known. Otherwise a period month can briefly be treated as a monthly one.
+  const requestedMonth = $derived(readMonth(page.url.searchParams.get("month")));
+  const month = $derived(schoolYear.loaded ? monthlyMonth(requestedMonth, schoolYear.periodMonths) : "");
   const review = new ClassReportReviewState();
   const report = $derived(new ClassReportState(classId, month));
   const steps = $derived(monthSteps(month, schoolYear.months, monthlyMonth(readMonth(null), schoolYear.periodMonths)));
@@ -48,6 +50,12 @@
   });
   $effect(() => {
     if (schoolYear.loaded) void review.point(classId, month);
+  });
+  $effect(() => {
+    if (!schoolYear.loaded || !month || requestedMonth === month) return;
+    const params = new URLSearchParams(page.url.searchParams.toString());
+    params.set("month", month);
+    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
   });
   $effect(() => {
     void schoolYear.load();

@@ -7,7 +7,7 @@
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeTokenText from "./NarrativeTokenText.svelte";
   import NarrativeStudentGallery from "./NarrativeStudentGallery.svelte";
-  import { ActionsMenu, TabList, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Select, TabList, Textarea } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, isPeriodKind, NARRATIVE_DONE_TEXT, PERIOD_PARTS, SUBJECT_DONE_TEXT } from "#lib/constants/class-narrative.ts";
   import { MidPhotoPart } from "#lib/constants/class-report.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
@@ -65,6 +65,7 @@
   tabRow={religionTabs}
 >
   {#snippet actions()}
+    {#if narrativeState.narrative && narrativeState.narrative.grades.length > 1}<Select id="narrative-{key}-grade" label={ClassNarrativeText.GRADE_SCOPE} hideLabel options={narrativeState.gradeOptions} value={narrativeState.gradeScopeId ?? ""} onchange={(value) => void narrativeState.selectGrade(value)} />{/if}
     {@render nav?.()}
     <NarrativeUnitActions state={narrativeState} unitKey={key} unit={activeSubject} doneLabel={ClassNarrativeText.DONE} saveLevel={level} />
   {/snippet}

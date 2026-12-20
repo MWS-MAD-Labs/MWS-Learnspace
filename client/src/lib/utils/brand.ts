@@ -1,11 +1,13 @@
+import { appPath } from "#lib/utils/app-path.ts";
+
 export enum BrandMark {
   ICON = "icon",
   LOGO = "logo",
 }
 
 export const BRAND_IMAGE: Record<BrandMark, string> = {
-  [BrandMark.ICON]: "/brand/learnspace-icon-192.png",
-  [BrandMark.LOGO]: "/brand/learnspace-logo.png",
+  [BrandMark.ICON]: appPath("/brand/learnspace-icon-192.png"),
+  [BrandMark.LOGO]: appPath("/brand/learnspace-logo.png"),
 };
 
 // Smallest widths the brand guide allows, in pixels.

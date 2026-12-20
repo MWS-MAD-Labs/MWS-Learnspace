@@ -4,6 +4,7 @@
   import { Badge, Button, Dialog, IconButton } from "#lib/components/ui/index.ts";
   import { MidReportText } from "#lib/constants/class-report.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
+  import { appPath } from "#lib/utils/app-path.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { MidGalleryState } from "#lib/stores/mid-gallery.svelte.ts";
   import { ATTACHMENT_ACCEPT } from "#lib/utils/iep-attachments.ts";
@@ -37,7 +38,7 @@
     <ul class="grid" aria-label={MidReportText.GALLERY}>
       {#each shown as photo (photo.id)}
         <li class="photo">
-          <img src={src(photo)} alt={photo.name} />
+          <img src={appPath(src(photo))} alt={photo.name} />
           <div class="bar">
             {#if editable}
               <IconButton label="{MidReportText.PHOTO_REMOVE}: {photo.name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={photoState.busy} onclick={() => photoState.remove(photo)} />

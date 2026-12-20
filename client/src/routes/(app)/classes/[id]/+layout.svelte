@@ -11,6 +11,9 @@
   import { TabBarState } from "#lib/stores/tab-bar.svelte.ts";
   import { defaultAttendanceDate } from "#lib/stores/attendance-day.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
+  import { classReportNotifications } from "#lib/stores/class-report-notifications.svelte.ts";
+  import { refreshClassReportNotifications } from "#lib/api/user-notification-api.ts";
+  import { Permission } from "#lib/constants/permissions.ts";
   import { classMeta } from "#lib/utils/academic.ts";
   import { visibleClassTabs } from "#lib/utils/class-tabs.ts";
   import { weekdayName } from "#lib/utils/school-date.ts";
@@ -25,7 +28,7 @@
   provideTabBar(bar);
   // A new state per class, so moving between classes never shows the old header.
   const header = $derived(new ClassHeaderState(classId));
-  const tabs = $derived(visibleClassTabs(session.user?.permissions ?? [], classId));
+  const tabs = $derived(visibleClassTabs(session.user?.permissions ?? [], classId, classReportNotifications.forClass(classId)));
   const attendancePath = $derived(classAttendanceRoute(classId));
   const attendanceWeekday = $derived(
     page.url.pathname === attendancePath
@@ -35,6 +38,10 @@
 
   $effect(() => {
     header.load();
+  });
+
+  $effect(() => {
+    if (session.user?.permissions.includes(Permission.REPORT_READ)) void refreshClassReportNotifications(classId);
   });
 </script>
 

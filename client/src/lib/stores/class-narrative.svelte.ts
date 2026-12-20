@@ -98,6 +98,7 @@ import type { MidOverview } from "#lib/validation/mid-report.ts";
 export class ClassNarrativeState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   narrative = $state<ClassNarrative | null>(null);
+  gradeScopeId = $state<string | null>(null);
   students = $state<StudentRow[]>([]);
   // The overview the students come from, with the photos each has, for the Photos section.
   overview = $state<ReportOverview | MidOverview | null>(null);
@@ -161,7 +162,7 @@ export class ClassNarrativeState {
 
   async load() {
     // The narrative is read first: reading it makes the report of a month that has none, which the students need.
-    const narrative = await fetchNarrative(this.classId, this.month, this.kind);
+    const narrative = await fetchNarrative(this.classId, this.month, this.kind, this.gradeScopeId);
     if (narrative.status !== LoadStatus.OK) {
       this.status = narrative.status;
       return;
@@ -182,7 +183,7 @@ export class ClassNarrativeState {
     this.students = overview.data.students.map((row) => ({
       id: row.id,
       full_name: row.full_name,
-    }));
+    })).filter((student) => !narrative.data.selected_grade_id || narrative.data.grades.find((grade) => grade.id === narrative.data.selected_grade_id)?.student_ids.includes(student.id));
     this.overview = overview.data;
     this.reviews = reviews.status === LoadStatus.OK ? reviews.data : [];
     this.take(narrative.data);
@@ -191,6 +192,7 @@ export class ClassNarrativeState {
 
   private take(narrative: ClassNarrative) {
     this.narrative = narrative;
+    this.gradeScopeId = narrative.selected_grade_id;
     const drafts = narrative.can_decide
       ? readRevisionDrafts(
           this.classId,
@@ -288,6 +290,17 @@ export class ClassNarrativeState {
     return scaleLevels(this.narrative?.scale);
   }
 
+  get gradeOptions() {
+    return [{ value: "", label: ClassNarrativeText.ALL_GRADES }, ...(this.narrative?.grades ?? []).map((grade) => ({ value: grade.id, label: grade.name }))];
+  }
+
+  async selectGrade(value: string) {
+    const next = value || null;
+    if (next === this.gradeScopeId) return;
+    this.gradeScopeId = next;
+    await this.load();
+  }
+
   // A Mid Semester or Semester subject has a page for every level of the scale, as the homeroom summary has.
   private draftOfSubject(subject: NarrativeSubject, scale: readonly string[]) {
     return draftOf(
@@ -342,9 +355,10 @@ export class ClassNarrativeState {
 
   studentsFor(subjectId: string) {
     const religion = this.religionOf(subjectId);
-    if (!religion) return this.students;
+    const scoped = this.gradeScopeId ? this.students.filter((student) => this.narrative?.grades.find((grade) => grade.id === this.gradeScopeId)?.student_ids.includes(student.id)) : this.students;
+    if (!religion) return scoped;
     const ids = new Set(religion.student_ids);
-    return this.students.filter((student) => ids.has(student.id));
+    return scoped.filter((student) => ids.has(student.id));
   }
 
   // The units written level page by level page: the homeroom summary and every Mid Semester or Semester subject.
@@ -623,6 +637,7 @@ export class ClassNarrativeState {
             this.month,
             summaryRequestOf(this.draft(subjectId), subject.version),
             this.kind,
+            this.gradeScopeId,
           )
         : await saveNarrativeSubject(
             this.classId,
@@ -638,6 +653,7 @@ export class ClassNarrativeState {
                 : {}),
             },
             this.kind,
+            this.gradeScopeId,
           );
     this.saving = null;
     if (result.status === LoadStatus.OK) {
@@ -866,13 +882,14 @@ export class ClassNarrativeState {
         subjectId === SUMMARY_KEY ? null : this.religionOf(subjectId);
       const result =
         subjectId === SUMMARY_KEY
-          ? await markSummaryDone(this.classId, this.month, this.kind)
+          ? await markSummaryDone(this.classId, this.month, this.kind, this.gradeScopeId)
           : await markNarrativeDone(
               this.classId,
               this.month,
               subjectId,
               this.kind,
               religion?.code,
+              this.gradeScopeId,
             );
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.MARKED_DONE);
@@ -893,7 +910,7 @@ export class ClassNarrativeState {
     if (!subject) return false;
     let marked = false;
     await this.settle(async () => {
-      const result = await markNarrativeNoLearningObjectives(this.classId, this.month, subjectId, { expected_version: subject.version });
+      const result = await markNarrativeNoLearningObjectives(this.classId, this.month, subjectId, { expected_version: subject.version }, this.gradeScopeId);
       marked = result.status === LoadStatus.OK;
       return marked ? { ok: true as const } : result;
     }, ClassNarrativeText.MARKED_DONE);
@@ -917,13 +934,14 @@ export class ClassNarrativeState {
         subjectId === SUMMARY_KEY ? null : this.religionOf(subjectId);
       const result =
         subjectId === SUMMARY_KEY
-          ? await reopenSummary(this.classId, this.month, this.kind)
+          ? await reopenSummary(this.classId, this.month, this.kind, this.gradeScopeId)
           : await reopenNarrative(
               this.classId,
               this.month,
               subjectId,
               this.kind,
               religion?.code,
+              this.gradeScopeId,
             );
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
     }, ClassNarrativeText.REOPENED);

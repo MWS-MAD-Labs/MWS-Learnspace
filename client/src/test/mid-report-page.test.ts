@@ -322,7 +322,7 @@ describe("the document of a student for the Mid Semester report", () => {
     const row = (semester: string, position: number, kind: string, height: number | null, weight: number | null, current = false) => ({ semester_id: semester, semester_name: `Semester ${position}`, position, kind, height_cm: height, weight_kg: weight, bmi: null, current });
     const history = [row(SEMESTER, 1, "MID_SEMESTER", 148, 39), row(SEMESTER, 1, "SEMESTER", 150, 40, true), row(S2, 2, "MID_SEMESTER", null, null), row(S2, 2, "SEMESTER", null, null)];
     const base = student(true);
-    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_write: true, history } })] });
+    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_refresh: true, history } })] });
     render(StudentPage);
 
     const table = await screen.findByRole("table", { name: "Height and weight in every report of the school year" });
@@ -334,23 +334,14 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(screen.getByRole("button", { name: "Refresh From Central" })).toBeInTheDocument();
   });
 
-  it("changes the health in a dialog: Save only after a change, and only with measures that can be", async () => {
+  it("does not offer a local health editor because Central is the source of truth", async () => {
     at("mid-health");
     const base = student(true);
-    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_write: true, history: [] } })] });
+    mockApi({ ...routes(), [midReportStudentPath(CLASS_ID, SEMESTER, ANA)]: [ok({ ...base, health: { ...base.health, version: 1, can_refresh: true, history: [] } })] });
     render(StudentPage);
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Edit Section: Health" }));
-    const dialog = screen.getByRole("dialog", { name: "Edit Health" });
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
-    const height = within(dialog).getByRole("spinbutton", { name: "Height (cm)" });
-    await user.clear(height);
-    await user.type(height, "999");
-    expect(within(dialog).getByText("Enter a number above 0 and at most 250")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
-    await user.clear(height);
-    await user.type(height, "151");
-    expect(within(dialog).getByRole("button", { name: "Save" })).toBeEnabled();
+    await screen.findByText("Info Related to Health");
+    expect(screen.queryByRole("button", { name: "Edit Section: Health" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Refresh From Central" })).toBeInTheDocument();
   });
 
   it("offers no change of the health to one who may not write it", async () => {

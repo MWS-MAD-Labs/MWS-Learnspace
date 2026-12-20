@@ -230,14 +230,15 @@ import { ButtonVariant } from "#lib/constants/ui.ts";
     }
 
     button {
-      width: 3.5rem;
+      min-width: 6rem;
       height: 2rem;
+      padding: 0 var(--space-2);
       border: 0;
       border-radius: var(--radius-sm);
       background: transparent;
       color: var(--color-text-muted);
       font: inherit;
-      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       cursor: pointer;
 
       &[aria-checked="true"] {

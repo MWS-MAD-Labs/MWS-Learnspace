@@ -156,13 +156,7 @@ export async function deleteMidEventPhoto(classId: string, semesterId: string, s
   return change(await deleteJsonWithRefresh(midReportEventPhotoPath(classId, semesterId, studentId, eventId, photoId, kind)), [HttpStatus.OK], parseMidStudent);
 }
 
-// The health the report keeps for a student: changed by the homeroom teacher, or taken again from Central.
-export type MidHealthBody = { expected_version: number; height_cm: number | null; weight_kg: number | null; vaccines: { vaccine_type: string; received: boolean }[]; health_info: string; dietary_habits: string };
-
-export async function saveMidHealth(classId: string, semesterId: string, studentId: string, body: MidHealthBody, kind: PeriodKind): Promise<ChangeResult<MidStudentReport>> {
-  return change(await putJsonWithRefresh(`${healthStudentPath(classId, semesterId, studentId, kind)}/health`, body), [HttpStatus.OK], parseMidStudent);
-}
-
+// The report keeps a snapshot of Central health; only a homeroom teacher may take it again while the report is a draft.
 export async function refreshMidHealth(classId: string, semesterId: string, studentId: string, kind: PeriodKind): Promise<ChangeResult<MidStudentReport>> {
   return change(await postJsonWithRefresh(`${healthStudentPath(classId, semesterId, studentId, kind)}/health/refresh`, {}), [HttpStatus.OK], parseMidStudent);
 }

@@ -212,7 +212,7 @@ export function reportStudentSections(student: StudentReport): NarrativeSection[
         return { ...base, key: `${REPORT_SUMMARY_ID}:${part}`, label: NARRATIVE_PART_LABEL[part], group: `${ClassNarrativeText.LEVEL} ${student.summary_level}`, done: student[field].trim().length > 0 };
       }),
     ]),
-    ...[...student.subjects].sort((a, b) => a.subject.name.localeCompare(b.subject.name)).map((entry) => ({ ...base, key: reportSectionId(entry.subject.id), label: entry.subject.name, done: Object.keys(entry.levels).length > 0 })),
+    ...[...student.subjects].sort((a, b) => a.subject.name.localeCompare(b.subject.name)).map((entry) => ({ ...base, key: reportSectionId(entry.subject.id), label: entry.subject.name, group: ClassNarrativeText.OBJECTIVES, done: Object.keys(entry.levels).length > 0 })),
     { ...base, key: REPORT_PHOTOS_ID, label: ClassReportText.PHOTOS, group: ClassReportText.REPORT, count: photos, ...(photos === 0 ? { missing: StudentReportText.PHOTO_REQUIRED } : {}) },
   ];
 }

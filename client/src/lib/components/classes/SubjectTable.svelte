@@ -38,6 +38,8 @@
             {#if row.subject.is_religion_subject}<Badge label="Religion" tone={BadgeTone.SUCCESS} compact />{/if}
           {:else if column.key === SubjectColumn.PILLAR}
             <span class:muted={row.subject.pillar === null}>{pillarText(row)}</span>
+          {:else if column.key === SubjectColumn.GRADES}
+            <ListPopover id="class-subject-grades-{row.subject.id}" label="{row.grades.length} {ClassSubjectsText.COLUMN_GRADES}" dialogLabel="{ClassSubjectsText.COLUMN_GRADES}: {row.subject.name}" groups={[{ items: row.grades.map((grade) => ({ label: grade.name })) }]} />
           {:else if column.key === SubjectColumn.TYPE}
             <Badge label={typeText(row)} tone={row.source === "SUBJECT_TEACHER" ? BadgeTone.PRIMARY : BadgeTone.NEUTRAL} />
           {:else if column.key === SubjectColumn.TEACHERS}

@@ -11,6 +11,7 @@
   import ReportPanel from "#lib/components/class-report/ReportPanel.svelte";
   import { SCORES, SCORING_GUIDE, scoreChoiceLabel, weekName, weekNumberLabel, weekShortLabel } from "#lib/utils/iep-evidence.ts";
   import { REPORT_TYPE_LABEL, groupWeeksByMonth, reportGoalGroups, reportGoalSections, reportPeriodLabel, reportPhotos, reportWeekNotes, reportWords, type ReportSheet } from "#lib/utils/iep-report.ts";
+  import { appPath } from "#lib/utils/app-path.ts";
 
   // A report as the school keeps it on paper: a table for the facts, a table for each goal with its score marked, the scoring guide, then
   // the notes of the weeks under their letters.
@@ -281,7 +282,7 @@
       <ul class="photos">
         {#each photos as photo (photo.attachment_id)}
           <li>
-            <img src={photoPath(photo.attachment_id)} alt="{photo.name}" />
+            <img src={appPath(photoPath(photo.attachment_id))} alt="{photo.name}" />
             <span>{weekShortLabel(photo.week_starting)}</span>
           </li>
         {/each}

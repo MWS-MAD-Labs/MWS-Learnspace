@@ -3,6 +3,7 @@
   import { onDestroy } from "svelte";
   import { Badge } from "#lib/components/ui/index.ts";
   import { iepAttachmentPath } from "#lib/constants/api.ts";
+  import { appPath } from "#lib/utils/app-path.ts";
   import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
   import { IepEvidenceText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
@@ -45,7 +46,7 @@
               <span class="name" title={file.name}>{file.name}</span>
               <span class="muted">{formatFileSize(file.size_bytes)}, {shortDateLabel(todayIn(SCHOOL_TIME_ZONE, new Date(file.created_at)))}, {file.uploaded_by.split("@")[0]}</span>
             </div>
-            <a class="download" href={iepAttachmentPath(file.id)} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}" title={IepEvidenceText.ATTACH_DOWNLOAD}><Download size={16} aria-hidden="true" /></a>
+            <a class="download" href={appPath(iepAttachmentPath(file.id))} download={file.name} aria-label="{IepEvidenceText.ATTACH_DOWNLOAD}: {file.name}" title={IepEvidenceText.ATTACH_DOWNLOAD}><Download size={16} aria-hidden="true" /></a>
           </div>
         </li>
       {/each}

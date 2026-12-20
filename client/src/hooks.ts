@@ -1,3 +1,5 @@
+import { PUBLIC_APP_BASE_PATH } from "$app/env/public";
+
 // A student is opened under the tab of the IEP it is read from: /iep/weekly/{id}, /iep/plan/{id}, /iep/monthly/{id}, /iep/mid-semester/{id} and
 // /iep/semester/{id}. The pages are the ones under /iep/students/{id}, so the address shown is one thing and the page that loads another.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,4 +14,10 @@ export function iepPageOf(pathname: string): string | null {
   return `/iep/students/${id}/${page.join("/")}`;
 }
 
-export const reroute = ({ url }: { url: URL }): string | undefined => iepPageOf(url.pathname) ?? undefined;
+export const reroute = ({ url }: { url: URL }): string | undefined => {
+  const pathname = PUBLIC_APP_BASE_PATH && url.pathname.startsWith(`${PUBLIC_APP_BASE_PATH}/`)
+    ? url.pathname.slice(PUBLIC_APP_BASE_PATH.length)
+    : url.pathname;
+  const page = iepPageOf(pathname);
+  return page ? `${PUBLIC_APP_BASE_PATH}${page}` : undefined;
+};

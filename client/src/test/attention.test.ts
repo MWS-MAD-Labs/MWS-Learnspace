@@ -7,7 +7,7 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { AttentionState } from "#lib/stores/attention.svelte.ts";
 import { showsDot, sourcesFor, type AttentionSource } from "#lib/utils/attention.ts";
 import { ATTENTION_SOURCES } from "#lib/utils/attention-sources.ts";
-import { iepQueueCountsPath } from "#lib/constants/api.ts";
+import { iepQueueCountsPath, notificationReportAttentionPath } from "#lib/constants/api.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
@@ -25,12 +25,13 @@ describe("who has something waiting", () => {
 
   it("puts the dot on the IEP menu item only, and only while it is waiting", () => {
     const items = NAV_SECTIONS.flatMap((section) => section.items);
-    expect(items.filter((item) => item.attention !== undefined).map((item) => item.label)).toEqual([NavLabel.IEP]);
+    expect(items.filter((item) => item.attention !== undefined).map((item) => item.label)).toEqual([NavLabel.CLASSES, NavLabel.IEP]);
     const iep = items.find((item) => item.label === NavLabel.IEP)!;
     expect(showsDot(iep, { [AttentionKey.IEP]: true })).toBe(true);
     expect(showsDot(iep, { [AttentionKey.IEP]: false })).toBe(false);
     expect(showsDot(iep, {})).toBe(false);
     expect(showsDot(items.find((item) => item.label === NavLabel.CLASSES)!, { [AttentionKey.IEP]: true })).toBe(false);
+    expect(showsDot(items.find((item) => item.label === NavLabel.CLASSES)!, { [AttentionKey.CLASS_REPORTS]: true })).toBe(true);
   });
 });
 
@@ -41,6 +42,17 @@ describe("the IEP source", () => {
     mockApi({ [iepQueueCountsPath()]: [ok({ ...COUNTS, attention: true }), ok({ ...COUNTS, ready_to_mark: 0, attention: false }), { status: 503, body: {} }] });
     const load = ATTENTION_SOURCES[AttentionKey.IEP]!.load;
 
+    expect(await load()).toBe(true);
+    expect(await load()).toBe(false);
+    expect(await load()).toBeNull();
+  });
+});
+
+describe("the class report notification source", () => {
+  it("shows the dot for people who can read reports when any report handoff is unread", async () => {
+    expect(sourcesFor([Permission.REPORT_READ], ATTENTION_SOURCES)).toContain(AttentionKey.CLASS_REPORTS);
+    mockApi({ [notificationReportAttentionPath]: [ok({ reports: true }), ok({ reports: false }), { status: 503, body: {} }] });
+    const load = ATTENTION_SOURCES[AttentionKey.CLASS_REPORTS]!.load;
     expect(await load()).toBe(true);
     expect(await load()).toBe(false);
     expect(await load()).toBeNull();

@@ -1,31 +1,33 @@
 import { PERIOD_KIND_CONFIG, PeriodKind, ReportView } from "#lib/constants/class-report.ts";
+import { appPath } from "#lib/utils/app-path.ts";
 
-export enum Route {
-  HOME = "/",
-  AUTH_SSO = "/auth/sso",
-  CLASSES = "/classes",
-  CLASSES_REPORTS = "/classes/reports",
-  AUDIT = "/audit",
-  ATTENDANCE_REQUESTS = "/attendance-requests",
-  ATTENDANCE_REQUESTS_REVIEW = "/attendance-requests/review",
-  HOLIDAYS = "/holidays",
-  OBSERVATIONS = "/observations",
-  OBSERVATION_INSTRUMENTS = "/observations/instruments",
-  OBSERVATION_AUDIT = "/observation-audit",
-  IEP = "/iep",
-  NARRATIVE_TEXTS = "/narrative-texts",
-  NARRATIVE_TEXTS_IEP = "/narrative-texts/iep",
-  IEP_CATALOG = "/iep/catalog",
-  IEP_REPORTS = "/iep/reports",
-  DIRECTORY = "/directory",
-  DIRECTORY_TEACHERS = "/directory/teachers",
-  SCHOOL_HOURS = "/school-hours",
-  FAMILY_PORTAL = "/family-portal",
-  SCHOOL_WEEKS = "/school-weeks",
-  MTSS_CATALOG = "/mtss-catalog",
-  REPORT_SUBJECTS = "/report-subjects",
-  CLASS_REPORT_REVIEW = "/class-report-review",
-}
+export const Route = {
+  HOME: appPath("/"),
+  AUTH_SSO: appPath("/auth/sso"),
+  CLASSES: appPath("/classes"),
+  CLASSES_REPORTS: appPath("/classes/reports"),
+  AUDIT: appPath("/audit"),
+  ATTENDANCE_REQUESTS: appPath("/attendance-requests"),
+  ATTENDANCE_REQUESTS_REVIEW: appPath("/attendance-requests/review"),
+  HOLIDAYS: appPath("/holidays"),
+  OBSERVATIONS: appPath("/observations"),
+  OBSERVATION_INSTRUMENTS: appPath("/observations/instruments"),
+  OBSERVATION_AUDIT: appPath("/observation-audit"),
+  IEP: appPath("/iep"),
+  NARRATIVE_TEXTS: appPath("/narrative-texts"),
+  NARRATIVE_TEXTS_IEP: appPath("/narrative-texts/iep"),
+  IEP_CATALOG: appPath("/iep/catalog"),
+  IEP_REPORTS: appPath("/iep/reports"),
+  DIRECTORY: appPath("/directory"),
+  DIRECTORY_TEACHERS: appPath("/directory/teachers"),
+  SCHOOL_HOURS: appPath("/school-hours"),
+  FAMILY_PORTAL: appPath("/family-portal"),
+  SCHOOL_WEEKS: appPath("/school-weeks"),
+  MTSS_CATALOG: appPath("/mtss-catalog"),
+  REPORT_SUBJECTS: appPath("/report-subjects"),
+  CLASS_REPORT_REVIEW: appPath("/class-report-review"),
+} as const;
+export type Route = (typeof Route)[keyof typeof Route];
 
 
 export const observationRoute = (assignmentId: string) => `${Route.OBSERVATIONS}/${encodeURIComponent(assignmentId)}`;
@@ -138,10 +140,10 @@ export const classMonthlyReportStudentRoute = (classId: string, studentId: strin
   `${classMonthlyReportRoute(classId)}/students/${encodeURIComponent(studentId)}?${new URLSearchParams({ month, ...(section ? { section } : {}) })}`;
 
 
-export enum GuardianRoute {
-  HOME = "/guardian",
-  SIGN_IN = "/guardian/sign-in",
-}
+export const GuardianRoute = {
+  HOME: appPath("/guardian"),
+  SIGN_IN: appPath("/guardian/sign-in"),
+} as const;
 
 export const guardianMidReportRoute = (id: string, kind: PeriodKind = PeriodKind.MID_SEMESTER) => `${GuardianRoute.HOME}/${PERIOD_KIND_CONFIG[kind].routeSegment}/${encodeURIComponent(id)}`;
 export const guardianMonthlyReportRoute = (id: string) => `${GuardianRoute.HOME}/monthly/${encodeURIComponent(id)}`;

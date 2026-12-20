@@ -9,6 +9,7 @@
   import { orderedPhotos } from "#lib/utils/class-report-photos.ts";
   import { sheetTables } from "#lib/utils/class-report-sheet.ts";
   import { composeLearningFocus, flowingParagraphs, readsAsOneText } from "#lib/utils/learning-focus.ts";
+  import { appPath } from "#lib/utils/app-path.ts";
   import type { ReportSheet } from "#lib/validation/class-report.ts";
 
   // The report of the month for one student as the school keeps it on paper: the words of the teachers on the first page, and on the next the
@@ -164,7 +165,7 @@
   <h3 class="photos-title">{ClassReportText.PHOTOS}</h3>
   <ul class="photos">
     {#each photos as photo (photo.id)}
-      <li class:main={photo.is_main}><img src={photoPath!(photo.id)} alt={photo.name} /></li>
+      <li class:main={photo.is_main}><img src={appPath(photoPath!(photo.id))} alt={photo.name} /></li>
     {/each}
   </ul>
 {/snippet}

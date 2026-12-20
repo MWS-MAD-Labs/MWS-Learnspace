@@ -7,6 +7,7 @@ import type { ClassSubject } from "#lib/validation/roster.ts";
 export enum SubjectColumn {
   SUBJECT = "subject",
   PILLAR = "pillar",
+  GRADES = "grades",
   TYPE = "type",
   TEACHERS = "teachers",
 }
@@ -14,6 +15,7 @@ export enum SubjectColumn {
 export const SUBJECT_COLUMNS: readonly TableColumn[] = [
   { key: SubjectColumn.SUBJECT, label: ClassSubjectsText.COLUMN_SUBJECT, sortable: true },
   { key: SubjectColumn.PILLAR, label: ClassSubjectsText.COLUMN_PILLAR, sortable: true },
+  { key: SubjectColumn.GRADES, label: ClassSubjectsText.COLUMN_GRADES, sortable: true },
   { key: SubjectColumn.TYPE, label: ClassSubjectsText.COLUMN_TYPE, sortable: true },
   { key: SubjectColumn.TEACHERS, label: ClassSubjectsText.COLUMN_TEACHERS },
 ];
@@ -30,6 +32,8 @@ export function subjectSortValue(subject: ClassSubject, key: string): string {
   switch (key) {
     case SubjectColumn.PILLAR:
       return pillarText(subject);
+    case SubjectColumn.GRADES:
+      return subject.grades.map((grade) => grade.name).join(" ");
     case SubjectColumn.TYPE:
       return typeText(subject);
     default:
@@ -37,4 +41,4 @@ export function subjectSortValue(subject: ClassSubject, key: string): string {
   }
 }
 
-export const subjectSearchTexts = (subject: ClassSubject): string[] => [subject.subject.name, pillarText(subject), typeText(subject), ...subject.writers.map((writer) => writer.name)];
+export const subjectSearchTexts = (subject: ClassSubject): string[] => [subject.subject.name, pillarText(subject), typeText(subject), ...subject.grades.map((grade) => grade.name), ...subject.writers.map((writer) => writer.name)];

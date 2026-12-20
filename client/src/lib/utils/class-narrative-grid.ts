@@ -60,11 +60,12 @@ export function placedCount(draft: SubjectDraft, students: readonly StudentRow[]
   return { placed: total - written.reduce((sum, row) => sum + withoutLevel(row, students).length, 0), total };
 }
 
-// The buttons of a cell, in the order the keys name them.
-export const cellOptions = (names: readonly string[]) => names.map((_, index) => ({ level: index + 1, text: String(index + 1), word: levelName(names, index + 1) }));
+// The buttons of a cell, in the order the keys name them. The visible label is the scale name;
+// the numeric level remains in the data for keyboard input and persistence.
+export const cellOptions = (names: readonly string[]) => names.map((_, index) => ({ level: index + 1, text: levelName(names, index + 1), word: levelName(names, index + 1) }));
 
 // The line above the grid that says what each button means.
-export const cellLegend = (names: readonly string[]) => cellOptions(names).map((option) => `${option.text} ${option.word}`).join(" · ");
+export const cellLegend = (names: readonly string[]) => cellOptions(names).map((option) => `${option.level} ${option.word}`).join(" · ");
 
 // How many students have a level at every written objective.
 export function markedStudents(draft: SubjectDraft, students: readonly StudentRow[]) {

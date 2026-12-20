@@ -5,6 +5,7 @@ export enum ApiPath {
   AUTH_SSO = "/api/auth/sso",
   CLASSES = "/api/classes",
   CLASS_REPORTS = "/api/class-reports",
+  NOTIFICATIONS = "/api/notifications",
   MY_TEACHING_ASSIGNMENTS = "/api/teaching-assignments/me",
   MY_SUPPORT_STUDENTS = "/api/support-students/me",
   ACADEMIC_YEARS = "/api/academic-years",
@@ -301,6 +302,7 @@ export const iepEvidenceRestorePath = (planId: string, number: number): IepPath 
 
 export type ApiUrl =
   | ApiPath
+  | NotificationPath
   | IepPath
   | IepCountsPath
   | IepWeeksPath
@@ -479,6 +481,11 @@ export type ClassReportPath = `${ApiPath.CLASSES}/${string}/monthly-reports/${st
 export const classNarrativesPath = (classId: string): MidReportPath => `${ApiPath.CLASSES}/${encodeURIComponent(classId)}/narratives/status` as MidReportPath;
 const narrativeBase = (classId: string, key: string, kind: NarrativeKind): MidReportPath => (kind === NarrativeKind.MONTHLY ? reportPath(classId, key) : midReportPath(classId, key, kind as unknown as PeriodKind));
 export const classNarrativePath = (classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${narrativeBase(classId, key, kind)}/narrative`;
+export type NotificationPath = `${ApiPath.NOTIFICATIONS}${string}`;
+export const notificationReportAttentionPath: NotificationPath = `${ApiPath.NOTIFICATIONS}/report-attention`;
+export const notificationClassAttentionPath = (classId: string): NotificationPath => `${ApiPath.NOTIFICATIONS}/classes/${encodeURIComponent(classId)}/attention`;
+export const notificationReadReportPath: NotificationPath = `${ApiPath.NOTIFICATIONS}/read-report`;
+export const notificationReadAllPath: NotificationPath = `${ApiPath.NOTIFICATIONS}/read-all`;
 export const classNarrativeSubjectPath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/subjects/${encodeURIComponent(subjectId)}`;
 export const classNarrativeLearningObjectivesPath = (classId: string, key: string): MidReportPath => `${classNarrativePath(classId, key, NarrativeKind.MONTHLY)}/learning-objectives`;
 export const classNarrativeDonePath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeSubjectPath(classId, key, subjectId, kind)}/done`;

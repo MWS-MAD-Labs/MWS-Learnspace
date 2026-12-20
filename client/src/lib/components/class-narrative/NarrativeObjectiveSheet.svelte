@@ -7,7 +7,7 @@
   import NarrativeRevisionNotice from "./NarrativeRevisionNotice.svelte";
   import NarrativeSheetFrame from "./NarrativeSheetFrame.svelte";
   import NarrativeUnitActions from "./NarrativeUnitActions.svelte";
-  import { Button, IconButton, TabList, TextInput } from "#lib/components/ui/index.ts";
+  import { Button, IconButton, Select, TabList, TextInput } from "#lib/components/ui/index.ts";
   import { ClassNarrativeText, LearningObjectiveStatus, NARRATIVE_DONE_TEXT, ObjectiveView } from "#lib/constants/class-narrative.ts";
   import { SCALE_LABEL } from "#lib/constants/class-report.ts";
   import { ObjectiveGridState } from "#lib/stores/class-narrative-grid.svelte.ts";
@@ -36,7 +36,8 @@
   ]);
   const missing = $derived(subject.can_write && !activeSubject.done && subject.version > 0 ? narrativeState.doneProblems(subject.subject_id) : []);
   const writers = $derived(subject.writers.map((writer) => writer.name).join(", "));
-  const kicker = $derived([ClassNarrativeText.OBJECTIVES, subject.scale ? SCALE_LABEL[subject.scale] : "", writers ? `${ClassNarrativeText.WRITTEN_BY} ${writers}` : ""].filter(Boolean).join(" · "));
+  const gradeScope = $derived(subject.grades && subject.grades.length > 0 ? `${ClassNarrativeText.APPLIES_TO} ${subject.grades.map((grade) => grade.name).join(", ")}` : "");
+  const kicker = $derived([ClassNarrativeText.OBJECTIVES, gradeScope, subject.scale ? SCALE_LABEL[subject.scale] : "", writers ? `${ClassNarrativeText.WRITTEN_BY} ${writers}` : ""].filter(Boolean).join(" · "));
   const title = $derived(narrativeState.title(subject.subject_id));
   const markNoObjectives = async () => {
     if (!(await confirm.ask({ title: ClassNarrativeText.NO_LEARNING_OBJECTIVES_TITLE, message: ClassNarrativeText.NO_LEARNING_OBJECTIVES_MESSAGE, confirmLabel: ClassNarrativeText.NO_LEARNING_OBJECTIVES, cancelLabel: ClassNarrativeText.LEARNING_OBJECTIVE_CANCEL }))) return;
@@ -51,8 +52,15 @@
   <TabList id="objective-view-{subject.subject_id}" label={ClassNarrativeText.SUBJECT_PARTS} {tabs} value={grid.view} onchange={(value) => grid.setView(value)} />
 {/snippet}
 
-<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={title} month={monthLabel(narrativeState.month)} status={unitStatus(subject)} tabRow={reader ? undefined : objectiveTabs}>
+{#snippet readerTabs()}
+  {#if subject.is_religion_subject && (subject.religions ?? []).length > 0}
+    <TabList id="religion-reader-view-{subject.subject_id}" label="Religion" tabs={subject.religions!.map((religion) => ({ value: religion.code, label: religion.name, count: religion.student_ids.length }))} value={narrativeState.religionOf(subject.subject_id)?.code ?? subject.religions?.[0]?.code ?? ""} onchange={(value) => narrativeState.selectReligion(subject.subject_id, value)} />
+  {/if}
+{/snippet}
+
+<NarrativeSheetFrame id="narrative-{subject.subject_id}" {kicker} title={title} month={monthLabel(narrativeState.month)} status={unitStatus(subject)} tabRow={reader ? readerTabs : objectiveTabs}>
   {#snippet actions()}
+    {#if narrativeState.narrative && narrativeState.narrative.grades.length > 1}<Select id="narrative-{subject.subject_id}-grade" label={ClassNarrativeText.GRADE_SCOPE} hideLabel options={narrativeState.gradeOptions} value={narrativeState.gradeScopeId ?? ""} onchange={(value) => void narrativeState.selectGrade(value)} />{/if}
     {@render nav?.()}
     {#if subject.can_write && !subject.done}<IconButton label={ClassNarrativeText.LEARNING_OBJECTIVE_REMOVE} icon={Trash2} variant={ButtonVariant.OUTLINE} disabled={narrativeState.working || subject.version === 0} onclick={() => void narrativeState.removeLearningObjective(subject.subject_id)} />{/if}
     {#if narrativeState.canMarkLearningObjectivesNotApplicable(subject.subject_id)}<Button label={ClassNarrativeText.NO_LEARNING_OBJECTIVES} variant={ButtonVariant.OUTLINE} disabled={narrativeState.working} onclick={() => void markNoObjectives()} />{/if}

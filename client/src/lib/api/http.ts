@@ -1,6 +1,7 @@
 import type { ApiUrl, GuardianUrl } from "#lib/constants/api.ts";
 import { HttpMethod, HttpStatus } from "#lib/constants/ui.ts";
 import { refreshHubToken } from "./hub-api.ts";
+import { appPath } from "#lib/utils/app-path.ts";
 
 // Network errors become status 0 so callers handle every outcome the same way.
 export const NETWORK_ERROR_STATUS = 0;
@@ -9,7 +10,7 @@ export type JsonResponse = { status: number; body: unknown };
 
 async function sendJson(path: ApiUrl | GuardianUrl, method: HttpMethod, body?: unknown): Promise<JsonResponse> {
   try {
-    const response = await fetch(path, {
+    const response = await fetch(appPath(path), {
       method,
       credentials: "include",
       headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
@@ -34,7 +35,7 @@ async function withRefresh(send: () => Promise<JsonResponse>): Promise<JsonRespo
 // A form with a file. The browser writes the content type, with the boundary, so none is set here.
 async function sendForm(path: ApiUrl, form: FormData): Promise<JsonResponse> {
   try {
-    const response = await fetch(path, { method: HttpMethod.POST, credentials: "include", headers: { Accept: "application/json" }, body: form });
+    const response = await fetch(appPath(path), { method: HttpMethod.POST, credentials: "include", headers: { Accept: "application/json" }, body: form });
     return { status: response.status, body: await response.json().catch(() => null) };
   } catch {
     return { status: NETWORK_ERROR_STATUS, body: null };
@@ -46,7 +47,7 @@ export type BlobResponse = { status: number; blob: Blob | null };
 
 async function sendBlob(path: ApiUrl): Promise<BlobResponse> {
   try {
-    const response = await fetch(path, { method: HttpMethod.GET, credentials: "include" });
+    const response = await fetch(appPath(path), { method: HttpMethod.GET, credentials: "include" });
     return { status: response.status, blob: response.ok ? await response.blob() : null };
   } catch {
     return { status: NETWORK_ERROR_STATUS, blob: null };
