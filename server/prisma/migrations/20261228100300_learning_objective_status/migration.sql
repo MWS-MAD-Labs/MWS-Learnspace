@@ -1,0 +1,2 @@
+-- Superseded by 20261231100000_learning_objective_status.
+-- The backfill depends on done_at, which is created by narrative_subject_done.

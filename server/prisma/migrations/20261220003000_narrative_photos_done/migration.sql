@@ -1,1 +1,1 @@
-ALTER TABLE "class_narratives" ADD COLUMN "photos_done_at" TIMESTAMP(3);
+-- Superseded by 20261228100200_narrative_photos_done.

@@ -8,6 +8,7 @@ import { ACADEMIC_YEARS_LIST_KEY } from "../service/academic-year-service";
 import { CentralUnavailableError } from "../lib/central-http";
 import { centralSemester, centralYear, deleteTestYears, findTestYears } from "./academic-fixtures";
 import { FakeCentral } from "./fake-hub";
+import { CentralAcademicYearStatus } from "../validation/central-academic-validation";
 
 const sync = (dryRun = false) => AcademicSyncService.syncAcademicYears({ dryRun });
 
@@ -34,6 +35,19 @@ describe("AcademicSyncService.syncAcademicYears", () => {
     const [year] = await findTestYears();
     expect(year).toMatchObject({ name: "2026/2027", is_active: true });
     expect(year!.semesters.map((semester) => semester.position)).toEqual([1, 2]);
+  });
+
+  it("accepts Central's academic history beyond five years", async () => {
+    const years = Array.from({ length: 6 }, (_, index) => {
+      const start = 2021 + index;
+      return centralYear(`history-${index}`, { academic_year: `${start}/${start + 1}` });
+    });
+    FakeCentral.academicYears(years);
+
+    const result = await sync(true);
+
+    expect(result).toMatchObject({ status: SyncStatus.COMPLETED, dry_run: true, summary: { years_created: 6 } });
+    expect(await findTestYears()).toEqual([]);
   });
 
   it("updates changed names and dates", async () => {
@@ -66,7 +80,7 @@ describe("AcademicSyncService.syncAcademicYears", () => {
   it("keeps the old year inactive when the active year changes", async () => {
     FakeCentral.academicYears([centralYear("old")]);
     await sync();
-    FakeCentral.academicYears([centralYear("new", { academic_year: "2027/2028", start_date: "2027-07-12", end_date: null, semesters: [] })]);
+    FakeCentral.academicYears([centralYear("new", { academic_year: "2027/2028", start_date: "2027-07-12", end_date: null, status: CentralAcademicYearStatus.ACTIVE, semesters: [] })]);
 
     const result = await sync();
 

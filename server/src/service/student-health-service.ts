@@ -7,21 +7,25 @@ import { Cache } from "../lib/cache";
 import { CentralHttpClient, CentralUnavailableError } from "../lib/central-http";
 import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
+import { LIMITS } from "../constants/limits";
 
 const HEALTH_TTL_SECONDS = 600;
 
 // What Central says of the health of a student: the last height and weight, and every vaccine with whether it was had.
 const healthSchema = z.object({
   data: z.object({
+    updated_at: z.iso.datetime().nullable().default(null),
     height_cm: z.number().nullable().default(null),
     weight_kg: z.number().nullable().default(null),
+    bmi: z.number().nullable().default(null),
+    measurements: z.array(z.object({ id: z.string(), measured_at: z.iso.date(), height_cm: z.number().nullable(), weight_kg: z.number().nullable(), bmi: z.number().nullable(), corrects_measurement_id: z.string().nullable().default(null) })).max(LIMITS.HEALTH_MEASUREMENTS_MAX).default([]),
     vaccines: z.array(z.object({ vaccine_type: z.enum(VACCINES), received: z.boolean() })).default([]),
     notes: z.array(z.object({ category: z.string(), description: z.string(), status: z.string() })).default([]),
   }),
 });
 
 // `health_info` and `dietary_habits` are the active notes of Central of each kind, one to a line.
-export type StudentMeasures = { height_cm: number | null; weight_kg: number | null; vaccines: { vaccine_type: VaccineKey; received: boolean }[]; health_info: string; dietary_habits: string };
+export type StudentMeasures = { central_updated_at: string | null; height_cm: number | null; weight_kg: number | null; bmi: number | null; measurements: { id: string; measured_at: string; height_cm: number | null; weight_kg: number | null; bmi: number | null; corrects_measurement_id: string | null }[]; vaccines: { vaccine_type: VaccineKey; received: boolean }[]; health_info: string; dietary_habits: string };
 
 const activeNotes = (notes: { category: string; description: string; status: string }[], category: string) =>
   notes
@@ -41,7 +45,7 @@ export class StudentHealthService {
     try {
       const parsed = healthSchema.safeParse(await CentralHttpClient.get(studentHealthPath(studentCentralId)));
       if (!parsed.success) return null;
-      const measures: StudentMeasures = { height_cm: parsed.data.data.height_cm, weight_kg: parsed.data.data.weight_kg, vaccines: VACCINES.map((vaccine_type) => ({ vaccine_type, received: parsed.data.data.vaccines.some((row) => row.vaccine_type === vaccine_type && row.received) })), health_info: activeNotes(parsed.data.data.notes, "HEALTH_INFO"), dietary_habits: activeNotes(parsed.data.data.notes, "DIETARY_HABITS") };
+      const measures: StudentMeasures = { central_updated_at: parsed.data.data.updated_at, height_cm: parsed.data.data.height_cm, weight_kg: parsed.data.data.weight_kg, bmi: parsed.data.data.bmi ?? StudentHealthService.bmi(parsed.data.data.height_cm, parsed.data.data.weight_kg), measurements: parsed.data.data.measurements, vaccines: VACCINES.map((vaccine_type) => ({ vaccine_type, received: parsed.data.data.vaccines.some((row) => row.vaccine_type === vaccine_type && row.received) })), health_info: activeNotes(parsed.data.data.notes, "HEALTH_INFO"), dietary_habits: activeNotes(parsed.data.data.notes, "DIETARY_HABITS") };
       await Cache.set(key, measures, HEALTH_TTL_SECONDS);
       return measures;
     } catch (error) {

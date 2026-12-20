@@ -7,7 +7,7 @@ import type { NarrativePart, NarrativeRevisionStatus } from "../constants/class-
 export type NarrativeGroupResponse = { level: number; is_rest: boolean; student_ids: string[]; texts: Partial<Record<NarrativePart, string>> };
 export type NarrativeReligionResponse = { code: string; name: string; student_ids: string[]; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; groups: NarrativeGroupResponse[] };
 
-export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; homeroom_held: boolean; is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[]; religions: NarrativeReligionResponse[]; scale: ReportScale | null; level_names: string[] | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[]; learning_objective_source?: ClassNarrativeLearningObjectiveSource; learning_objective_status: ClassNarrativeLearningObjectiveStatus; can_mark_learning_objectives_not_applicable: boolean };
+export type NarrativeSubjectResponse = { subject_id: string; subject_name: string; grades: { id: string; name: string }[]; homeroom_held: boolean; is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[]; religions: NarrativeReligionResponse[]; scale: ReportScale | null; level_names: string[] | null; focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[]; learning_objective_source?: ClassNarrativeLearningObjectiveSource; learning_objective_status: ClassNarrativeLearningObjectiveStatus; can_mark_learning_objectives_not_applicable: boolean };
 
 // An event of a Mid Semester or Semester narrative: its name and one text for every student, written by the homeroom teacher.
 export type NarrativeEventResponse = { id: string; title: string; text: string; version: number; done: boolean; can_write: boolean; can_reopen: boolean };
@@ -24,6 +24,8 @@ export type ReviewChainResponse = { unit_id: string; class_id?: string; inherite
 export type ReviewCandidateResponse = { id: string; name: string; can_review: boolean; can_sign_off: boolean };
 
 export type ClassNarrativeResponse = {
+  grades: { id: string; name: string; student_ids: string[] }[];
+  selected_grade_id: string | null;
   summary: NarrativeSummaryResponse | null;
   // Whether the person sees every subject and the summary, or only what they write.
   sees_all: boolean;

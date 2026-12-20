@@ -51,7 +51,16 @@ export function rekeyAssignments(catalog: ClassCatalog, matches: SubjectMatches,
 }
 
 // A subject sent with no id only finds its row; it never renames it, as it may be an old name of a subject that was merged.
-export const subjectChanged = (match: MatchedSubject, item: IncomingSubject) => item.centralId !== null && (match.name !== item.name || match.name_key !== subjectKey(item.name) || match.central_id !== item.centralId || (item.pillar !== undefined && match.pillar !== item.pillar) || (item.homeroomHeld !== undefined && match.homeroom_held !== item.homeroomHeld) || (item.isReligionSubject !== undefined && match.is_religion_subject !== item.isReligionSubject));
+export const subjectChanged = (match: MatchedSubject, item: IncomingSubject) => item.centralId !== null && (
+  match.name !== item.name ||
+  match.name_key !== subjectKey(item.name) ||
+  match.central_id !== item.centralId ||
+  (item.pillar !== undefined && match.pillar !== item.pillar) ||
+  (item.homeroomHeld !== undefined && match.homeroom_held !== item.homeroomHeld) ||
+  (item.isReligionSubject !== undefined && match.is_religion_subject !== item.isReligionSubject) ||
+  (item.religionCoverageMode !== undefined && match.religion_coverage_mode !== item.religionCoverageMode) ||
+  (item.religionCodes !== undefined && JSON.stringify(match.religion_codes) !== JSON.stringify(item.religionCodes))
+);
 
 // Writes the subjects Central sends: the ones there are follow Central (a rename too), the new ones are made. Gives the id of each.
 export async function writeSubjectRows(tx: Tx, subjects: Map<string, IncomingSubject>, matches: SubjectMatches, syncedAt: Date): Promise<Map<string, string>> {

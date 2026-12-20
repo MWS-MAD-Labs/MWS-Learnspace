@@ -12,7 +12,8 @@ type C = Context<{ Variables: AuthVariables }>;
 // The narrative of a month is addressed by its month, that of a Mid Semester or a Semester report by its semester; the kind is set by the route.
 export const narrativeTarget = (kind: ClassReportKind) => (c: C): NarrativeTarget & { subject_id?: string; student_id?: string; event_id?: string } => {
   const params = Validation.validate(ClassNarrativeValidation.params(kind), c.req.param());
-  return { kind, classId: params.id, key: params.key, ...(params.subject_id ? { subject_id: params.subject_id } : {}), ...(params.student_id ? { student_id: params.student_id } : {}), ...(params.event_id ? { event_id: params.event_id } : {}) };
+  const query = Validation.validate(ClassNarrativeValidation.GRADE_QUERY, c.req.query());
+  return { kind, classId: params.id, key: params.key, ...(query.grade_id ? { gradeId: query.grade_id } : {}), ...(params.subject_id ? { subject_id: params.subject_id } : {}), ...(params.student_id ? { student_id: params.student_id } : {}), ...(params.event_id ? { event_id: params.event_id } : {}) };
 };
 
 export class ClassNarrativeController {

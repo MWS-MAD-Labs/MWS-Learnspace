@@ -75,7 +75,7 @@ export class ClassNarrativeEventService {
       const photos = await tx.classReportPhoto.findMany({ where: { event_id: event.id }, select: { storage_key: true } });
       await tx.classReportPhoto.deleteMany({ where: { event_id: event.id } });
       await tx.classNarrativeEvent.delete({ where: { id: event.id } });
-      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
+      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false);
       return photos.map((photo) => photo.storage_key);
     });
     for (const key of keys) await mediaStorage.delete(key);
@@ -93,7 +93,7 @@ export class ClassNarrativeEventService {
       const latest = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
       if (latest && revisionItems(latest.comment).some((item) => item.status === NarrativeRevisionStatus.OPEN && item.target.scope === "EVENT" && item.target.event_id === eventId)) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
       await tx.classNarrativeEvent.update({ where: { id: event.id }, data: { done_at: new Date() } });
-      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
+      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false);
     });
     return ClassNarrativeService.get(target, principal);
   }

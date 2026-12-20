@@ -1,0 +1,2 @@
+-- Superseded by 20270123090100_health_central_snapshot.
+-- This migration depended on student_health_records, which is created later in the chain.

@@ -6,6 +6,12 @@ const YEAR_NAME_PATTERN = /^(\d{4})\/(\d{4})$/;
 
 export const centralId = () => z.string().min(1).max(LIMITS.CENTRAL_ID_MAX);
 
+export enum CentralAcademicYearStatus {
+  UPCOMING = "UPCOMING",
+  ACTIVE = "ACTIVE",
+  COMPLETED = "COMPLETED",
+}
+
 const isConsecutiveYears = (name: string) => {
   const match = name.match(YEAR_NAME_PATTERN);
   return Boolean(match) && Number(match![2]) === Number(match![1]) + 1;
@@ -43,6 +49,8 @@ const academicYearSchema = z
       .refine(isConsecutiveYears, "Academic year must be YYYY/YYYY with consecutive years"),
     start_date: isoDate(),
     end_date: isoDate().nullable(),
+    // Older Central versions omitted status; date fallback keeps those responses usable.
+    status: z.enum(CentralAcademicYearStatus).optional(),
     semesters: z.array(semesterSchema).max(LIMITS.SEMESTER_POSITION_MAX),
   })
   .refine((year) => notBefore(year.start_date, year.end_date), "Academic year ends before it starts")

@@ -1,4 +1,4 @@
-import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, photosOpen, ReportProgress } from "../constants/class-report";
+import { byPillarThenName, ClassReportErrorMessage, EDITABLE_STATUSES, photosOpen, ReportProgress, ReportSubjectSource } from "../constants/class-report";
 import { ClassNarrativeLock } from "./class-narrative-lock";
 import { ResponseError } from "../error/response-error";
 import { ClassNarrativeStatus, ClassReportKind, TeacherRole } from "../generated/prisma/client";
@@ -22,7 +22,7 @@ export class StudentReportService {
   static async get(classId: string, month: string, studentId: string, principal: AuthPrincipal): Promise<StudentReportResponse> {
     const context = await StudentReportService.open(classId, month, principal);
     const student = await StudentReportService.studentOf(classId, studentId);
-    return StudentReportService.read(context, student, principal);
+    return StudentReportService.read(classId, context, student, principal);
   }
 
   // The highlight and the levels of one student for one subject, by the teacher of the subject while the report is a draft.
@@ -32,7 +32,7 @@ export class StudentReportService {
     const writers = context.writers.get(subjectId);
     if (!writers || !StudentReportService.mayWrite(principal) || !writers.includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
     await StudentReportService.writeSubject(context.reportId, student.id, subjectId, request, principal.user.id);
-    return StudentReportService.read(context, student, principal);
+    return StudentReportService.read(classId, context, student, principal);
   }
 
   // The write itself, after the caller has decided who may: the teacher of the subject, or the mentor of the room of the student for Passion.
@@ -47,7 +47,7 @@ export class StudentReportService {
       // The row only holds the subjects until the homeroom teacher writes the student, so its version stays 0.
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
-      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, highlight: true, levels: true } });
+      const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, version: true, highlight: true, levels: true, objectives: true } });
       if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (await ClassNarrativeLock.subjectLocked(tx, reportId, subjectId)) {
         // The levels come from the narrative, like the words: only the ones kept can be sent.
@@ -76,7 +76,7 @@ export class StudentReportService {
       if (current) await tx.studentReport.update({ where: { id: current.id }, data: { ...texts, version: { increment: 1 }, updated_by_id: principal.user.id } });
       else await tx.studentReport.create({ data: { report_id: context.reportId, student_id: student.id, ...texts, updated_by_id: principal.user.id } });
     });
-    return StudentReportService.read(context, student, principal);
+    return StudentReportService.read(classId, context, student, principal);
   }
 
   // Every active student of the class against every subject of the report, with how much is written of each.
@@ -128,20 +128,35 @@ export class StudentReportService {
   }
 
   private static async studentOf(classId: string, studentId: string) {
-    const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true, gender: true } });
+    const student = await prismaClient.student.findFirst({ where: { id: studentId, class_id: classId, is_active: true }, select: { id: true, full_name: true, nick_name: true, gender: true, grade_id: true } });
     if (!student) throw new ResponseError(404, ClassReportErrorMessage.STUDENT_NOT_IN_CLASS);
     return student;
   }
 
-  private static async read(context: Awaited<ReturnType<typeof StudentReportService.open>>, student: { id: string; full_name: string; nick_name: string; gender: string }, principal: AuthPrincipal): Promise<StudentReportResponse> {
+  private static async read(classId: string, context: Awaited<ReturnType<typeof StudentReportService.open>>, student: { id: string; full_name: string; nick_name: string; gender: string; grade_id: string | null }, principal: AuthPrincipal): Promise<StudentReportResponse> {
     const draft = EDITABLE_STATUSES.includes(context.status) && StudentReportService.mayWrite(principal);
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, subject_name: true, scale: true, objectives: true, subject: { select: { pillar: true, homeroom_held: true } } } });
+    const classSubjects = await ClassSubjectService.compose(classId);
+    const narrativeSections = await prismaClient.classNarrative.findUnique({
+      where: { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: monthStart(context.month) } },
+      select: { subjects: { select: { subject_id: true, writer_person_id: true, objectives: true } } },
+    });
+    // A Monthly student report follows the Narrative. A class subject held by Homeroom is only an available option until a teacher adds it as a Learning Objective.
+    const narrativeSubjectIds = new Set([
+      ...(narrativeSections?.subjects.filter((subject) => subject.writer_person_id !== null || (Array.isArray(subject.objectives) && subject.objectives.length > 0)).map((subject) => subject.subject_id) ?? []),
+      ...classSubjects.filter((subject) => subject.source === ReportSubjectSource.SUBJECT_TEACHER).map((subject) => subject.subject.id),
+    ]);
+    const applicable = new Set([...narrativeSubjectIds].filter((subjectId) => {
+      const classSubject = classSubjects.find((subject) => subject.subject.id === subjectId);
+      return !student.grade_id || !classSubject || classSubject.grades.some((grade) => grade.id === student.grade_id);
+    }));
     const row = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: student.id } },
-      select: { highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
+      select: { highlights: true, areas_of_growth: true, goals_next_month: true, classroom_support: true, parental_support: true, closing: true, version: true, subjects: { select: { subject_id: true, highlight: true, levels: true, objectives: true, version: true } }, photos: { orderBy: [{ is_main: "desc" }, { created_at: "asc" }], select: { id: true, original_name: true, is_main: true } } },
     });
     const levelNames = await SubjectScaleService.forReportId(context.reportId);
     const subjects = sections
+      .filter((section) => applicable.has(section.subject_id))
       .map((section): StudentReportSubjectResponse => {
         const own = row?.subjects.find((subject) => subject.subject_id === section.subject_id);
         return {
@@ -149,7 +164,7 @@ export class StudentReportService {
           homeroom_held: section.subject.homeroom_held,
           scale: section.scale,
           level_names: levelNames[section.scale],
-          objectives: section.objectives as unknown as ReportObjective[],
+          objectives: (own?.objectives ?? section.objectives) as unknown as ReportObjective[],
           highlight: own?.highlight ?? "",
           levels: (own?.levels ?? {}) as Record<string, number>,
           version: own?.version ?? 0,

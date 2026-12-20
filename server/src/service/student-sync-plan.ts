@@ -50,7 +50,14 @@ export function toStudentRow(student: CentralStudent, classIds: IdMap, gradeIds:
     gender: student.gender,
     class_id: student.current_class_id === null ? null : (classIds.get(student.current_class_id) ?? null),
     grade_id: gradeIds.get(student.current_grade_id) ?? null,
-    ...(student.religion_code !== undefined ? { religion_code: student.religion_code, religion_other_name: student.religion_other_name ?? null } : {}),
+    ...(student.religion_code !== undefined
+      ? {
+          religion_code: student.religion_code,
+          religion_other_name:
+            student.religion_other_name ??
+            (student.religion_code.startsWith("CUSTOM_") ? student.religion_name ?? null : null),
+        }
+      : {}),
     ...(specialEducation
       ? (() => {
           const context = specialEducation.get(student.id);

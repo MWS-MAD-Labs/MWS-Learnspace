@@ -125,6 +125,7 @@ model User {
   iep_narrative_reviews          IepNarrativeReview[]          @relation("IepNarrativeReviewedBy")
   review_phase_seats             UnitReviewPhaseReviewer[]     @relation("UnitReviewPhaseReviewer")
   class_review_phase_seats       ClassReviewPhaseReviewer[]    @relation("ClassReviewPhaseReviewer")
+  notifications                  UserNotification[]
   narrative_edits                ClassNarrativeSubject[]       @relation("ClassNarrativeSubjectEditedBy")
   narrative_groups_edited        ClassNarrativeGroup[]         @relation("ClassNarrativeGroupEditedBy")
   custom_edits                   ClassReportCustomEdit[]       @relation("ClassReportCustomEditedBy")
@@ -404,6 +405,7 @@ model Grade {
   subjects            GradeSubject[]
   // The parts of the Monthly report of the grade, when it has its own: none means every subject is its own part.
   report_sections     ReportSection[]
+  narrative_groups    ClassNarrativeGroup[]
   // The last time Central listed the subjects of the grade. From then on the subjects of the grade are Central's, and only their scale is chosen here.
   subjects_central_at DateTime?
   synced_at           DateTime
@@ -417,6 +419,7 @@ model Class {
   id                   String                 @id @default(uuid()) @db.Uuid
   narratives           ClassNarrative[]
   review_phases        ClassReviewPhase[]
+  notifications        UserNotification[]
   central_id           String                 @unique @db.VarChar(64)
   name                 String                 @db.VarChar(30)
   grade_id             String                 @db.Uuid
@@ -482,7 +485,7 @@ model Subject {
   // UAT-compatible flag; Central will own this value once its subject contract is ready.
   is_religion_subject     Boolean                 @default(false)
   religion_coverage_mode  SubjectReligionCoverageMode @default(ALL)
-  religion_codes          String[]                @default([]) @db.VarChar(40)
+  religion_codes          String[]                @default([]) @db.VarChar(64)
   // Made in Learnspace for a part of the Monthly report (ReportSection), never by Central: a sync leaves it alone.
   own                     Boolean                 @default(false)
   report_section          ReportSection?          @relation("ReportSectionSubject")
@@ -786,6 +789,10 @@ model StudentReportSubject {
   subject_id        String        @db.Uuid
   subject           Subject       @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   highlight         String        @default("") @db.VarChar(4000)
+  // The Subject Summary shown to this student, including a grade-specific narrative override.
+  focus             String        @default("") @db.VarChar(4000)
+  // The Learning Objectives shown to this student, including a grade-specific narrative override.
+  objectives        Json          @default("[]")
   // What the teacher says of the student in an activity of the Mid Semester report: accomplishments, areas_of_growth, classroom_support, parental_support, closing. Empty for a monthly report.
   texts             Json          @default("{}")
   // { objectiveId: 1 to 3 }
@@ -846,7 +853,7 @@ model Student {
   grade_id                  String?                  @db.Uuid
   grade                     Grade?                   @relation(fields: [grade_id], references: [id], onDelete: SetNull)
   is_active                 Boolean                  @default(true)
-  religion_code             String?                  @db.VarChar(40)
+  religion_code             String?                  @db.VarChar(64)
   religion_other_name       String?                  @db.VarChar(100)
   // From Central's Special Education roster; only these students can have a support teacher.
   special_needs             Boolean                  @default(false)
@@ -2483,6 +2490,33 @@ enum ClassNarrativeDecision {
   RETURNED_TO_DRAFT
 }
 
+enum UserNotificationKind {
+  CLASS_REPORT_SUBMITTED
+  CLASS_REPORT_REVISION_REQUESTED
+  CLASS_REPORT_REVIEW_ADVANCED
+  CLASS_REPORT_APPROVED
+  CLASS_REPORT_RETURNED_TO_DRAFT
+}
+
+model UserNotification {
+  id              String               @id @default(uuid()) @db.Uuid
+  recipient_id    String               @db.Uuid
+  recipient       User                 @relation(fields: [recipient_id], references: [id], onDelete: Cascade)
+  source_event_id String               @db.Uuid
+  source_event    ClassNarrativeReview @relation(fields: [source_event_id], references: [id], onDelete: Cascade)
+  kind            UserNotificationKind
+  class_id        String               @db.Uuid
+  class           Class                @relation(fields: [class_id], references: [id], onDelete: Cascade)
+  report_kind     ClassReportKind
+  period          DateTime             @db.Date
+  read_at         DateTime?
+  created_at      DateTime             @default(now())
+
+  @@unique([recipient_id, source_event_id])
+  @@index([recipient_id, read_at, created_at])
+  @@map("user_notifications")
+}
+
 model ClassNarrative {
   id              String                   @id @default(uuid()) @db.Uuid
   // Which phase of the review of the unit holds the narrative while it is with the editor (0 is the first).
@@ -2507,6 +2541,8 @@ model ClassNarrative {
   photos_done_at  DateTime?
   // The learning focus of a monthly narrative that is not of one subject: written by the homeroom teacher with the summary, read first in the report.
   focus_general   String                   @default("") @db.VarChar(8000)
+  // Grade-specific summary overrides. The base fields remain the All Grades fallback.
+  grade_scopes    Json                     @default("{}")
   created_by_id   String                   @db.Uuid
   created_by      User                     @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
   subjects        ClassNarrativeSubject[]
@@ -2541,6 +2577,8 @@ model ClassNarrativeSubject {
   objective_levels Json           @default("{}")
   // Religion-scoped focus, objectives, levels and completion state, keyed by religion code.
   religion_sections Json           @default("{}")
+  // Grade-specific subject overrides. The base fields remain the All Grades fallback.
+  grade_scopes     Json           @default("{}")
   version          Int            @default(1)
   // When the writer marked the subject as done; the narrative goes to the editor once every subject is. Saving it again takes the mark away.
   done_at          DateTime?
@@ -2600,7 +2638,10 @@ model ClassNarrativeGroup {
   // Null for the group of the homeroom summary of a monthly narrative.
   subject_id    String?                @db.Uuid
   subject       Subject?               @relation(fields: [subject_id], references: [id], onDelete: Restrict)
-  religion_code String?                @db.VarChar(40)
+  religion_code String?                @db.VarChar(64)
+  // Null means All Grades.
+  grade_id      String?                @db.Uuid
+  grade         Grade?                 @relation(fields: [grade_id], references: [id], onDelete: Restrict)
   level         Int
   is_rest       Boolean                @default(false)
   texts         Json                   @default("{}")
@@ -2609,7 +2650,8 @@ model ClassNarrativeGroup {
   updated_by    User?                  @relation("ClassNarrativeGroupEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
   members       ClassNarrativeMember[]
 
-  @@unique([narrative_id, subject_id, religion_code, level])
+  @@unique([narrative_id, subject_id, religion_code, level, grade_id])
+  @@index([narrative_id, subject_id, grade_id])
   @@map("class_narrative_groups")
 }
 
@@ -2624,7 +2666,8 @@ model ClassNarrativeMember {
   student_id   String              @db.Uuid
   student      Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
 
-  @@unique([narrative_id, subject_id, student_id])
+  @@unique([group_id, student_id])
+  @@index([narrative_id, subject_id, student_id])
   @@map("class_narrative_members")
 }
 
@@ -2640,6 +2683,7 @@ model ClassNarrativeReview {
   narrative_version Int
   actor_id          String                 @db.Uuid
   actor             User                   @relation("ClassNarrativeReviewedBy", fields: [actor_id], references: [id], onDelete: Restrict)
+  notifications     UserNotification[]
   created_at        DateTime               @default(now())
 
   @@index([narrative_id, created_at])
@@ -2769,8 +2813,7 @@ model IepNarrativeReview {
   @@map("iep_narrative_reviews")
 }
 
-// The health of a student as one Mid Semester or Semester report keeps it: taken from Central the first time the report reads it, changed by the homeroom
-// teacher or taken again while the report can be written, so a report sent keeps what it said and the next one is compared with it.
+// The health of a student as one Mid Semester or Semester report keeps it: taken from Central and never edited in Learnspace.
 model StudentHealthRecord {
   id             String          @id @default(uuid()) @db.Uuid
   student_id     String          @db.Uuid
@@ -2780,11 +2823,14 @@ model StudentHealthRecord {
   kind           ClassReportKind
   height_cm      Float?
   weight_kg      Float?
+  bmi            Float?
   vaccines       Json
   health_info    String          @default("") @db.VarChar(4000)
   dietary_habits String          @default("") @db.VarChar(4000)
   // When it was last taken from Central.
   taken_at       DateTime        @default(now())
+  // The latest Central source timestamp included in this snapshot.
+  central_updated_at DateTime?
   version        Int             @default(1)
   updated_by_id  String?         @db.Uuid
   created_at     DateTime        @default(now())

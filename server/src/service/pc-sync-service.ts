@@ -2,6 +2,7 @@ import { CentralPath } from "../constants/central";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { SyncJob, SYNC_LOCK_TTL_SECONDS, SYNC_TRANSACTION_TIMEOUT_MS, SyncStatus } from "../constants/sync";
 import { withLock } from "../lib/lock";
+import { CentralUnavailableError } from "../lib/central-http";
 import { logger } from "../lib/logger";
 import { prismaClient } from "../lib/prisma";
 import type { PcSyncResult, PcSyncSummary } from "../model/academic-sync-model";
@@ -123,7 +124,16 @@ async function run(dryRun: boolean): Promise<PcSyncSummary> {
 
 export class PcSyncService {
   static async syncPc({ dryRun = false }: { dryRun?: boolean } = {}): Promise<PcSyncResult> {
-    const lock = await withLock(cacheKey(CacheKey.SYNC_LOCK, SyncJob.PC), SYNC_LOCK_TTL_SECONDS, () => run(dryRun));
+    let lock: Awaited<ReturnType<typeof withLock<PcSyncSummary>>>;
+    try {
+      lock = await withLock(cacheKey(CacheKey.SYNC_LOCK, SyncJob.PC), SYNC_LOCK_TTL_SECONDS, () => run(dryRun));
+    } catch (error) {
+      if (error instanceof CentralUnavailableError && error.status === 404) {
+        logger.warn("PC sync skipped because Central does not expose the PC endpoints");
+        return { status: SyncStatus.SKIPPED };
+      }
+      throw error;
+    }
     if (!lock.acquired) {
       logger.info("PC sync skipped, another run holds the lock");
       return { status: SyncStatus.SKIPPED };

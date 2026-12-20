@@ -26,7 +26,8 @@ export const centralStudentSchema = z.object({
   // When the current enrollment began. Absent from a Central that does not send it yet, which is not an error.
   enrollment_start_date: z.iso.datetime({ offset: true }).nullish(),
   // Added by the Central religion contract. Optional keeps older Central/UAT payloads readable.
-  religion_code: z.string().trim().min(1).max(40).optional(),
+  religion_code: z.string().trim().min(1).max(64).optional(),
+  religion_name: z.string().trim().min(1).max(100).optional(),
   religion_other_name: z.string().trim().min(1).max(100).nullable().optional(),
 });
 

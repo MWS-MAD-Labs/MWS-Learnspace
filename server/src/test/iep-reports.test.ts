@@ -923,7 +923,7 @@ describe("publishing to guardians", () => {
     await openPortalToday();
     await addGuardian("Siti Ibu");
     const { report } = await approvedWeek("ana", teacher, W2);
-    const failing = spyOn(mailer, "sendMail").mockRejectedValue(new Error("smtp down"));
+    const failing = spyOn(mailer, "sendMail").mockRejectedValue(new Error("Gmail API unavailable"));
     const manager = await signIn(coordinator, MANAGER);
 
     const res = await publish(await signIn(teacher, WRITER), report);
@@ -933,7 +933,7 @@ describe("publishing to guardians", () => {
     expect(res.body.data!.publication).toMatchObject({ number: 1 });
     const [guardian] = (await publications(manager, report.id)).body.data!.items[0]!.guardians;
     expect(guardian!.notice).toMatchObject({ state: "FAILED" });
-    expect(guardian!.notice!.error).toContain("smtp down");
+    expect(guardian!.notice!.error).toContain("Gmail API unavailable");
   });
 
   it("keeps for each guardian whether the mail went, was left for the day the portal opens, or failed, and shows nothing for a publication made before", async () => {
@@ -965,7 +965,7 @@ describe("publishing to guardians", () => {
     const { report } = await approvedWeek("ana", teacher, W2);
     const manager = await signIn(coordinator, MANAGER);
     const resend = async () => call<IepReportResponse>("POST", `/api/iep/reports/${report.id}/notices/resend`, await signIn(teacher, WRITER));
-    const failing = spyOn(mailer, "sendMail").mockRejectedValueOnce(new Error("smtp down"));
+    const failing = spyOn(mailer, "sendMail").mockRejectedValueOnce(new Error("Gmail API unavailable"));
     await publish(await signIn(teacher, WRITER), report);
     failing.mockRestore();
     const states = async () => Object.fromEntries((await publications(manager, report.id)).body.data!.items[0]!.guardians.map((item) => [item.full_name, item.notice?.state]));

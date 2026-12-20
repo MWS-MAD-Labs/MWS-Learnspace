@@ -1,6 +1,2 @@
--- Custom Monthly Learning Objectives remain compatible with the existing subject-backed report snapshot.
-CREATE TYPE "ClassNarrativeLearningObjectiveSource" AS ENUM ('SUBJECT', 'CUSTOM');
-
-ALTER TABLE "class_narrative_subjects"
-  ADD COLUMN "learning_objective_source" "ClassNarrativeLearningObjectiveSource" NOT NULL DEFAULT 'SUBJECT',
-  ADD COLUMN "writer_person_id" VARCHAR(64);
+-- Superseded by 20261228100000_monthly_learning_objectives.
+-- The original migration depended on class_narrative_subjects, which is created later in the migration chain.

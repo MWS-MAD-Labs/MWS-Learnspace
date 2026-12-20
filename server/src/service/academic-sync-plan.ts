@@ -1,15 +1,21 @@
 import type { AcademicYear, Semester } from "../generated/prisma/client";
 import type { AcademicSyncSummary } from "../model/academic-sync-model";
 import { formatIsoDate } from "../utils/date";
-import type { CentralAcademicYear, CentralSemester } from "../validation/central-academic-validation";
+import { CentralAcademicYearStatus, type CentralAcademicYear, type CentralSemester } from "../validation/central-academic-validation";
 
 export type ExistingYear = AcademicYear & { semesters: Semester[] };
 
-const sameYear = (local: ExistingYear, incoming: CentralAcademicYear) =>
+export const centralAcademicYearIsActive = (incoming: CentralAcademicYear, now: Date): boolean => {
+  if (incoming.status) return incoming.status === CentralAcademicYearStatus.ACTIVE;
+  const today = now.toISOString().slice(0, 10);
+  return incoming.start_date <= today && (incoming.end_date === null || today <= incoming.end_date);
+};
+
+const sameYear = (local: ExistingYear, incoming: CentralAcademicYear, now: Date) =>
   local.name === incoming.academic_year &&
   formatIsoDate(local.start_date) === incoming.start_date &&
   (local.end_date ? formatIsoDate(local.end_date) : null) === incoming.end_date &&
-  local.is_active;
+  local.is_active === centralAcademicYearIsActive(incoming, now);
 
 const sameSemester = (local: Semester, incoming: CentralSemester) =>
   local.name === incoming.name &&
@@ -22,12 +28,13 @@ const sameSemester = (local: Semester, incoming: CentralSemester) =>
 export function planAcademicSync(
   existing: ExistingYear[],
   incoming: CentralAcademicYear[],
-  activeElsewhere: number,
+  now: Date = new Date(),
 ): AcademicSyncSummary {
+  const incomingById = new Map(incoming.map((year) => [year.academic_year_id, year]));
   const summary: AcademicSyncSummary = {
     years_created: 0,
     years_updated: 0,
-    years_deactivated: activeElsewhere,
+    years_deactivated: existing.filter((year) => year.is_active && (!incomingById.has(year.central_id) || !centralAcademicYearIsActive(incomingById.get(year.central_id)!, now))).length,
     semesters_created: 0,
     semesters_updated: 0,
     semesters_deleted: 0,
@@ -41,7 +48,7 @@ export function planAcademicSync(
       summary.semesters_created += year.semesters.length;
       continue;
     }
-    if (!sameYear(local, year)) summary.years_updated += 1;
+    if (!sameYear(local, year, now)) summary.years_updated += 1;
 
     const localSemesters = new Map(local.semesters.map((semester) => [semester.central_id, semester]));
     const incomingIds = new Set(year.semesters.map((semester) => semester.semester_id));

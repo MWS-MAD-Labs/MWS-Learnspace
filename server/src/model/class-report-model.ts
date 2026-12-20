@@ -28,6 +28,7 @@ export type ClassReportSubjectResponse = {
     religion_coverage_mode?: "ALL" | "SELECTED";
     religion_codes?: string[];
   };
+  grades: { id: string; name: string }[];
   scale: ReportScale;
   level_names: string[];
   source: ReportSubjectSource;
@@ -45,6 +46,7 @@ export type ClassSubjectListItem = {
     religion_coverage_mode: "ALL" | "SELECTED";
     religion_codes: string[];
   };
+  grades: { id: string; name: string }[];
   homeroom_held: boolean;
   source: ReportSubjectSource;
   writers: { person_id: string; name: string; role: TeacherRole }[];

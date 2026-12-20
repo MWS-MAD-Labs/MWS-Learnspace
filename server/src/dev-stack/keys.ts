@@ -7,7 +7,7 @@ type JsonWebKey = webcrypto.JsonWebKey;
 const ALGORITHM = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" } as const;
 const KEY_PARAMS = { ...ALGORITHM, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) };
 
-export type StackKeys = { privateKey: CryptoKey; publicJwk: JsonWebKey };
+export type StackKeys = { privateKey: webcrypto.CryptoKey; publicJwk: JsonWebKey };
 
 type Stored = { privateJwk: JsonWebKey; publicJwk: JsonWebKey };
 
@@ -30,4 +30,4 @@ export async function loadKeys(file?: string): Promise<StackKeys> {
   return { privateKey: pair.privateKey, publicJwk };
 }
 
-export const signWith = async (key: CryptoKey, input: string) => Buffer.from(await webcrypto.subtle.sign(ALGORITHM, key, new TextEncoder().encode(input))).toString("base64url");
+export const signWith = async (key: webcrypto.CryptoKey, input: string) => Buffer.from(await webcrypto.subtle.sign(ALGORITHM, key, new TextEncoder().encode(input))).toString("base64url");

@@ -17,6 +17,7 @@ import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { MidSemesterMtssService } from "./mid-semester-mtss-service";
 import { StudentHealthService } from "./student-health-service";
 import { StudentHealthRecordService } from "./student-health-record-service";
+import { ClassNarrativeService } from "./class-narrative-service";
 
 type Texts = Record<(typeof MID_TEXT_FIELDS)[number], string>;
 type Progress = "EMPTY" | "PARTIAL" | "DONE";
@@ -52,6 +53,23 @@ export class MidSemesterReportService {
     return { id: semester.id, name: semester.name, position: semester.position, start_date: semester.start_date, period_end };
   }
 
+  // Both the report page and the narrative can open the report at the same time. Create its sections before either reader asks for the context.
+  private static async ensure(kind: PeriodKind, classId: string, semesterId: string, principal: AuthPrincipal) {
+    const semester = await MidSemesterReportService.semesterOf(kind, classId, semesterId);
+    const activities = await MidSemesterReportService.activitiesOf(classId);
+    await prismaClient.$transaction(async (tx) => {
+      const report = await tx.classReport.upsert({
+        where: { class_id_kind_month: { kind, class_id: classId, month: semester.start_date } },
+        create: { kind, class_id: classId, month: semester.start_date, semester_id: semester.id, created_by_id: principal.user.id },
+        update: {},
+        select: { id: true },
+      });
+      const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
+      const missing = activities.filter((row) => !have.has(row.subject.id));
+      if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })), skipDuplicates: true });
+    });
+  }
+
   // Every Central subject of the class is an activity. Pillar is presentation metadata only.
   private static async activitiesOf(classId: string) {
     const subjects = await ClassSubjectService.compose(classId);
@@ -64,15 +82,7 @@ export class MidSemesterReportService {
   static async get(kind: PeriodKind, classId: string, semesterId: string, principal: AuthPrincipal): Promise<MidSemesterReportResponse> {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
-    const semester = await MidSemesterReportService.semesterOf(kind, classId, semesterId);
-    const activities = await MidSemesterReportService.activitiesOf(classId);
-    await serializable(async (tx) => {
-      const found = await tx.classReport.findUnique({ where: { class_id_kind_month: { kind, class_id: classId, month: semester.start_date } }, select: { id: true } });
-      const report = found ?? (await tx.classReport.create({ data: { kind, class_id: classId, month: semester.start_date, semester_id: semester.id, created_by_id: principal.user.id }, select: { id: true } }));
-      const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
-      const missing = activities.filter((row) => !have.has(row.subject.id));
-      if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })) });
-    });
+    await MidSemesterReportService.ensure(kind, classId, semesterId, principal);
     return MidSemesterReportService.read(kind, classId, semesterId, principal);
   }
 
@@ -96,6 +106,7 @@ export class MidSemesterReportService {
   static async context(kind: PeriodKind, classId: string, semesterId: string, principal: AuthPrincipal) {
     await ClassAccessService.assertActiveClass(classId);
     await ClassAccessService.assertCanSee(classId, principal);
+    await MidSemesterReportService.ensure(kind, classId, semesterId, principal);
     return MidSemesterReportService.contextOf(kind, classId, semesterId);
   }
 
@@ -181,19 +192,30 @@ export class MidSemesterReportService {
     const sections = await prismaClient.classReportSubject.findMany({ where: { report_id: context.reportId }, select: { subject_id: true, focus: true } });
     const own = await prismaClient.studentReport.findUnique({
       where: { report_id_student_id: { report_id: context.reportId, student_id: studentId } },
-      select: { subjects: { select: { subject_id: true, texts: true, version: true } }, events: { orderBy: { position: "asc" }, select: { event_id: true, title: true, text: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true, event_id: true, slot: true } } },
+      select: { subjects: { select: { subject_id: true, focus: true, texts: true, version: true } }, events: { orderBy: { position: "asc" }, select: { event_id: true, title: true, text: true } }, photos: { orderBy: { created_at: "asc" }, select: { id: true, original_name: true, subject_id: true, event_id: true, slot: true } } },
     });
+    // Staff read the live narrative during writing and editor review. Guardian publications use the kept student snapshot below.
+    const narrative = principal
+      ? await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: classId, kind: context.kind, month: context.semester.start_date } }, select: { id: true } })
+      : null;
+    const preview = narrative
+      ? await ClassNarrativeService.previewStudent(narrative.id, studentId, context.semester.name, "")
+      : null;
     const draft = principal !== null && EDITABLE_STATUSES.includes(context.status) && principal.user.permissions.includes(Permission.REPORT_WRITE);
     const activities = context.activities
       .filter((row) => sections.some((section) => section.subject_id === row.subject.id))
       .map((row): MidStudentActivityResponse & { pillar: ReportPillar | null } => {
         const entry = own?.subjects.find((item) => item.subject_id === row.subject.id);
+        const narrativeText = preview?.perSubject.get(row.subject.id);
         return {
           pillar: row.pillar,
           subject: row.subject,
           homeroom_held: row.homeroom_held,
-          learning_focus: sections.find((section) => section.subject_id === row.subject.id)!.focus,
+          learning_focus: preview?.focus.has(row.subject.id)
+            ? preview.focus.get(row.subject.id)!
+            : entry?.focus || sections.find((section) => section.subject_id === row.subject.id)!.focus,
           ...textsOf(entry?.texts),
+          ...(narrativeText ?? {}),
           version: entry?.version ?? 0,
           can_write: draft && row.writers.some((writer) => writer.person_id === principal!.claims.sub),
           photos: (own?.photos ?? []).filter((photo) => photo.subject_id === row.subject.id).map((photo) => ({ id: photo.id, name: photo.original_name })),
@@ -209,7 +231,7 @@ export class MidSemesterReportService {
     const health: MidHealthResponse = {
       height_cm: measures?.height_cm ?? null,
       weight_kg: measures?.weight_kg ?? null,
-      bmi: StudentHealthService.bmi(measures?.height_cm ?? null, measures?.weight_kg ?? null),
+      bmi: measures?.bmi ?? StudentHealthService.bmi(measures?.height_cm ?? null, measures?.weight_kg ?? null),
       measures_known: measures !== null,
       attendance,
       vaccines: measures?.vaccines ?? VACCINES.map((vaccine_type) => ({ vaccine_type, received: false })),
@@ -217,14 +239,17 @@ export class MidSemesterReportService {
       dietary_habits: measures?.dietary_habits ?? "",
       version: measures?.version ?? 0,
       taken_at: measures?.taken_at.toISOString() ?? null,
-      can_write: draft && homeroom,
+      central_updated_at: measures?.central_updated_at?.toISOString() ?? null,
+      can_refresh: draft && homeroom,
       history: await StudentHealthRecordService.history(studentId, context.semester.id, context.kind),
     };
     const slotPhoto = (slot: ReportPhotoSlot) => {
       const found = (own?.photos ?? []).find((photo) => photo.slot === slot);
       return found ? { id: found.id, name: found.original_name } : null;
     };
-    const events = await MidSemesterReportService.eventsOf(classId, context, own, viewer === null, homeroom);
+    const keptEvents = await MidSemesterReportService.eventsOf(classId, context, own, viewer === null, homeroom);
+    const previewEvents = new Map((preview?.events ?? []).map((event) => [event.id, event.text]));
+    const events = keptEvents.map((event) => ({ ...event, text: previewEvents.get(event.id) ?? event.text }));
     const { central_id: _centralId, ...person } = student;
     return {
       student: person,

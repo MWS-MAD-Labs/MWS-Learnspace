@@ -20,6 +20,7 @@ import { subjectRouter } from "./subject-router";
 import { reportSectionRouter } from "./report-section-router";
 import { supportStudentRouter } from "./support-student-router";
 import { teachingAssignmentRouter } from "./teaching-assignment-router";
+import { userNotificationRouter } from "./user-notification-router";
 
 export const apiRouter = new Hono();
 
@@ -37,6 +38,7 @@ apiRouter.route("/directory", directoryRouter);
 apiRouter.route("/subjects", subjectRouter);
 apiRouter.route("/report-sections", reportSectionRouter);
 apiRouter.route("/teaching-assignments", teachingAssignmentRouter);
+apiRouter.route("/notifications", userNotificationRouter);
 apiRouter.route("/support-students", supportStudentRouter);
 apiRouter.route("/attendance", attendanceRouter);
 apiRouter.route("/school-holidays", holidayRouter);

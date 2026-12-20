@@ -93,6 +93,7 @@ export class ClassNarrativeValidation {
   }
 
   static readonly CLASS_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID) }).strict();
+  static readonly GRADE_QUERY = z.object({ grade_id: z.uuid().optional() }).strict();
 
   static readonly SUBJECT_PARAMS = z.object({ subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID) }).strict();
 

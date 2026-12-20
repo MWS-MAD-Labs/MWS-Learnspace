@@ -86,13 +86,15 @@ export class ClassReportSheetService {
     const levels = { ...preview.levels };
     const narrativeSubjects = await prismaClient.classNarrativeSubject.findMany({
       where: { narrative_id: narrativeId },
-      select: { subject_id: true, objectives: true, objective_levels: true },
+      select: { subject_id: true, objectives: true, objective_levels: true, grade_scopes: true },
     });
+    const studentGrade = (await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { grade_id: true } })).grade_id;
     for (const subject of narrativeSubjects) {
       const storedObjectives = subject.objectives as unknown as ReportObjective[];
-      if ((objectives.get(subject.subject_id)?.length ?? 0) === 0 && storedObjectives.length > 0)
+      const gradeOverride = studentGrade && subject.grade_scopes && typeof subject.grade_scopes === "object" && !Array.isArray(subject.grade_scopes) && Object.prototype.hasOwnProperty.call(subject.grade_scopes, studentGrade);
+      if (!gradeOverride && (objectives.get(subject.subject_id)?.length ?? 0) === 0 && storedObjectives.length > 0)
         objectives.set(subject.subject_id, storedObjectives);
-      if (!levels[subject.subject_id]) {
+      if (!gradeOverride && !levels[subject.subject_id]) {
         const marked: Record<string, number> = {};
         const storedLevels = subject.objective_levels as Record<string, Record<string, number>>;
         for (const objective of storedObjectives) {
@@ -102,7 +104,8 @@ export class ClassReportSheetService {
         levels[subject.subject_id] = marked;
       }
     }
-    const activeSubjectIds = new Set(objectives.keys());
+    // A Monthly report only carries Learning Objectives actually written in the Narrative. Class subjects with an empty objective list are setup options, not report content.
+    const activeSubjectIds = new Set([...objectives].filter(([, rows]) => rows.length > 0).map(([subjectId]) => subjectId));
     const missingSubjectIds = [...objectives.keys()].filter(
       (subjectId) => !sheet.subjects.some((subject) => subject.subject.id === subjectId),
     );
@@ -205,7 +208,7 @@ export class ClassReportSheetService {
         parental_support: true,
         closing: true,
         subjects: {
-          select: { subject_id: true, highlight: true, levels: true },
+            select: { subject_id: true, highlight: true, focus: true, objectives: true, levels: true },
         },
         photos: {
           orderBy: [{ is_main: "desc" }, { created_at: "asc" }],
@@ -223,8 +226,8 @@ export class ClassReportSheetService {
           subject: { id: section.subject_id, name: section.subject_name },
           scale: section.scale,
           level_names: names[section.scale],
-          focus: section.focus,
-          objectives: section.objectives as unknown as ReportObjective[],
+          focus: own?.focus || section.focus,
+          objectives: (own?.objectives ?? section.objectives) as unknown as ReportObjective[],
           highlight: own?.highlight ?? "",
           levels: (own?.levels ?? {}) as Record<string, number>,
         };

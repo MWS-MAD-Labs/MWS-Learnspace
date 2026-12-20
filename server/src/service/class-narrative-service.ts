@@ -10,7 +10,7 @@ import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { AuthErrorMessage } from "../constants/auth";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
-import { ClassNarrativeDecision, ClassNarrativeLearningObjectiveSource, ClassNarrativeLearningObjectiveStatus, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, Prisma, ReportScale, type ReportScale as ReportScaleType, TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeDecision, ClassNarrativeLearningObjectiveSource, ClassNarrativeLearningObjectiveStatus, ClassNarrativeStatus, ClassReportDecision, ClassReportKind, Prisma, ReportScale, UserNotificationKind, type ReportScale as ReportScaleType, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeEventResponse, NarrativeGroupResponse, NarrativeReviewResponse, NarrativeReviewTarget, NarrativeRevisionItem, NarrativeRevisionQuestion, NarrativeSummaryResponse, ReviewPhaseResponse, NarrativeReligionResponse } from "../model/class-narrative-model";
@@ -28,6 +28,7 @@ import { reportPeople, reportSheetMeta } from "./iep-report-query";
 import { MidSemesterReportService } from "./mid-semester-report-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { StudentReportService } from "./student-report-service";
+import { UserNotificationService } from "./user-notification-service";
 
 export type Tx = Parameters<Parameters<typeof serializable>[0]>[0];
 const TARGETED_REVISION_PREFIX = "__TARGETED_REVISION__";
@@ -67,7 +68,49 @@ const partMax = (part: NarrativePart) => (part === NarrativePart.CLOSING ? LIMIT
 
 type Texts = Partial<Record<NarrativePart, string>>;
 type ReligionSectionData = { focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean };
-const religionName = (code: string, otherName?: string | null) => code === "OTHER" && otherName ? otherName : ({ ISLAM: "Islam", PROTESTANT: "Protestant", CATHOLIC: "Catholic", HINDU: "Hindu", BUDDHIST: "Buddha" }[code] ?? code);
+type GradeSubjectScope = { focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; learning_objective_status: ClassNarrativeLearningObjectiveStatus; learning_objective_reason: string | null };
+type GradeSummaryScope = { focus_general: string; version: number; done: boolean };
+const jsonObject = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const emptyLegacySubject = (row: { writer_person_id: string | null; learning_objective_source: ClassNarrativeLearningObjectiveSource | null; learning_objective_status: ClassNarrativeLearningObjectiveStatus; focus: string; objectives: unknown; objective_levels: unknown; grade_scopes: unknown; religion_sections: unknown; done_at: Date | null }) => {
+  if (row.writer_person_id !== null || row.learning_objective_source === ClassNarrativeLearningObjectiveSource.CUSTOM || row.done_at !== null || row.learning_objective_status === ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE) return false;
+  if (row.focus.trim() !== "" || (Array.isArray(row.objectives) && row.objectives.length > 0)) return false;
+  if (Object.values(jsonObject(row.objective_levels)).some((value) => Object.keys(jsonObject(value)).length > 0)) return false;
+  if (Object.values(jsonObject(row.grade_scopes)).some((value) => {
+    const scope = jsonObject(value);
+    return scope.done === true || (typeof scope.focus === "string" && scope.focus.trim() !== "") || (Array.isArray(scope.objectives) && scope.objectives.length > 0);
+  })) return false;
+  return Object.keys(jsonObject(row.religion_sections)).length === 0;
+};
+const gradeSubjectScope = (value: unknown, fallback: GradeSubjectScope): GradeSubjectScope => {
+  const row = jsonObject(value);
+  return {
+    focus: typeof row.focus === "string" ? row.focus : fallback.focus,
+    objectives: Array.isArray(row.objectives) ? row.objectives as ReportObjective[] : fallback.objectives,
+    objective_levels: row.objective_levels && typeof row.objective_levels === "object" ? row.objective_levels as Record<string, Record<string, number>> : fallback.objective_levels,
+    version: typeof row.version === "number" ? row.version : fallback.version,
+    done: row.done === true,
+    learning_objective_status: row.learning_objective_status === ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE ? ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE : row.learning_objective_status === ClassNarrativeLearningObjectiveStatus.COMPLETED ? ClassNarrativeLearningObjectiveStatus.COMPLETED : fallback.learning_objective_status,
+    learning_objective_reason: typeof row.learning_objective_reason === "string" ? row.learning_objective_reason : fallback.learning_objective_reason,
+  };
+};
+const gradeSummaryScope = (value: unknown, fallback: GradeSummaryScope): GradeSummaryScope => {
+  const row = jsonObject(value);
+  return { focus_general: typeof row.focus_general === "string" ? row.focus_general : fallback.focus_general, version: typeof row.version === "number" ? row.version : fallback.version, done: row.done === true };
+};
+const religionName = (code: string, otherName?: string | null) => (code === "OTHER" || code.startsWith("CUSTOM_")) && otherName
+  ? otherName
+  : ({
+      ISLAM: "Islam",
+      PROTESTANT: "Protestant",
+      PROTESTANTISM: "Protestant",
+      CATHOLIC: "Catholic",
+      CATHOLICISM: "Catholic",
+      HINDU: "Hindu",
+      HINDUISM: "Hindu",
+      BUDDHIST: "Buddhist",
+      BUDDHISM: "Buddhist",
+      CONFUCIANISM: "Confucian",
+    }[code] ?? code);
 const religionSection = (value: unknown): ReligionSectionData => {
   if (!value || typeof value !== "object") return { focus: "", objectives: [], objective_levels: {}, version: 0, done: false };
   const row = value as Partial<ReligionSectionData>;
@@ -75,7 +118,7 @@ const religionSection = (value: unknown): ReligionSectionData => {
 };
 
 // Which narrative: of a month for the monthly report, of a semester for the Mid Semester and the Semester report.
-export type NarrativeTarget = { kind: ClassReportKind; classId: string; key: string };
+export type NarrativeTarget = { kind: ClassReportKind; classId: string; key: string; gradeId?: string };
 export const isPeriod = (kind: ClassReportKind) => kind !== ClassReportKind.MONTHLY;
 
 // The report behind a narrative, as far as the narrative needs it: its status, who writes each subject, the homeroom teachers, the subjects, and when the report goes out.
@@ -89,13 +132,14 @@ export type NarrativeContext = {
   names: Map<string, { person_id: string; name: string }[]>;
   homeroom: string[];
   homeroomNames: { person_id: string; name: string }[];
-  sections: { subject_id: string; subject_name: string; homeroom_held: boolean; is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[]; scale: ReportScaleType | null; level_names: string[] | null; learning_objective_source?: ClassNarrativeLearningObjectiveSource; writer_person_id?: string | null }[];
+  sections: { subject_id: string; subject_name: string; grades: { id: string; name: string }[]; homeroom_held: boolean; is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[]; scale: ReportScaleType | null; level_names: string[] | null; learning_objective_source?: ClassNarrativeLearningObjectiveSource; writer_person_id?: string | null }[];
   monthKey: Date;
   semesterId: string | null;
   period: string;
   // The names of the levels of the unit for this kind of report, lowest first.
   scale: string[];
   schedule: (today: string) => object;
+  grades: { id: string; name: string; student_ids: string[] }[];
 };
 
 // The parts a subject writes: for the Mid Semester and the Semester report every activity has the five texts, with no goals for next month. A monthly subject
@@ -108,7 +152,9 @@ export const partsFor = (kind: ClassReportKind): readonly NarrativePart[] => (is
 export class ClassNarrativeService {
   static async get(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
-    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true, summary_version: true, summary_done_at: true, photos_done_at: true, focus_general: true } });
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
+    const selectedGradeId = target.gradeId ?? null;
+    const narrative = await prismaClient.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, review_phase: true, summary_version: true, summary_done_at: true, photos_done_at: true, focus_general: true, grade_scopes: true } });
     const { chain, full, teachers } = await ReviewChainService.forNarrative(target.classId, target.kind, context.monthKey);
     const teaches = teachers.has(principal.user.id);
     const holding = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative.review_phase) : null;
@@ -122,17 +168,38 @@ export class ClassNarrativeService {
     const checking = report !== null;
     const photos = checking && !isPeriod(context.kind) ? await ClassNarrativeService.photosOf(report.id, target.classId) : null;
     const checks = checking ? await ReportFinalCheckService.of(report.id) : null;
-    const stored = narrative ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, religion_sections: true, version: true, done_at: true, learning_objective_source: true, learning_objective_status: true, learning_objective_reason: true, writer_person_id: true } }) : [];
-    // A subject added by Central after submission must be written before review can continue. This also repairs narratives made when a pillar incorrectly bypassed Narrative.
-    const addedRequired = isPeriod(context.kind) && narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && context.sections.some((section) => (context.writers.get(section.subject_id) ?? []).length > 0 && !stored.some((row) => row.subject_id === section.subject_id));
-    if (narrative && addedRequired) {
+    const stored = narrative ? (await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, religion_sections: true, grade_scopes: true, version: true, done_at: true, learning_objective_source: true, learning_objective_status: true, learning_objective_reason: true, writer_person_id: true } })).filter((row) => !emptyLegacySubject(row)) : [];
+    // A subject added after submission must be written before review can continue. Monthly narratives also require at least one Learning Objective owned by a Homeroom or Supporting Homeroom teacher. Return older submissions that bypassed either gate to Draft so teachers can complete them.
+    const homeroomWriters = !isPeriod(context.kind)
+      ? new Set((await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } }, select: { member_person_id: true } })).map((row) => row.member_person_id))
+      : new Set<string>();
+    const hasRequiredHomeroomObjective = stored.some((row) => row.learning_objective_source === ClassNarrativeLearningObjectiveSource.CUSTOM || (row.writer_person_id !== null && homeroomWriters.has(row.writer_person_id)));
+    const gradeSummaryScopes = jsonObject(narrative?.grade_scopes);
+    const staleSummaryScopeIds = Object.entries(gradeSummaryScopes).flatMap(([gradeId, value]) => {
+      const scope = jsonObject(value);
+      const focus = typeof scope.focus_general === "string" ? scope.focus_general : narrative?.focus_general ?? "";
+      return scope.done === true && focus.trim() === "" ? [gradeId] : [];
+    });
+    const staleSummaryDone = narrative !== null && ((narrative.summary_done_at !== null && (narrative.focus_general ?? "").trim() === "") || staleSummaryScopeIds.length > 0);
+    const missingRequired = narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW && (
+      context.sections.some((section) => (context.writers.get(section.subject_id) ?? []).length > 0 && !stored.some((row) => row.subject_id === section.subject_id))
+      || (!isPeriod(context.kind) && !hasRequiredHomeroomObjective)
+      || staleSummaryDone
+    );
+    if (narrative && missingRequired) {
+      const resetSummaryScopes = Object.fromEntries(Object.entries(jsonObject(narrative.grade_scopes)).map(([gradeId, value]) => [gradeId, { ...jsonObject(value), done: false }]));
       await serializable(async (tx) => {
-        await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 } } });
+        await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 }, summary_done_at: null, grade_scopes: resetSummaryScopes as Prisma.InputJsonValue } });
         await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
       });
       return ClassNarrativeService.get(target, principal);
     }
-    const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, religion_code: true, level: true, is_rest: true, texts: true } }) : [];
+    if (narrative && narrative.status !== ClassNarrativeStatus.APPROVED && staleSummaryDone) {
+      const resetSummaryScopes = Object.fromEntries(Object.entries(gradeSummaryScopes).map(([gradeId, value]) => [gradeId, staleSummaryScopeIds.includes(gradeId) ? { ...jsonObject(value), done: false } : value]));
+      await prismaClient.classNarrative.update({ where: { id: narrative.id }, data: { ...(narrative.summary_done_at !== null && (narrative.focus_general ?? "").trim() === "" ? { summary_done_at: null } : {}), grade_scopes: resetSummaryScopes as Prisma.InputJsonValue } });
+      return ClassNarrativeService.get(target, principal);
+    }
+    const groups = narrative ? await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id }, orderBy: { level: "asc" }, select: { id: true, subject_id: true, religion_code: true, grade_id: true, level: true, is_rest: true, texts: true } }) : [];
     const members = narrative ? await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrative.id }, select: { group_id: true, student_id: true } }) : [];
     const status = narrative?.status ?? null;
     const writable = status === null || WRITABLE.includes(status);
@@ -170,18 +237,27 @@ export class ClassNarrativeService {
       const codes = section.religion_coverage_mode === "ALL" ? [...new Set(classReligionStudents.flatMap((student) => student.religion_code ? [student.religion_code] : []))] : section.religion_codes;
       return codes.map((code) => ({ code, name: religionName(code, classReligionStudents.find((student) => student.religion_code === code)?.religion_other_name), student_ids: classReligionStudents.filter((student) => student.religion_code === code).map((student) => student.id) })).filter((scope) => scope.student_ids.length > 0);
     };
-    const subjects = context.sections.map((section) => {
+    const narrativeGradeScopes = jsonObject(narrative?.grade_scopes);
+    const selectedSummaryScope = selectedGradeId && narrativeGradeScopes[selectedGradeId] !== undefined
+      ? gradeSummaryScope(narrativeGradeScopes[selectedGradeId], { focus_general: narrative?.focus_general ?? "", version: narrative?.summary_version ?? 0, done: narrative?.summary_done_at !== null })
+      : { focus_general: narrative?.focus_general ?? "", version: narrative?.summary_version ?? 0, done: narrative?.summary_done_at !== null };
+    const selectedGroupGrade = selectedGradeId && narrativeGradeScopes[selectedGradeId] !== undefined ? selectedGradeId : null;
+    const subjects = context.sections.filter((section) => !selectedGradeId || section.grades.some((grade) => grade.id === selectedGradeId)).map((section) => {
       const own = stored.find((row) => row.subject_id === section.subject_id);
+      const baseSubjectScope: GradeSubjectScope = { focus: own?.focus ?? "", objectives: (own?.objectives ?? []) as unknown as ReportObjective[], objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>, version: own?.version ?? 0, done: own?.done_at != null, learning_objective_status: own?.learning_objective_status ?? (own?.done_at ? ClassNarrativeLearningObjectiveStatus.COMPLETED : ClassNarrativeLearningObjectiveStatus.PENDING), learning_objective_reason: own?.learning_objective_reason ?? null };
+      const subjectGradeScopes = jsonObject(own?.grade_scopes);
+      const selectedSubjectScope = selectedGradeId && subjectGradeScopes[selectedGradeId] !== undefined ? gradeSubjectScope(subjectGradeScopes[selectedGradeId], baseSubjectScope) : baseSubjectScope;
+      const selectedSubjectGrade = selectedGradeId && subjectGradeScopes[selectedGradeId] !== undefined ? selectedGradeId : null;
       const religionSections = own?.religion_sections && typeof own.religion_sections === "object" ? own.religion_sections as Record<string, unknown> : {};
       const religions: NarrativeReligionResponse[] = religionScopes(section).map((scope) => {
         const saved = religionSection(religionSections[scope.code]);
         const eligible = new Set(scope.student_ids);
-        return { ...scope, focus: saved.focus, objectives: saved.objectives, objective_levels: saved.objective_levels, version: saved.version, done: saved.done, groups: groups.filter((group) => group.subject_id === section.subject_id && group.religion_code === scope.code).map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id && eligible.has(member.student_id)).map((member) => member.student_id), texts: group.texts as Texts })) };
+        return { ...scope, focus: saved.focus, objectives: saved.objectives, objective_levels: saved.objective_levels, version: saved.version, done: saved.done, groups: groups.filter((group) => group.subject_id === section.subject_id && group.religion_code === scope.code && group.grade_id === selectedSubjectGrade).map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id && eligible.has(member.student_id)).map((member) => member.student_id), texts: group.texts as Texts })) };
       });
-      const learningObjectiveStatus = own?.learning_objective_status ?? (own?.done_at ? ClassNarrativeLearningObjectiveStatus.COMPLETED : ClassNarrativeLearningObjectiveStatus.PENDING);
       return {
         subject_id: section.subject_id,
         subject_name: section.subject_name,
+        grades: section.grades,
         homeroom_held: section.homeroom_held,
         is_religion_subject: section.is_religion_subject,
         religion_coverage_mode: section.religion_coverage_mode,
@@ -189,39 +265,38 @@ export class ClassNarrativeService {
         religions,
         scale: section.scale,
         level_names: section.level_names,
-        focus: own?.focus ?? "",
-        objectives: (own?.objectives ?? []) as unknown as ReportObjective[],
-        objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>,
-        version: own?.version ?? 0,
-        done: section.is_religion_subject ? religions.length > 0 && religions.every((religion) => religion.done) : own?.done_at != null,
-        can_reopen: (section.is_religion_subject ? religions.some((religion) => religion.done) : own?.done_at != null) && (pullable || (writable && subjectNeedsRevision(section.subject_id))) && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
+        focus: selectedSubjectScope.focus,
+        objectives: selectedSubjectScope.objectives,
+        objective_levels: selectedSubjectScope.objective_levels,
+        version: selectedSubjectScope.version,
+        done: section.is_religion_subject ? religions.length > 0 && religions.every((religion) => religion.done) : selectedSubjectScope.done,
+        can_reopen: (section.is_religion_subject ? religions.some((religion) => religion.done) : selectedSubjectScope.done) && (pullable || (writable && subjectNeedsRevision(section.subject_id))) && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         has_writer: (context.writers.get(section.subject_id) ?? []).length > 0,
         writers: context.names.get(section.subject_id) ?? [],
         can_write: writable && permissions.includes(Permission.REPORT_WRITE) && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
         groups: groups
-          .filter((group) => group.subject_id === section.subject_id && group.religion_code === null)
+          .filter((group) => group.subject_id === section.subject_id && group.religion_code === null && group.grade_id === selectedSubjectGrade)
           .map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id).map((member) => member.student_id), texts: group.texts as Texts })),
         learning_objective_source: own?.learning_objective_source,
-        learning_objective_status: learningObjectiveStatus,
-        can_mark_learning_objectives_not_applicable: !isPeriod(context.kind) && !section.is_religion_subject && !homeroomOrSupporting && writable && permissions.includes(Permission.REPORT_WRITE) && !own?.done_at && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
+        learning_objective_status: selectedSubjectScope.learning_objective_status,
+        can_mark_learning_objectives_not_applicable: !isPeriod(context.kind) && !section.is_religion_subject && !homeroomOrSupporting && writable && permissions.includes(Permission.REPORT_WRITE) && !selectedSubjectScope.done && (context.writers.get(section.subject_id) ?? []).includes(principal.claims.sub),
       };
     });
-    const summaryDone = narrative?.summary_done_at != null;
     const homeroomWrites = permissions.includes(Permission.REPORT_WRITE) && context.homeroom.includes(principal.claims.sub);
     const summary: NarrativeSummaryResponse | null = isPeriod(context.kind)
       ? null
       : {
-          version: narrative?.summary_version ?? 0,
-          focus_general: narrative?.focus_general ?? "",
-          done: summaryDone && revisionSummaryParts.length === 0,
+          version: selectedSummaryScope.version,
+          focus_general: selectedSummaryScope.focus_general,
+          done: selectedSummaryScope.done && selectedSummaryScope.focus_general.trim() !== "" && revisionSummaryParts.length === 0,
           revision_parts: revisionSummaryParts,
           revision_levels: revisionSummaryLevels,
-          can_reopen: summaryDone && (pullable || (writable && summaryNeedsRevision)) && homeroomWrites,
+          can_reopen: selectedSummaryScope.done && selectedSummaryScope.focus_general.trim() !== "" && (pullable || (writable && summaryNeedsRevision)) && homeroomWrites,
           has_writer: context.homeroom.length > 0,
           writers: context.homeroomNames,
           can_write: writable && homeroomWrites,
           groups: groups
-            .filter((group) => group.subject_id === null)
+            .filter((group) => group.subject_id === null && group.grade_id === selectedGroupGrade)
             .map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id).map((member) => member.student_id), texts: group.texts as Texts })),
         };
     const homeroomPeriod = isPeriod(context.kind) && homeroomWrites;
@@ -249,6 +324,8 @@ export class ClassNarrativeService {
     const existing = new Set(subjects.map((row) => row.subject_id));
     const learningObjectiveOptions = classSubjects.filter((row) => !existing.has(row.subject.id)).map((row) => ({ id: row.subject.id, name: row.subject.name, can_add: homeroomOrSupporting || row.writers.some((writer) => writer.person_id === principal.claims.sub) })).filter((row) => row.can_add);
     return {
+      grades: context.grades,
+      selected_grade_id: selectedGradeId,
       status,
       version: narrative?.version ?? 0,
       scale: context.scale,
@@ -295,18 +372,23 @@ export class ClassNarrativeService {
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const count = await tx.classNarrativeSubject.count({ where: { narrative_id: narrative.id } });
       if (count >= LIMITS.LEARNING_OBJECTIVES_MAX) throw new ResponseError(409, ClassNarrativeErrorMessage.LEARNING_OBJECTIVE_LIMIT);
-      if (selected && await tx.classNarrativeSubject.count({ where: { narrative_id: narrative.id, subject_id: selected.subject.id } })) throw new ResponseError(409, ClassNarrativeErrorMessage.LEARNING_OBJECTIVE_DUPLICATE);
+      const previous = selected ? await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: selected.subject.id } }, select: { id: true, writer_person_id: true, learning_objective_source: true, learning_objective_status: true, focus: true, objectives: true, objective_levels: true, grade_scopes: true, religion_sections: true, done_at: true } }) : null;
+      if (previous && !emptyLegacySubject(previous)) throw new ResponseError(409, ClassNarrativeErrorMessage.LEARNING_OBJECTIVE_DUPLICATE);
       const subject = selected
         ? selected.subject
         : await tx.subject.create({ data: { name: request.title!.trim(), name_key: `learning-objective:${crypto.randomUUID()}`, own: true, synced_at: new Date() }, select: { id: true, name: true } });
       if (!selected) await tx.classReportSubject.create({ data: { report_id: context.reportId, subject_id: subject.id, subject_name: subject.name, scale: ReportScale.EXPLORING } });
-      await tx.classNarrativeSubject.create({
+      const data = {
+        learning_objective_source: request.mode === "CUSTOM" ? ClassNarrativeLearningObjectiveSource.CUSTOM : ClassNarrativeLearningObjectiveSource.SUBJECT,
+        writer_person_id: principal.claims.sub,
+        updated_by_id: principal.user.id,
+      };
+      if (previous) await tx.classNarrativeSubject.update({ where: { id: previous.id }, data });
+      else await tx.classNarrativeSubject.create({
         data: {
           narrative_id: narrative.id,
           subject_id: subject.id,
-          learning_objective_source: request.mode === "CUSTOM" ? ClassNarrativeLearningObjectiveSource.CUSTOM : ClassNarrativeLearningObjectiveSource.SUBJECT,
-          writer_person_id: principal.claims.sub,
-          updated_by_id: principal.user.id,
+          ...data,
         },
       });
     });
@@ -341,6 +423,7 @@ export class ClassNarrativeService {
   // What one subject writes: its focus and its groups. Whoever writes the subject may; what was there is replaced, and a stale version is refused.
   static async saveSubject(target: NarrativeTarget, subjectId: string, request: SaveNarrativeSubjectRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     const section = context.sections.find((row) => row.subject_id === subjectId);
     if (!section) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(context.writers.get(subjectId) ?? []).includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
@@ -357,7 +440,7 @@ export class ClassNarrativeService {
     if (request.groups.some((group) => Object.keys(group.texts).some((part) => !allowed.includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
     if (request.groups.some((group) => group.level > context.scale.length)) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_NOT_IN_SCALE);
     const named = request.groups.flatMap((group) => group.student_ids);
-    const eligibleWhere = { class_id: target.classId, is_active: true, ...(religionCode ? { religion_code: religionCode } : {}) };
+    const eligibleWhere = { class_id: target.classId, is_active: true, ...(target.gradeId ? { grade_id: target.gradeId } : {}), ...(religionCode ? { religion_code: religionCode } : {}) };
     const found = await prismaClient.student.count({ where: { id: { in: named }, ...eligibleWhere } });
     if (found !== named.length) throw new ResponseError(400, ClassNarrativeErrorMessage.UNKNOWN_STUDENT);
     // The level of each student at each objective, kept by the id the objective has now.
@@ -379,21 +462,26 @@ export class ClassNarrativeService {
         (await tx.classNarrative.findUnique({ where, select: { id: true, status: true } })) ??
         (await tx.classNarrative.create({ data: { class_id: context.classId, kind: context.kind, month: context.monthKey, semester_id: context.semesterId, created_by_id: principal.user.id }, select: { id: true, status: true } }));
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
-      const current = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true, done_at: true, learning_objective_source: true, religion_sections: true } });
-      if ((current?.version ?? 0) !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      const current = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true, done_at: true, learning_objective_source: true, learning_objective_status: true, learning_objective_reason: true, focus: true, objectives: true, objective_levels: true, grade_scopes: true, religion_sections: true } });
+      const baseScope: GradeSubjectScope = { focus: current?.focus ?? "", objectives: (current?.objectives ?? []) as unknown as ReportObjective[], objective_levels: (current?.objective_levels ?? {}) as Record<string, Record<string, number>>, version: current?.version ?? 0, done: current?.done_at != null, learning_objective_status: current?.learning_objective_status ?? ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: current?.learning_objective_reason ?? null };
+      const gradeScopes = jsonObject(current?.grade_scopes);
+      const currentScope = target.gradeId && gradeScopes[target.gradeId] !== undefined ? gradeSubjectScope(gradeScopes[target.gradeId], baseScope) : baseScope;
+      if (currentScope.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       const currentReligion = religionCode ? religionSection((current?.religion_sections as Record<string, unknown> | undefined)?.[religionCode]) : null;
-      if (current?.done_at || currentReligion?.done) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
+      if (currentScope.done || currentReligion?.done) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
       if (current?.learning_objective_source === ClassNarrativeLearningObjectiveSource.CUSTOM && request.title) {
         await tx.subject.update({ where: { id: subjectId }, data: { name: request.title } });
         await tx.classReportSubject.updateMany({ where: { report_id: context.reportId, subject_id: subjectId }, data: { subject_name: request.title } });
       }
       const religionSections = current?.religion_sections && typeof current.religion_sections === "object" ? { ...(current.religion_sections as Record<string, unknown>) } : {};
       if (religionCode) religionSections[religionCode] = { focus, objectives, objective_levels: objectiveLevels, version: (currentReligion?.version ?? 0) + 1, done: false };
-      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: religionCode ? { religion_sections: religionSections as Prisma.InputJsonValue, version: { increment: 1 }, updated_by_id: principal.user.id } : { focus, objectives, objective_levels: objectiveLevels, version: { increment: 1 }, updated_by_id: principal.user.id } });
-      else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus: religionCode ? "" : focus, objectives: religionCode ? [] : objectives, objective_levels: religionCode ? {} : objectiveLevels, religion_sections: religionSections as Prisma.InputJsonValue, version: 1, updated_by_id: principal.user.id } });
-      await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: subjectId, ...(religionCode ? { religion_code: religionCode } : { religion_code: null }) } });
+      const scopedValue = { focus, objectives, objective_levels: objectiveLevels, version: currentScope.version + 1, done: false, learning_objective_status: currentScope.learning_objective_status, learning_objective_reason: currentScope.learning_objective_reason };
+      const nextGradeScopes = { ...gradeScopes, ...(target.gradeId ? { [target.gradeId]: scopedValue } : {}) };
+      if (current) await tx.classNarrativeSubject.update({ where: { id: current.id }, data: religionCode ? { religion_sections: religionSections as Prisma.InputJsonValue, version: { increment: 1 }, updated_by_id: principal.user.id } : target.gradeId ? { grade_scopes: nextGradeScopes as Prisma.InputJsonValue, updated_by_id: principal.user.id } : { focus, objectives, objective_levels: objectiveLevels, version: { increment: 1 }, updated_by_id: principal.user.id } });
+      else await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, focus: religionCode ? "" : target.gradeId ? "" : focus, objectives: religionCode || target.gradeId ? [] : objectives, objective_levels: religionCode || target.gradeId ? {} : objectiveLevels, grade_scopes: nextGradeScopes as Prisma.InputJsonValue, religion_sections: religionSections as Prisma.InputJsonValue, version: target.gradeId ? 1 : 1, updated_by_id: principal.user.id } });
+      await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: subjectId, grade_id: target.gradeId ?? null, ...(religionCode ? { religion_code: religionCode } : { religion_code: null }) } });
       for (const group of request.groups) {
-        const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: subjectId, religion_code: religionCode ?? null, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
+        const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: subjectId, religion_code: religionCode ?? null, grade_id: target.gradeId ?? null, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
         if (group.student_ids.length > 0) await tx.classNarrativeMember.createMany({ data: group.student_ids.map((studentId) => ({ narrative_id: narrative.id, group_id: created.id, subject_id: subjectId, student_id: studentId })) });
       }
     });
@@ -403,25 +491,30 @@ export class ClassNarrativeService {
   // The writer says the subject is finished. When every subject that has a writer is, the narrative goes to the editor by itself.
   static async markDone(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal, religionCode?: string): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.writerContext(target, subjectId, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     if (formatIsoDate(context.monthKey) > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_STARTED);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, grade_scopes: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
       if (latestRevision && revisionItems(latestRevision.comment).some((item) => item.status === NarrativeRevisionStatus.OPEN && (item.target.scope === "SUBJECT" || item.target.scope === "SUBJECT_PART") && item.target.subject_id === subjectId)) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
-      const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, religion_sections: true, done_at: true } });
+      const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, religion_sections: true, done_at: true, grade_scopes: true, focus: true, objectives: true, objective_levels: true, version: true, learning_objective_status: true, learning_objective_reason: true } });
       if (!own) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
-      if (own.done_at) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
       const section = context.sections.find((row) => row.subject_id === subjectId)!;
+      const baseScope: GradeSubjectScope = { focus: own.focus, objectives: own.objectives as unknown as ReportObjective[], objective_levels: own.objective_levels as Record<string, Record<string, number>>, version: own.version, done: own.done_at !== null, learning_objective_status: own.learning_objective_status, learning_objective_reason: own.learning_objective_reason };
+      const gradeScopes = jsonObject(own.grade_scopes);
+      const activeScope = target.gradeId && gradeScopes[target.gradeId] !== undefined ? gradeSubjectScope(gradeScopes[target.gradeId], baseScope) : baseScope;
+      if (activeScope.done) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
       if (section.is_religion_subject) {
         if (!religionCode) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
-        const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true, religion_code: religionCode }, select: { id: true } });
+        const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true, ...(target.gradeId ? { grade_id: target.gradeId } : {}), religion_code: religionCode }, select: { id: true } });
         const saved = religionSection((own.religion_sections as Record<string, unknown> | undefined)?.[religionCode]);
         const objectives = saved.objectives;
         const levels = saved.objective_levels;
         const unleveled = objectives.reduce((sum, objective) => sum + students.filter((student) => levels[objective.id]?.[student.id] === undefined).length, 0);
-        const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId, religion_code: religionCode }, select: { level: true, is_rest: true, texts: true } });
+        const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId, grade_id: target.gradeId ?? null, religion_code: religionCode }, select: { level: true, is_rest: true, texts: true } });
         const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { student_id: true } });
         const ids = new Set(students.map((student) => student.id));
         const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: saved.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
@@ -431,24 +524,25 @@ export class ClassNarrativeService {
         const scopes = section.religion_coverage_mode === "ALL" ? (await tx.student.findMany({ where: { class_id: context.classId, is_active: true, religion_code: { not: null } }, select: { religion_code: true } })).flatMap((row) => row.religion_code ? [row.religion_code] : []) : section.religion_codes;
         const allDone = [...new Set(scopes)].every((code) => religionSection(religionSections[code]).done);
         await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { religion_sections: religionSections as Prisma.InputJsonValue, done_at: allDone ? new Date() : null, ...(allDone ? { learning_objective_status: ClassNarrativeLearningObjectiveStatus.COMPLETED, learning_objective_reason: null } : {}) } });
-        if (allDone) await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
+        if (allDone) await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false);
         return;
       }
       // Saving is free while it is a draft; marking as done needs the subject to be complete.
-      const stored = await tx.classNarrativeSubject.findUniqueOrThrow({ where: { id: own.id }, select: { focus: true, objectives: true, objective_levels: true } });
-      const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
-      const objectives = stored.objectives as unknown as ReportObjective[];
-      const levels = stored.objective_levels as Record<string, Record<string, number>>;
+      const stored = activeScope;
+      const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true, ...(target.gradeId ? { grade_id: target.gradeId } : {}) }, select: { id: true } });
+      const objectives = stored.objectives;
+      const levels = stored.objective_levels;
       // Every student has a level (or is marked as not assessed) at every objective.
       const unleveled = objectives.reduce((sum, objective) => sum + students.filter((student) => levels[objective.id]?.[student.id] === undefined).length, 0);
-      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { level: true, is_rest: true, texts: true } });
+      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId, grade_id: target.gradeId ?? null }, select: { level: true, is_rest: true, texts: true } });
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, select: { student_id: true } });
       const ids = new Set(students.map((student) => student.id));
       const named = members.filter((member) => ids.has(member.student_id)).length;
       const problems = doneProblems({ monthly: !isPeriod(context.kind), focus: stored.focus, objectives: objectives.length, unleveled, parts: partsFor(context.kind), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, texts: group.texts as Record<string, string | undefined> })), students: students.length, named, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
       if (problems.length > 0) throw new ResponseError(409, problems.includes(NarrativeDoneProblem.UNKNOWN_TOKEN) ? ClassNarrativeErrorMessage.UNKNOWN_TOKEN : ClassNarrativeErrorMessage.NOT_READY);
-      await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date(), learning_objective_status: ClassNarrativeLearningObjectiveStatus.COMPLETED, learning_objective_reason: null } });
-      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
+      if (target.gradeId) await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { grade_scopes: { ...gradeScopes, [target.gradeId]: { ...activeScope, done: true, learning_objective_status: ClassNarrativeLearningObjectiveStatus.COMPLETED, learning_objective_reason: null } } as Prisma.InputJsonValue } });
+      else await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { done_at: new Date(), learning_objective_status: ClassNarrativeLearningObjectiveStatus.COMPLETED, learning_objective_reason: null } });
+      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false);
     });
     return ClassNarrativeService.get(target, principal);
   }
@@ -458,6 +552,7 @@ export class ClassNarrativeService {
   static async markLearningObjectivesNotApplicable(target: NarrativeTarget, subjectId: string, request: NotApplicableLearningObjectiveRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     if (isPeriod(target.kind)) throw new ResponseError(400, ClassNarrativeErrorMessage.SUMMARY_ONLY_MONTHLY);
     const context = await ClassNarrativeService.writerContext(target, subjectId, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     const section = context.sections.find((row) => row.subject_id === subjectId);
     if (!section || section.is_religion_subject) throw new ResponseError(409, ClassNarrativeErrorMessage.LEARNING_OBJECTIVE_NOT_APPLICABLE_RELIGION);
     const homeroomOrSupporting = (await prismaClient.teachingAssignment.count({ where: { class_id: target.classId, member_person_id: principal.claims.sub, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } } })) > 0;
@@ -469,12 +564,16 @@ export class ClassNarrativeService {
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
       if (latestRevision && revisionItems(latestRevision.comment).some((item) => item.status === NarrativeRevisionStatus.OPEN && (item.target.scope === "SUBJECT" || item.target.scope === "SUBJECT_PART") && item.target.subject_id === subjectId)) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
-      const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true, done_at: true } });
-      if (own && own.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      const own = await tx.classNarrativeSubject.findUnique({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, version: true, done_at: true, focus: true, objectives: true, objective_levels: true, grade_scopes: true, learning_objective_status: true, learning_objective_reason: true } });
+      const base = { focus: own?.focus ?? "", objectives: (own?.objectives ?? []) as unknown as ReportObjective[], objective_levels: (own?.objective_levels ?? {}) as Record<string, Record<string, number>>, version: own?.version ?? 0, done: own?.done_at != null, learning_objective_status: own?.learning_objective_status ?? ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: own?.learning_objective_reason ?? null } satisfies GradeSubjectScope;
+      const scopes = jsonObject(own?.grade_scopes);
+      const active = target.gradeId && scopes[target.gradeId] !== undefined ? gradeSubjectScope(scopes[target.gradeId], base) : base;
+      if (active.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (!own && request.expected_version !== 0) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (own?.done_at) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
+      if (active.done) throw new ResponseError(409, ClassNarrativeErrorMessage.SUBJECT_DONE);
       const subject = own ?? await tx.classNarrativeSubject.create({ data: { narrative_id: narrative.id, subject_id: subjectId, writer_person_id: principal.claims.sub, updated_by_id: principal.user.id }, select: { id: true } });
-      await tx.classNarrativeSubject.update({ where: { id: subject.id }, data: { done_at: new Date(), learning_objective_status: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE, learning_objective_reason: null, version: { increment: 1 }, updated_by_id: principal.user.id } });
+      const next = target.gradeId ? { ...scopes, [target.gradeId]: { ...active, done: true, learning_objective_status: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE, learning_objective_reason: null } } : scopes;
+      await tx.classNarrativeSubject.update({ where: { id: subject.id }, data: target.gradeId ? { grade_scopes: next as Prisma.InputJsonValue, updated_by_id: principal.user.id } : { done_at: new Date(), learning_objective_status: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE, learning_objective_reason: null, version: { increment: 1 }, updated_by_id: principal.user.id } });
       await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false);
     });
     return ClassNarrativeService.get(target, principal);
@@ -488,8 +587,16 @@ export class ClassNarrativeService {
 
   // The narrative goes to the editor by itself once every subject that has a writer is done, and, for a monthly one with a homeroom teacher, the homeroom summary too.
   static async submitWhenDone(tx: Tx, narrative: { id: string; version: number }, context: NarrativeContext, userId: string, enforceLearningObjective = true, enforcePhotoReadiness = true): Promise<boolean> {
-    const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true, writer_person_id: true } });
-    const done = new Set(rows.filter((row) => row.done_at !== null).map((row) => row.subject_id));
+    const rows = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, done_at: true, writer_person_id: true, grade_scopes: true, learning_objective_status: true } });
+    const activeGrades = context.grades.filter((grade) => grade.student_ids.length > 0);
+    const doneForEveryGrade = (base: boolean, scopes: unknown) => {
+      const values = jsonObject(scopes);
+      return activeGrades.every((grade) => {
+        const scoped = values[grade.id];
+        return scoped === undefined ? base : jsonObject(scoped).done === true;
+      });
+    };
+    const done = new Set(rows.filter((row) => doneForEveryGrade(row.done_at !== null || row.learning_objective_status === ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE, row.grade_scopes)).map((row) => row.subject_id));
     const needed = context.sections.filter((section) => (context.writers.get(section.subject_id) ?? []).length > 0);
     if (!isPeriod(context.kind)) {
       const hrPeople = new Set((await tx.teachingAssignment.findMany({ where: { class_id: context.classId, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } }, select: { member_person_id: true } })).map((row) => row.member_person_id));
@@ -498,7 +605,13 @@ export class ClassNarrativeService {
         return false;
       }
     }
-    const summary = isPeriod(context.kind) || context.homeroom.length === 0 ? true : (await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { summary_done_at: true } })).summary_done_at !== null;
+    const summaryRow = isPeriod(context.kind) || context.homeroom.length === 0 ? null : await tx.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { summary_done_at: true, focus_general: true, grade_scopes: true } });
+    const summary = summaryRow === null || activeGrades.every((grade) => {
+      const scoped = jsonObject(summaryRow.grade_scopes)[grade.id];
+      const focus = typeof jsonObject(scoped).focus_general === "string" ? jsonObject(scoped).focus_general as string : summaryRow.focus_general ?? "";
+      const done = scoped === undefined ? summaryRow.summary_done_at !== null : jsonObject(scoped).done === true;
+      return done && focus.trim() !== "";
+    });
     if (needed.some((section) => !done.has(section.subject_id)) || !summary) return false;
     // Every event of a Mid Semester or Semester narrative is done too.
     if ((await tx.classNarrativeEvent.count({ where: { narrative_id: narrative.id, done_at: null } })) > 0) return false;
@@ -513,14 +626,15 @@ export class ClassNarrativeService {
     }
     await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.EDITOR_REVIEW, review_phase: 0, version: { increment: 1 } } });
     await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
-    await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.SUBMITTED, narrative_version: narrative.version + 1, actor_id: userId } });
+    const submitted = await tx.classNarrativeReview.create({ select: { id: true }, data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.SUBMITTED, narrative_version: narrative.version + 1, actor_id: userId } });
+    await UserNotificationService.reviewers(tx, context, submitted.id, UserNotificationKind.CLASS_REPORT_SUBMITTED, 0);
     return true;
   }
 
   static async markPhotosDone(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, grade_scopes: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       if (await ReportFinalCheckService.short(context.reportId)) throw new ResponseError(409, isPeriod(context.kind) ? ClassNarrativeErrorMessage.PERIOD_PHOTOS_MISSING : ClassNarrativeErrorMessage.PHOTOS_MISSING);
@@ -551,51 +665,60 @@ export class ClassNarrativeService {
   // What the homeroom teacher writes for the month: highlights and the parts of the homeroom teacher, for each group of students.
   static async saveSummary(target: NarrativeTarget, request: SaveNarrativeSummaryRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.homeroomContext(target, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     if (request.groups.some((group) => Object.keys(group.texts).some((part) => !(SUMMARY_PARTS as readonly NarrativePart[]).includes(part as NarrativePart)))) throw new ResponseError(400, ClassNarrativeErrorMessage.PART_NOT_FOR_SUBJECT);
     if (request.groups.some((group) => group.level > context.scale.length)) throw new ResponseError(400, ClassNarrativeErrorMessage.LEVEL_NOT_IN_SCALE);
     if (!context.scale.every((_, index) => request.groups.some((group) => group.level === index + 1))) throw new ResponseError(400, ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED);
     const named = request.groups.flatMap((group) => group.student_ids);
-    if ((await prismaClient.student.count({ where: { id: { in: named }, class_id: target.classId, is_active: true } })) !== named.length) throw new ResponseError(400, ClassNarrativeErrorMessage.UNKNOWN_STUDENT);
+    if ((await prismaClient.student.count({ where: { id: { in: named }, class_id: target.classId, is_active: true, ...(target.gradeId ? { grade_id: target.gradeId } : {}) } })) !== named.length) throw new ResponseError(400, ClassNarrativeErrorMessage.UNKNOWN_STUDENT);
     await serializable(async (tx) => {
       const narrative =
-        (await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, summary_version: true, summary_done_at: true } })) ??
-        (await tx.classNarrative.create({ data: { class_id: context.classId, kind: context.kind, month: context.monthKey, semester_id: context.semesterId, created_by_id: principal.user.id }, select: { id: true, status: true, summary_version: true, summary_done_at: true } }));
+        (await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, summary_version: true, summary_done_at: true, focus_general: true, grade_scopes: true } })) ??
+        (await tx.classNarrative.create({ data: { class_id: context.classId, kind: context.kind, month: context.monthKey, semester_id: context.semesterId, created_by_id: principal.user.id }, select: { id: true, status: true, summary_version: true, summary_done_at: true, focus_general: true, grade_scopes: true } }));
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
-      if (narrative.summary_version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
-      if (narrative.summary_done_at) {
+      const gradeScopes = jsonObject((narrative as { grade_scopes?: unknown }).grade_scopes);
+      const currentSummary = target.gradeId && gradeScopes[target.gradeId] !== undefined ? gradeSummaryScope(gradeScopes[target.gradeId], { focus_general: narrative.focus_general ?? "", version: narrative.summary_version, done: narrative.summary_done_at !== null }) : { focus_general: narrative.focus_general ?? "", version: narrative.summary_version, done: narrative.summary_done_at !== null };
+      if (currentSummary.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
+      if (currentSummary.done) {
         const revision = narrative.status === ClassNarrativeStatus.REVISION_REQUESTED
           ? await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } })
           : null;
         const targetedPart = revision && (decodeRevisionComment(revision.comment).targets ?? []).some((target) => target.scope === "SUMMARY_PART");
         if (!targetedPart) throw new ResponseError(409, ClassNarrativeErrorMessage.SUMMARY_DONE);
       }
-      await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: null } });
+      await tx.classNarrativeGroup.deleteMany({ where: { narrative_id: narrative.id, subject_id: null, grade_id: target.gradeId ?? null } });
       for (const group of request.groups) {
-        const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: null, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
+        const created = await tx.classNarrativeGroup.create({ data: { narrative_id: narrative.id, subject_id: null, grade_id: target.gradeId ?? null, level: group.level, is_rest: group.is_rest, texts: group.texts, updated_by_id: principal.user.id }, select: { id: true } });
         if (group.student_ids.length > 0) await tx.classNarrativeMember.createMany({ data: group.student_ids.map((studentId) => ({ narrative_id: narrative.id, group_id: created.id, subject_id: null, student_id: studentId })) });
       }
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_version: { increment: 1 }, focus_general: request.focus_general } });
+      const nextGradeScopes = target.gradeId ? { ...gradeScopes, [target.gradeId]: { focus_general: request.focus_general, version: currentSummary.version + 1, done: false } } : gradeScopes;
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: target.gradeId ? { grade_scopes: nextGradeScopes as Prisma.InputJsonValue } : { summary_version: { increment: 1 }, focus_general: request.focus_general } });
     });
     return ClassNarrativeService.get(target, principal);
   }
 
   static async markSummaryDone(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.homeroomContext(target, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     if (formatIsoDate(context.monthKey) > todayIn(SCHOOL_TIME_ZONE)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_STARTED);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true, focus_general: true } });
-      if (!narrative || narrative.summary_version === 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, summary_version: true, focus_general: true, summary_done_at: true, grade_scopes: true } });
+      if (!narrative) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
+      const gradeScopes = jsonObject(narrative.grade_scopes);
+      const activeSummary = target.gradeId && gradeScopes[target.gradeId] !== undefined ? gradeSummaryScope(gradeScopes[target.gradeId], { focus_general: narrative.focus_general, version: narrative.summary_version, done: narrative.summary_done_at !== null }) : { focus_general: narrative.focus_general, version: narrative.summary_version, done: narrative.summary_done_at !== null };
+      if (activeSummary.version === 0) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_COMPLETE);
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_EDITABLE);
       const latestRevision = await tx.classNarrativeReview.findFirst({ where: { narrative_id: narrative.id, decision: ClassNarrativeDecision.REVISION_REQUESTED }, orderBy: { created_at: "desc" }, select: { comment: true } });
       if (latestRevision && revisionItems(latestRevision.comment).some((item) => item.status === NarrativeRevisionStatus.OPEN && (item.target.scope === "GENERAL" || item.target.scope === "SUMMARY" || item.target.scope === "SUMMARY_PART"))) throw new ResponseError(409, ClassNarrativeErrorMessage.REVISION_PENDING);
-      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { id: true, level: true, is_rest: true, texts: true } });
+      const groups = await tx.classNarrativeGroup.findMany({ where: { narrative_id: narrative.id, subject_id: null, grade_id: target.gradeId ?? null }, select: { id: true, level: true, is_rest: true, texts: true } });
       const members = await tx.classNarrativeMember.findMany({ where: { narrative_id: narrative.id, subject_id: null }, select: { group_id: true, student_id: true } });
-      const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true }, select: { id: true } });
+      const students = await tx.student.findMany({ where: { class_id: context.classId, is_active: true, ...(target.gradeId ? { grade_id: target.gradeId } : {}) }, select: { id: true } });
       const ids = new Set(students.map((student) => student.id));
-      const problems = summaryProblems({ focus_general: narrative.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
+      const problems = summaryProblems({ focus_general: activeSummary.focus_general, parts: SUMMARY_PARTS, levels: groups.map((group) => group.level), groups: groups.map((group) => ({ level: group.level, is_rest: group.is_rest, member_count: members.filter((member) => member.group_id === group.id && ids.has(member.student_id)).length, texts: group.texts as Record<string, string | undefined> })), students: students.length, named: members.filter((member) => ids.has(member.student_id)).length, scale: context.scale.length, subjects: context.sections.map((row) => row.subject_name) });
       if (problems.length > 0) throw new ResponseError(409, problems.includes(NarrativeDoneProblem.UNKNOWN_TOKEN) ? ClassNarrativeErrorMessage.UNKNOWN_TOKEN : ClassNarrativeErrorMessage.NOT_READY);
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: new Date() } });
-      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id);
+      if (target.gradeId) await tx.classNarrative.update({ where: { id: narrative.id }, data: { grade_scopes: { ...gradeScopes, [target.gradeId]: { ...activeSummary, done: true } } as Prisma.InputJsonValue } });
+      else await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: new Date() } });
+      await ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false);
     });
     return ClassNarrativeService.get(target, principal);
   }
@@ -608,11 +731,15 @@ export class ClassNarrativeService {
 
   static async reopenSummary(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.homeroomContext(target, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, grade_scopes: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
       await ClassNarrativeService.pullBack(tx, narrative, principal.user.id);
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
+      if (target.gradeId) {
+        const scopes = jsonObject(narrative.grade_scopes);
+        await tx.classNarrative.update({ where: { id: narrative.id }, data: { grade_scopes: { ...scopes, [target.gradeId]: { ...jsonObject(scopes[target.gradeId]), done: false } } as Prisma.InputJsonValue } });
+      } else await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
     });
     return ClassNarrativeService.get(target, principal);
   }
@@ -631,6 +758,7 @@ export class ClassNarrativeService {
   // The writer takes the mark away to write again, until the narrative is approved; while it waits for the editor this pulls it back.
   static async reopen(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal, religionCode?: string): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.writerContext(target, subjectId, principal);
+    if (target.gradeId && !context.grades.some((grade) => grade.id === target.gradeId)) throw new ResponseError(404, ClassReportErrorMessage.GRADE_NOT_FOUND);
     await serializable(async (tx) => {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
@@ -642,6 +770,10 @@ export class ClassNarrativeService {
         const saved = religionSection(religionSections[religionCode]);
         religionSections[religionCode] = { ...saved, done: false };
         await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { religion_sections: religionSections as Prisma.InputJsonValue, done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
+      } else if (target.gradeId) {
+        const own = await tx.classNarrativeSubject.findUniqueOrThrow({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, select: { id: true, grade_scopes: true } });
+        const scopes = jsonObject(own.grade_scopes);
+        if (scopes[target.gradeId] !== undefined) await tx.classNarrativeSubject.update({ where: { id: own.id }, data: { grade_scopes: { ...scopes, [target.gradeId]: { ...jsonObject(scopes[target.gradeId]), done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } } as Prisma.InputJsonValue } });
       } else {
         await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, subject_id: subjectId }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
       }
@@ -651,7 +783,8 @@ export class ClassNarrativeService {
 
   private static async writerContext(target: NarrativeTarget, subjectId: string, principal: AuthPrincipal) {
     const context = await ClassNarrativeService.context(target, principal);
-    if (!context.sections.some((row) => row.subject_id === subjectId)) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
+    const section = context.sections.find((row) => row.subject_id === subjectId);
+    if (!section || (target.gradeId && !section.grades.some((grade) => grade.id === target.gradeId))) throw new ResponseError(404, ClassReportErrorMessage.SECTION_NOT_FOUND);
     if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !(context.writers.get(subjectId) ?? []).includes(principal.claims.sub)) throw new ResponseError(403, ClassReportErrorMessage.NOT_WRITER);
     return context;
   }
@@ -706,13 +839,13 @@ export class ClassNarrativeService {
       await tx.classNarrative.update({ where: { id: narrative.id }, data: { status, review_phase: waiting ? phase : passing ? phase + 1 : 0, version: { increment: 1 }, ...(status === ClassNarrativeStatus.APPROVED ? { scale: context.scale, ...(subjectScales ? { subject_scales: subjectScales } : {}) } : {}) } });
       if (approve) await tx.classNarrativeApproval.create({ data: { narrative_id: narrative.id, phase, user_id: principal.user.id } });
       else await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
-      // Sent back, every subject is open to write again.
+      // Sent back, every applicable subject is open to write again; Not Applicable subjects stay complete.
       if (!approve) {
         const targets = request.targets ?? (request.target ? [request.target] : []);
         const subjectIds = [...new Set(targets.filter((target) => target.scope === "SUBJECT" || target.scope === "SUBJECT_PART").map((target) => target.subject_id).filter((id): id is string => id !== undefined))];
         const resetSummary = targets.length === 0 || targets.some((target) => target.scope === "GENERAL" || target.scope === "SUMMARY");
-        if (subjectIds.length === 0 && targets.length === 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
-        else if (subjectIds.length > 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, subject_id: { in: subjectIds } }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
+        if (subjectIds.length === 0 && targets.length === 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, learning_objective_status: { not: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE } }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
+        else if (subjectIds.length > 0) await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, subject_id: { in: subjectIds }, learning_objective_status: { not: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE } }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
         if (resetSummary) await tx.classNarrative.update({ where: { id: narrative.id }, data: { summary_done_at: null } });
         const eventIds = [...new Set(targets.filter((target) => target.scope === "EVENT").map((target) => target.event_id).filter((id): id is string => id !== undefined))];
         if (targets.length === 0) await tx.classNarrativeEvent.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
@@ -724,6 +857,9 @@ export class ClassNarrativeService {
         select: { id: true },
         data: { narrative_id: narrative.id, decision: approve ? ClassNarrativeDecision.APPROVED : ClassNarrativeDecision.REVISION_REQUESTED, comment: encodeRevisionComment(request.comment, approve ? undefined : targets, approve ? undefined : items), narrative_version: narrative.version + 1, actor_id: principal.user.id, phase },
       });
+      if (!approve) await UserNotificationService.writers(tx, context, made.id, UserNotificationKind.CLASS_REPORT_REVISION_REQUESTED, targets);
+      else if (complete && last) await UserNotificationService.writers(tx, context, made.id, UserNotificationKind.CLASS_REPORT_APPROVED);
+      else if (passing) await UserNotificationService.reviewers(tx, context, made.id, UserNotificationKind.CLASS_REPORT_REVIEW_ADVANCED, phase + 1);
       // The unclear points this request answers are marked replied, each in its own request.
       for (const reviewId of new Set([...replying].map((key) => key.split(":")[0]!))) {
         const asked = await tx.classNarrativeReview.findFirst({ where: { id: reviewId, narrative_id: narrative.id }, select: { comment: true } });
@@ -744,21 +880,28 @@ export class ClassNarrativeService {
     return applied;
   }
 
-  // An approved narrative back to its writers, with the reason: every part open again, the levels of the unit again, the report a draft and its sending called
+  // An approved narrative back to its writers, with the reason: every applicable part open again, the levels of the unit again, the report a draft and its sending called
   // off. What the guardians already have stays theirs until the report is approved and sent again.
   static async returnToDraft(target: NarrativeTarget, request: ReturnNarrativeRequest, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
     const context = await ClassNarrativeService.context(target, principal);
     if (!ClassNarrativeService.mayReturn(await ReviewChainService.forClass(target.classId, target.kind, context.monthKey), principal)) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
     await serializable(async (tx) => {
-      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true } });
+      const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, grade_scopes: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
       if (narrative.version !== request.expected_version) throw new ResponseError(409, ClassReportErrorMessage.VERSION_CONFLICT);
       if (narrative.status !== ClassNarrativeStatus.APPROVED) throw new ResponseError(409, ClassNarrativeErrorMessage.NOT_APPROVED);
-      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 }, scale: Prisma.DbNull, subject_scales: Prisma.DbNull, summary_done_at: null } });
-      await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
+      const resetSummaryScopes = Object.fromEntries(Object.entries(jsonObject(narrative.grade_scopes)).map(([gradeId, value]) => [gradeId, { ...jsonObject(value), done: false }]));
+      await tx.classNarrative.update({ where: { id: narrative.id }, data: { status: ClassNarrativeStatus.DRAFT, review_phase: 0, version: { increment: 1 }, scale: Prisma.DbNull, subject_scales: Prisma.DbNull, summary_done_at: null, photos_done_at: null, grade_scopes: resetSummaryScopes as Prisma.InputJsonValue } });
+      await tx.classNarrativeSubject.updateMany({ where: { narrative_id: narrative.id, learning_objective_status: { not: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE } }, data: { done_at: null, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null } });
+      const scopedSubjects = await tx.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { id: true, grade_scopes: true } });
+      for (const subject of scopedSubjects) {
+        const scopes = Object.fromEntries(Object.entries(jsonObject(subject.grade_scopes)).map(([gradeId, value]) => [gradeId, { ...jsonObject(value), done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null }]));
+        await tx.classNarrativeSubject.update({ where: { id: subject.id }, data: { grade_scopes: scopes as Prisma.InputJsonValue } });
+      }
       await tx.classNarrativeEvent.updateMany({ where: { narrative_id: narrative.id }, data: { done_at: null } });
       await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: narrative.id } });
-      await tx.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.RETURNED_TO_DRAFT, comment: request.reason, narrative_version: narrative.version + 1, actor_id: principal.user.id } });
+      const returned = await tx.classNarrativeReview.create({ select: { id: true }, data: { narrative_id: narrative.id, decision: ClassNarrativeDecision.RETURNED_TO_DRAFT, comment: request.reason, narrative_version: narrative.version + 1, actor_id: principal.user.id } });
+      await UserNotificationService.writers(tx, context, returned.id, UserNotificationKind.CLASS_REPORT_RETURNED_TO_DRAFT);
       const report = await tx.classReport.findUnique({ where: { id: context.reportId }, select: { version: true } });
       if (!report) return;
       await tx.classReportReview.create({ data: { report_id: context.reportId, decision: ClassReportDecision.DIRECTOR_REVISION_REQUESTED, comment: request.reason, report_version: report.version + 1, actor_id: principal.user.id } });
@@ -870,10 +1013,12 @@ export class ClassNarrativeService {
       const subjectNames = await SubjectScaleService.forReport(target.classId, target.kind, monthStart(target.key));
       const narrative = await prismaClient.classNarrative.findUnique({ where: { class_id_kind_month: { class_id: target.classId, kind: target.kind, month: monthStart(target.key) } }, select: { id: true } });
       const stored = narrative
-        ? await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, learning_objective_source: true, writer_person_id: true, subject: { select: { name: true, homeroom_held: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } }, orderBy: { id: "asc" } })
+        ? (await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrative.id }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, religion_sections: true, grade_scopes: true, done_at: true, learning_objective_status: true, learning_objective_source: true, writer_person_id: true, subject: { select: { name: true, homeroom_held: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } }, orderBy: { id: "asc" } })).filter((row) => !emptyLegacySubject(row))
         : [];
       const customPeople = await prismaClient.user.findMany({ where: { central_person_id: { in: stored.flatMap((row) => row.writer_person_id ? [row.writer_person_id] : []) } }, select: { central_person_id: true, full_name: true, email: true } });
       const narrativeScale = await ClassNarrativeService.scaleOf(target.classId, target.kind, monthStart(target.key));
+      const grades = await ClassNarrativeService.gradesOf(target.classId);
+      const classSubjects = await ClassSubjectService.compose(target.classId);
       const customNames = new Map(customPeople.map((row) => [row.central_person_id, { person_id: row.central_person_id, name: row.full_name ?? row.email }]));
       const writers = new Map(context.writers);
       const names = new Map(context.names);
@@ -888,10 +1033,10 @@ export class ClassNarrativeService {
       }
       const storedIds = new Set(stored.map((row) => row.subject_id));
       const sectionRows = [
-        ...stored.map((row) => ({ subject_id: row.subject_id, subject: row.subject, learning_objective_source: row.learning_objective_source ?? ClassNarrativeLearningObjectiveSource.SUBJECT, writer_person_id: row.writer_person_id })),
-        ...((await ClassSubjectService.compose(target.classId))
+        ...stored.map((row) => ({ subject_id: row.subject_id, subject: row.subject, grades: classSubjects.find((subject) => subject.subject.id === row.subject_id)?.grades ?? grades, learning_objective_source: row.learning_objective_source ?? ClassNarrativeLearningObjectiveSource.SUBJECT, writer_person_id: row.writer_person_id })),
+        ...(classSubjects
           .filter((row) => row.source === ReportSubjectSource.SUBJECT_TEACHER && !storedIds.has(row.subject.id))
-          .map((row) => ({ subject_id: row.subject.id, subject: { ...row.subject, homeroom_held: row.homeroom_held, is_religion_subject: row.subject.is_religion_subject ?? false, religion_coverage_mode: row.subject.religion_coverage_mode ?? "ALL", religion_codes: row.subject.religion_codes ?? [] }, learning_objective_source: ClassNarrativeLearningObjectiveSource.SUBJECT, writer_person_id: null }))),
+          .map((row) => ({ subject_id: row.subject.id, subject: { ...row.subject, homeroom_held: row.homeroom_held, is_religion_subject: row.subject.is_religion_subject ?? false, religion_coverage_mode: row.subject.religion_coverage_mode ?? "ALL", religion_codes: row.subject.religion_codes ?? [] }, grades: row.grades, learning_objective_source: ClassNarrativeLearningObjectiveSource.SUBJECT, writer_person_id: null }))),
       ];
       return {
         kind: target.kind,
@@ -908,6 +1053,7 @@ export class ClassNarrativeService {
           return {
             subject_id: row.subject_id,
             subject_name: row.subject.name,
+            grades: row.grades.length > 0 ? row.grades : grades,
             homeroom_held: row.subject.homeroom_held,
             is_religion_subject: row.subject.is_religion_subject,
             religion_coverage_mode: row.subject.religion_coverage_mode,
@@ -923,11 +1069,14 @@ export class ClassNarrativeService {
         period: monthLabel(target.key),
         scale: await ClassNarrativeService.scaleOf(target.classId, target.kind, monthStart(target.key)),
         schedule: (today) => ClassReportDeliveryService.scheduled(target.key, today),
+        grades,
       };
     }
     const context = await MidSemesterReportService.context(target.kind as PeriodKind, target.classId, target.key, principal);
     const homeroom = (await prismaClient.teachingAssignment.findMany({ where: { class_id: target.classId, role: TeacherRole.HOMEROOM }, select: { member_person_id: true } })).map((row) => row.member_person_id);
     const writers = new Map(context.activities.map((row) => [row.subject.id, row.writers.map((writer) => writer.person_id)]));
+    const grades = await ClassNarrativeService.gradesOf(target.classId);
+    const classSubjects = await ClassSubjectService.compose(target.classId);
     return {
       kind: target.kind,
       classId: target.classId,
@@ -937,13 +1086,21 @@ export class ClassNarrativeService {
       names: new Map(context.activities.map((row) => [row.subject.id, row.writers.map((writer) => ({ person_id: writer.person_id, name: writer.name }))])),
       homeroom,
       homeroomNames: [],
-      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, homeroom_held: false, is_religion_subject: row.subject.is_religion_subject ?? false, religion_coverage_mode: row.subject.religion_coverage_mode ?? "ALL", religion_codes: row.subject.religion_codes ?? [], scale: null, level_names: null })),
+      sections: context.activities.map((row) => ({ subject_id: row.subject.id, subject_name: row.subject.name, grades: classSubjects.find((subject) => subject.subject.id === row.subject.id)?.grades ?? grades, homeroom_held: false, is_religion_subject: row.subject.is_religion_subject ?? false, religion_coverage_mode: row.subject.religion_coverage_mode ?? "ALL", religion_codes: row.subject.religion_codes ?? [], scale: null, level_names: null })),
       monthKey: context.semester.start_date,
       semesterId: context.semester.id,
       period: context.semester.name,
       scale: await ClassNarrativeService.scaleOf(target.classId, target.kind, context.semester.start_date),
       schedule: (today) => ClassReportDeliveryService.scheduledOn(formatIsoDate(context.semester.period_end), today),
+      grades,
     };
+  }
+
+  private static async gradesOf(classId: string) {
+    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { id: true, name: true } }, additional_grades: { select: { grade: { select: { id: true, name: true } } } } } });
+    const rows = [klass.grade, ...klass.additional_grades.map((row) => row.grade)];
+    const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true, grade_id: { in: rows.map((row) => row.id) } }, select: { id: true, grade_id: true } });
+    return rows.map((grade) => ({ id: grade.id, name: grade.name, student_ids: students.filter((student) => student.grade_id === grade.id).map((student) => student.id) }));
   }
 
   // The names of the levels of a narrative: those it was approved with, else the scale of the unit now.
@@ -953,10 +1110,11 @@ export class ClassNarrativeService {
   }
 
   static async load(narrativeId: string) {
-    const subjects = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, objectives: true, objective_levels: true, religion_sections: true } });
-    const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, religion_code: true, is_rest: true, level: true, texts: true } });
-    const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true, student: { select: { religion_code: true } } } });
-    return { subjects, groups, members };
+    const narrative = await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrativeId }, select: { grade_scopes: true } });
+    const subjects = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, religion_sections: true, grade_scopes: true } });
+    const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, religion_code: true, grade_id: true, is_rest: true, level: true, texts: true } });
+    const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true, student: { select: { religion_code: true, grade_id: true } } } });
+    return { grade_scopes: narrative.grade_scopes, subjects, groups, members };
   }
 
   // The words of the student as the tokens of a text name them.
@@ -968,10 +1126,13 @@ export class ClassNarrativeService {
 
   // The group that reaches the student: the one that names the student, else the group of the rest, else none. `subjectId` is null for the homeroom summary.
   private static groupOf(data: Awaited<ReturnType<typeof ClassNarrativeService.load>>, subjectId: string | null, studentId: string) {
-    const own = data.members.find((member) => member.subject_id === subjectId && member.student_id === studentId);
+    const student = data.members.find((member) => member.student_id === studentId)?.student;
     const subject = data.subjects.find((row) => row.subject_id === subjectId);
-    const religion = subjectId !== null && subject && subject.religion_sections && typeof subject.religion_sections === "object" && Object.keys(subject.religion_sections as object).length > 0 ? (own?.student.religion_code ?? null) : null;
-    return own ? data.groups.find((row) => row.id === own.group_id && row.religion_code === religion) : data.groups.find((row) => row.subject_id === subjectId && row.religion_code === religion && row.is_rest);
+    const scopes = subjectId === null ? jsonObject(data.grade_scopes) : jsonObject(subject?.grade_scopes);
+    const scopedGrade = student?.grade_id && scopes[student.grade_id] !== undefined ? student.grade_id : null;
+    const religion = subjectId !== null && subject && subject.religion_sections && typeof subject.religion_sections === "object" && Object.keys(subject.religion_sections as object).length > 0 ? (student?.religion_code ?? null) : null;
+    const own = data.members.find((member) => member.subject_id === subjectId && member.student_id === studentId && data.groups.find((group) => group.id === member.group_id)?.grade_id === scopedGrade && data.groups.find((group) => group.id === member.group_id)?.religion_code === religion);
+    return own ? data.groups.find((row) => row.id === own.group_id && row.religion_code === religion) : data.groups.find((row) => row.subject_id === subjectId && row.grade_id === scopedGrade && row.religion_code === religion && row.is_rest);
   }
 
   // What the narrative gives a student, with the tokens put in. `perSubject` is the words of each activity of a Mid Semester or Semester report; `summary` the
@@ -991,12 +1152,18 @@ export class ClassNarrativeService {
     const summaryGroup = ClassNarrativeService.groupOf(data, null, studentId);
     const summary: Texts = summaryGroup ? fill(summaryGroup.texts as Texts) : {};
     const levels = new Map<string, Record<string, number>>();
+    const objectivesBySubject = new Map<string, ReportObjective[]>();
+    const focusBySubject = new Map<string, string>();
     for (const subject of data.subjects) {
       const student = data.members.find((member) => member.student_id === studentId);
       const religion = student?.student.religion_code;
-      const scoped = religion && subject.religion_sections && typeof subject.religion_sections === "object" ? religionSection((subject.religion_sections as Record<string, unknown>)[religion]) : null;
-      const objectives = scoped?.objectives ?? subject.objectives as unknown as ReportObjective[];
-      const byObjective = scoped?.objective_levels ?? subject.objective_levels as Record<string, Record<string, number>>;
+      const religionSections = jsonObject(subject.religion_sections);
+      const scoped = religion && Object.keys(religionSections).length > 0 ? religionSection(religionSections[religion]) : null;
+      const gradeScope = student?.student.grade_id && jsonObject(subject.grade_scopes)[student.student.grade_id] !== undefined ? gradeSubjectScope(jsonObject(subject.grade_scopes)[student.student.grade_id], { focus: "", objectives: subject.objectives as unknown as ReportObjective[], objective_levels: subject.objective_levels as Record<string, Record<string, number>>, version: 0, done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null }) : null;
+      const objectives = scoped?.objectives ?? gradeScope?.objectives ?? subject.objectives as unknown as ReportObjective[];
+      const byObjective = scoped?.objective_levels ?? gradeScope?.objective_levels ?? subject.objective_levels as Record<string, Record<string, number>>;
+      focusBySubject.set(subject.subject_id, scoped?.focus ?? gradeScope?.focus ?? subject.focus);
+      objectivesBySubject.set(subject.subject_id, objectives);
       const own: Record<string, number> = {};
       for (const objective of objectives) {
         const level = byObjective[objective.id]?.[studentId];
@@ -1004,27 +1171,34 @@ export class ClassNarrativeService {
       }
       levels.set(subject.subject_id, own);
     }
-    return { perSubject, summary, levels };
+    return { perSubject, summary, levels, objectives: objectivesBySubject, focus: focusBySubject };
   }
 
   // The current narrative projected onto one student's report, without applying or locking anything.
   // Staff use this while the narrative is still in review; the guardian portal never calls this projection.
   static async previewStudent(narrativeId: string, studentId: string, period: string, focusGeneral: string) {
     const data = await ClassNarrativeService.load(narrativeId);
-    const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { religion_code: true } });
+    const student = await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { religion_code: true, grade_id: true } });
     const values = await ClassNarrativeService.valuesOf(studentId, period);
     const resolved = ClassNarrativeService.resolve(data, studentId, values);
     const objectives = data.subjects.map((subject) => {
-      const scoped = student.religion_code && subject.religion_sections && typeof subject.religion_sections === "object"
-        ? religionSection((subject.religion_sections as Record<string, unknown>)[student.religion_code])
+      const religionSections = jsonObject(subject.religion_sections);
+      const scoped = student.religion_code && Object.keys(religionSections).length > 0
+        ? religionSection(religionSections[student.religion_code])
         : null;
-      return { subject_id: subject.subject_id, objectives: scoped?.objectives ?? subject.objectives as unknown as ReportObjective[] };
+      const gradeScope = student.grade_id && jsonObject(subject.grade_scopes)[student.grade_id] !== undefined ? gradeSubjectScope(jsonObject(subject.grade_scopes)[student.grade_id], { focus: "", objectives: subject.objectives as unknown as ReportObjective[], objective_levels: subject.objective_levels as Record<string, Record<string, number>>, version: 0, done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null }) : null;
+      return { subject_id: subject.subject_id, objectives: scoped?.objectives ?? gradeScope?.objectives ?? subject.objectives as unknown as ReportObjective[] };
     });
+    const summaryScope = student.grade_id && jsonObject(data.grade_scopes)[student.grade_id] !== undefined ? gradeSummaryScope(jsonObject(data.grade_scopes)[student.grade_id], { focus_general: focusGeneral, version: 0, done: false }) : null;
+    const events = await prismaClient.classNarrativeEvent.findMany({ where: { narrative_id: narrativeId }, orderBy: { position: "asc" }, select: { id: true, title: true, text: true } });
     return {
-      focus_general: fillTokens(focusGeneral, values),
+      focus_general: fillTokens(summaryScope?.focus_general ?? focusGeneral, values),
       summary: resolved.summary,
+      perSubject: resolved.perSubject,
+      focus: resolved.focus,
       levels: Object.fromEntries([...resolved.levels].map(([subjectId, marked]) => [subjectId, marked] as const)),
       objectives,
+      events: events.map((event) => ({ ...event, text: fillTokens(event.text, values) })),
     };
   }
 
@@ -1065,7 +1239,7 @@ export class ClassNarrativeService {
       const values = await ClassNarrativeService.valuesOf(student.id, context.period);
       const resolved = ClassNarrativeService.resolve(data, student.id, values);
       const filled = events.map((event, position) => ({ event_id: event.id, title: event.title, text: fillTokens(event.text, values), position }));
-      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, userId, filled) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.summary, resolved.levels, userId);
+      const done = isPeriod(context.kind) ? await ClassNarrativeService.applyPeriodStudent(context.reportId, student.id, resolved.perSubject, resolved.focus, userId, filled) : await ClassNarrativeService.applyStudent(context.reportId, student.id, resolved.summary, resolved.levels, resolved.objectives, userId);
       result.written += done.written;
       result.kept += done.kept;
       result.too_long += done.tooLong;
@@ -1093,7 +1267,7 @@ export class ClassNarrativeService {
   }
 
   // The events are kept in the report as they are now, in place of the ones kept before.
-  private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, userId: string, events: { event_id: string; title: string; text: string; position: number }[]) {
+  private static async applyPeriodStudent(reportId: string, studentId: string, perSubject: Map<string, Texts>, focusBySubject: Map<string, string>, userId: string, events: { event_id: string; title: string; text: string; position: number }[]) {
     return serializable(async (tx) => {
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
@@ -1101,8 +1275,11 @@ export class ClassNarrativeService {
       const out = { written: 0, kept: 0, tooLong: 0 };
       await tx.studentReportEvent.deleteMany({ where: { student_report_id: row.id } });
       if (events.length > 0) await tx.studentReportEvent.createMany({ data: events.map((event) => ({ ...event, student_report_id: row.id })) });
-      for (const [subjectId, texts] of perSubject) {
-        const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, texts: true } });
+      const subjectIds = new Set([...perSubject.keys(), ...focusBySubject.keys()]);
+      for (const subjectId of subjectIds) {
+        const texts = perSubject.get(subjectId) ?? {};
+        const focus = focusBySubject.get(subjectId) ?? "";
+        const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true, texts: true, focus: true } });
         const merged = { accomplishments: "", areas_of_growth: "", classroom_support: "", parental_support: "", closing: "", ...((current?.texts ?? {}) as Record<string, string>) };
         let changed = 0;
         for (const part of PERIOD_PARTS) {
@@ -1115,9 +1292,10 @@ export class ClassNarrativeService {
             changed += 1;
           }
         }
-        if (changed === 0) continue;
-        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { texts: merged, version: { increment: 1 }, updated_by_id: userId } });
-        else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts: merged, version: 1, updated_by_id: userId } });
+        const focusChanged = current?.focus !== focus;
+        if (changed === 0 && !focusChanged) continue;
+        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { ...(changed > 0 ? { texts: merged } : {}), ...(focusChanged ? { focus } : {}), version: { increment: 1 }, updated_by_id: userId } });
+        else await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, texts: merged, focus, version: 1, updated_by_id: userId } });
         out.written += changed;
       }
       return out;
@@ -1126,7 +1304,7 @@ export class ClassNarrativeService {
 
   // The highlights and the parts of the homeroom teacher, and the level at each objective, into the report of one student. The levels are the ones of the
   // narrative (a student not assessed at an objective has none); a part written for the student on its own stays.
-  private static async applyStudent(reportId: string, studentId: string, summary: Texts, levels: Map<string, Record<string, number>>, userId: string) {
+  private static async applyStudent(reportId: string, studentId: string, summary: Texts, levels: Map<string, Record<string, number>>, objectives: Map<string, ReportObjective[]>, userId: string) {
     return serializable(async (tx) => {
       const found = await tx.studentReport.findUnique({ where: { report_id_student_id: { report_id: reportId, student_id: studentId } }, select: { id: true } });
       const row = found ?? (await tx.studentReport.create({ data: { report_id: reportId, student_id: studentId, version: 0 }, select: { id: true } }));
@@ -1146,8 +1324,9 @@ export class ClassNarrativeService {
       if (Object.keys(own).length > 0) await tx.studentReport.update({ where: { id: row.id }, data: { ...own, version: { increment: 1 }, updated_by_id: userId } });
       for (const [subjectId, marked] of levels) {
         const current = await tx.studentReportSubject.findUnique({ where: { student_report_id_subject_id: { student_report_id: row.id, subject_id: subjectId } }, select: { id: true } });
-        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { levels: marked, version: { increment: 1 }, updated_by_id: userId } });
-        else if (Object.keys(marked).length > 0) await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: "", levels: marked, version: 1, updated_by_id: userId } });
+        const objectiveSnapshot = objectives.get(subjectId) ?? [];
+        if (current) await tx.studentReportSubject.update({ where: { id: current.id }, data: { objectives: objectiveSnapshot, levels: marked, version: { increment: 1 }, updated_by_id: userId } });
+        else if (Object.keys(marked).length > 0 || objectiveSnapshot.length > 0) await tx.studentReportSubject.create({ data: { student_report_id: row.id, subject_id: subjectId, highlight: "", objectives: objectiveSnapshot, levels: marked, version: 1, updated_by_id: userId } });
       }
       return out;
     });

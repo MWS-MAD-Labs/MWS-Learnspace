@@ -1,7 +1,11 @@
 import { CENTRAL_TIMEOUT_MS, type CentralPath, type StudentHealthPath } from "../constants/central";
 import { env } from "./env";
 
-export class CentralUnavailableError extends Error {}
+export class CentralUnavailableError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+  }
+}
 
 // Small client for Central endpoints that CentralDataClient does not cover.
 export class CentralHttpClient {
@@ -22,7 +26,7 @@ export class CentralHttpClient {
       throw new CentralUnavailableError(`Central ${path} unreachable: ${String(error)}`);
     }
 
-    if (!response.ok) throw new CentralUnavailableError(`Central ${path} answered ${response.status}`);
+    if (!response.ok) throw new CentralUnavailableError(`Central ${path} answered ${response.status}`, response.status);
 
     try {
       return await response.json();

@@ -2,13 +2,14 @@ import { ReviewBlock, ReviewKind, ReviewPhaseRole, reviewPhaseName } from "../co
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { LIMITS } from "../constants/limits";
-import { TeacherRole } from "../generated/prisma/client";
+import { ClassNarrativeLearningObjectiveStatus, ClassReportKind, TeacherRole, UserNotificationKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { StudentReportResponse } from "../model/class-report-model";
 import type { ClassNarrativeResponse, NarrativeApplyResponse, NarrativeReviewResponse } from "../model/class-narrative-model";
 import { Permission } from "../permissions";
 import { ClassReportDeliveryService } from "../service/class-report-delivery-service";
 import { ReviewChainService } from "../service/review-chain-service";
+import { UserNotificationService } from "../service/user-notification-service";
 import { ClassSyncService } from "../service/class-sync-service";
 import { StudentSyncService } from "../service/student-sync-service";
 import { centralId } from "./academic-fixtures";
@@ -608,6 +609,58 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(rows.every((row) => row.reviewed_at !== null)).toBe(true);
     // Nothing holds the report back from the guardians on its day.
     expect(await ClassReportDeliveryService.run("2999-01-01")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("returns photos to draft but keeps a subject marked No Learning Objectives complete", async () => {
+    const narrative = await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
+    await prismaClient.classNarrativeSubject.update({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: art } }, data: { done_at: new Date(), learning_objective_status: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE } });
+    await prismaClient.classNarrative.update({ where: { id: narrative.id }, data: { photos_done_at: new Date() } });
+
+    const approved = await read(editor);
+    const returned = await call<ClassNarrativeResponse>("POST", `${base()}/return`, editor, { reason: "Review the highlights.", expected_version: approved.version }, EDITOR);
+
+    expect(returned.status).toBe(200);
+    expect(returned.body.data).toMatchObject({ status: "DRAFT", photos_done: false });
+    expect(returned.body.data!.subjects.find((row) => row.subject_id === art)).toMatchObject({ done: true, learning_objective_status: ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE });
+    expect(returned.body.data!.subjects.find((row) => row.subject_id === math)).toMatchObject({ done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING });
+    expect((await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { photos_done_at: true } })).photos_done_at).toBeNull();
+  });
+
+  it("notifies the assigned reviewer and clears the report dot when they open the report", async () => {
+    await setReviewPhases(classId, "MONTHLY", [editor]);
+    const writerId = (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: homeroom.sub }, select: { id: true } })).id;
+    const narrative = await prismaClient.classNarrative.upsert({
+      where: { class_id_kind_month: { class_id: classId, kind: ClassReportKind.MONTHLY, month: new Date(`${MONTH}-01T00:00:00.000Z`) } },
+      create: { class_id: classId, kind: ClassReportKind.MONTHLY, month: new Date(`${MONTH}-01T00:00:00.000Z`), created_by_id: writerId },
+      update: {},
+      select: { id: true },
+    });
+    const source = await prismaClient.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: "SUBMITTED", narrative_version: 1, actor_id: writerId }, select: { id: true } });
+    const context = { classId, kind: ClassReportKind.MONTHLY, monthKey: new Date(`${MONTH}-01T00:00:00.000Z`) };
+    await prismaClient.$transaction((tx) => UserNotificationService.reviewers(tx, context, source.id, UserNotificationKind.CLASS_REPORT_SUBMITTED, 0));
+    const reviewer = await call<{ reports: boolean }>("GET", "/api/notifications/report-attention", editor, undefined, EDITOR);
+    expect(reviewer.body.data).toEqual({ reports: true });
+    const classTabs = await call<Record<string, boolean>>("GET", `/api/notifications/classes/${classId}/attention`, editor, undefined, EDITOR);
+    expect(classTabs.body.data).toEqual({ MONTHLY: true, MID_SEMESTER: false, SEMESTER: false });
+    const list = await call<{ items: { kind: string; class: { id: string }; report_kind: string; period: string }[]; unread: number }>("GET", "/api/notifications", editor, undefined, EDITOR);
+    expect(list.body.data!.items).toContainEqual(expect.objectContaining({ kind: "CLASS_REPORT_SUBMITTED", class: expect.objectContaining({ id: classId }), report_kind: "MONTHLY", period: `${MONTH}-01` }));
+    expect(list.body.data!.unread).toBeGreaterThan(0);
+    const cleared = await call<{ updated: number }>("POST", "/api/notifications/read-report", editor, { class_id: classId, report_kind: "MONTHLY", period_key: MONTH }, EDITOR);
+    expect(cleared.body.data!.updated).toBeGreaterThan(0);
+    expect((await call("GET", "/api/notifications/report-attention", editor, undefined, EDITOR)).body.data).toEqual({ reports: false });
+    expect((await call("POST", "/api/notifications/read-report", editor, { class_id: classId, report_kind: "MONTHLY", period_key: MONTH, ignored: true }, EDITOR)).status).toBe(400);
+
+    await call("GET", base(), artTeacher);
+    const artWriterId = (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: artTeacher.sub }, select: { id: true } })).id;
+    await prismaClient.classNarrativeSubject.upsert({
+      where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: art } },
+      create: { narrative_id: narrative.id, subject_id: art, writer_person_id: artTeacher.sub },
+      update: { writer_person_id: artTeacher.sub },
+    });
+    const revision = await prismaClient.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: "REVISION_REQUESTED", narrative_version: 2, actor_id: (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: editor.sub }, select: { id: true } })).id }, select: { id: true } });
+    await prismaClient.$transaction((tx) => UserNotificationService.writers(tx, context, revision.id, UserNotificationKind.CLASS_REPORT_REVISION_REQUESTED, [{ scope: "SUBJECT", subject_id: art }]));
+    expect(await prismaClient.userNotification.count({ where: { source_event_id: revision.id, recipient_id: artWriterId } })).toBe(1);
+    expect(await prismaClient.userNotification.count({ where: { source_event_id: revision.id, recipient_id: writerId } })).toBe(0);
   });
 });
 

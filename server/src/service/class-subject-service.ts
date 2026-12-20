@@ -37,6 +37,7 @@ export class ClassSubjectService {
     const roleOf = (personId: string, source: ReportSubjectSource) => (source === ReportSubjectSource.SUBJECT_TEACHER ? TeacherRole.SUBJECT_TEACHER : (homeroom.find((row) => row.member_person_id === personId)?.role ?? TeacherRole.HOMEROOM));
     return rows.map((row) => ({
       subject: { ...row.subject, pillar: pillars.get(row.subject.id)?.pillar ?? null, is_religion_subject: pillars.get(row.subject.id)?.is_religion_subject ?? false, religion_coverage_mode: pillars.get(row.subject.id)?.religion_coverage_mode ?? "ALL", religion_codes: pillars.get(row.subject.id)?.religion_codes ?? [] },
+      grades: row.grades,
       homeroom_held: row.homeroom_held,
       source: row.source,
       writers: row.writers.map((writer) => ({ ...writer, role: roleOf(writer.person_id, row.source) })),
@@ -45,8 +46,9 @@ export class ClassSubjectService {
 
   // The same without asking who is looking.
   static async compose(classId: string): Promise<ClassReportSubjectResponse[]> {
-    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade_id: true } });
-    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: klass.grade_id, subject: { own: false } }, select: { scale: true, subject: { select: { id: true, name: true, homeroom_held: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } } });
+    const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { id: true, name: true } }, additional_grades: { select: { grade: { select: { id: true, name: true } } } } } });
+    const grades = [klass.grade, ...klass.additional_grades.map((row) => row.grade)];
+    const chosen = await prismaClient.gradeSubject.findMany({ where: { grade_id: { in: grades.map((grade) => grade.id) }, subject: { own: false } }, select: { grade_id: true, scale: true, grade: { select: { id: true, name: true } }, subject: { select: { id: true, name: true, homeroom_held: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } } });
     const teachers = await prismaClient.teachingAssignment.findMany({
       where: { class_id: classId, role: TeacherRole.SUBJECT_TEACHER, subject_id: { not: null } },
       select: { member_person_id: true, member_name: true, subject: { select: { id: true, name: true, is_religion_subject: true, religion_coverage_mode: true, religion_codes: true } } },
@@ -58,19 +60,22 @@ export class ClassSubjectService {
       orderBy: { member_name: "asc" },
     });
 
-    const subjects = new Map<string, { id: string; name: string }>();
+    const subjects = new Map<string, { id: string; name: string; grades: Map<string, { id: string; name: string }> }>();
     // The subjects Central says the homeroom teachers hold: written by them, whatever subject teachers the class has.
     const held = new Set(chosen.filter((row) => row.subject.homeroom_held).map((row) => row.subject.id));
     // A subject only a teacher of the class has is marked on the scale that needs no choice, until the grade says another.
     const scales = new Map<string, ReportScale>();
     for (const row of chosen) {
-      subjects.set(row.subject.id, row.subject);
+      const entry = subjects.get(row.subject.id) ?? { ...row.subject, grades: new Map() };
+      entry.grades.set(row.grade.id, row.grade);
+      subjects.set(row.subject.id, entry);
       scales.set(row.subject.id, row.scale);
     }
     const writers = new Map<string, ReportWriterResponse[]>();
     for (const row of teachers) {
       if (!row.subject) continue;
-      subjects.set(row.subject.id, row.subject);
+      const entry = subjects.get(row.subject.id) ?? { ...row.subject, grades: new Map(grades.map((grade) => [grade.id, grade])) };
+      subjects.set(row.subject.id, entry);
       const list = writers.get(row.subject.id) ?? [];
       if (!list.some((writer) => writer.person_id === row.member_person_id)) list.push({ person_id: row.member_person_id, name: row.member_name });
       writers.set(row.subject.id, list);
@@ -80,12 +85,13 @@ export class ClassSubjectService {
     const homeroomWriters = homeroom.filter((row) => row.role === TeacherRole.HOMEROOM).map(writer);
     const heldWriters = homeroom.map(writer);
     const names = await SubjectScaleService.ofClass(classId);
-    return [...subjects.values()].sort(byName).map((subject) => {
+    return [...subjects.values()].sort(byName).map((entry) => {
+      const { grades: applicableGrades, ...subject } = entry;
       const own = held.has(subject.id) ? undefined : writers.get(subject.id);
       const scale = scales.get(subject.id) ?? ReportScale.BEGINNER;
       const homeroom_held = held.has(subject.id);
       const level_names = names[scale];
-      return own ? { subject, scale, level_names, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own, homeroom_held } : { subject, scale, level_names, source: ReportSubjectSource.HOMEROOM, writers: homeroom_held ? heldWriters : homeroomWriters, homeroom_held };
+      return own ? { subject, grades: [...applicableGrades.values()], scale, level_names, source: ReportSubjectSource.SUBJECT_TEACHER, writers: own, homeroom_held } : { subject, grades: [...applicableGrades.values()], scale, level_names, source: ReportSubjectSource.HOMEROOM, writers: homeroom_held ? heldWriters : homeroomWriters, homeroom_held };
     });
   }
 

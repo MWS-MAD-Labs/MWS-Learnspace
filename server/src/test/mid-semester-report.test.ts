@@ -218,7 +218,7 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     // The report keeps what it read: Central changing later does not change it.
     FakeCentral.health(row.central_id, { status: 200, body: { data: { height_cm: 160, weight_kg: 60, vaccines: [], notes: [] } } });
     await Cache.del(cacheKey(CacheKey.STUDENT_HEALTH, row.central_id));
-    expect((await student(ana)).health).toMatchObject({ height_cm: 153.5, version: 1, can_write: true });
+    expect((await student(ana)).health).toMatchObject({ height_cm: 153.5, version: 1, can_refresh: true });
   });
 
   it("keeps the health in the report, changed by the homeroom teacher or taken again from Central while it can be written, beside the other reports of the year", async () => {

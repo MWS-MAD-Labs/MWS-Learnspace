@@ -52,10 +52,11 @@ export type MidHealthResponse = {
   vaccines: { vaccine_type: VaccineKey; received: boolean }[];
   health_info: string;
   dietary_habits: string;
-  // The record the report keeps: its version, when it was taken from Central (null before it was), and whether the person may change it.
+  // The record the report keeps: its version, when it was taken from Central (null before it was), and whether the homeroom may take a new snapshot.
   version?: number;
   taken_at?: string | null;
-  can_write?: boolean;
+  central_updated_at?: string | null;
+  can_refresh?: boolean;
   // The measures of every Mid Semester and Semester report of the school year, the one of this report marked, for the table that compares them.
   history?: MidHealthHistoryRow[];
 };

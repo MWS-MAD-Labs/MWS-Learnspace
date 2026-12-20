@@ -295,6 +295,10 @@ export const FakeCentral = {
     pagedLists.set(PC_ROOMS_PATH, { items: rooms, delayMs: 0 });
     pagedLists.set(PC_PLACEMENTS_PATH, { items: placements, delayMs: 0 });
   },
+  pcRaw(response: FakeResponse) {
+    pagedLists.set(PC_ROOMS_PATH, { items: [], raw: response, delayMs: 0 });
+    pagedLists.set(PC_PLACEMENTS_PATH, { items: [], raw: response, delayMs: 0 });
+  },
   iepCatalog(items: unknown[]) {
     pagedLists.set(IEP_CATALOG_PATH, { items, delayMs: 0 });
   },

@@ -57,7 +57,7 @@ describe("the subjects of a class for its monthly report", () => {
     const res = await subjectsOf("Class 1a", await signIn(homeroom));
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual([{ subject: { id: await subjectId("Math"), name: testSubject("Math") }, scale: "BEGINNER", level_names: ["Beginner", "Developing", "Achieved"], source: ReportSubjectSource.SUBJECT_TEACHER, writers: [{ person_id: mathTeacher.sub, name: "Test Teacher" }], homeroom_held: false }]);
+    expect(res.body.data).toEqual([{ subject: { id: await subjectId("Math"), name: testSubject("Math") }, grades: [{ id: await gradeId("Class 1a"), name: "Grade 1" }], scale: "BEGINNER", level_names: ["Beginner", "Developing", "Achieved"], source: ReportSubjectSource.SUBJECT_TEACHER, writers: [{ person_id: mathTeacher.sub, name: "Test Teacher" }], homeroom_held: false }]);
   });
 
   it("has no subject for a class with no teacher of a subject and none chosen for its grade", async () => {

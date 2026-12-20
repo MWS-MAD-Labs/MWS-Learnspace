@@ -10,7 +10,7 @@ import { prismaClient } from "../lib/prisma";
 import { hasChanges, type AcademicSyncResult, type AcademicSyncSummary } from "../model/academic-sync-model";
 import { parseIsoDate } from "../utils/date";
 import { centralAcademicYearsSchema, type CentralAcademicYear } from "../validation/central-academic-validation";
-import { planAcademicSync } from "./academic-sync-plan";
+import { centralAcademicYearIsActive, planAcademicSync } from "./academic-sync-plan";
 import { ACADEMIC_YEARS_LIST_KEY } from "./academic-year-service";
 import { parseCentral } from "./central-sync-fetch";
 
@@ -26,7 +26,7 @@ async function writeYear(tx: Prisma.TransactionClient, year: CentralAcademicYear
     name: year.academic_year,
     start_date: parseIsoDate(year.start_date),
     end_date: year.end_date ? parseIsoDate(year.end_date) : null,
-    is_active: true,
+    is_active: centralAcademicYearIsActive(year, syncedAt),
     synced_at: syncedAt,
   };
   const saved = await tx.academicYear.upsert({
@@ -62,17 +62,14 @@ async function run(dryRun: boolean): Promise<AcademicSyncSummary> {
   const incoming = await fetchAcademicYears();
   const incomingIds = incoming.map((year) => year.academic_year_id);
 
-  const [existing, activeElsewhere] = await Promise.all([
-    prismaClient.academicYear.findMany({ where: { central_id: { in: incomingIds } }, include: { semesters: true } }),
-    prismaClient.academicYear.count({ where: { is_active: true, central_id: { notIn: incomingIds } } }),
-  ]);
-  const summary = planAcademicSync(existing, incoming, activeElsewhere);
+  const existing = await prismaClient.academicYear.findMany({ where: { central_id: { in: incomingIds } }, include: { semesters: true } });
+  const syncedAt = new Date();
+  const summary = planAcademicSync(existing, incoming, syncedAt);
   if (dryRun || !hasChanges(summary)) return summary;
 
-  const syncedAt = new Date();
   await prismaClient.$transaction(async (tx) => {
     for (const year of incoming) await writeYear(tx, year, syncedAt);
-    // Old years stay for history; only the flag changes.
+    // Old years stay for history; only the incoming Central status controls which one is active.
     await tx.academicYear.updateMany({
       where: { is_active: true, central_id: { notIn: incomingIds } },
       data: { is_active: false },

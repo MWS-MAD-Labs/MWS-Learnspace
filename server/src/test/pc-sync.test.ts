@@ -93,6 +93,13 @@ describe("PcSyncService.syncPc", () => {
     expect(await findTestPcRooms()).toHaveLength(0);
   });
 
+  it("skips when the Central version does not expose PC endpoints", async () => {
+    FakeCentral.pcRaw({ status: 404, body: { errors: "Not found" } });
+
+    expect(await sync()).toEqual({ status: SyncStatus.SKIPPED });
+    expect(await findTestPcRooms()).toHaveLength(0);
+  });
+
   it("fails, and changes nothing, for a placement in a room Central did not list or a year Learnspace does not hold", async () => {
     await expect(syncWith([centralPcRoom("one")], [centralPcPlacement("ana", "other")])).rejects.toBeInstanceOf(AcademicSyncValidationError);
     await expect(syncWith([centralPcRoom("one", { academic_year_id: "unknown-year" })], [])).rejects.toBeInstanceOf(AcademicSyncValidationError);

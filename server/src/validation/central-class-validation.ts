@@ -34,7 +34,7 @@ export const centralGradeSubjectSchema = z.object({
   subject_homeroom_held: z.boolean().optional(),
   subject_is_religion: z.boolean().optional(),
   subject_religion_coverage_mode: z.enum(["ALL", "SELECTED"]).optional(),
-  subject_religion_codes: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
+  subject_religion_codes: z.array(z.string().trim().min(1).max(64)).max(50).optional(),
 });
 
 export const centralAssignmentSchema = z.object({
@@ -50,7 +50,7 @@ export const centralAssignmentSchema = z.object({
   subject_homeroom_held: z.boolean().optional(),
   subject_is_religion: z.boolean().optional(),
   subject_religion_coverage_mode: z.enum(["ALL", "SELECTED"]).optional(),
-  subject_religion_codes: z.array(z.string().trim().min(1).max(40)).max(50).optional(),
+  subject_religion_codes: z.array(z.string().trim().min(1).max(64)).max(50).optional(),
   workforce_member: z.object({
     type: z.enum(WorkforceMemberType),
     id: centralId(),

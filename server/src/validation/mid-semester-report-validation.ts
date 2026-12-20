@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ClassReportErrorMessage, MidSemesterErrorMessage, VACCINES } from "../constants/class-report";
+import { ClassReportErrorMessage, MidSemesterErrorMessage } from "../constants/class-report";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
@@ -32,17 +32,3 @@ export class MidSemesterReportValidation {
 
 export type SaveMidFocusRequest = z.infer<typeof MidSemesterReportValidation.SAVE_FOCUS>;
 export type SaveMidStudentRequest = z.infer<typeof MidSemesterReportValidation.SAVE_STUDENT>;
-
-// The health the report keeps, as the homeroom teacher changes it: a measure left empty is not taken.
-const measure = (max: number) => z.number().positive().max(max).nullable();
-export const SAVE_MID_HEALTH = z
-  .object({
-    expected_version: z.number().int().min(0),
-    height_cm: measure(LIMITS.HEALTH_HEIGHT_CM_MAX),
-    weight_kg: measure(LIMITS.HEALTH_WEIGHT_KG_MAX),
-    vaccines: z.array(z.object({ vaccine_type: z.enum(VACCINES), received: z.boolean() }).strict()).max(VACCINES.length),
-    health_info: text(),
-    dietary_habits: text(),
-  })
-  .strict();
-export type SaveMidHealthRequest = z.infer<typeof SAVE_MID_HEALTH>;

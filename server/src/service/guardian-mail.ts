@@ -3,7 +3,7 @@ import type { Mail } from "../lib/mailer";
 import { GUARDIAN_MAIL_LOGO_PATH } from "../constants/guardian-auth";
 import { env } from "../lib/env";
 import { monthLabel } from "../utils/narrative-tokens";
-import { COLOR, escapeHtml, lead, paragraph, schoolPage, small, wideButton } from "./mail-layout";
+import { COLOR, escapeHtml, lead, schoolPage, small, wideButton } from "./mail-layout";
 
 export { escapeHtml };
 
