@@ -1,7 +1,7 @@
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { narrativesApprovePath, classNarrativeReturnPath, classNarrativeEventPath, classNarrativeEventsPath, classNarrativesPath, classNarrativeCustomPath, classNarrativeDecisionPath, classNarrativeEditsPath, classNarrativeResetPath, classNarrativePath, classNarrativeReviewsPath, classNarrativeRevisionItemPath, classNarrativeSubjectPath, classNarrativeDonePath, classNarrativeNoLearningObjectivesPath, classNarrativeReopenPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath, classNarrativeSummaryReopenPath, classNarrativePhotosDonePath, classNarrativePhotosReopenPath, classNarrativeLearningObjectivesPath } from "#lib/constants/api.ts";
 import { NarrativeKind, NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
-import type { NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+import type { HomeroomSummarySection, NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { narrativesApproveResponseSchema, type NarrativeApproveResult, classNarrativeResponseSchema, narrativeStatusesResponseSchema, customEditsResponseSchema, type CustomEdit, narrativeApplyResponseSchema, narrativeReviewsResponseSchema, type ClassNarrative, type NarrativeReview } from "#lib/validation/class-narrative.ts";
 import type { ApiUrl } from "#lib/constants/api.ts";
@@ -58,7 +58,7 @@ export async function reopenNarrative(classId: string, key: string, subjectId: s
   return change(await postJsonWithRefresh(`${classNarrativeReopenPath(classId, key, subjectId, kind)}${query.size > 0 ? `?${query}` : ""}`, {}), [HttpStatus.OK], () => true as const);
 }
 
-export async function saveNarrativeSummary(classId: string, key: string, body: { expected_version: number; focus_general: string; groups: NarrativeSaveBody["groups"] }, kind: NarrativeKind = NarrativeKind.MONTHLY, gradeId?: string | null): Promise<ChangeResult<ClassNarrative>> {
+export async function saveNarrativeSummary(classId: string, key: string, body: { expected_version: number; focus_general?: string; groups?: NarrativeSaveBody["groups"] }, kind: NarrativeKind = NarrativeKind.MONTHLY, gradeId?: string | null): Promise<ChangeResult<ClassNarrative>> {
   return change(await putJsonWithRefresh(withGrade(classNarrativeSummaryPath(classId, key, kind), gradeId), body), [HttpStatus.OK], parse);
 }
 
@@ -85,8 +85,13 @@ export async function reopenEvent(classId: string, key: string, eventId: string,
   return change(await postJsonWithRefresh(`${classNarrativeEventPath(classId, key, eventId, kind)}/reopen`, {}), [HttpStatus.OK], parse);
 }
 
-export async function markSummaryDone(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY, gradeId?: string | null): Promise<ChangeResult<true>> {
-  return change(await postJsonWithRefresh(withGrade(classNarrativeSummaryDonePath(classId, key, kind), gradeId), {}), [HttpStatus.OK], () => true as const);
+function summaryUrl(path: ApiUrl, gradeId?: string | null, section?: HomeroomSummarySection): ApiUrl {
+  const params = new URLSearchParams({ ...(gradeId ? { grade_id: gradeId } : {}), ...(section ? { section } : {}) });
+  return params.size ? `${path}?${params}` as ApiUrl : path;
+}
+
+export async function markSummaryDone(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY, gradeId?: string | null, section?: HomeroomSummarySection): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(summaryUrl(classNarrativeSummaryDonePath(classId, key, kind), gradeId, section), {}), [HttpStatus.OK], () => true as const);
 }
 
 export async function markNarrativePhotosDone(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY): Promise<ChangeResult<ClassNarrative>> {
@@ -97,8 +102,8 @@ export async function reopenNarrativePhotos(classId: string, key: string, kind: 
   return change(await postJsonWithRefresh(classNarrativePhotosReopenPath(classId, key, kind), {}), [HttpStatus.OK], parse);
 }
 
-export async function reopenSummary(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY, gradeId?: string | null): Promise<ChangeResult<true>> {
-  return change(await postJsonWithRefresh(withGrade(classNarrativeSummaryReopenPath(classId, key, kind), gradeId), {}), [HttpStatus.OK], () => true as const);
+export async function reopenSummary(classId: string, key: string, kind: NarrativeKind = NarrativeKind.MONTHLY, gradeId?: string | null, section?: HomeroomSummarySection): Promise<ChangeResult<true>> {
+  return change(await postJsonWithRefresh(summaryUrl(classNarrativeSummaryReopenPath(classId, key, kind), gradeId, section), {}), [HttpStatus.OK], () => true as const);
 }
 
 export type NarrativeApplied = { written: number; kept: number; too_long: number } | null;

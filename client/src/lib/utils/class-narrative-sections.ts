@@ -1,4 +1,4 @@
-import { ClassNarrativeText, EDITS_KEY, NarrativeKind, PHOTOS_KEY, eventKey, eventOfKey, SUMMARY_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
+import { ClassNarrativeText, EDITS_KEY, NarrativeKind, PHOTOS_KEY, eventKey, eventOfKey, SUMMARY_KEY, SUMMARY_LEVELS_KEY, type NarrativePart } from "#lib/constants/class-narrative.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
@@ -15,7 +15,7 @@ export function levelOfSummaryKey(key: string): number | null {
   const [head, level] = key.split(":");
   return head === SUMMARY_KEY && level !== undefined && /^\d+$/.test(level) ? Number(level) : null;
 }
-export const isSummaryKey = (key: string) => key === SUMMARY_KEY || levelOfSummaryKey(key) !== null;
+export const isSummaryKey = (key: string) => key === SUMMARY_KEY || key === SUMMARY_LEVELS_KEY || levelOfSummaryKey(key) !== null;
 
 // A subject of a Mid Semester or Semester report is written the same way: its Subject Summary under its id, then a page for each level, under "<id>:<level>".
 export const levelKey = (unitKey: string, level: number) => `${unitKey}:${level}`;
@@ -34,8 +34,16 @@ export function summarySections(narrative: ClassNarrative, pages: SummaryPages):
   const summary = narrative.summary;
   if (!summary) return [];
   const base = { own: summary.can_write, done: summary.done, writer: "", group: ClassNarrativeText.SUMMARY_TITLE };
+  const focus = { ...base, key: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, done: summary.focus_done ?? summary.done, started: pages.focus.trim() !== "", writer: writerOf(summary.writers) };
+  if (summary.levels_done !== undefined) {
+    return [focus, {
+      ...base, key: SUMMARY_LEVELS_KEY, label: ClassNarrativeText.LEVELS,
+      own: summary.can_write || summary.levels_can_reopen === true, done: summary.levels_done,
+      started: pages.levels.some((level) => level.started || level.count > 0),
+    }];
+  }
   return [
-    { ...base, key: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, started: pages.focus.trim() !== "", writer: writerOf(summary.writers) },
+    focus,
     ...levelSections(base, SUMMARY_KEY, narrative.scale, pages, summary.can_write),
   ];
 }
@@ -86,6 +94,7 @@ export const sectionStatus = (row: NarrativeSection): { label: string; tone: Bad
 // The section asked for, else the first one the person still has to write, else the first they write, else the first.
 export function pickSection(sections: readonly NarrativeSection[], wanted: string | null): string {
   if (wanted !== null && sections.some((row) => row.key === wanted)) return wanted;
+  if (wanted !== null && levelOfSummaryKey(wanted) !== null && sections.some((row) => row.key === SUMMARY_LEVELS_KEY)) return SUMMARY_LEVELS_KEY;
   return (sections.find((row) => row.own && !row.done) ?? sections.find((row) => row.own) ?? sections[0])?.key ?? "";
 }
 
@@ -127,6 +136,12 @@ export const summaryPagesOf = (draft: SubjectDraft, students: readonly StudentRo
     started: Object.values(group.texts).some((text) => text.trim() !== ""),
   })),
 });
+
+export function homeroomLevelTabs(draft: SubjectDraft, students: readonly StudentRow[], scale: readonly string[], canWrite: boolean) {
+  const pages = summaryPagesOf(draft, students);
+  return levelSections({ own: canWrite, done: false, writer: "" }, SUMMARY_KEY, scale, pages, canWrite)
+    .map((row) => ({ value: row.key, label: row.label, count: row.count, panelId: "narrative-summary-level-panel" }));
+}
 
 
 // A text of a level as it reads for one student: #N (the short name) and the name tokens are put in.

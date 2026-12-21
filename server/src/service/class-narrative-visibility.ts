@@ -29,14 +29,17 @@ export function sectionsOf(
 // How many required sections are done, and what still waits, over every subject and the summary, whoever reads it.
 export function progressOf(
   subjects: readonly { subject_id: string; subject_name: string; writers: { name: string }[]; has_writer: boolean; done: boolean }[],
-  summary: { writers: { name: string }[]; has_writer: boolean; done: boolean } | null,
+  summary: { writers: { name: string }[]; has_writer: boolean; done: boolean; focus_done?: boolean; levels_done?: boolean } | null,
   // The events of a Mid Semester or Semester narrative, each written by the homeroom teacher.
   events: readonly { id: string; title: string; done: boolean }[] = [],
   requiredSection?: { name: string; done: boolean },
 ): { done: number; total: number; pending: { key: string; name: string; writers: string[] }[] } {
   const needed = [
     ...subjects.filter((row) => row.has_writer).map((row) => ({ key: row.subject_id, name: row.subject_name, writers: row.writers.map((writer) => writer.name), done: row.done })),
-    ...(summary?.has_writer ? [{ key: "summary", name: SUMMARY_SECTION, writers: summary.writers.map((writer) => writer.name), done: summary.done }] : []),
+    ...(summary?.has_writer ? [
+      { key: NarrativeRequiredSection.SUMMARY_FOCUS_KEY, name: NarrativeRequiredSection.SUMMARY_FOCUS, writers: summary.writers.map((writer) => writer.name), done: summary.focus_done ?? summary.done },
+      { key: NarrativeRequiredSection.SUMMARY_LEVELS_KEY, name: NarrativeRequiredSection.SUMMARY_LEVELS, writers: summary.writers.map((writer) => writer.name), done: summary.levels_done ?? summary.done },
+    ] : []),
     ...events.map((row) => ({ key: `event:${row.id}`, name: row.title, writers: [], done: row.done })),
     ...(requiredSection ? [{ key: NarrativeRequiredSection.PHOTOS_KEY, name: requiredSection.name, writers: [], done: requiredSection.done }] : []),
   ];

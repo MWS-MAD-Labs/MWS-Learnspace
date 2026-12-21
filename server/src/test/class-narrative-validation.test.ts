@@ -42,14 +42,15 @@ describe("narrative validation", () => {
     expect(save([named], { focus: "x".repeat(LIMITS.REPORT_FOCUS_MAX + 1) }).success).toBe(false);
   });
 
-  it("holds the general focus of the summary to its limit and refuses a summary without it", () => {
+  it("limits the general focus and accepts saving either summary section on its own", () => {
     const rest = { level: 2, is_rest: true, student_ids: [], texts: {} };
     const summary = (focus_general: unknown) => V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general, groups: summaryGroups });
     expect(summary("x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX)).success).toBe(true);
     expect(summary("x".repeat(LIMITS.REPORT_FOCUS_GENERAL_MAX + 1)).success).toBe(false);
-    expect(summary(undefined).success).toBe(false);
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, groups: summaryGroups }).success).toBe(true);
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general: "This month." }).success).toBe(true);
+    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0 }).success).toBe(false);
     expect(summary(5).success).toBe(false);
-    expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, groups: summaryGroups }).success).toBe(false);
     expect(V.SAVE_SUMMARY.safeParse({ expected_version: 0, focus_general: "Focus.", groups: [rest] }).success).toBe(false);
   });
 

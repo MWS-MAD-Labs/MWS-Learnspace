@@ -13,7 +13,7 @@ export type NarrativeSubjectResponse = { subject_id: string; subject_name: strin
 export type NarrativeEventResponse = { id: string; title: string; text: string; version: number; done: boolean; can_write: boolean; can_reopen: boolean };
 
 // The homeroom summary of a monthly narrative: the highlights and the parts of the homeroom teacher, written for groups of students; null for a Mid Semester or Semester narrative.
-export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; revision_parts: NarrativePart[]; revision_levels: { level: number; parts: NarrativePart[] }[]; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
+export type NarrativeSummaryResponse = { version: number; focus_general: string; done: boolean; focus_done: boolean; levels_done: boolean; focus_can_reopen: boolean; levels_can_reopen: boolean; revision_parts: NarrativePart[]; revision_levels: { level: number; parts: NarrativePart[] }[]; can_reopen: boolean; has_writer: boolean; writers: { person_id: string; name: string }[]; can_write: boolean; groups: NarrativeGroupResponse[] };
 
 // A phase of the review of a unit and who reviews in it; approved is set while a narrative is in that phase or past it.
 export type ReviewPhaseResponse = { position: number; name: string | null; reviewers: { id: string; name: string; approved: boolean }[] };

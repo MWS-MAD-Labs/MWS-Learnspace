@@ -6,6 +6,7 @@ import type { ClassReportTrackerCell, ClassReportTrackerResponse } from "../mode
 import { formatIsoDate } from "../utils/date";
 import type { ClassReportTrackerQuery } from "../validation/class-report-validation";
 import { ClassNarrativeParts } from "./class-narrative-parts";
+import { summaryFields, summaryProgressOf } from "./class-narrative-service";
 import { classReviewKind } from "../constants/iep-narrative";
 import { ReportMonthService } from "./report-month-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
@@ -34,7 +35,7 @@ export class ClassReportTrackerService {
       class_id: { in: ids },
       OR: [{ kind: ClassReportKind.MONTHLY, month: start }, ...[...periods.values()].map((period) => ({ kind: period.kind, semester_id: period.semester.id }))],
     };
-    const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, month: true, status: true, review_phase: true, summary_done_at: true, version: true } });
+    const narratives = await prismaClient.classNarrative.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, month: true, status: true, review_phase: true, version: true, ...summaryFields } });
     const reports = await prismaClient.classReport.findMany({ where: reportWhere, select: { id: true, class_id: true, kind: true, semester_id: true, delivery_state: true, send_on: true } });
     const writing = narratives.filter((row) => WRITING.includes(row.status)).map((row) => row.id);
     const doneRows = writing.length === 0 ? [] : await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: { in: writing }, done_at: { not: null } }, select: { narrative_id: true, subject_id: true } });
@@ -45,6 +46,8 @@ export class ClassReportTrackerService {
       select: { class_id: true, member_person_id: true, member_name: true },
       orderBy: [{ member_name: "asc" }, { member_person_id: "asc" }],
     });
+    const writingMonthly = narratives.filter((row) => row.kind === ClassReportKind.MONTHLY && WRITING.includes(row.status)).map((row) => row.class_id);
+    const activeGrades = writingMonthly.length ? await prismaClient.student.groupBy({ by: ["class_id", "grade_id"], where: { class_id: { in: writingMonthly }, is_active: true } }) : [];
 
     // Who teaches a class writes its narratives and does not review them.
     const teachers = reviewing.length === 0 ? new Map<string, Set<string>>() : await ReviewChainService.teachersOf([...new Set(narratives.filter((row) => row.status === ClassNarrativeStatus.EDITOR_REVIEW).map((row) => row.class_id))]);
@@ -71,7 +74,9 @@ export class ClassReportTrackerService {
         const needed = await ClassNarrativeParts.needed(klass.id, kind, report?.id ?? null);
         const done = new Set(doneRows.filter((row) => row.narrative_id === narrative.id).map((row) => row.subject_id));
         const summary = kind === ClassReportKind.MONTHLY && homeroom.some((row) => row.class_id === klass.id);
-        progress = { done: needed.filter((id) => done.has(id)).length + (summary && narrative.summary_done_at ? 1 : 0), total: needed.length + (summary ? 1 : 0) };
+        const completion = summary ? summaryProgressOf(narrative, activeGrades.flatMap((row) => row.class_id === klass.id && row.grade_id ? [row.grade_id] : [])) : null;
+        const completedSummary = completion ? Number(completion.focus_done) + Number(completion.levels_done) : 0;
+        progress = { done: needed.filter((id) => done.has(id)).length + completedSummary, total: needed.length + (summary ? 2 : 0) };
       }
       if (narrative?.status === ClassNarrativeStatus.EDITOR_REVIEW) {
         const classTeachers = teachers.get(klass.id) ?? new Set<string>();

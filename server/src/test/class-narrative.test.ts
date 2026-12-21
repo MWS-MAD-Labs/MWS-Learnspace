@@ -218,7 +218,15 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(200);
     expect((await read()).photos_can_done).toBe(false);
     expect(await status()).toBe("DRAFT");
-    const last = await summaryDone(homeroom);
+    const focus = await call<ClassNarrativeResponse>("POST", `${base()}/summary/done?section=focus`, homeroom);
+    expect(focus.status).toBe(200);
+    expect(focus.body.data).toMatchObject({ status: "DRAFT", summary: { focus_done: true, levels_done: false }, progress: { pending: [{ key: "summary-levels", name: "Levels", writers: expect.any(Array) }] } });
+    const expected_version = focus.body.data!.summary!.version;
+    expect((await call("PUT", `${base()}/summary`, homeroom, { expected_version, focus_general: "Locked" })).status).toBe(409);
+    const savedLevels = await call<ClassNarrativeResponse>("PUT", `${base()}/summary`, homeroom, { expected_version, groups: fullSummary() });
+    expect(savedLevels.status).toBe(200);
+    expect(savedLevels.body.data!.summary).toMatchObject({ focus_general: "This month the class explored enterprise.", focus_done: true, levels_done: false });
+    const last = await call<ClassNarrativeResponse>("POST", `${base()}/summary/done?section=levels`, homeroom);
     expect(last.status).toBe(200);
     expect(last.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: 2 });
     expect(last.body.data!.summary).toMatchObject({ done: true, can_reopen: true });
@@ -262,14 +270,14 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(before.status).toBe("EDITOR_REVIEW");
     expect(before.subjects.find((row) => row.subject_id === math)).toMatchObject({ done: true, can_reopen: true });
     expect((await call("POST", `${base()}/subjects/${math}/reopen`, editor, undefined, EDITOR)).status).toBe(403);
-    const pulled = await call<ClassNarrativeResponse>("POST", `${base()}/summary/reopen`, homeroom);
+    const pulled = await call<ClassNarrativeResponse>("POST", `${base()}/summary/reopen?section=levels`, homeroom);
     expect(pulled.status).toBe(200);
     expect(pulled.body.data).toMatchObject({ status: "DRAFT", version: before.version + 1 });
-    expect(pulled.body.data!.summary).toMatchObject({ done: false });
+    expect(pulled.body.data!.summary).toMatchObject({ done: false, focus_done: true, levels_done: false });
     expect(pulled.body.data!.subjects.every((row) => row.done)).toBe(true);
     // The decision the editor was about to make is refused: the narrative moved on.
     expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", comment: "", expected_version: before.version }, EDITOR)).status).toBe(409);
-    const again = await summaryDone(homeroom);
+    const again = await call<ClassNarrativeResponse>("POST", `${base()}/summary/done?section=levels`, homeroom);
     expect(again.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: before.version + 2 });
     const trail = await call<{ decision: string }[]>("GET", `${base()}/reviews`, homeroom);
     expect(trail.body.data!.slice(0, 2).map((row) => row.decision)).toEqual(["SUBMITTED", "WITHDRAWN"]);

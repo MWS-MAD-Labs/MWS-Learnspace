@@ -124,7 +124,7 @@ describe("the tracker of the reports of every class", () => {
   it("counts every subject with a writer, including Passion, and the monthly homeroom summary", async () => {
     const b = byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1b");
     // Math and Art, and the summary of the homeroom teacher; Math is done.
-    expect(b.report.progress).toEqual({ done: 1, total: 4 });
+    expect(b.report.progress).toEqual({ done: 1, total: 5 });
   });
 
   it("tells the phase with the editor, who in it has still to approve, and whether it waits for the person asking", async () => {
