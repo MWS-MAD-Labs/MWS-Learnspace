@@ -70,7 +70,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "bun -e 'const response = await fetch(\"http://127.0.0.1:3020/api/health/\"); if (!response.ok) process.exit(1)'",
+          "bun -e 'const response = await fetch(\"http://127.0.0.1:3020/api/health\"); if (!response.ok) process.exit(1)'",
         ]
       interval: 30s
       timeout: 10s
