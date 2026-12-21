@@ -1,4 +1,4 @@
-import { seedFocus, seedHomeroom, seedLevels, seedObjectives, approveNarrative } from "./narrative-seed";
+import { seedFocus, seedHomeroom, seedLevels, seedNarrativeSubject, seedObjectives, approveNarrative } from "./narrative-seed";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportStatus } from "../constants/class-report";
@@ -70,6 +70,8 @@ describe("the sheet and the PDF of a student for the month", () => {
       await seedFocus(classId, section.subject.id, focus);
       const objectives = ids.map((id) => ({ id }));
       await seedLevels(classId, MONTH, ana, section.subject.id, Object.fromEntries(objectives.map((objective, index) => [objective.id, index === 0 ? 3 : 2])));
+      // The sheet reads the objectives and levels from the narrative.
+      await seedNarrativeSubject(classId, MONTH, section.subject.id, ids.map((id, index) => ({ id, text: texts[index]! })), Object.fromEntries(ids.map((id, index) => [id, { [ana]: index === 0 ? 3 : 2 }])));
     }
     await seedHomeroom(classId, MONTH, ana, { highlights: "Ana did well this month.", areas_of_growth: "Reads more.", goals_next_month: "Goals.", classroom_support: "Support.", parental_support: "Home.", closing: "Your progress is clear, Ana!" });
   });

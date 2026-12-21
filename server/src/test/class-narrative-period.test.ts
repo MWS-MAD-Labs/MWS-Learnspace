@@ -132,6 +132,11 @@ describe.each([
     // Passion is required too, so the narrative stays with the writers until Dance is done.
     expect((await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: 2 }, EDITOR)).status).toBe(409);
     const narrativeOf = async (person: TestPerson, permissions: Permission[] = WRITER) => (await call<ClassNarrativeResponse>("GET", `${base()}/narrative`, person, undefined, permissions)).body.data!;
+    // The photos are confirmed before the narrative can go: a formal and a signature photo of every student.
+    expect((await call("POST", `${base()}/narrative/photos/done`, homeroom)).status).toBe(409);
+    await seedReportPhotos(classId, kind as "MID_SEMESTER" | "SEMESTER");
+    expect((await call("POST", `${base()}/narrative/photos/done`, homeroom)).status).toBe(200);
+    expect((await narrativeOf(homeroom)).status).toBe("DRAFT");
     const danceVersion = async () => (await narrativeOf(artTeacher)).subjects.find((row) => row.subject_id === dance)!.version;
     const danceWith = (closing: string) => [group(3, [ana], { accomplishments: "{nick_name} shines.", closing }), group(2, [], { closing }, true)];
     // A word between braces that nothing fills holds the subject back.
@@ -158,8 +163,7 @@ describe.each([
     expect((await markDone(artTeacher, dance)).status).toBe(200);
     const waiting = await narrativeOf(editor, EDITOR);
     expect(waiting.token_gaps).toEqual([]);
-    // The photos are checked from the review on, and nobody approves while one is missing.
-    expect(waiting.delivery?.checks?.map((check) => [check.key, check.have])).toEqual([[FinalCheckKey.FORMAL, 0], [FinalCheckKey.SIGNATURE, 0]]);
+    expect(waiting.delivery?.checks?.map((check) => [check.key, check.have])).toEqual([[FinalCheckKey.FORMAL, 2], [FinalCheckKey.SIGNATURE, 2]]);
     // The Mid Semester and Semester reports go by their own chain: the editor, then the sign-off of the principal. The monthly chain names someone else.
     const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
     const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
@@ -174,15 +178,11 @@ describe.each([
     await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: otherKind, position: 0, reviewers: { create: [{ user_id: other }] } } });
     await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: own, position: 0, reviewers: { create: [{ user_id: editorId }] } } });
     await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: own, position: 1, reviewers: { create: [{ user_id: headId }] } } });
-    // The photos are the audit before the sign-off: the editor approves the words while one is missing, the principal waits for them.
     const edited = await call("POST", `${base()}/narrative/decision`, editor, { command: "APPROVE", expected_version: waiting.version }, EDITOR);
     expect(edited.status).toBe(200);
     const signing = await narrativeOf(head, HEAD);
     expect(signing.review.phase).toBe(1);
     expect(signing.review.phases.map((phase) => phase.name)).toEqual(["Editor Review", "Principal Sign-off"]);
-    const short = await call("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: signing.version }, HEAD);
-    expect([short.status, short.body.errors]).toEqual([409, "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is approved"]);
-    await seedReportPhotos(classId, kind as "MID_SEMESTER" | "SEMESTER");
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: signing.version }, HEAD);
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_REPORT", "CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
     await setReviewPhases(classId, kind as "MID_SEMESTER" | "SEMESTER", [editor]);
@@ -218,7 +218,8 @@ describe.each([
     expect((await back(editor, { reason: "Redo.", expected_version: approved.version - 1 })).status).toBe(409);
     const returned = await back(editor, { reason: "Dance needs the new photos.", expected_version: approved.version });
     expect(returned.status).toBe(200);
-    expect(returned.body.data).toMatchObject({ status: "DRAFT", can_return: false });
+    // Back to draft, the photos are to be confirmed again.
+    expect(returned.body.data).toMatchObject({ status: "DRAFT", can_return: false, photos_done: false });
     expect(returned.body.data!.subjects.every((row) => !row.done)).toBe(true);
     expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: kind as "MID_SEMESTER" | "SEMESTER" }, select: { scale: true } })).scale).toBeNull();
     const report = await reportRow();
@@ -235,6 +236,8 @@ describe.each([
     expect((await markDone(homeroom, math)).status).toBe(200);
     expect((await markDone(artTeacher, art)).status).toBe(200);
     expect((await markDone(artTeacher, dance)).status).toBe(200);
+    expect((await narrativeOf(homeroom)).status).toBe("DRAFT");
+    expect((await call("POST", `${base()}/narrative/photos/done`, homeroom)).status).toBe(200);
     // Approved again from the tracker, as several are approved together.
     const again = { version: (await narrativeOf(editor, EDITOR)).version };
     const batch = await call<{ class_id: string; kind: string; key: string; approved: boolean; error: string | null }[]>("POST", "/api/class-reports/narratives/approve", editor, { items: [{ class_id: classId, kind, key: semester, expected_version: again.version }] }, EDITOR);

@@ -6,6 +6,7 @@ import type { AcademicYearResponse } from "../model/academic-year-model";
 import { AcademicSyncService } from "../service/academic-sync-service";
 import { ACADEMIC_YEARS_LIST_KEY } from "../service/academic-year-service";
 import { centralId, centralYear, deleteTestYears, findTestYears } from "./academic-fixtures";
+import { CentralAcademicYearStatus } from "../validation/central-academic-validation";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { createPersonTracker } from "./test-utils";
 
@@ -33,7 +34,7 @@ describe("GET /api/academic-years", () => {
     await deleteTestYears();
     FakeCentral.academicYears([centralYear("old")]);
     await AcademicSyncService.syncAcademicYears();
-    FakeCentral.academicYears([centralYear("current", { academic_year: "2027/2028", start_date: "2027-07-12", end_date: null })]);
+    FakeCentral.academicYears([centralYear("current", { academic_year: "2027/2028", start_date: "2027-07-12", end_date: null, status: CentralAcademicYearStatus.ACTIVE })]);
     await AcademicSyncService.syncAcademicYears();
   });
 
@@ -78,7 +79,7 @@ describe("GET /api/academic-years", () => {
     expect(await redis.exists(ACADEMIC_YEARS_LIST_KEY)).toBe(1);
 
     FakeCentral.academicYears([
-      centralYear("current", { academic_year: "2027/2028", start_date: "2027-07-12", end_date: "2028-06-30" }),
+      centralYear("current", { academic_year: "2027/2028", start_date: "2027-07-12", end_date: "2028-06-30", status: CentralAcademicYearStatus.ACTIVE }),
     ]);
     await AcademicSyncService.syncAcademicYears();
 

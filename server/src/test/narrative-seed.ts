@@ -33,6 +33,13 @@ export const approveNarrative = async (classId: string, month: string) => {
   await prismaClient.classNarrative.upsert({ where: { class_id_kind_month: key }, create: { ...key, status: "APPROVED", created_by_id: user.id }, update: { status: "APPROVED" } });
 };
 
+// The objectives and levels of a subject in the approved narrative of the month, where the sheet reads them: { objectiveId: { studentId: level } }.
+export const seedNarrativeSubject = async (classId: string, month: string, subjectId: string, objectives: { id: string; text: string }[], levels: Record<string, Record<string, number>>) => {
+  const narrative = await prismaClient.classNarrative.findUniqueOrThrow({ where: { class_id_kind_month: { class_id: classId, kind: "MONTHLY", month: new Date(`${month}-01T00:00:00Z`) } }, select: { id: true } });
+  const data = { objectives, objective_levels: levels };
+  await prismaClient.classNarrativeSubject.upsert({ where: { narrative_id_subject_id: { narrative_id: narrative.id, subject_id: subjectId } }, create: { narrative_id: narrative.id, subject_id: subjectId, ...data }, update: data });
+};
+
 const monthKey = (month: string) => new Date(`${month}-01T00:00:00Z`);
 const reportRow = async (classId: string, month: string, studentId: string) => {
   const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY", month: monthKey(month) }, select: { id: true } });

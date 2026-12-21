@@ -46,6 +46,14 @@ describe("the events of a Mid Semester narrative", () => {
     const res = await web.request(`${report()}/students/${student}/events/${eventId}/photos`, { method: "POST", headers: { cookie: await hubCookie(person), origin: env.APP_BASE_URL }, body: form });
     return { status: res.status, body: (await res.json()) as { data?: MidStudentReportResponse; errors?: string } };
   };
+  // The formal and the signature photo of Ana, as rows only.
+  const formalAndSignature = async () => {
+    const anaRow = await prismaClient.studentReport.findFirstOrThrow({ where: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } }, select: { id: true } });
+    const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+    for (const slot of ["FORMAL", "SIGNATURE"] as const) {
+      await prismaClient.classReportPhoto.create({ data: { student_report_id: anaRow.id, uploaded_by_id: uploader.id, original_name: "p.webp", size_bytes: 1, checksum_sha256: "0".repeat(64), storage_key: `test/${anaRow.id}/${slot}`, slot } });
+    }
+  };
   const eventsOf = async (person: TestPerson = homeroom) => (await call("GET", base(), person)).body.data!.events;
 
   beforeAll(async () => {
@@ -96,7 +104,8 @@ describe("the events of a Mid Semester narrative", () => {
     expect(saved.body.data!.events).toMatchObject([{ text: "#N raised the flag.", version: 2 }]);
     const done = await call("POST", `${base()}/events/${event!.id}/done`, homeroom);
     expect(done.body.data!.events).toMatchObject([{ done: true, can_reopen: true }]);
-    expect(done.body.data!.progress).toMatchObject({ total: 2, done: 1 });
+    // Art, the event and the photos.
+    expect(done.body.data!.progress).toMatchObject({ total: 3, done: 1 });
     // A done event is reopened before it changes.
     expect((await call("PUT", `${base()}/events/${event!.id}`, homeroom, { expected_version: 2, title: "Independence Day", text: "Changed." })).status).toBe(409);
     // The narrative waits for every subject too.
@@ -105,9 +114,17 @@ describe("the events of a Mid Semester narrative", () => {
 
   it("goes to the editor with the subjects, and a revision of the event opens only the event", async () => {
     expect((await call("PUT", `${base()}/subjects/${art}`, artTeacher, { expected_version: 0, focus: "Painting.", groups: [{ level: 1, is_rest: true, student_ids: [], texts: FIVE }] })).status).toBe(200);
+    // The photos are confirmed before the narrative can go: the formal and the signature photo of every student, and a photo of each in every event.
+    const [event] = await eventsOf();
+    expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(409);
+    expect((await upload(ana, event!.id, homeroom)).status).toBe(201);
+    await formalAndSignature();
+    expect((await call("GET", base(), homeroom)).body.data!.delivery!.checks).toEqual([{ key: FinalCheckKey.FORMAL, have: 1, total: 1 }, { key: FinalCheckKey.SIGNATURE, have: 1, total: 1 }, { key: FinalCheckKey.EXCELLENCE, have: 1, total: 1 }]);
+    expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(200);
+    // Confirmed, the photos are locked.
+    expect((await upload(ana, event!.id, homeroom)).status).toBe(409);
     const sent = await call("POST", `${base()}/subjects/${art}/done`, artTeacher);
     expect(sent.body.data!.status).toBe("EDITOR_REVIEW");
-    const [event] = sent.body.data!.events;
     const back = await call("POST", `${base()}/decision`, editor, { command: "REQUEST_REVISION", comment: "Name the games.", expected_version: sent.body.data!.version, targets: [{ scope: "EVENT", event_id: event!.id }], revision_items: [{ target: { scope: "EVENT", event_id: event!.id }, comment: "Name the games." }] }, EDITOR);
     expect(back.status).toBe(200);
     const after = (await call("GET", base(), homeroom)).body.data!;
@@ -117,19 +134,23 @@ describe("the events of a Mid Semester narrative", () => {
   });
 
   it("has a Gallery for each student, added by the homeroom teacher, and taken away with its photos", async () => {
+    // The photos are opened again to be changed.
+    expect((await call("POST", `${base()}/photos/reopen`, homeroom)).status).toBe(200);
+    const before = await prismaClient.classReportPhoto.count({ where: { student_report: { student_id: ana } } });
     const added = await call("POST", `${base()}/events`, homeroom, { expected_version: 0, title: "Book Week" });
     const book = added.body.data!.events.find((row) => row.title === "Book Week")!;
     expect((await upload(ana, book.id, artTeacher)).status).toBe(403);
     const sent = await upload(ana, book.id, homeroom);
     expect(sent.status).toBe(201);
-    expect(sent.body.data!.events).toMatchObject([{ title: "Independence Day", photos: [], can_write: true }, { title: "Book Week", text: "", photos: [{ name: "gallery.jpg" }] }]);
+    expect(sent.body.data!.events).toMatchObject([{ title: "Independence Day", photos: [{}], can_write: true }, { title: "Book Week", text: "", photos: [{ name: "gallery.jpg" }] }]);
     expect((await call<MidOverviewResponse>("GET", `${report()}/overview`, homeroom)).body.data!.students[0]!.photos.gallery[book.id]).toBe(1);
     expect((await call("DELETE", `${base()}/events/${book.id}`, artTeacher)).status).toBe(403);
     const removed = await call("DELETE", `${base()}/events/${book.id}`, homeroom);
     expect(removed.status).toBe(200);
     expect(removed.body.data!.events.map((row) => row.title)).toEqual(["Independence Day"]);
-    expect(await prismaClient.classReportPhoto.count({ where: { student_report: { student_id: ana } } })).toBe(0);
+    expect(await prismaClient.classReportPhoto.count({ where: { student_report: { student_id: ana } } })).toBe(before);
     expect((await call("DELETE", `${base()}/events/${book.id}`, homeroom)).status).toBe(404);
+    expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(200);
   });
 
   it("is kept in the report of each student, with the name of the student, when the narrative is approved", async () => {
@@ -138,19 +159,9 @@ describe("the events of a Mid Semester narrative", () => {
     const request = (await call<NarrativeReviewResponse[]>("GET", `${base()}/reviews`, homeroom)).body.data![0]!;
     expect((await call("POST", `${base()}/revision-items/${request.id}/0`, artTeacher, { status: "RESOLVED" })).status).toBe(403);
     expect((await call("POST", `${base()}/revision-items/${request.id}/0`, homeroom, { status: "RESOLVED" })).status).toBe(200);
-    const done = await call("POST", `${base()}/events/${event!.id}/done`, homeroom);
-    expect(done.body.data!.status).toBe("EDITOR_REVIEW");
-    // The photos are reviewed with the words: the formal and the signature photo of every student, and a photo of each in every event, before anyone approves.
-    expect((await call("GET", base(), homeroom)).body.data!.delivery!.checks).toEqual([{ key: FinalCheckKey.FORMAL, have: 0, total: 1 }, { key: FinalCheckKey.SIGNATURE, have: 0, total: 1 }, { key: FinalCheckKey.EXCELLENCE, have: 0, total: 1 }]);
-    expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: done.body.data!.version }, EDITOR)).status).toBe(409);
-    expect((await upload(ana, event!.id, homeroom)).status).toBe(201);
-    expect((await call("GET", base(), homeroom)).body.data!.delivery!.checks![2]).toEqual({ key: FinalCheckKey.EXCELLENCE, have: 1, total: 1 });
-    const anaRow = await prismaClient.studentReport.findFirstOrThrow({ where: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } }, select: { id: true } });
-    const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
-    for (const slot of ["FORMAL", "SIGNATURE"] as const) {
-      await prismaClient.classReportPhoto.create({ data: { student_report_id: anaRow.id, uploaded_by_id: uploader.id, original_name: "p.webp", size_bytes: 1, checksum_sha256: "0".repeat(64), storage_key: `test/${anaRow.id}/${slot}`, slot } });
-    }
-    expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: done.body.data!.version }, EDITOR)).status).toBe(200);
+    const confirmed = await call<ClassNarrativeResponse>("POST", `${base()}/events/${event!.id}/done`, homeroom);
+    expect(confirmed.body.data!.status).toBe("EDITOR_REVIEW");
+    expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: confirmed.body.data!.version }, EDITOR)).status).toBe(200);
     // Approved, it keeps the names of its levels whatever the unit calls them later.
     expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MID_SEMESTER" }, select: { scale: true, status: true } }))).toEqual({ status: "APPROVED", scale: ["Exploring", "Emerging", "Thriving"] });
     const kept = await call<MidStudentReportResponse>("GET", `${report()}/students/${ana}`, homeroom);

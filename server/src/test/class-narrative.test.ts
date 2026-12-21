@@ -107,22 +107,26 @@ describe("the narrative of a class: written, checked by the editor, and put into
   });
 
   it("is written by the writer of each subject: the objectives and the level of every student at each, and no focus of its own", async () => {
-    expect((await save(artTeacher, math, 0)).status).toBe(403);
+    // A monthly narrative needs a Learning Objective added by the homeroom teacher: here the homeroom teacher's own subject.
+    const addMath = () => call("POST", `${base()}/learning-objectives`, homeroom, { mode: "SUBJECT", subject_id: math });
+    expect((await addMath()).status).toBe(201);
+    expect((await addMath()).status).toBe(409);
+    expect((await save(artTeacher, math, 1)).status).toBe(403);
     // A monthly subject writes no groups of words.
-    expect((await save(homeroom, math, 0, objectivesOf(), "Focus.", { groups: [group(3, [ana], { accomplishments: "x" })] })).status).toBe(400);
-    expect((await save(homeroom, math, 0, [{ text: "One", levels: { "00000000-0000-4000-8000-000000000000": 2 } }])).status).toBe(400);
-    expect((await save(homeroom, math, 0, [{ text: "One", levels: { [ana]: 4 } }])).status).toBe(400);
-    expect((await save(homeroom, math, 0, [{ text: "One", levels: { [ana]: 0 } }])).status).toBe(400);
-    const first = await save(homeroom, math, 0);
+    expect((await save(homeroom, math, 1, objectivesOf(), "Focus.", { groups: [group(3, [ana], { accomplishments: "x" })] })).status).toBe(400);
+    expect((await save(homeroom, math, 1, [{ text: "One", levels: { "00000000-0000-4000-8000-000000000000": 2 } }])).status).toBe(400);
+    expect((await save(homeroom, math, 1, [{ text: "One", levels: { [ana]: 4 } }])).status).toBe(400);
+    expect((await save(homeroom, math, 1, [{ text: "One", levels: { [ana]: 0 } }])).status).toBe(400);
+    const first = await save(homeroom, math, 1);
     expect(first.status).toBe(200);
     expect(first.body.data!.status).toBe("DRAFT");
     const own = first.body.data!.subjects.find((row) => row.subject_id === math)!;
     // The learning focus of a month is the one of the summary: what a subject sends for it is not kept.
-    expect(own).toMatchObject({ version: 1, focus: "", can_write: true });
+    expect(own).toMatchObject({ version: 2, focus: "", can_write: true });
     // The levels are kept by the id the objective was given.
     expect(own.objective_levels).toEqual({ [own.objectives[0]!.id]: { [ana]: 3, [budi]: 1 }, [own.objectives[1]!.id]: { [ana]: 2, [budi]: 1 } });
-    expect((await save(homeroom, math, 0)).status).toBe(409);
-    expect((await save(homeroom, math, 1)).status).toBe(200);
+    expect((await save(homeroom, math, 1)).status).toBe(409);
+    expect((await save(homeroom, math, 2)).status).toBe(200);
   });
 
   it("makes the words and the levels of the report come from the narrative: a form with other values is refused, the rest of the form is not", async () => {
@@ -204,11 +208,16 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await done(homeroom, math)).status).toBe(200);
     // The summary is not done yet.
     expect(await status()).toBe("DRAFT");
+    // The photos are confirmed before the narrative can go: every student has a highlight photo.
+    expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(409);
+    await seedReportPhotos(classId, "MONTHLY");
+    expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(200);
+    expect(await status()).toBe("DRAFT");
     const last = await summaryDone(homeroom);
     expect(last.status).toBe(200);
     expect(last.body.data).toMatchObject({ status: "EDITOR_REVIEW", version: 2 });
     expect(last.body.data!.summary).toMatchObject({ done: true, can_reopen: true });
-    expect((await save(homeroom, math, 2)).status).toBe(409);
+    expect((await save(homeroom, math, 3)).status).toBe(409);
     expect((await summary(homeroom, 2, fullSummary())).status).toBe(409);
   });
 
@@ -221,7 +230,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // Sent back, every subject and the summary are open again: marking them done sends it to the editor once more.
     expect(after.subjects.every((row) => !row.done)).toBe(true);
     expect(after.summary).toMatchObject({ done: false });
-    expect((await save(homeroom, math, 2)).status).toBe(200);
+    expect((await save(homeroom, math, 3)).status).toBe(200);
     expect((await call("POST", `${base()}/subjects/${math}/done`, homeroom)).status).toBe(200);
     expect((await call("POST", `${base()}/subjects/${art}/done`, artTeacher)).status).toBe(200);
     expect((await summaryDone(homeroom)).status).toBe(200);
@@ -335,11 +344,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await approve([{ class_id: classId, kind: "MONTHLY", key: "not-a-month", expected_version: 1 }])).status).toBe(400);
     const results = await approve([
       { class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine.version + 5 },
-      { class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine.version },
+      // A month the class has no narrative for.
+      { class_id: classId, kind: "MONTHLY", key: "2026-08", expected_version: 1 },
     ]);
     expect(results.status).toBe(200);
     expect(results.body.data!.map((row) => row.approved)).toEqual([false, false]);
-    expect(results.body.data![1]!.error).toBe("Every student needs at least one highlight photo before the narrative is approved");
+    expect(results.body.data!.map((row) => row.error)).toEqual(["The data changed, reload and try again", "The narrative has not been started"]);
     // A writer is not a reviewer of the phase: nothing is approved.
     expect((await approve([{ class_id: classId, kind: "MONTHLY", key: MONTH, expected_version: mine.version }], homeroom, WRITER)).body.data![0]!.approved).toBe(false);
     expect((await read()).status).toBe("EDITOR_REVIEW");
@@ -442,10 +452,6 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // Those of the earlier phase have no say in the next one.
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(403);
     expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { status: true } })).status).not.toBe("APPROVED");
-    // The last phase, the sign-off, waits for the photos.
-    const short = await as(principal, PRINCIPAL, "APPROVE");
-    expect([short.status, short.body.errors]).toEqual([409, "Every student needs at least one highlight photo before the narrative is approved"]);
-    await seedReportPhotos(classId, "MONTHLY");
     // The last phase sends it back to the writers, to start again from the first phase with no approvals left.
     expect((await as(principal, PRINCIPAL, "REQUEST_REVISION", "Redo.")).status).toBe(200);
     expect(await read()).toMatchObject({ status: "REVISION_REQUESTED", review: { phase: null } });
