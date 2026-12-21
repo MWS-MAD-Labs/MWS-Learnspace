@@ -85,6 +85,8 @@ services:
       dockerfile: Dockerfile
       args:
         PUBLIC_HUB_BASE_URL: "${PUBLIC_HUB_BASE_URL:?Set PUBLIC_HUB_BASE_URL to the Staging Hub URL}"
+        # The links of the app and the base of its build must agree on the path it is served under.
+        PUBLIC_APP_BASE_PATH: "${PUBLIC_APP_BASE_PATH:-/learnspace}"
     restart: unless-stopped
     expose:
       - "80"

@@ -2,7 +2,9 @@ FROM oven/bun:1.3.14 AS build
 
 WORKDIR /app
 ARG PUBLIC_HUB_BASE_URL
+ARG PUBLIC_APP_BASE_PATH="/learnspace"
 ENV PUBLIC_HUB_BASE_URL="${PUBLIC_HUB_BASE_URL}"
+ENV PUBLIC_APP_BASE_PATH="${PUBLIC_APP_BASE_PATH}"
 
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
