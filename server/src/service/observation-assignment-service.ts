@@ -19,21 +19,11 @@ import { parseIsoDate } from "../utils/date";
 import { Permission } from "../permissions";
 import type { AssignRequest, CancelRequest, ObservationListQuery } from "../validation/observation-validation";
 import { ObservationAccessService } from "./observation-access-service";
+import { serializableWrite } from "../utils/serializable";
 
 const OPEN: ObservationStatus[] = [ObservationStatus.PENDING, ObservationStatus.IN_PROGRESS];
-const SERIALIZATION_FAILURE = "P2034";
-
 // Serializable, so two people never both claim the same open assignment.
-export async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try {
-    return await prismaClient.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE) {
-      throw new ResponseError(409, ObservationErrorMessage.VERSION_CONFLICT);
-    }
-    throw error;
-  }
-}
+export const serializable = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> => serializableWrite(work, ObservationErrorMessage.VERSION_CONFLICT);
 
 export const logChange = (tx: Prisma.TransactionClient, assignmentId: string, action: ObservationAction, principal: AuthPrincipal) =>
   tx.observationChange.create({ data: { assignment_id: assignmentId, action, changed_by_id: principal.user.id } });

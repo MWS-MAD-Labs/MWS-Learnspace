@@ -263,11 +263,14 @@ describe("school hours", () => {
     it("lets only one of two simultaneous regular schedules in", async () => {
       const cookie = await signIn(manager, MANAGE);
 
-      const results = await Promise.all([call("POST", URL, cookie, entry({ name: "A" })), call("POST", URL, cookie, entry({ name: "B" }))]);
+      // Repeated: which of the two loses, and whether at a read or at COMMIT, changes from run to run.
+      for (let round = 0; round < 10; round++) {
+        const results = await Promise.all([call("POST", URL, cookie, entry({ name: "A" })), call("POST", URL, cookie, entry({ name: "B" }))]);
 
-      expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
-      expect(await ownRows()).toHaveLength(1);
-      await clear();
+        expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+        expect(await ownRows()).toHaveLength(1);
+        await clear();
+      }
     });
   });
 });

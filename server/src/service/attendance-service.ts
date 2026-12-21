@@ -19,11 +19,7 @@ import { activeYearCovering } from "./attendance-year";
 import { ClassRosterService } from "./class-roster-service";
 import { HolidayService } from "./holiday-service";
 import { ClassAccessService, inScope, type AttendanceAccess } from "./class-access-service";
-
-const SERIALIZATION_FAILURE = "P2034";
-
-const isSerializationFailure = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE;
+import { isSerializationFailure } from "../utils/serializable";
 
 // Visible students of an active class, or 403/404.
 async function visibleAccess(classId: string, principal: AuthPrincipal) {

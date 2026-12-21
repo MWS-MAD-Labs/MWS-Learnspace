@@ -6,8 +6,7 @@ import { SCHOOL_HOUR_INCLUDE, toSchoolHourResponse, type SchoolHourResponse } fr
 import { SchoolHourErrorMessage } from "../constants/school-hour";
 import { parseIsoDate } from "../utils/date";
 import { toMinutes, type SchoolHourBody } from "../validation/school-hour-validation";
-
-const SERIALIZATION_FAILURE = "P2034";
+import { serializableWrite } from "../utils/serializable";
 
 type Rules = { db: Prisma.TransactionClient; body: SchoolHourBody; ignoreId?: string };
 
@@ -40,16 +39,7 @@ async function assertAllowed({ db, body, ignoreId }: Rules) {
 }
 
 // Serializable, so two managers never both add the schedule that only one of them may have.
-async function write<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try {
-    return await prismaClient.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE) {
-      throw new ResponseError(409, SchoolHourErrorMessage.CHANGED);
-    }
-    throw error;
-  }
-}
+const write = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> => serializableWrite(work, SchoolHourErrorMessage.CHANGED);
 
 const dataOf = (body: SchoolHourBody) => ({
   unit_id: body.unit_id,

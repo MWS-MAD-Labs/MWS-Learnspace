@@ -18,8 +18,8 @@ import type { CorrectionListQuery, CorrectionRequestInput } from "../validation/
 import { activeYearCovering } from "./attendance-year";
 import { ClassAccessService, inScope } from "./class-access-service";
 import { UnitScopeService } from "./unit-scope-service";
+import { isSerializationFailure } from "../utils/serializable";
 
-const SERIALIZATION_FAILURE = "P2034";
 const UNIQUE_VIOLATION = "P2002";
 const DECIDED = [AttendanceCorrectionStatus.APPROVED, AttendanceCorrectionStatus.REJECTED];
 
@@ -89,7 +89,7 @@ export class AttendanceCorrectionService {
       );
       return toCorrectionResponse(await AttendanceCorrectionService.load(id), { canCancel: true, canDecide: false });
     } catch (error) {
-      if (isCode(error, SERIALIZATION_FAILURE) || isCode(error, UNIQUE_VIOLATION)) throw new ResponseError(409, CorrectionErrorMessage.PENDING_EXISTS);
+      if (isSerializationFailure(error) || isCode(error, UNIQUE_VIOLATION)) throw new ResponseError(409, CorrectionErrorMessage.PENDING_EXISTS);
       throw error;
     }
   }
@@ -189,7 +189,7 @@ export class AttendanceCorrectionService {
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
       );
     } catch (error) {
-      if (isCode(error, SERIALIZATION_FAILURE)) throw new ResponseError(409, AttendanceErrorMessage.VERSION_CONFLICT);
+      if (isSerializationFailure(error)) throw new ResponseError(409, AttendanceErrorMessage.VERSION_CONFLICT);
       throw error;
     }
     return AttendanceCorrectionService.respond(id, principal);

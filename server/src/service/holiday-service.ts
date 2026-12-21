@@ -8,8 +8,7 @@ import { toHolidayResponse, type HolidayRange, type HolidayResponse } from "../m
 import { formatIsoDate, parseIsoDate, schoolDaysBetween } from "../utils/date";
 import type { HolidayBody } from "../validation/holiday-validation";
 import { activeYearCovering } from "./attendance-year";
-
-const SERIALIZATION_FAILURE = "P2034";
+import { serializableWrite } from "../utils/serializable";
 
 // A transaction client or the plain one, so a check can run inside a save.
 type Db = Pick<typeof prismaClient, "schoolHoliday">;
@@ -32,16 +31,7 @@ async function assertAllowed({ db, body, ignoreId }: Rules) {
 }
 
 // Serializable, so a holiday and a save of the same day never both win.
-async function write<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try {
-    return await prismaClient.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === SERIALIZATION_FAILURE) {
-      throw new ResponseError(409, HolidayErrorMessage.CHANGED);
-    }
-    throw error;
-  }
-}
+const write = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> => serializableWrite(work, HolidayErrorMessage.CHANGED);
 
 // Holidays of the active academic year. Anyone signed in may read them; only attendance managers change them.
 export class HolidayService {
