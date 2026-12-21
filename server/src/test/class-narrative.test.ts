@@ -17,7 +17,7 @@ import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, me
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent, findTestStudents } from "./student-fixtures";
 import { seedReportPhotos } from "./narrative-seed";
-import { createPersonTracker, setReviewPhases, type TestPerson } from "./test-utils";
+import { createPersonTracker, seedAuthorId, setReviewPhases, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const homeroom = people.create("nar-homeroom");
@@ -586,7 +586,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
   it("when approved is put into every student, except a part written for a student with a reason, and schedules the report", async () => {
     const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { id: true } });
     const budiRow = await prismaClient.studentReport.upsert({ where: { report_id_student_id: { report_id: report.id, student_id: budi } }, create: { report_id: report.id, student_id: budi, version: 0, closing: "Mine." }, update: { closing: "Mine." }, select: { id: true } });
-    await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await prismaClient.user.findFirstOrThrow({ select: { id: true } })).id } });
+    await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await seedAuthorId()) } });
     // A focus kept on a subject before the month had one focus does not reach the report.
     await prismaClient.classNarrativeSubject.updateMany({ where: { subject_id: math, narrative: { class_id: classId, kind: "MONTHLY" } }, data: { focus: "Old focus of Math." } });
     const done = await decide("APPROVE");

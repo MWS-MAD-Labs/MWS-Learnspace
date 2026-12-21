@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { mediaStorage, newMediaKey } from "../lib/media-storage";
 import { prismaClient } from "../lib/prisma";
+import { seedAuthorId } from "./test-utils";
 
 // The words of a report come from the narrative, so a test that needs them written puts them straight into the report, as approving the narrative would.
 export const seedHighlight = async (studentId: string, subjectId: string, text: string) => {
@@ -29,7 +30,7 @@ export const seedObjectives = async (classId: string, subjectId: string, texts: 
 // The narrative of the month is approved, so the levels of the students can be marked.
 export const approveNarrative = async (classId: string, month: string) => {
   const key = { class_id: classId, kind: "MONTHLY" as const, month: new Date(`${month}-01T00:00:00Z`) };
-  const user = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+  const user = { id: await seedAuthorId() };
   await prismaClient.classNarrative.upsert({ where: { class_id_kind_month: key }, create: { ...key, status: "APPROVED", created_by_id: user.id }, update: { status: "APPROVED" } });
 };
 
@@ -64,7 +65,7 @@ export const seedHomeroom = async (classId: string, month: string, studentId: st
 // A highlight photo of a student for a month, as the homeroom teacher adds it, so the report may be sent.
 export const seedPhoto = async (classId: string, month: string, studentId: string) => {
   const row = await reportRow(classId, month, studentId);
-  const user = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+  const user = { id: await seedAuthorId() };
   const bytes = new Uint8Array(await sharp({ create: { width: 40, height: 30, channels: 3, background: "#888" } }).webp().toBuffer());
   const key = newMediaKey(studentId);
   await mediaStorage.put(key, bytes);
@@ -75,7 +76,7 @@ export const seedPhoto = async (classId: string, month: string, studentId: strin
 // Every photo a report needs before its narrative is approved, as rows only: a highlight of each active student for a monthly one; the formal, the signature
 // and one in every event of Excellence for a Mid Semester or Semester one.
 export const seedReportPhotos = async (classId: string, kind: "MONTHLY" | "MID_SEMESTER" | "SEMESTER") => {
-  const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+  const uploader = { id: await seedAuthorId() };
   const reports = await prismaClient.classReport.findMany({ where: { class_id: classId, kind }, select: { id: true, semester_id: true } });
   const students = await prismaClient.student.findMany({ where: { class_id: classId, is_active: true }, select: { id: true } });
   for (const report of reports) {

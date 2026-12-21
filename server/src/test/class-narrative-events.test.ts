@@ -14,7 +14,7 @@ import { centralId } from "./academic-fixtures";
 import { centralAssignment, centralClass, deleteAllTestData, findTestClasses, memberFor, syncTestYear, testSubject } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralStudent } from "./student-fixtures";
-import { createPersonTracker, setReviewPhases, type TestPerson } from "./test-utils";
+import { createPersonTracker, seedAuthorId, setReviewPhases, type TestPerson } from "./test-utils";
 
 const people = createPersonTracker();
 const homeroom = people.create("event-homeroom");
@@ -49,7 +49,7 @@ describe("the events of a Mid Semester narrative", () => {
   // The formal and the signature photo of Ana, as rows only.
   const formalAndSignature = async () => {
     const anaRow = await prismaClient.studentReport.findFirstOrThrow({ where: { student_id: ana, report: { class_id: classId, kind: "MID_SEMESTER" } }, select: { id: true } });
-    const uploader = await prismaClient.user.findFirstOrThrow({ select: { id: true } });
+    const uploader = { id: await seedAuthorId() };
     for (const slot of ["FORMAL", "SIGNATURE"] as const) {
       await prismaClient.classReportPhoto.create({ data: { student_report_id: anaRow.id, uploaded_by_id: uploader.id, original_name: "p.webp", size_bytes: 1, checksum_sha256: "0".repeat(64), storage_key: `test/${anaRow.id}/${slot}`, slot } });
     }

@@ -38,6 +38,13 @@ export function createPersonTracker() {
 
 // A week can only be submitted with a photo: this puts one on the evidence of the week the way an upload would, without a file kept.
 // The last week of a month also needs its observation and recommendations, so they are put there too unless `month` is false.
+// The author of rows a test seeds directly. Always this one user: the first user of the database may be a fixture that is deleted later.
+const SEED_AUTHOR = "test-seed-author";
+export async function seedAuthorId(): Promise<string> {
+  const data = { central_person_id: SEED_AUTHOR, email: `${SEED_AUTHOR}@test.local`, role: "t", permissions: [], entitlement_version: 1, last_login_at: new Date() };
+  return (await prismaClient.user.upsert({ where: { central_person_id: SEED_AUTHOR }, create: data, update: {}, select: { id: true } })).id;
+}
+
 export async function seedPhoto(planId: string, week: string, month = true): Promise<void> {
   if (month) await prismaClient.iepWeeklyEvidence.updateMany({ where: { plan_id: planId, week_starting: new Date(`${week}T00:00:00.000Z`), month_observation: null }, data: { month_observation: "A month of steady work", month_recommendations: ["Keep reading together"] } });
   const evidence = await prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: new Date(`${week}T00:00:00.000Z`) } }, select: { id: true, student_id: true, author_id: true } });
