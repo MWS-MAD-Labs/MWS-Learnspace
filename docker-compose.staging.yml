@@ -49,7 +49,7 @@ services:
       HUB_BASE_URL: "${HUB_BASE_URL:?Set HUB_BASE_URL to the Staging Hub URL}"
       HUB_ACCESS_COOKIE_NAME: "hub_at"
       HUB_SSO_APP_ID: "learnspace"
-      CENTRAL_API_BASE_URL: "${CENTRAL_API_BASE_URL:?Set CENTRAL_API_BASE_URL to the Central API root}"
+      CENTRAL_API_BASE_URL: "${CENTRAL_API_BASE_URL:?Set CENTRAL_API_BASE_URL to the Central internal API address (.../api/internal)}"
       CENTRAL_API_TOKEN: "${CENTRAL_API_TOKEN:?Set CENTRAL_API_TOKEN in Komodo}"
       CENTRAL_ORGANIZATION_ID: "${CENTRAL_ORGANIZATION_ID:-}"
       GOOGLE_WORKSPACE_ENABLED: "${GOOGLE_WORKSPACE_ENABLED:-false}"

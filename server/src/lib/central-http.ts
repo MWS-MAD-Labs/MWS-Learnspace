@@ -11,7 +11,7 @@ export class CentralUnavailableError extends Error {
 export class CentralHttpClient {
   static async get(path: CentralPath | StudentHealthPath, query: Record<string, number> = {}): Promise<unknown> {
     const search = new URLSearchParams(Object.entries(query).map(([key, value]): [string, string] => [key, String(value)]));
-    const url = `${env.CENTRAL_API_BASE_URL}/api/internal${path}${search.size > 0 ? `?${search}` : ""}`;
+    const url = `${env.CENTRAL_API_BASE_URL}${path}${search.size > 0 ? `?${search}` : ""}`;
     let response: Response;
     try {
       response = await fetch(url, {

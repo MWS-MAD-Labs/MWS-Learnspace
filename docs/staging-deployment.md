@@ -24,7 +24,7 @@ Set these in Komodo's Environment field. Keep secret values in Komodo and do not
 | `CORS_ORIGINS` | The same public origin without a path, for example `https://app-stg.example.com`. |
 | `HUB_BASE_URL` | The public Staging Hub origin. |
 | `PUBLIC_HUB_BASE_URL` | The public Staging Hub origin, supplied as a frontend build argument for the Back to Hub link. |
-| `CENTRAL_API_BASE_URL` | The Central API root. Learnspace appends `/api/internal`. |
+| `CENTRAL_API_BASE_URL` | The internal API address as Central shows it, ending with `/api/internal`. An origin alone also works: Learnspace adds the path. |
 | `CENTRAL_API_TOKEN` | The Staging Learnspace token issued by Central. |
 
 The following settings are optional:

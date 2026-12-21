@@ -1,4 +1,4 @@
-// Paths under <CENTRAL_API_BASE_URL>/api/internal.
+// Paths under CENTRAL_API_BASE_URL (Central's .../api/internal).
 export enum CentralPath {
   ACADEMIC_YEARS = "/academic-years",
   CLASSES = "/classes",

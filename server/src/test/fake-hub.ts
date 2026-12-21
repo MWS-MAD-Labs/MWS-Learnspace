@@ -81,7 +81,7 @@ const employeeResponses = new Map<string, FakeResponse>();
 const employeeHits = new Map<string, number>();
 
 const port = Number(new URL(env.HUB_BASE_URL).port);
-// CentralDataClient adds /api/internal to CENTRAL_API_BASE_URL.
+// CENTRAL_API_BASE_URL ends with /api/internal; CentralDataClient adds it to the origin.
 const ENTITLEMENT_LOOKUP_PATH = "/api/internal/application-entitlements/lookup";
 const EMPLOYEE_LOOKUP_PATH = "/api/internal/employees/lookup";
 

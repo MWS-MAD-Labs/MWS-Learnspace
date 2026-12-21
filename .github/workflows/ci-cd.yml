@@ -54,7 +54,7 @@ jobs:
       HUB_BASE_URL: http://127.0.0.1:3921
       HUB_ACCESS_COOKIE_NAME: hub_at
       HUB_SSO_APP_ID: learnspace
-      CENTRAL_API_BASE_URL: http://127.0.0.1:3921
+      CENTRAL_API_BASE_URL: http://127.0.0.1:3921/api/internal
       CENTRAL_API_TOKEN: ci-central-token
       CENTRAL_ORGANIZATION_ID: ci-test-organization
       CENTRAL_SYNC_INTERVAL_MINUTES: "0"

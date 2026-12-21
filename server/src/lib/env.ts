@@ -4,8 +4,9 @@ import { LIMITS } from "../constants/limits";
 
 const url = () => z.url().transform((value) => value.replace(/\/+$/, ""));
 
-// Central is given by its origin: the clients add /api/internal, so a value that already ends with it is cut back.
+// Central is given as its internal API address, as Central shows it (".../api/internal"); an origin alone gets the path added.
 export const centralOrigin = (value: string) => value.trim().replace(/\/+$/, "").replace(/\/api\/internal$/, "");
+export const centralInternalUrl = (value: string) => `${centralOrigin(value)}/api/internal`;
 
 const envSchema = z.object({
   // Public address of the app. The client serves /api from the same origin.
@@ -13,7 +14,7 @@ const envSchema = z.object({
   HUB_BASE_URL: url(),
   HUB_ACCESS_COOKIE_NAME: z.string().min(1).max(64),
   HUB_SSO_APP_ID: z.string().min(1).max(64),
-  CENTRAL_API_BASE_URL: z.url().transform(centralOrigin),
+  CENTRAL_API_BASE_URL: z.url().transform(centralInternalUrl),
   CENTRAL_API_TOKEN: z.string().max(512),
   CENTRAL_ORGANIZATION_ID: z.string().max(64),
   // Guardian and report email uses the delegated Gmail API service account, never SMTP.
