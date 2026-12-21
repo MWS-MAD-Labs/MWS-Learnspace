@@ -4,14 +4,19 @@ import { csrf } from "hono/csrf";
 import { logger as requestLogger } from "hono/logger";
 import { secureHeaders } from "hono/secure-headers";
 import { isTestEnvironment } from "../constants/environment";
+import { env } from "../lib/env";
 import { errorMiddleware } from "../middleware/error-middleware";
 import { apiRouter } from "../routes/api-router";
 
 export const web = new Hono();
 
-const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:5181")
-  .split(",")
-  .map((origin) => origin.trim());
+// The app's own origin is always allowed, so a missing CORS_ORIGINS never blocks its own uploads.
+export function trustedOrigins(corsOrigins: string | undefined, appBaseUrl: string): string[] {
+  const listed = (corsOrigins || "http://localhost:5181").split(",").map((origin) => origin.trim()).filter(Boolean);
+  return [...new Set([...listed, new URL(appBaseUrl).origin])];
+}
+
+const allowedOrigins = trustedOrigins(process.env.CORS_ORIGINS, env.APP_BASE_URL);
 
 web.use("*", secureHeaders());
 if (!isTestEnvironment()) web.use("*", requestLogger());

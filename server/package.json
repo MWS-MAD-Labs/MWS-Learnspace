@@ -10,6 +10,7 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:test": "NODE_ENV=test bun --env-file=.env.test run prisma migrate deploy",
     "test": "NODE_ENV=test bun test",
+    "test:ci": "NODE_ENV=test bun --env-file=.env.test run scripts/reset-test-db.ts && TZ=UTC NODE_ENV=test bun --env-file=.env.test test --timeout 30000",
     "typecheck": "tsc --noEmit",
     "iep:merge-plans": "bun run scripts/iep-merge-plans.ts",
     "permissions:sync": "bun run scripts/permissions.ts sync",

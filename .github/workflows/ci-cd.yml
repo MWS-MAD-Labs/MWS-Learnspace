@@ -47,22 +47,15 @@ jobs:
       run:
         working-directory: ./server
 
+    # Only what differs from server/.env.test (the CI services); the rest comes from that file, as on a laptop.
     env:
       NODE_ENV: test
       DATABASE_URL: postgresql://learnspace:learnspace_ci@127.0.0.1:5432/learnspace_test?schema=public
-      APP_BASE_URL: http://localhost:3020
-      HUB_BASE_URL: http://127.0.0.1:3921
-      HUB_ACCESS_COOKIE_NAME: hub_at
-      HUB_SSO_APP_ID: learnspace
-      CENTRAL_API_BASE_URL: http://127.0.0.1:3921/api/internal
-      CENTRAL_API_TOKEN: ci-central-token
-      CENTRAL_ORGANIZATION_ID: ci-test-organization
-      CENTRAL_SYNC_INTERVAL_MINUTES: "0"
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: "6379"
       REDIS_PASSWORD: ""
       REDIS_DB: "0"
-      GOOGLE_WORKSPACE_ENABLED: "false"
+      TZ: UTC
 
     steps:
       - name: Checkout
@@ -80,14 +73,14 @@ jobs:
         run: bun run db:generate
 
       - name: Apply Database Migrations
-        run: bunx prisma migrate deploy
+        run: bun --env-file=.env.test run prisma migrate deploy
 
       - name: Check Server Types
         run: bun run typecheck
 
       - name: Run Server Tests
         # One process for every file: the fake Hub and Central are shared, so --parallel (which isolates files) breaks them.
-        run: bun test --timeout 30000
+        run: bun --env-file=.env.test test --timeout 30000
 
   client-validation:
     name: Client Validation
