@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { classNarrativeDecisionPath, classNarrativesPath, classNarrativePath, classNarrativeReopenPath, midReportOverviewPath, classNarrativeReviewsPath, classNarrativeSubjectPath, classNarrativeDonePath, classReportOverviewPath, classNarrativeSummaryPath, classNarrativeSummaryDonePath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { NarrativeKind, NarrativePart, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
+import { HomeroomSummarySection, NarrativeKind, NarrativePart, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -34,6 +34,32 @@ afterEach(() => {
 });
 
 describe("the narrative of a class in a month", () => {
+  it("saves and completes Learning Focus while keeping unsaved Levels", async () => {
+    const summary = { version: 0, focus_general: "", done: false, focus_done: false, levels_done: false, has_writer: true, can_write: true, groups: [] };
+    const saved = { ...summary, version: 1, focus_general: "This month." };
+    const fetchMock = mockApi({
+      [classNarrativePath(CLASS, MONTH)]: [ok(narrative({ summary })), ok(narrative({ summary: { ...saved, focus_done: true } }))],
+      [classReportOverviewPath(CLASS, MONTH)]: [overview],
+      [classNarrativeReviewsPath(CLASS, MONTH)]: [ok([])],
+      [classNarrativesPath(CLASS)]: [ok([])],
+      [classNarrativeSummaryPath(CLASS, MONTH)]: [ok(narrative({ summary: saved }))],
+      [`${classNarrativeSummaryDonePath(CLASS, MONTH)}?section=focus`]: [ok(true)],
+    });
+    const state = new ClassNarrativeState(CLASS, MONTH);
+    await state.load();
+    state.setFocus(SUMMARY_KEY, "This month.");
+    state.setStudents(SUMMARY_KEY, 2, [ANA]);
+    await state.save(SUMMARY_KEY, undefined, HomeroomSummarySection.FOCUS);
+    const put = (fetchMock.mock.calls as unknown as [string, RequestInit][]).find(([, init]) => init.method === "PUT")!;
+    expect(JSON.parse(String(put[1].body))).toEqual({ expected_version: 0, focus_general: "This month." });
+    expect(state.canMarkDone(SUMMARY_KEY, HomeroomSummarySection.FOCUS)).toBe(true);
+    await state.markDone(SUMMARY_KEY, HomeroomSummarySection.FOCUS);
+    expect(state.summaryUnit(HomeroomSummarySection.FOCUS)?.done).toBe(true);
+    expect(state.summaryUnit(HomeroomSummarySection.LEVELS)?.done).toBe(false);
+    expect(state.draft(SUMMARY_KEY).groups.find((group) => group.level === 2)?.student_ids).toEqual([ANA]);
+    expect(state.changed(SUMMARY_KEY, HomeroomSummarySection.LEVELS)).toBe(true);
+  });
+
   const summaryState = () => {
     const state = new ClassNarrativeState(CLASS, MONTH);
     state.narrative = narrative({ summary: { version: 1, focus_general: "", done: false, can_reopen: false, has_writer: true, writers: [], can_write: true, groups: [] } }) as never;

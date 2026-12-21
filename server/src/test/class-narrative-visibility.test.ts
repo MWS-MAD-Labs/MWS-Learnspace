@@ -38,8 +38,8 @@ describe("who sees which part of a narrative", () => {
       { subject_id: "pbl", subject_name: "PBL", writers: [], has_writer: false, done: false },
     ], { writers: [{ name: "Wali" }], has_writer: true, done: false })).toEqual({
       done: 1,
-      total: 3,
-      pending: [{ key: "art", name: "Art", writers: ["Ayu"] }, { key: "summary", name: "Homeroom Summary", writers: ["Wali"] }],
+      total: 4,
+      pending: [{ key: "art", name: "Art", writers: ["Ayu"] }, { key: "summary", name: "Learning Focus", writers: ["Wali"] }, { key: "summary-levels", name: "Levels", writers: ["Wali"] }],
     });
     expect(progressOf([], null)).toEqual({ done: 0, total: 0, pending: [] });
   });

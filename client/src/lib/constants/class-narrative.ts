@@ -101,6 +101,12 @@ export const SUMMARY_PARTS: readonly NarrativePart[] = [
 ];
 // The key the drafts keep the homeroom summary under, next to the subjects.
 export const SUMMARY_KEY = "summary";
+export const SUMMARY_LEVELS_KEY = "summary-levels";
+
+export enum HomeroomSummarySection {
+  FOCUS = "focus",
+  LEVELS = "levels",
+}
 // The page of the parts written for one student, after the subjects.
 export const EDITS_KEY = "edits";
 // The photos every student needs, added and checked in the narrative with the words.

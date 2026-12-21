@@ -3,7 +3,7 @@ import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind, ReportScale } from "../generated/prisma/client";
 import { IepNarrativeErrorMessage, isClassReviewKind, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
-import { ClassNarrativeErrorMessage, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
+import { ClassNarrativeErrorMessage, HomeroomSummarySection, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
 // A level of the scale of the unit; the service checks it against the number of levels the unit has.
@@ -76,12 +76,12 @@ export class ClassNarrativeValidation {
 
   // The homeroom summary of a monthly narrative: the general learning focus and the words for each group of students, level by level.
   static readonly SAVE_SUMMARY = z
-    .object({ expected_version: z.number().int().min(0), focus_general: z.string().trim().max(LIMITS.REPORT_FOCUS_GENERAL_MAX), groups: z.array(summaryGroup).max(LIMITS.NARRATIVE_GROUPS_MAX) })
+    .object({ expected_version: z.number().int().min(0), focus_general: z.string().trim().max(LIMITS.REPORT_FOCUS_GENERAL_MAX).optional(), groups: z.array(summaryGroup).min(LIMITS.SCALE_LEVELS_MIN, ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED).max(LIMITS.NARRATIVE_GROUPS_MAX).optional() })
     .strict()
-    .refine((value) => value.groups.length >= LIMITS.SCALE_LEVELS_MIN, { message: ClassNarrativeErrorMessage.SUMMARY_LEVELS_REQUIRED, path: ["groups"] })
-    .refine((value) => unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
-    .refine((value) => value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
-    .refine((value) => unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
+    .refine((value) => value.focus_general !== undefined || value.groups !== undefined)
+    .refine((value) => !value.groups || unique(value.groups.map((entry) => entry.level)), { message: ClassNarrativeErrorMessage.LEVEL_REPEATED, path: ["groups"] })
+    .refine((value) => !value.groups || value.groups.filter((entry) => entry.is_rest).length <= 1, { message: ClassNarrativeErrorMessage.REST_REPEATED, path: ["groups"] })
+    .refine((value) => !value.groups || unique(value.groups.flatMap((entry) => entry.student_ids)), { message: ClassNarrativeErrorMessage.STUDENT_REPEATED, path: ["groups"] });
 
   // The address of a narrative: the class, and the month of a monthly report or the semester of a Mid Semester or a Semester one; a subject or a student when it names one.
   static params(kind: ClassReportKind) {
@@ -94,6 +94,7 @@ export class ClassNarrativeValidation {
 
   static readonly CLASS_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID) }).strict();
   static readonly GRADE_QUERY = z.object({ grade_id: z.uuid().optional() }).strict();
+  static readonly SUMMARY_QUERY = this.GRADE_QUERY.extend({ section: z.enum(HomeroomSummarySection).optional() });
 
   static readonly SUBJECT_PARAMS = z.object({ subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID) }).strict();
 

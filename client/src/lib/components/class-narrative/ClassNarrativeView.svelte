@@ -18,13 +18,13 @@
   import { ChevronLeft, ChevronRight, Plus } from "@lucide/svelte";
   import { Button, EmptyState, ErrorState, IconButton, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { ClassNarrativeText, EDITS_KEY, PHOTOS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_PART_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
+  import { ClassNarrativeText, EDITS_KEY, HomeroomSummarySection, PHOTOS_KEY, eventKey, eventOfKey, NarrativeReaderText, NARRATIVE_PART_LABEL, NarrativeKind, PERIOD_PARTS, SUMMARY_KEY, SUMMARY_LEVELS_KEY, SUMMARY_PARTS, isPeriodKind, type NarrativeRevisionTarget } from "#lib/constants/class-narrative.ts";
   import { classNarrativeRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { ClassNarrativeEditsState } from "#lib/stores/class-narrative-edits.svelte.ts";
   import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
   import { revisionLabel } from "#lib/utils/class-narrative.ts";
-  import { isSummaryKey, levelOfSummaryKey, neighbours, showsExcellence, visibleSections, reviewBeside, pickSection, sectionOptions, sectionsOf, sectionUnit, showsSections, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
+  import { homeroomLevelTabs, isSummaryKey, levelOfSummaryKey, neighbours, showsExcellence, visibleSections, reviewBeside, pickSection, sectionOptions, sectionsOf, sectionUnit, showsSections, subjectPagesOf, summaryPagesOf } from "#lib/utils/class-narrative-sections.ts";
 
   // The narrative of one report of a class, written and reviewed in the Narrative look of the tab of its report: the sections on the left, the sheet of the
   // one open, and the review beside. The period is the one of the tab; `key` is its month, or its semester for a Mid Semester or Semester report.
@@ -38,7 +38,11 @@
   const photoStudent = $derived(pickPhotoStudent(photoStudents, page.url.searchParams.get("photo_student")));
   const photoSection = $derived({ done: state.narrative?.photos_done === true, started: photoStudents.some((row) => row.have > 0) });
   const sections = $derived(state?.narrative ? sectionsOf(state.narrative, summaryPagesOf(state.draft(SUMMARY_KEY), state.students), edits?.rows.length ?? 0, period ? subjectPagesOf(state.narrative, (id) => state.draft(id), state.students) : undefined, photoSection, kind) : []);
-  const active = $derived(pickSection(sections, page.url.searchParams.get("section")));
+  const wanted = $derived(page.url.searchParams.get("section"));
+  const active = $derived(pickSection(sections, wanted));
+  const summaryTabs = $derived(state.narrative?.summary ? homeroomLevelTabs(state.draft(SUMMARY_KEY), state.studentsFor(SUMMARY_KEY), state.scale, state.narrative.summary.can_write) : []);
+  const summaryLevel = $derived(active === SUMMARY_LEVELS_KEY ? levelOfSummaryKey(summaryTabs.find((tab) => tab.value === wanted)?.value ?? summaryTabs[0]?.value ?? "") : levelOfSummaryKey(active));
+  const summarySection = $derived(active === SUMMARY_LEVELS_KEY ? HomeroomSummarySection.LEVELS : active === SUMMARY_KEY && state.narrative?.summary?.focus_done !== undefined ? HomeroomSummarySection.FOCUS : undefined);
   const around = $derived(neighbours(sections, active));
   const listed = $derived(state ? visibleSections(sections, state.expanded, active) : sections);
   const beside = $derived(state?.narrative ? reviewBeside(state.narrative, active) : false);
@@ -50,7 +54,7 @@
     const options: { value: string; label: string; target: NarrativeRevisionTarget }[] = [];
     const summary = state?.narrative?.summary;
     if (summary) {
-      options.push({ value: "summary", label: "Homeroom Summary", target: { scope: "SUMMARY" } });
+      options.push({ value: SUMMARY_KEY, label: ClassNarrativeText.FOCUS, target: { scope: "SUMMARY" } });
       for (const group of summary.groups) {
         const writtenParts = SUMMARY_PARTS.filter((part) => group.texts[part]?.trim() !== "");
         for (const part of writtenParts) options.push({ value: `summary-${group.level}-${part}`, label: `Summary · Level ${group.level} · ${NARRATIVE_PART_LABEL[part]}`, target: { scope: "SUMMARY_PART", level: group.level, part } });
@@ -70,11 +74,11 @@
     if (active === PHOTOS_KEY) return photoStudent ? { scope: "PHOTO", student_id: photoStudent } : { scope: "GENERAL" };
     if (active === SUMMARY_KEY) return { scope: "SUMMARY" };
     if (activeEvent) return { scope: "EVENT", event_id: activeEvent.id };
-    const level = levelOfSummaryKey(active);
+    const level = summaryLevel;
     if (level !== null) {
       const group = state?.narrative?.summary?.groups.find((row) => row.level === level);
       const part = group && SUMMARY_PARTS.find((value) => group.texts[value]?.trim() !== "");
-      return part ? { scope: "SUMMARY_PART", level, part } : { scope: "SUMMARY" };
+      return { scope: "SUMMARY_PART", level, part: part ?? SUMMARY_PARTS[0] };
     }
     if (activeSubject && activeUnit.level !== null) {
       const group = activeSubject.groups.find((row) => row.level === activeUnit.level);
@@ -87,7 +91,7 @@
     if (!state) return "";
     if (active === SUMMARY_KEY) return state.draft(SUMMARY_KEY).focus;
     if (activeEvent) return state.eventDraft(activeEvent.id).text;
-    const level = levelOfSummaryKey(active);
+    const level = summaryLevel;
     if (level !== null) {
       const group = state.draft(SUMMARY_KEY).groups.find((row) => row.level === level);
       const part = revisionTargetForActive.part;
@@ -157,7 +161,7 @@
         {/if}
         <div class="editor">
           {#if isSummaryKey(active) && state.narrative.summary}
-            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={levelOfSummaryKey(active)} nav={steps} />
+            <NarrativeSummarySheet {state} summary={state.narrative.summary} level={summaryLevel} section={summarySection} tabs={summaryTabs} onlevel={open} nav={steps} />
           {:else if active === PHOTOS_KEY}
             <NarrativePhotosSheet {state} {classId} {kind} {key} {periodLabel} students={photoStudents} studentId={photoStudent} onstudent={openPhotoStudent} nav={steps} />
           {:else if active === EDITS_KEY && edits}

@@ -23,6 +23,12 @@ export class ClassNarrativeController {
     return narrativeTarget(this.kind)(c);
   }
 
+  private summaryTarget(c: C) {
+    const params = Validation.validate(ClassNarrativeValidation.params(this.kind), c.req.param());
+    const query = Validation.validate(ClassNarrativeValidation.SUMMARY_QUERY, c.req.query());
+    return { target: { kind: this.kind, classId: params.id, key: params.key, gradeId: query.grade_id }, section: query.section };
+  }
+
   get = async (c: C) => c.json({ data: await ClassNarrativeService.get(this.target(c), c.get("principal")) });
 
   statuses = async (c: C) => {
@@ -90,13 +96,19 @@ export class ClassNarrativeController {
     return c.json({ data: await ClassNarrativeService.saveSummary(this.target(c), request, c.get("principal")) });
   };
 
-  summaryDone = async (c: C) => c.json({ data: await ClassNarrativeService.markSummaryDone(this.target(c), c.get("principal")) });
+  summaryDone = async (c: C) => {
+    const { target, section } = this.summaryTarget(c);
+    return c.json({ data: await ClassNarrativeService.markSummaryDone(target, c.get("principal"), section) });
+  };
 
   photosDone = async (c: C) => c.json({ data: await ClassNarrativeService.markPhotosDone(this.target(c), c.get("principal")) });
 
   photosReopen = async (c: C) => c.json({ data: await ClassNarrativeService.reopenPhotos(this.target(c), c.get("principal")) });
 
-  summaryReopen = async (c: C) => c.json({ data: await ClassNarrativeService.reopenSummary(this.target(c), c.get("principal")) });
+  summaryReopen = async (c: C) => {
+    const { target, section } = this.summaryTarget(c);
+    return c.json({ data: await ClassNarrativeService.reopenSummary(target, c.get("principal"), section) });
+  };
 
   decide = async (c: C) => {
     const target = this.target(c);

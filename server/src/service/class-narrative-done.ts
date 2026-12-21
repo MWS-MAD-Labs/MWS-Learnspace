@@ -33,8 +33,15 @@ export function doneProblems(input: DoneInput): NarrativeDoneProblem[] {
 }
 
 // The homeroom summary: the general focus, every student in a group (or a group of the rest) and every part written in every group.
-export function summaryProblems(input: Pick<DoneInput, "parts" | "groups" | "students" | "named" | "scale" | "subjects"> & { focus_general: string; levels: readonly number[] }): NarrativeDoneProblem[] {
-  const found = input.focus_general.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : [];
+type SummaryLevelsInput = Pick<DoneInput, "parts" | "groups" | "students" | "named" | "scale" | "subjects"> & { levels: readonly number[] };
+
+export function summaryProblems(input: SummaryLevelsInput & { focus_general: string }): NarrativeDoneProblem[] {
+  const focus = input.focus_general.trim() === "" ? [NarrativeDoneProblem.NO_FOCUS] : [];
+  return focus.concat(summaryLevelProblems(input));
+}
+
+export function summaryLevelProblems(input: SummaryLevelsInput): NarrativeDoneProblem[] {
+  const found: NarrativeDoneProblem[] = [];
   if (!Array.from({ length: input.scale }, (_, index) => index + 1).every((level) => input.levels.includes(level))) found.push(NarrativeDoneProblem.SUMMARY_LEVELS_MISSING);
   return found.concat(groupProblems(input));
 }

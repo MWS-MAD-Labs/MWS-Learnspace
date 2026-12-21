@@ -2537,6 +2537,8 @@ model ClassNarrative {
   // The homeroom summary of a monthly narrative (highlights and the parts of the homeroom teacher, by group): its version, and when the homeroom teacher marked it as done.
   summary_version Int                      @default(0)
   summary_done_at DateTime?
+  summary_focus_done_at DateTime?
+  summary_levels_done_at DateTime?
   // When the homeroom teacher explicitly confirms the required photos section.
   photos_done_at  DateTime?
   // The learning focus of a monthly narrative that is not of one subject: written by the homeroom teacher with the summary, read first in the report.

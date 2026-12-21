@@ -123,7 +123,16 @@ export enum ClassNarrativeErrorMessage {
 // The name of the homeroom summary where a part of the narrative is named.
 export const SUMMARY_SECTION = "Homeroom Summary";
 
+export enum HomeroomSummarySection {
+  FOCUS = "focus",
+  LEVELS = "levels",
+}
+
 export enum NarrativeRequiredSection {
+  SUMMARY_FOCUS_KEY = "summary",
+  SUMMARY_LEVELS_KEY = "summary-levels",
+  SUMMARY_FOCUS = "Learning Focus",
+  SUMMARY_LEVELS = "Levels",
   PHOTOS_KEY = "photos",
   PHOTOS = "Photos",
   MONTHLY_PHOTOS = "Highlight Of The Month",

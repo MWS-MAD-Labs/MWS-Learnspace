@@ -34,6 +34,7 @@ import { PeriodKind } from "#lib/constants/class-report.ts";
 import {
   ClassNarrativeText,
   eventKey,
+  HomeroomSummarySection,
   NarrativeCommand,
   NarrativeDoneProblem,
   NarrativeKind,
@@ -41,6 +42,7 @@ import {
   NarrativeRevisionStatus,
   NarrativeStatus,
   SUMMARY_KEY,
+  SUMMARY_LEVELS_KEY,
   PHOTOS_KEY,
   isPeriodKind,
   type NarrativeRevisionTarget,
@@ -296,7 +298,7 @@ export class ClassNarrativeState {
 
   async selectGrade(value: string) {
     const next = value || null;
-    if (next === this.gradeScopeId) return;
+    if (next === this.gradeScopeId || this.working || this.saving !== null) return;
     this.gradeScopeId = next;
     await this.load();
   }
@@ -377,8 +379,16 @@ export class ClassNarrativeState {
   }
 
   // What the card of a subject (or of the homeroom summary, under SUMMARY_KEY) needs to know: may it be written, is it done, its version.
-  private unit(key: string) {
-    if (key === SUMMARY_KEY) return this.narrative?.summary ?? undefined;
+  summaryUnit(section?: HomeroomSummarySection) {
+    const summary = this.narrative?.summary;
+    if (!summary || !section) return summary ?? undefined;
+    return section === HomeroomSummarySection.FOCUS
+      ? { ...summary, done: summary.focus_done ?? summary.done, can_reopen: summary.focus_can_reopen ?? summary.can_reopen }
+      : { ...summary, done: summary.levels_done ?? summary.done, can_reopen: summary.levels_can_reopen ?? summary.can_reopen };
+  }
+
+  private unit(key: string, section?: HomeroomSummarySection) {
+    if (key === SUMMARY_KEY) return this.summaryUnit(section);
     const subject = this.narrative?.subjects.find(
       (row) => row.subject_id === key,
     );
@@ -396,15 +406,15 @@ export class ClassNarrativeState {
       : subject;
   }
 
-  edit(subjectId: string, change: (draft: SubjectDraft) => SubjectDraft) {
+  edit(subjectId: string, change: (draft: SubjectDraft) => SubjectDraft, section = HomeroomSummarySection.LEVELS) {
     // A subject marked as done is not changed until it is reopened.
-    if (this.unit(subjectId)?.done) return;
+    if (this.unit(subjectId, section)?.done) return;
     const key = this.scopeKey(subjectId);
     this.drafts[key] = change(this.draft(subjectId));
   }
 
   setFocus = (subjectId: string, focus: string) =>
-    this.edit(subjectId, (draft) => ({ ...draft, focus }));
+    this.edit(subjectId, (draft) => ({ ...draft, focus }), HomeroomSummarySection.FOCUS);
   addObjective = (subjectId: string) =>
     this.edit(subjectId, (draft) =>
       draft.objectives.length >= LIMITS.LEARNING_OBJECTIVE_ITEMS_MAX
@@ -543,8 +553,15 @@ export class ClassNarrativeState {
     };
   }
 
-  changed(subjectId: string) {
+  changed(subjectId: string, section?: HomeroomSummarySection) {
     const key = this.scopeKey(subjectId);
+    if (subjectId === SUMMARY_KEY && section) {
+      const saved = this.#taken[key];
+      if (!saved) return false;
+      const before = (JSON.parse(saved) as { draft: SubjectDraft }).draft;
+      const draft = this.draft(subjectId);
+      return section === HomeroomSummarySection.FOCUS ? draft.focus !== before.focus : JSON.stringify(draft.groups) !== JSON.stringify(before.groups);
+    }
     return (
       JSON.stringify({
         draft: this.draft(subjectId),
@@ -603,8 +620,8 @@ export class ClassNarrativeState {
       : ClassNarrativeText.SELECT_STUDENT_FIRST;
   }
 
-  canSave(subjectId: string, level?: number | null) {
-    const subject = this.unit(subjectId);
+  canSave(subjectId: string, level?: number | null, section?: HomeroomSummarySection) {
+    const subject = this.unit(subjectId, section);
     const pageReady =
       !this.pagedLevels(subjectId) ||
       level == null ||
@@ -612,17 +629,18 @@ export class ClassNarrativeState {
     return (
       !!subject?.can_write &&
       !subject.done &&
+      !this.working &&
       this.saving === null &&
-      this.changed(subjectId) &&
-      this.problems(subjectId).length === 0 &&
+      this.changed(subjectId, section) &&
+      (section === HomeroomSummarySection.FOCUS || this.problems(subjectId).length === 0) &&
       pageReady
     );
   }
 
-  async save(subjectId: string, level?: number | null) {
-    const subject = this.unit(subjectId);
-    if (!subject || !this.canSave(subjectId, level)) return;
-    const moves = this.pagedLevels(subjectId)
+  async save(subjectId: string, level?: number | null, section?: HomeroomSummarySection) {
+    const subject = this.unit(subjectId, section);
+    if (!subject || !this.canSave(subjectId, level, section)) return;
+    const moves = this.pagedLevels(subjectId) && section !== HomeroomSummarySection.FOCUS
       ? this.summaryMoveConfirmation(subjectId)
       : null;
     if (moves && !(await confirm.ask(moves))) return;
@@ -630,12 +648,16 @@ export class ClassNarrativeState {
     const religion =
       subjectId === SUMMARY_KEY ? null : this.religionOf(subjectId);
     const draftKey = this.scopeKey(subjectId);
+    const summaryBody = () => {
+      const body = summaryRequestOf(this.draft(subjectId), subject.version);
+      return { expected_version: body.expected_version, ...(section === HomeroomSummarySection.LEVELS ? {} : { focus_general: body.focus_general }), ...(section === HomeroomSummarySection.FOCUS ? {} : { groups: body.groups }) };
+    };
     const result =
       subjectId === SUMMARY_KEY
         ? await saveNarrativeSummary(
             this.classId,
             this.month,
-            summaryRequestOf(this.draft(subjectId), subject.version),
+            summaryBody(),
             this.kind,
             this.gradeScopeId,
           )
@@ -690,7 +712,12 @@ export class ClassNarrativeState {
             : null;
       this.narrative = result.data;
       if (fresh) {
-        this.drafts[draftKey] = fresh;
+        const current = this.draft(subjectId);
+        this.drafts[draftKey] = {
+          ...fresh,
+          ...(section === HomeroomSummarySection.LEVELS && this.changed(subjectId, HomeroomSummarySection.FOCUS) ? { focus: current.focus } : {}),
+          ...(section === HomeroomSummarySection.FOCUS && this.changed(subjectId, HomeroomSummarySection.LEVELS) ? { groups: current.groups } : {}),
+        };
         this.titles[draftKey] =
           own?.subject_name ?? this.titles[draftKey] ?? "";
         this.#taken[draftKey] = JSON.stringify({
@@ -716,17 +743,17 @@ export class ClassNarrativeState {
   }
 
   // A subject is done once it is saved and nothing in it is waiting to be saved.
-  canMarkDone(subjectId: string) {
-    const subject = this.unit(subjectId);
+  canMarkDone(subjectId: string, section?: HomeroomSummarySection) {
+    const subject = this.unit(subjectId, section);
     return (
       !!subject?.can_write &&
       !subject.done &&
       subject.version > 0 &&
-      !this.changed(subjectId) &&
+      !this.changed(subjectId, section) &&
       !this.working &&
       this.saving === null &&
-      this.doneProblems(subjectId).length === 0 &&
-      !this.hasOpenRevision(subjectId)
+      this.doneProblems(subjectId, section).length === 0 &&
+      !this.hasOpenRevision(subjectId, section)
     );
   }
 
@@ -736,7 +763,7 @@ export class ClassNarrativeState {
     return !!subject?.can_mark_learning_objectives_not_applicable && !subject.done && !this.changed(subjectId) && !this.working && !this.saving;
   }
 
-  hasOpenRevision(subjectId: string) {
+  hasOpenRevision(subjectId: string, section?: HomeroomSummarySection) {
     const review = this.reviews.find(
       (entry) => entry.decision === "REVISION_REQUESTED",
     );
@@ -751,8 +778,8 @@ export class ClassNarrativeState {
       if (item.status !== NarrativeRevisionStatus.OPEN) return false;
       return subjectId === SUMMARY_KEY
         ? item.target.scope === "GENERAL" ||
-            item.target.scope === "SUMMARY" ||
-            item.target.scope === "SUMMARY_PART"
+            (section !== HomeroomSummarySection.LEVELS && item.target.scope === "SUMMARY") ||
+            (section !== HomeroomSummarySection.FOCUS && item.target.scope === "SUMMARY_PART")
         : (item.target.scope === "SUBJECT" ||
             item.target.scope === "SUBJECT_PART") &&
             item.target.subject_id === subjectId;
@@ -760,15 +787,16 @@ export class ClassNarrativeState {
   }
 
   // What is still missing before the subject can be marked as done.
-  doneProblems(subjectId: string): NarrativeDoneProblem[] {
+  doneProblems(subjectId: string, section?: HomeroomSummarySection): NarrativeDoneProblem[] {
     if (!this.unit(subjectId)) return [];
+    if (section === HomeroomSummarySection.FOCUS) return this.draft(subjectId).focus.trim() ? [] : [NarrativeDoneProblem.NO_FOCUS];
     return subjectId === SUMMARY_KEY
       ? summaryDoneProblemsOf(
           this.draft(subjectId),
           this.studentsFor(subjectId),
           this.levels,
           this.subjectNames,
-        )
+        ).filter((problem) => section !== HomeroomSummarySection.LEVELS || problem !== NarrativeDoneProblem.NO_FOCUS)
       : doneProblemsOf(
           this.draft(subjectId),
           this.kind,
@@ -805,8 +833,8 @@ export class ClassNarrativeState {
     );
   }
 
-  canReopen(subjectId: string) {
-    return !!this.unit(subjectId)?.can_reopen && !this.working;
+  canReopen(subjectId: string, section?: HomeroomSummarySection) {
+    return !!this.unit(subjectId, section)?.can_reopen && !this.working && this.saving === null;
   }
 
   // How many of the subjects that have a writer are done: the narrative goes to the editor when all are.
@@ -866,10 +894,10 @@ export class ClassNarrativeState {
     }, ClassNarrativeText.REOPENED);
   }
 
-  async markDone(subjectId: string) {
-    if (!this.canMarkDone(subjectId)) return;
+  async markDone(subjectId: string, section?: HomeroomSummarySection) {
+    if (!this.canMarkDone(subjectId, section)) return;
     if (
-      this.isLastRequired(subjectId) &&
+      this.isLastRequired(section === HomeroomSummarySection.LEVELS ? SUMMARY_LEVELS_KEY : subjectId) &&
       !(await confirm.ask({
         title: ClassNarrativeText.LAST_DONE_TITLE,
         message: ClassNarrativeText.LAST_DONE_MESSAGE,
@@ -882,7 +910,7 @@ export class ClassNarrativeState {
         subjectId === SUMMARY_KEY ? null : this.religionOf(subjectId);
       const result =
         subjectId === SUMMARY_KEY
-          ? await markSummaryDone(this.classId, this.month, this.kind, this.gradeScopeId)
+          ? await markSummaryDone(this.classId, this.month, this.kind, this.gradeScopeId, section)
           : await markNarrativeDone(
               this.classId,
               this.month,
@@ -892,7 +920,7 @@ export class ClassNarrativeState {
               this.gradeScopeId,
             );
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
-    }, ClassNarrativeText.MARKED_DONE);
+    }, ClassNarrativeText.MARKED_DONE, section);
   }
 
   async markLearningObjectivesNotApplicable(subjectId: string): Promise<boolean> {
@@ -917,8 +945,8 @@ export class ClassNarrativeState {
     return marked;
   }
 
-  async reopen(subjectId: string) {
-    if (!this.canReopen(subjectId)) return;
+  async reopen(subjectId: string, section?: HomeroomSummarySection) {
+    if (!this.canReopen(subjectId, section)) return;
     // Before the editor decides, reopening pulls the whole narrative back from the editor, so it asks first.
     if (
       this.narrative?.status === NarrativeStatus.EDITOR_REVIEW &&
@@ -934,7 +962,7 @@ export class ClassNarrativeState {
         subjectId === SUMMARY_KEY ? null : this.religionOf(subjectId);
       const result =
         subjectId === SUMMARY_KEY
-          ? await reopenSummary(this.classId, this.month, this.kind, this.gradeScopeId)
+          ? await reopenSummary(this.classId, this.month, this.kind, this.gradeScopeId, section)
           : await reopenNarrative(
               this.classId,
               this.month,
@@ -944,7 +972,7 @@ export class ClassNarrativeState {
               this.gradeScopeId,
             );
       return result.status === LoadStatus.OK ? { ok: true as const } : result;
-    }, ClassNarrativeText.REOPENED);
+    }, ClassNarrativeText.REOPENED, section);
   }
 
   // The unclear points the editor has not yet answered: neither closed nor replied to by a saved point.
@@ -1639,15 +1667,21 @@ export class ClassNarrativeState {
   private async settle(
     run: () => Promise<{ ok: true } | { status: LoadStatus; message?: string }>,
     done: string,
+    summarySection?: HomeroomSummarySection,
   ) {
     this.working = true;
     const result = await run();
-    this.working = false;
     if ("ok" in result) {
       toast.success(done);
+      const focus = summarySection === HomeroomSummarySection.LEVELS && this.changed(SUMMARY_KEY, HomeroomSummarySection.FOCUS) ? this.draft(SUMMARY_KEY).focus : undefined;
+      const groups = summarySection === HomeroomSummarySection.FOCUS && this.changed(SUMMARY_KEY, HomeroomSummarySection.LEVELS) ? $state.snapshot(this.draft(SUMMARY_KEY).groups) : undefined;
       await this.load();
+      const fresh = this.drafts[SUMMARY_KEY];
+      if (fresh && (focus !== undefined || groups !== undefined)) this.drafts[SUMMARY_KEY] = { ...fresh, ...(focus !== undefined ? { focus } : {}), ...(groups !== undefined ? { groups } : {}) };
+      this.working = false;
       return;
     }
+    this.working = false;
     toast.error(result.message ?? ClassNarrativeText.FAILED);
     if (result.status === LoadStatus.CONFLICT) await this.load();
   }
