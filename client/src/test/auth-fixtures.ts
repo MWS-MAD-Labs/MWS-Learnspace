@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import type { Me } from "#lib/validation/auth.ts";
 
 export const HUB_URL = "http://hub.test";
+export const APP_URL = "http://app.test";
 
 export const validMe = (overrides: Partial<Me> = {}): Me => ({
   id: "6f0c4c1e-0000-4000-8000-000000000001",
@@ -22,9 +23,9 @@ export function mockFetch(status: number, body: unknown = {}) {
   return fn;
 }
 
-export function mockLocation(pathname = "/journeys", search = "?tab=draft") {
+export function mockLocation(pathname = "/journeys", search = "?tab=draft", hash = "") {
   const assign = vi.fn();
-  vi.stubGlobal("location", { pathname, search, assign });
+  vi.stubGlobal("location", { pathname, search, hash, href: `${APP_URL}${pathname}${search}${hash}`, assign });
   return assign;
 }
 

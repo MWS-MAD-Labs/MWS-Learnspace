@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionStatus } from "#lib/constants/auth.ts";
-import { mockFetch, mockFetchRoutes, mockLocation, validMe } from "./auth-fixtures.ts";
+import { APP_URL, mockFetch, mockFetchRoutes, mockLocation, validMe } from "./auth-fixtures.ts";
 
 const lifecycle = vi.hoisted(() => ({
   keepFresh: vi.fn(() => vi.fn()),
@@ -50,7 +50,7 @@ describe("session store", () => {
     await session.load();
 
     expect(session.status).toBe(SessionStatus.REDIRECTING);
-    expect(assign).toHaveBeenCalledWith(ssoUrl("/journeys"));
+    expect(assign).toHaveBeenCalledWith(ssoUrl(`${APP_URL}/journeys`));
     expect(lifecycle.keepFresh).not.toHaveBeenCalled();
   });
 
@@ -87,7 +87,7 @@ describe("session store", () => {
     await session.load();
 
     firstArg(lifecycle.keepFresh).onEnded!();
-    expect(assign).toHaveBeenCalledWith(ssoUrl("/journeys"));
+    expect(assign).toHaveBeenCalledWith(ssoUrl(`${APP_URL}/journeys`));
   });
 
   it("redirects when another app signed out", async () => {
@@ -95,7 +95,7 @@ describe("session store", () => {
     await session.load();
 
     firstArg(lifecycle.watchSession).onRevoked!();
-    expect(assign).toHaveBeenCalledWith(ssoUrl("/journeys"));
+    expect(assign).toHaveBeenCalledWith(ssoUrl(`${APP_URL}/journeys`));
   });
 
   it("checks the session with /me", async () => {

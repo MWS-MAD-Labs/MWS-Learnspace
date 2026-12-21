@@ -2,16 +2,16 @@ import { PUBLIC_HUB_BASE_URL } from "$app/env/public";
 import { goto } from "$app/navigation";
 import { ApiPath, SsoQuery } from "#lib/constants/api.ts";
 import { Route } from "#lib/constants/routes.ts";
+import { appPath } from "#lib/utils/app-path.ts";
 
 export function ssoUrl(returnTo: string): string {
   const params = new URLSearchParams({ [SsoQuery.RETURN_TO]: returnTo });
-  return `${ApiPath.AUTH_SSO}?${params}`;
+  return `${appPath(ApiPath.AUTH_SSO)}?${params}`;
 }
 
 // Sends the browser through the Hub and back to the page it is on.
 export function redirectToSso() {
-  const { pathname, search } = window.location;
-  window.location.assign(ssoUrl(`${pathname}${search}`));
+  window.location.assign(ssoUrl(window.location.href));
 }
 
 // Leaves Learnspace for the Hub. The Hub session stays, so coming back needs no sign-in.

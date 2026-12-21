@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiPath } from "#lib/constants/api.ts";
 import { Route } from "#lib/constants/routes.ts";
-import { HUB_URL, mockLocation } from "./auth-fixtures.ts";
+import { APP_URL, HUB_URL, mockLocation } from "./auth-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto }));
+vi.mock("$app/env/public", () => ({ PUBLIC_APP_BASE_PATH: "/learnspace", PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { enterApp, goToHub, redirectToSso, safeReturnPath, ssoUrl } = await import("#lib/utils/sso.ts");
 
@@ -14,13 +15,16 @@ describe("sso", () => {
   });
 
   it("encodes returnTo", () => {
-    expect(ssoUrl("/journeys?tab=draft&x=1")).toBe(`${ApiPath.AUTH_SSO}?returnTo=%2Fjourneys%3Ftab%3Ddraft%26x%3D1`);
+    expect(ssoUrl("/journeys?tab=draft&x=1")).toBe(`/learnspace${ApiPath.AUTH_SSO}?returnTo=%2Fjourneys%3Ftab%3Ddraft%26x%3D1`);
   });
 
-  it("redirects back to the current path and query", () => {
-    const assign = mockLocation("/journeys", "?tab=draft");
+  it("uses the app SSO endpoint and keeps the complete return URL", () => {
+    const assign = mockLocation("/learnspace/journeys", "?tab=draft", "#details");
     redirectToSso();
-    expect(assign).toHaveBeenCalledWith(ssoUrl("/journeys?tab=draft"));
+    expect(assign).toHaveBeenCalledOnce();
+    const redirect = new URL(assign.mock.calls[0]![0], APP_URL);
+    expect(redirect.pathname).toBe("/learnspace/api/auth/sso");
+    expect(redirect.searchParams.get("returnTo")).toBe(`${APP_URL}/learnspace/journeys?tab=draft#details`);
   });
 
   it("goes to the Hub", () => {
@@ -42,12 +46,12 @@ describe("sso", () => {
   });
 
   it("enters the app at returnTo without adding history", () => {
-    enterApp(new URL("http://app.test/auth/sso?returnTo=/journeys"));
-    expect(goto).toHaveBeenCalledWith("/journeys", { replaceState: true });
+    enterApp(new URL(`${APP_URL}/learnspace/auth/sso?returnTo=/learnspace/journeys`));
+    expect(goto).toHaveBeenCalledWith("/learnspace/journeys", { replaceState: true });
   });
 
   it("enters the app at home without returnTo", () => {
-    enterApp(new URL("http://app.test/auth/sso"));
+    enterApp(new URL(`${APP_URL}/learnspace/auth/sso`));
     expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true });
   });
 });

@@ -1,4 +1,4 @@
-# Project Rules
+0# Project Rules
 
 ## Codebase context
 
