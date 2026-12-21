@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { IepDesignState } = await import("#lib/stores/iep-design.svelte.ts");
 
 const action = (key: string) => ({ key, label: "Send to Coordinator", primary: true, disabled: false, loading: false, run: () => undefined });

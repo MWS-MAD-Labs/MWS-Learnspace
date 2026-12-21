@@ -7,7 +7,6 @@ import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 import { SCHOOL_DAY, WEEK_DAYS, attendanceAudit, attendanceDay, attendanceOverview, auditItem, overviewClass, record } from "./attendance-fixtures.ts";
 import { mockLocation, refreshCalls } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { fetchAttendanceAudit, fetchAttendanceDay, fetchAttendanceOverview, saveAttendance } = await import("#lib/api/attendance-api.ts");

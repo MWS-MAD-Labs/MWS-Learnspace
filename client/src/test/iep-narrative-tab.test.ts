@@ -12,7 +12,6 @@ const pageState = vi.hoisted(() => ({ params: {}, url: new URL("http://x.test/ie
 const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({ page: pageState }));
 vi.mock("$app/navigation", () => nav);
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: NarrativeTab } = await import("../routes/(app)/iep/(overview)/narrative/+page.svelte");
 

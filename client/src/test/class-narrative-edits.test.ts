@@ -7,7 +7,6 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { EditProblem, editPartsOf, editProblem, classTextOf, editCounts, existingEdit, isEditableNarrative, partCountLabel } from "#lib/utils/class-narrative-edits.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const CLASS = "7c1e0000-0000-4000-8000-000000000001";
@@ -17,7 +16,7 @@ const EDIT = "e0000000-0000-4000-8000-000000000001";
 const SEMESTER = "5e000000-0000-4000-8000-000000000001";
 
 const narrative = (kind: NarrativeKind) =>
-  ({ kind, narrative: { subjects: [{ subject_id: MATH, subject_name: "Math", homeroom_held: true, can_write: true }] } }) as unknown as ClassNarrativeState;
+  ({ kind, students: [{ id: ANA, full_name: "Ana" }], narrative: { subjects: [{ subject_id: MATH, subject_name: "Math", homeroom_held: true, can_write: true }] } }) as unknown as ClassNarrativeState;
 const form = { studentId: ANA, subjectId: "", field: NarrativePart.HIGHLIGHTS, text: "Ana leads.", reason: "She did.", kind: NarrativeKind.MONTHLY };
 
 afterEach(() => vi.restoreAllMocks());
@@ -76,12 +75,12 @@ describe("the parts changed for one student", () => {
     expect([NarrativeStatus.EDITOR_REVIEW, NarrativeStatus.APPROVED].some((status) => isEditableNarrative(status))).toBe(false);
   });
 
-  it("opens the form empty with Add, and Cancel puts back the words written for the part", () => {
+  it("opens the form with Add on the first student and part with no words yet, and Cancel puts back the words written for the part", () => {
     const edits = new ClassNarrativeEditsState(CLASS, "2026-11", narrative(NarrativeKind.MONTHLY));
     Object.assign(edits, { studentId: ANA, field: NarrativePart.CLOSING, text: "old", reason: "old" });
     edits.openForm();
     expect(edits.open).toBe(true);
-    expect([edits.studentId, edits.field, edits.text, edits.reason, edits.changed]).toEqual(["", "", "", "", false]);
+    expect([edits.studentId, edits.field, edits.text, edits.reason, edits.changed]).toEqual([ANA, NarrativePart.HIGHLIGHTS, "", "", false]);
     const row = { id: EDIT, student: { id: ANA, full_name: "Ana" }, subject_name: null, field: "closing", reason: "Why.", text: "Old.", edited_by_name: "T", created_at: "" };
     edits.rows = [row];
     edits.show(row);

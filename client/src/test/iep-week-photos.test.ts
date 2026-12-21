@@ -7,7 +7,6 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { fullStudents, openStudents, photoCounts, withoutPhoto } from "#lib/utils/iep-week-photos.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Photos } = await import("#lib/components/iep/IepWeekPhotos.svelte");
 
 const A = "7f000000-0000-4000-8000-0000000000a1";

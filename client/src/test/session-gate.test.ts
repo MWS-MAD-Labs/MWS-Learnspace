@@ -6,7 +6,6 @@ import { AuthText, ButtonLabel } from "#lib/constants/copy.ts";
 import { HUB_URL, mockFetch, mockLocation, validMe } from "./auth-fixtures.ts";
 
 vi.mock("mws-central-auth/client", () => ({ keepFresh: () => () => {}, watchSession: () => () => {} }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: SessionGate } = await import("#lib/components/auth/SessionGate.svelte");

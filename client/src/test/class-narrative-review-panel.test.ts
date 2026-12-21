@@ -10,7 +10,6 @@ import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 import { classNarrativeReturnPath, midReportPath } from "#lib/constants/api.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const stateOf = (status: string, pending: { key: string; name: string; writers: string[] }[]) => {

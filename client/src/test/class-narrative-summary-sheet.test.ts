@@ -7,13 +7,12 @@ import { IepTokenLabel } from "#lib/constants/copy.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const summary = { version: 1, focus_general: "This month.", done: false, revision_parts: [], revision_levels: [], can_reopen: false, has_writer: true, writers: [{ person_id: "p", name: "Guru TK Rina" }], can_write: true, groups: [] };
 const stateOf = (pending: { key: string; name: string; writers: string[] }[]) => {
   const state = new ClassNarrativeState("class", "2026-12");
-  state.narrative = { status: "DRAFT", version: 1, summary, sees_all: false, progress: { done: 5, total: 5 + pending.length, pending }, subjects: [], can_decide: false, review: { phases: [], phase: null }, delivery: null } as unknown as ClassNarrative;
+  state.narrative = { status: "DRAFT", version: 1, grades: [], summary, sees_all: false, progress: { done: 5, total: 5 + pending.length, pending }, subjects: [], can_decide: false, review: { phases: [], phase: null }, delivery: null } as unknown as ClassNarrative;
   state.students = [];
   state.drafts = { [SUMMARY_KEY]: { focus: "This month.", objectives: [], groups: [1, 2, 3].map((level) => ({ level, is_rest: level === 3, student_ids: [], texts: {} as never })) } };
   return state;

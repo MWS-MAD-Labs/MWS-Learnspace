@@ -10,7 +10,6 @@ import { ATTENTION_SOURCES } from "#lib/utils/attention-sources.ts";
 import { iepQueueCountsPath, notificationReportAttentionPath } from "#lib/constants/api.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const source = (permissions: string[], load: () => Promise<boolean | null>): AttentionSource => ({ permissions, load });
 

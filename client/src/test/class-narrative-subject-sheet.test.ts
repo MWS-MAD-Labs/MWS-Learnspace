@@ -9,7 +9,6 @@ import type { ClassNarrative, NarrativeSubject } from "#lib/validation/class-nar
 import type { MidOverview } from "#lib/validation/mid-report.ts";
 import { mockApi } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const SCALE = ["Exploring", "Emerging", "Thriving", "Bridging Over"];
@@ -18,7 +17,7 @@ const math = (over: Partial<NarrativeSubject> = {}) =>
 
 const stateWith = (subject: NarrativeSubject) => {
   const state = new ClassNarrativeState("class", "semester", NarrativeKind.MID_SEMESTER);
-  state.narrative = { status: "DRAFT", version: 1, scale: SCALE, summary: null, sees_all: true, progress: null, subjects: [subject], can_decide: false, review: { phases: [], phase: null }, delivery: null } as unknown as ClassNarrative;
+  state.narrative = { status: "DRAFT", version: 1, grades: [], scale: SCALE, summary: null, sees_all: true, progress: null, subjects: [subject], can_decide: false, review: { phases: [], phase: null }, delivery: null } as unknown as ClassNarrative;
   state.students = [{ id: "a", full_name: "Ana Lestari" }, { id: "b", full_name: "Budi Santoso" }];
   state.drafts = { m: draftOf(subject, scaleLevels(SCALE)) };
   return state;
@@ -67,7 +66,8 @@ describe("a subject of a Mid Semester or Semester narrative", () => {
     render(NarrativeSubjectSheet, { state, subject: state.narrative!.subjects[0]!, level: 4, period: "Semester 1" });
     const user = userEvent.setup();
 
-    expect(screen.getByRole("heading", { name: /Level 4/ })).toBeTruthy();
+    // A level is named by the scale of the unit.
+    expect(screen.getByRole("heading", { name: /Bridging Over/ })).toBeTruthy();
     expect(screen.getByText("Numeracy · Bridging Over")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Selected Students" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();

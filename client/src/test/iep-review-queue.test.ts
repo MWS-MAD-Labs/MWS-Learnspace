@@ -7,7 +7,6 @@ import { IepReportStatus, IepReportType } from "#lib/constants/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { reportItem } from "./iep-report-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: IepReviewQueue } = await import("#lib/components/iep/IepReviewQueue.svelte");
 

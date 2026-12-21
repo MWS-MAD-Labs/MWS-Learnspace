@@ -11,7 +11,6 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { OTHER_PERIOD_ID, PERIOD_ID, periodFixture, portalFixture } from "./guardian-portal-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: FamilyPortalPage } = await import("../routes/(app)/family-portal/+page.svelte");

@@ -12,7 +12,6 @@ import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/") }));
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({
   page: {

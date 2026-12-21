@@ -3,7 +3,6 @@ import { RecapChoice } from "#lib/utils/recap-period.ts";
 import { validAcademicYear } from "./academic-fixtures.ts";
 import { holidayItem } from "./holiday-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { holidays } = await import("#lib/stores/holidays.svelte.ts");

@@ -5,7 +5,6 @@ import { Weekday } from "#lib/constants/school-hour.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { HOUR_ID, PRIMARY_UNIT, schoolHourItem } from "./school-hour-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { createSchoolHour, fetchSchoolHours, removeSchoolHour, updateSchoolHour } = await import("#lib/api/school-hour-api.ts");

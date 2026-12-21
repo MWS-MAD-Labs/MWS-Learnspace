@@ -8,7 +8,6 @@ import { AttendanceRequestsState } from "#lib/stores/attendance-requests.svelte.
 import type { AttendanceCorrection } from "#lib/validation/attendance.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: RequestsPage } = await import("#lib/components/attendance-requests/AttendanceRequestsPage.svelte");

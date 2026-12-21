@@ -12,7 +12,6 @@ import { validMe } from "./auth-fixtures.ts";
 import { CHECK_IN_ID, GOAL_ID, INTERVENTION_ID, AREA_ID, goal, strategy, SECOND_CHECK_IN_ID, SECOND_STRATEGY_ID, STRATEGY_ID, checkIn, intervention, levelGoal, strategyOf } from "./intervention-fixtures.ts";
 import { MtssProgressMode } from "#lib/constants/mtss.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const goto = vi.fn();
 vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => goto(...args) }));
 const CLASS = "3f000000-0000-4000-8000-000000000001";

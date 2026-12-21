@@ -7,7 +7,6 @@ import { CLASS_ID, mockApi, ok, validAcademicYear, validClass } from "./academic
 import { monthlyRow, periodRow, periodsInSeason, stillInSeason } from "#lib/utils/class-reports-overview.ts";
 
 const pageState = vi.hoisted(() => ({ params: { id: "7c1e0000-0000-4000-8000-000000000001" } }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({ page: pageState }));
 

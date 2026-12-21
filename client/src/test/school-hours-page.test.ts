@@ -13,7 +13,6 @@ import { UNIT, mockApi, ok, validClass } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { HOUR_ID, KINDERGARTEN_UNIT, OTHER_HOUR_ID, schoolHourItem } from "./school-hour-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: SchoolHoursPage } = await import("../routes/(app)/school-hours/+page.svelte");

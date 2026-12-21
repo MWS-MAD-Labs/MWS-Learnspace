@@ -12,7 +12,6 @@ import { cellLabel, cellLegend, cellOptions, levelOfKey, markedStudents, moveCel
 import type { SubjectDraft } from "#lib/utils/class-narrative.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const ANA = { id: "a", full_name: "Ana Lestari" };

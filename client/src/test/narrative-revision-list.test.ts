@@ -8,7 +8,6 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import type { ClassNarrative, NarrativeReview } from "#lib/validation/class-narrative.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 const closeCall = vi.hoisted(() => vi.fn());
 vi.mock("#lib/api/class-narrative-api.ts", async (actual) => ({ ...(await actual<object>()), closeNarrativeRevision: closeCall }));

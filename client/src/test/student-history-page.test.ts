@@ -6,7 +6,6 @@ import { ButtonLabel, ObservationText, StudentHistoryText } from "#lib/constants
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { ASSIGNMENT_ID, OTHER_ASSIGNMENT_ID, STUDENT_ID, fedcResult, historyItem } from "./observation-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" } } }));

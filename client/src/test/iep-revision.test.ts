@@ -6,7 +6,6 @@ import { revisionFieldLabel } from "#lib/utils/iep-revision.ts";
 import { reviewed } from "./iep-report-fixtures.ts";
 import Trail from "#lib/components/iep/IepReportTrail.svelte";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const GOAL = "7b3f0000-0000-4000-8000-000000000001";
 const ITEM = "a1a10000-0000-4000-8000-000000000001";

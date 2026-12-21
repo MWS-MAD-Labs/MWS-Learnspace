@@ -6,7 +6,6 @@ import { NarrativeRevisionStatus } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const SCIENCE = "5a000000-0000-4000-8000-000000000001";

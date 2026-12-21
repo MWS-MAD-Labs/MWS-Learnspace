@@ -12,7 +12,6 @@ import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { HOLIDAY_ID, OTHER_HOLIDAY_ID, holidayItem } from "./holiday-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: HolidaysPage } = await import("../routes/(app)/holidays/+page.svelte");

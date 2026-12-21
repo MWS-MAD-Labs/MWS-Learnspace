@@ -7,7 +7,6 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({ page: { params: { id: CLASS_ID } } }));
 
@@ -16,7 +15,7 @@ const { session } = await import("#lib/stores/session.svelte.ts");
 
 const id = (n: number) => `5d000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const writer = (name: string, role = "SUBJECT_TEACHER") => ({ person_id: `p-${name}`, name, role });
-const subject = (n: number, name: string, extra: Record<string, unknown> = {}) => ({ subject: { id: id(n), name, pillar: "INTELLECT" }, homeroom_held: false, source: "SUBJECT_TEACHER", writers: [writer("Rina Wulan")], ...extra });
+const subject = (n: number, name: string, extra: Record<string, unknown> = {}) => ({ subject: { id: id(n), name, pillar: "INTELLECT" }, homeroom_held: false, source: "SUBJECT_TEACHER", writers: [writer("Rina Wulan")], grades: [{ id: "9a000000-0000-4000-8000-000000000001", name: "Grade 6" }, { id: "9a000000-0000-4000-8000-000000000002", name: "Grade 7" }], ...extra });
 
 const open = (reply: Parameters<typeof mockApi>[0][string]) => {
   mockApi({ [classSubjectsPath(CLASS_ID)]: reply });
@@ -43,11 +42,11 @@ describe("the subjects of a class", () => {
 
     expect(await screen.findByRole("heading", { name: "Subjects (3)" })).toBeInTheDocument();
     await screen.findByRole("table", { name: ClassSubjectsText.CAPTION });
-    expect(within(table()).getAllByRole("columnheader").map((head) => head.textContent?.trim())).toEqual(["Subject", "Pillar", "Type", "Teachers"]);
+    expect(within(table()).getAllByRole("columnheader").map((head) => head.textContent?.trim())).toEqual(["Subject", "Pillar", "Grades", "Type", "Teachers"]);
     expect(rows()).toEqual([
-      ["Art", "Not Placed", "Homeroom", "No teacher"],
-      ["Mathematics", "Intellect", "Subject Teacher", "Rina Wulan"],
-      ["PBL", "Passion", "Held by Homeroom", "Budi Hartono"],
+      ["Art", "Not Placed", "2 Grades", "Homeroom", "No teacher"],
+      ["Mathematics", "Intellect", "2 Grades", "Subject Teacher", "Rina Wulan"],
+      ["PBL", "Passion", "2 Grades", "Held by Homeroom", "Budi Hartono"],
     ]);
   });
 

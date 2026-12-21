@@ -8,7 +8,6 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { evidenceEntry, evidenceGoal as evidenceGoalFixture, evidenceWeek } from "./iep-evidence-fixtures.ts";
 import { PLAN_ID, GOAL_ID } from "./iep-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 afterEach(() => vi.unstubAllGlobals());
 

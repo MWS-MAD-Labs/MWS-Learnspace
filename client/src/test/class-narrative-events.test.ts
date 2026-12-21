@@ -11,7 +11,6 @@ import type { ClassNarrative, NarrativeEvent } from "#lib/validation/class-narra
 import type { MidOverview } from "#lib/validation/mid-report.ts";
 import { mockApi } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const EVENT = "e1000000-0000-4000-8000-000000000001";

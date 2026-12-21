@@ -9,7 +9,6 @@ import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: Page } = await import("../routes/(app)/report-subjects/+page.svelte");
 const { default: PhasesPage } = await import("../routes/(app)/report-subjects/review-phases/+page.svelte");

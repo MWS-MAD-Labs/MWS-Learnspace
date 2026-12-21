@@ -9,7 +9,6 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { GOAL_ID, IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { report, reportItem, reportSnapshot } from "./iep-report-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { IepMidSemesterState } = await import("#lib/stores/iep-mid-semester.svelte.ts");
 
 const MID_ID = "c4d10000-0000-4000-8000-0000000000b1";

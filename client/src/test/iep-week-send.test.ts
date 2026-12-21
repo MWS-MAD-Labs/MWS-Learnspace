@@ -7,7 +7,6 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { IepAttachmentType } from "#lib/constants/iep.ts";
 import { evidenceWeek, evidenceWeeks } from "./iep-evidence-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Send } = await import("#lib/components/iep/IepWeekSend.svelte");
 const { confirm } = await import("#lib/stores/confirm.svelte.ts");
 

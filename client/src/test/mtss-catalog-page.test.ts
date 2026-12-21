@@ -10,7 +10,6 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { AREA_ID, catalogArea } from "./intervention-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: CatalogPage } = await import("../routes/(app)/mtss-catalog/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");

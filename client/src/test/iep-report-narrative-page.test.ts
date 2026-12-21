@@ -10,7 +10,6 @@ import { reportItem } from "./iep-report-fixtures.ts";
 const REPORT = "7a000000-0000-4000-8000-000000000001";
 const pageState = vi.hoisted(() => ({ params: { id: "7a000000-0000-4000-8000-000000000009", reportId: "7a000000-0000-4000-8000-000000000001" }, url: new URL("http://x.test") }));
 vi.mock("$app/state", () => ({ page: pageState }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: List } = await import("#lib/components/iep/IepPeriodReports.svelte");
 const { default: Cards } = await import("#lib/components/iep/IepNarrativeCards.svelte");

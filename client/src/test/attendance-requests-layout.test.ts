@@ -9,7 +9,6 @@ import { validMe } from "./auth-fixtures.ts";
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/attendance-requests") }));
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({
   page: {

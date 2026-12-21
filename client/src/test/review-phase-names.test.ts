@@ -6,7 +6,6 @@ import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svel
 import { reviewPhaseName } from "#lib/utils/class-narrative.ts";
 import type { GradeSetup } from "#lib/validation/class-report.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const saveCall = vi.hoisted(() => vi.fn(async () => ({ status: "OK", data: true })));
 vi.mock("#lib/api/class-report-api.ts", async (actual) => ({
   ...(await actual<object>()),

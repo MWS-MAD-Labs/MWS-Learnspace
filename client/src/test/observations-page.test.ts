@@ -14,7 +14,6 @@ import { CLASS_ID, mockApi, ok, validClass, validStudent } from "./academic-fixt
 import { validMe } from "./auth-fixtures.ts";
 import { ASSIGNMENT_ID, DEFINITION_ID, OTHER_ASSIGNMENT_ID, STUDENT_ID, TEACHER_PERSON_ID, assignmentItem, definitionItem, listOf } from "./observation-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto }));
 

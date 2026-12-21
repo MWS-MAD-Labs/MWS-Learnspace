@@ -4,7 +4,6 @@ import { SessionStatus } from "#lib/constants/auth.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { mockFetch, mockFetchRoutes, refreshCalls, validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { fetchMe } = await import("#lib/api/auth-api.ts");
 

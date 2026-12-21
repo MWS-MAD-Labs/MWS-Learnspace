@@ -3,7 +3,6 @@ import { ApiPath } from "#lib/constants/api.ts";
 import { Route } from "#lib/constants/routes.ts";
 import { HUB_URL, mockLocation } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto }));
 

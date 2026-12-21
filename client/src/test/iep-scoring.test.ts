@@ -6,7 +6,6 @@ import { everyoneFloor, everyoneOptions, floorOf, scoreOptions, canMark, changed
 import type { IepScoreGroup } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Scoring } = await import("#lib/components/iep/IepWeekScoring.svelte");
 
 const G1 = "7c000000-0000-4000-8000-000000000001";

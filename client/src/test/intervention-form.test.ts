@@ -14,7 +14,6 @@ import { AREA_ID, GOAL_ID, LEVEL_GOAL_ID, OTHER_AREA_ID, SECOND_STRATEGY_ID, STR
 
 import { STUDENT_ID, paging, rosterStudent } from "./roster-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const goto = vi.fn();
 vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => goto(...args) }));
 const pageState = vi.hoisted(() => ({ params: { id: "3f000000-0000-4000-8000-000000000001" }, url: new URL("http://localhost/classes/x/interventions/new") }));

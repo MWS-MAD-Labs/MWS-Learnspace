@@ -14,7 +14,6 @@ import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 
 const { default: ReportsPage } = await import("../routes/(app)/classes/(overview)/reports/+page.svelte");

@@ -5,7 +5,6 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { HOLIDAY_ID, holidayItem } from "./holiday-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { createHoliday, fetchHolidays, removeHoliday, updateHoliday } = await import("#lib/api/holiday-api.ts");

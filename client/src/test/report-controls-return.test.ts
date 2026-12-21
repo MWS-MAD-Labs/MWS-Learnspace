@@ -5,7 +5,6 @@ import MonthlyReportControls from "#lib/components/class-report/MonthlyReportCon
 import PeriodReportControls from "#lib/components/class-report/PeriodReportControls.svelte";
 import type { ClassReportReviewState } from "#lib/stores/class-report-review.svelte.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const reviewOf = (status: string) => ({ report: { status }, saving: false }) as unknown as ClassReportReviewState;
 const controls = [

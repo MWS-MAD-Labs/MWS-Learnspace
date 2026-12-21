@@ -6,7 +6,6 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { CLASS_ID, mockApi, ok, validAcademicYear, validSemester } from "./academic-fixtures.ts";
 import { ANA_ID, SCHOOL_DAY, WEEK_DAYS, attendanceRecap, recapStudent } from "./attendance-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { fetchAcademicYears } = await import("#lib/api/academic-api.ts");

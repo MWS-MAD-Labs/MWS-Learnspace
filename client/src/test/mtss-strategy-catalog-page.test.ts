@@ -10,7 +10,6 @@ import { validMe } from "./auth-fixtures.ts";
 import { AREA_ID, OTHER_AREA_ID, STRATEGY_ID, SECOND_STRATEGY_ID, area, catalogStrategy } from "./intervention-fixtures.ts";
 import { paging } from "./roster-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: StrategiesPage } = await import("../routes/(app)/mtss-catalog/strategies/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");

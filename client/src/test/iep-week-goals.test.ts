@@ -10,7 +10,6 @@ import type { IepWeekGoalItem, IepWeekGoals } from "#lib/validation/iep-week-goa
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { PLAN_ID } from "./iep-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const WEEK = "2026-11-09";
 const item = (n: number, over: Partial<IepWeekGoalItem> = {}): IepWeekGoalItem => ({

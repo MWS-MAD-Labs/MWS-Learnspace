@@ -8,7 +8,6 @@ const { goto, page } = vi.hoisted(() => ({
 }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: SsoPage } = await import("../routes/auth/sso/+page.svelte");
 

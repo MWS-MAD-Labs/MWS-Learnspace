@@ -8,7 +8,6 @@ import { REPORT_LEVELS_ROUTE, REPORT_REVIEW_PHASES_ROUTE, Route } from "#lib/con
 import { reportSetupTabs } from "#lib/utils/report-subjects.ts";
 import { validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://localhost/report-subjects/review-phases") }));
 vi.mock("$app/state", () => ({ page: pageState }));
 

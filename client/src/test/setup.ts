@@ -1,4 +1,8 @@
 import "@testing-library/jest-dom/vitest";
+import { vi } from "vitest";
+
+// The env module of SvelteKit only exists in the dev server; tests get the same values.
+vi.mock("$app/env/public", () => ({ PUBLIC_APP_BASE_PATH: "", PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 // jsdom has no modal dialog support.
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

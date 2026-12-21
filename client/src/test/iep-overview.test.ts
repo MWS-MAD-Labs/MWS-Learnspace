@@ -5,7 +5,6 @@ import { reportRows, scorePoints, overviewTiles } from "#lib/utils/iep-overview.
 import type { IepOverview } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const { default: Overview } = await import("#lib/components/iep/IepOverview.svelte");
 
 const STUDENT = "7a000000-0000-4000-8000-0000000000b1";

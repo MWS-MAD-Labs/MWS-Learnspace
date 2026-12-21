@@ -8,7 +8,6 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { sendRevisionMessage } from "#lib/utils/class-narrative.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const CLASS = "7c1e0000-0000-4000-8000-000000000001";

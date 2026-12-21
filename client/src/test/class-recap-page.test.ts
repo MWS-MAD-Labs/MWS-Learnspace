@@ -7,7 +7,6 @@ import { ButtonLabel, ChartText, ClassText, RecapText } from "#lib/constants/cop
 import { CLASS_ID, mockApi, ok, validAcademicYear, validSemester } from "./academic-fixtures.ts";
 import { attendanceRecap, recapStudent } from "./attendance-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({ page: { params: { id: "7c1e0000-0000-4000-8000-000000000001" } } }));
 

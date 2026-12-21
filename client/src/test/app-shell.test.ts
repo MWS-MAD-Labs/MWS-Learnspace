@@ -14,7 +14,6 @@ import { validMe } from "./auth-fixtures.ts";
 const { page } = vi.hoisted(() => ({ page: { url: new URL("http://app.test/") } }));
 vi.mock("$app/state", () => ({ page }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: AppShell } = await import("#lib/components/layout/AppShell.svelte");
 

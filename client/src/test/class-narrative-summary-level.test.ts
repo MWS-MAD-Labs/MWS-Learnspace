@@ -6,7 +6,6 @@ import { NarrativePart, SUMMARY_KEY } from "#lib/constants/class-narrative.ts";
 import { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const texts = () => Object.fromEntries(Object.values(NarrativePart).map((part) => [part, ""])) as Record<NarrativePart, string>;

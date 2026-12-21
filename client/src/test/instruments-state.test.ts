@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { InstrumentsState } from "#lib/stores/instruments.svelte.ts";
 import { definitionItem } from "./observation-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const opened = (mode: "new" | "edit" | "version" = "new") => {
   const state = new InstrumentsState();

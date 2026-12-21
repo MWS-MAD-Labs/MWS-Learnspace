@@ -9,7 +9,6 @@ import { classAttendanceRoute, classRoute } from "#lib/constants/routes.ts";
 import { CLASS_ID, OTHER_CLASS_ID, mockApi, ok, validAcademicYear, validAssignment, validClass, validSupportedStudent } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: ClassesPage } = await import("../routes/(app)/classes/(overview)/+page.svelte");

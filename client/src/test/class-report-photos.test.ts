@@ -7,6 +7,7 @@ import { ClassReportStatus, ReportScale } from "#lib/constants/class-report.ts";
 import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
+import { schoolYear } from "#lib/stores/school-year.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import { orderedPhotos, photoSlotsLabel, reportPhotoIssue } from "#lib/utils/class-report-photos.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -14,7 +15,6 @@ import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/") }));
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 vi.mock("$app/state", () => ({
   page: {
@@ -61,11 +61,14 @@ const routes = (canWrite: boolean, photos: ReturnType<typeof photo>[] = []) => (
 const calls = (fetchMock: ReturnType<typeof mockApi>, method: string) => (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === method);
 
 // The photos are added in the Narrative view, under Photos: the same gallery of the student, read through the narrative.
-const renderNarrative = () => render(NarrativePhotos, { state: { refreshPhotos: vi.fn() } as never, classId: CLASS_ID, kind: NarrativeKind.MONTHLY, key: MONTH, studentId: ANA });
+const renderNarrative = () => render(NarrativePhotos, { state: { refreshPhotos: vi.fn(), canEditPhotos: true } as never, classId: CLASS_ID, kind: NarrativeKind.MONTHLY, key: MONTH, studentId: ANA });
 
 describe("the photos of the highlights of the month in the report of a student", () => {
   beforeEach(() => {
     session.user = validMe();
+    // The page waits for the school calendar before it picks the month.
+    schoolYear.loaded = true;
+    schoolYear.periodMonths = [];
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-photos`);
   });
   afterEach(() => vi.unstubAllGlobals());

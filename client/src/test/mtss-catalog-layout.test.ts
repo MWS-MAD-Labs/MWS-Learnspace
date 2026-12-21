@@ -7,7 +7,6 @@ import { MTSS_CATALOG_GOALS_ROUTE, MTSS_CATALOG_STRATEGIES_ROUTE, Route } from "
 import { catalogTabs } from "#lib/utils/mtss-catalog.ts";
 import { validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://localhost/mtss-catalog/goals") }));
 vi.mock("$app/state", () => ({ page: pageState }));
 

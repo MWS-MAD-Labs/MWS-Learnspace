@@ -10,7 +10,6 @@ import { GuardianRoute } from "#lib/constants/routes.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 const { goto, replaceState, pageState } = vi.hoisted(() => ({ goto: vi.fn(), replaceState: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/guardian"), state: {} } }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, replaceState }));
 vi.mock("$app/state", () => ({ page: pageState }));
 

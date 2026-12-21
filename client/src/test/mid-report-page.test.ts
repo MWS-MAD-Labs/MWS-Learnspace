@@ -11,7 +11,6 @@ import { CLASS_ID, mockApi, ok, validAcademicYear, validClass } from "./academic
 const { goto, download } = vi.hoisted(() => ({ goto: vi.fn(), download: vi.fn() }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/") }));
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("#lib/utils/download.ts", () => ({ downloadFromUrl: download }));
 vi.mock("$app/state", () => ({

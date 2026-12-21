@@ -16,7 +16,6 @@ import { FedcRating } from "#lib/constants/observation.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { ASSIGNMENT_ID, STUDENT_ID, assignmentItem, definitionItem, detailItem, fedcResult, listOf } from "./observation-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const api = await import("#lib/api/observation-api.ts");

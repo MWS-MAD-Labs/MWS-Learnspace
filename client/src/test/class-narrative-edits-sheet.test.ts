@@ -8,7 +8,6 @@ import type { ClassNarrativeState } from "#lib/stores/class-narrative.svelte.ts"
 import { session } from "#lib/stores/session.svelte.ts";
 import { validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: Sheet } = await import("#lib/components/class-narrative/NarrativeEditsSheet.svelte");
 
@@ -17,7 +16,7 @@ const row = { id: "e0000000-0000-4000-8000-000000000001", student: { id: ANA, fu
 const draft = { focus: "", objectives: [], groups: [{ level: 3, is_rest: true, student_ids: [], texts: { highlights: "{student_name} explored shapes." } }] };
 
 const make = (status: NarrativeStatus | null, rows: (typeof row)[] = [row]) => {
-  const state = { kind: NarrativeKind.MONTHLY, month: "2026-11", narrative: { status, subjects: [] }, students: [{ id: ANA, full_name: "Ana Lestari" }], draft: (key: string) => (key === SUMMARY_KEY ? draft : { focus: "", objectives: [], groups: [] }) } as unknown as ClassNarrativeState;
+  const state = { kind: NarrativeKind.MONTHLY, month: "2026-11", narrative: { status, subjects: [], summary: { can_write: true } }, students: [{ id: ANA, full_name: "Ana Lestari" }], draft: (key: string) => (key === SUMMARY_KEY ? draft : { focus: "", objectives: [], groups: [] }) } as unknown as ClassNarrativeState;
   const edits = new ClassNarrativeEditsState("c", "2026-11", state);
   edits.rows = rows as never;
   if (rows[0]) edits.show(rows[0] as never);
@@ -30,7 +29,7 @@ describe("the page of the parts written for one student", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("shows one part in a form, with the text the class gets beside it to compare, and Add for a new one", async () => {
+  it("shows one part in a form, with the text the class gets beside it to compare, and Add starts on the first student and part", async () => {
     const { state, edits } = make(NarrativeStatus.DRAFT);
     render(Sheet, { state, edits });
     expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Student Edits");
@@ -41,8 +40,9 @@ describe("the page of the parts written for one student", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Add Student Edit" }));
-    expect([edits.studentId, edits.text]).toEqual(["", ""]);
-    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    // Add starts on the first student and part: Ana already has words for it, so they are brought in.
+    expect([edits.studentId, edits.field, edits.text]).toEqual([ANA, "highlights", "Ana led the project."]);
+    expect(screen.getByRole("button", { name: "Remove" })).toBeInTheDocument();
   });
 
   it("says in one line that nothing is written yet", () => {

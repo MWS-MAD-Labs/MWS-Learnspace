@@ -11,7 +11,6 @@ import { validMe } from "./auth-fixtures.ts";
 import { AREA_ID, OTHER_AREA_ID, area, goal, levelGoal } from "./intervention-fixtures.ts";
 import { paging } from "./roster-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { default: GoalsPage } = await import("../routes/(app)/mtss-catalog/goals/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");

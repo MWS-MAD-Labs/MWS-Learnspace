@@ -9,7 +9,6 @@ import { REPORT_PHOTOS_ID } from "#lib/utils/class-report.ts";
 import { midEventSectionId, midSectionId } from "#lib/utils/mid-report.ts";
 import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const ANA = "a0000000-0000-4000-8000-000000000001";

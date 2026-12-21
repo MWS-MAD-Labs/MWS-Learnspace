@@ -8,7 +8,6 @@ import { validMe } from "./auth-fixtures.ts";
 import { attendanceOverview } from "./attendance-fixtures.ts";
 import { observationSummary } from "./observation-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: HomePage } = await import("../routes/(app)/+page.svelte");

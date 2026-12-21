@@ -7,7 +7,6 @@ const lifecycle = vi.hoisted(() => ({
   watchSession: vi.fn(() => vi.fn()),
 }));
 vi.mock("mws-central-auth/client", () => lifecycle);
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { session } = await import("#lib/stores/session.svelte.ts");

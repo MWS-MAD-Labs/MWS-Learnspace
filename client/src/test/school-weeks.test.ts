@@ -14,7 +14,6 @@ import type { IepCalendarWeek } from "#lib/validation/iep.ts";
 import { mockApi, ok, validAcademicYear } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: SchoolWeeksPage } = await import("../routes/(app)/school-weeks/+page.svelte");

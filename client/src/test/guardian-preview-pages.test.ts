@@ -5,6 +5,7 @@ import { classReportSheetPath, midReportGuardianPdfPath, midReportStudentPath } 
 import { ClassReportStatus, ReportScale } from "#lib/constants/class-report.ts";
 import { Gender } from "#lib/constants/academic.ts";
 import { midSheet } from "./mid-sheet-fixtures.ts";
+import { schoolYear } from "#lib/stores/school-year.svelte.ts";
 import { session } from "#lib/stores/session.svelte.ts";
 import type { ReportSheet } from "#lib/validation/class-report.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -13,7 +14,6 @@ import { CLASS_ID, mockApi, ok } from "./academic-fixtures.ts";
 const { goto, download } = vi.hoisted(() => ({ goto: vi.fn(), download: vi.fn() }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/") }));
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("#lib/utils/download.ts", () => ({ downloadFromUrl: download }));
 vi.mock("$app/state", () => ({
@@ -74,6 +74,9 @@ describe("the report as the family sees it, for the staff", () => {
 
   it("shows the monthly sheet for the family, not marked a draft, with nothing to mark as read", async () => {
     pageState.url = new URL(`http://app.test/classes/${CLASS_ID}/monthly-report/students/${ANA}/guardian-view?month=2026-11`);
+    // The page waits for the school calendar before it picks the month.
+    schoolYear.loaded = true;
+    schoolYear.periodMonths = [];
     mockApi({ [classReportSheetPath(CLASS_ID, "2026-11", ANA)]: [ok(sheet)] });
     render(MonthlyView);
 

@@ -7,7 +7,6 @@ import { guardianListItems } from "#lib/utils/guardian.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
 const { goto, pageState, download } = vi.hoisted(() => ({ goto: vi.fn(), download: vi.fn(), pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/guardian") } }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({ page: pageState }));
 vi.mock("#lib/utils/download.ts", () => ({ downloadFromUrl: download }));

@@ -10,7 +10,6 @@ import type { ClassNarrative } from "#lib/validation/class-narrative.ts";
 import type { ReportOverview } from "#lib/validation/class-report.ts";
 import type { MidOverview } from "#lib/validation/mid-report.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 
 const monthly = { students: [{ id: "a", full_name: "Ana", photos: 2 }, { id: "b", full_name: "Budi", photos: 0 }] } as unknown as ReportOverview;

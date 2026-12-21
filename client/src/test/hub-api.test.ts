@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HUB_REQUEST_HEADER, HubPath } from "#lib/constants/api.ts";
 import { HUB_URL, mockFetch } from "./auth-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 
 const { refreshHubToken } = await import("#lib/api/hub-api.ts");
 

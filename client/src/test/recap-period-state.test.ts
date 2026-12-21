@@ -3,7 +3,6 @@ import { RecapText } from "#lib/constants/copy.ts";
 import { RecapChoice, RecapTab } from "#lib/utils/recap-period.ts";
 import { validAcademicYear } from "./academic-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { RecapPeriodState } = await import("#lib/stores/recap-period.svelte.ts");

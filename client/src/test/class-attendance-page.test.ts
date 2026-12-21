@@ -18,7 +18,6 @@ import { ANA_ID, SATURDAY, SCHOOL_DAY, ZED_ID, attendanceDay, record, recorded, 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/") }));
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto }));
 vi.mock("$app/state", () => ({
   page: {

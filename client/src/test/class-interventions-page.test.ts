@@ -11,7 +11,6 @@ import { validMe } from "./auth-fixtures.ts";
 import { AREA_ID, OTHER_AREA_ID, STRATEGY_ID, SECOND_STRATEGY_ID, area, intervention, strategyOf, studentOf } from "./intervention-fixtures.ts";
 import { paging } from "./roster-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 const goto = vi.fn();
 vi.mock("$app/navigation", () => ({ goto: (...args: unknown[]) => goto(...args) }));
 vi.mock("$app/state", () => ({ page: { params: { id: "3f000000-0000-4000-8000-000000000001" }, url: new URL("http://localhost/classes/x/interventions") } }));

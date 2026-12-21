@@ -14,7 +14,6 @@ import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID, PLAN_ID, iepDesign, iepPlanInfo, iepProgress } from "./iep-fixtures.ts";
 
 const { goto, navigated, pageState } = vi.hoisted(() => ({ goto: vi.fn(), navigated: { callback: null as null | ((nav: { from: { url: URL } | null }) => void) }, pageState: { params: {} as Record<string, string>, url: new URL("http://app.test/iep") } }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: (callback: (nav: { from: { url: URL } | null }) => void) => (navigated.callback = callback) }));
 vi.mock("$app/state", () => ({ page: pageState }));
 

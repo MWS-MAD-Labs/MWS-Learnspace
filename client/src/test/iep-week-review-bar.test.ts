@@ -11,7 +11,6 @@ import { REPORT_ID, report } from "./iep-report-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 
 const { default: Bar } = await import("#lib/components/iep/IepWeekReviewBar.svelte");

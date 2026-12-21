@@ -10,7 +10,6 @@ import { PLAN_ID } from "./iep-fixtures.ts";
 import { weekProgress, weeklyGoalRows } from "#lib/utils/iep-evidence.ts";
 
 const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 

@@ -8,7 +8,6 @@ import { ObservationAction } from "#lib/constants/observation.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { auditItem, auditOf } from "./observation-fixtures.ts";
 
-vi.mock("$app/env/public", () => ({ PUBLIC_HUB_BASE_URL: "http://hub.test" }));
 vi.mock("$app/navigation", () => ({ goto: vi.fn() }));
 
 const { default: ObservationAuditPage } = await import("../routes/(app)/observation-audit/+page.svelte");
