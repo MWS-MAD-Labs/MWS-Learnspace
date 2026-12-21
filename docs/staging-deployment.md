@@ -33,6 +33,7 @@ The following settings are optional:
 - `LEARNSPACE_GATEWAY_ALIAS`, default `learnspace-fe`. Change it only if the gateway upstream alias is changed to match.
 - `GATEWAY_NETWORK`, default `mws-unified`.
 - `GOOGLE_WORKSPACE_ENABLED`, default `false`. To send mail, set it to `true`, add `GMAIL_SENDER_EMAIL`, and provide either `GMAIL_CREDENTIALS_B64` or `GOOGLE_WORKSPACE_CREDENTIALS_B64`.
+  On Staging keep it `false`: guardians synced from Central can carry real parent addresses. With it off no mail leaves, report notices are recorded as failed, and Guardian Portal sign-in links are not sent.
 - `GOOGLE_WORKSPACE_ADMIN_SUBJECT`, `GMAIL_SENDER_NAME` as needed by the delegated Gmail setup.
 
 The frontend joins both the private Compose app network and the external `mws-unified` gateway network. Postgres, Redis, and the API are not published on host ports. Database, Redis, and private report media use named volumes.
