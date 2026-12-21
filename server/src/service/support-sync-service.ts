@@ -43,7 +43,7 @@ async function buildCatalog(supports: CentralSupport[]): Promise<Catalog> {
         in: [...new Set(supports.map((support) => support.student_id))],
       },
     },
-    select: { id: true, central_id: true, special_needs: true },
+    select: { id: true, central_id: true, special_needs: true, is_active: true },
   });
   const studentIds = new Map(
     students.map((student) => [student.central_id, student]),
@@ -73,7 +73,8 @@ async function buildCatalog(supports: CentralSupport[]): Promise<Catalog> {
     supportedStudents.add(support.student_id);
 
     const student = studentIds.get(support.student_id);
-    if (!student) {
+    // An archived student needs no SE Teacher, even if Central still lists one.
+    if (!student || !student.is_active) {
       withoutStudent += 1;
       continue;
     }

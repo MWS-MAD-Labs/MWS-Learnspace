@@ -3,6 +3,7 @@ import { CacheKey, cacheKey } from "../constants/cache";
 import { SyncJob, SyncStatus } from "../constants/sync";
 import { Cache } from "../lib/cache";
 import { CentralUnavailableError } from "../lib/central-http";
+import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { AcademicSyncValidationError } from "../service/central-sync-fetch";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -112,6 +113,15 @@ describe("SupportSyncService.syncSupports", () => {
 
     await expect(syncWith([centralSupport("budi")])).rejects.toThrow("without Special Needs eligibility");
     expect(await findTestSupports()).toEqual([]);
+  });
+
+  it("skips an assignment Central still lists for a student who is no longer active, and syncs the rest", async () => {
+    FakeCentral.specialEducation([centralSpecialEducation("ana")]);
+    await StudentSyncService.syncStudents();
+    await prismaClient.student.updateMany({ where: { central_id: centralSupport("budi").student_id }, data: { is_active: false } });
+
+    await syncWith([centralSupport("ana"), centralSupport("budi")]);
+    expect(await findTestSupports()).toHaveLength(1);
   });
 
   describe("invalid Central data", () => {
