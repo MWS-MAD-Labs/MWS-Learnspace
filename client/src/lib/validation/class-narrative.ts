@@ -64,6 +64,7 @@ export const classNarrativeResponseSchema = z.object({
     sees_all: z.boolean().default(true),
     progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0), pending: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).default([]) }).nullable().default(null),
     photos_done: z.boolean().optional(),
+    photos_can_done: z.boolean().optional(),
     photos_can_reopen: z.boolean().optional(),
     sections: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).max(LIMITS.REPORT_SUBJECTS_MAX + LIMITS.NARRATIVE_EVENTS_MAX + 1).default([]),
     token_gaps: z.array(z.object({ student_id: z.uuid(), student_name: z.string().max(LIMITS.STUDENT_NAME_MAX), section: z.string().max(LIMITS.SUBJECT_NAME_MAX), token: z.string().max(82) })).max(LIMITS.NARRATIVE_TOKEN_GAPS_MAX).default([]),

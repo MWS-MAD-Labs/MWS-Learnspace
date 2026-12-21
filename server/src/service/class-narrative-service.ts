@@ -212,7 +212,7 @@ export class ClassNarrativeService {
     // Repair that state when the narrative is read so the teacher is not stranded
     // on the revision screen with every section already complete.
     if (narrative && status === ClassNarrativeStatus.REVISION_REQUESTED && revision?.items && revision.items.length > 0 && revision.items.every((item) => item.status !== NarrativeRevisionStatus.OPEN)) {
-      const resubmitted = await serializable(async (tx) => ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false, false));
+      const resubmitted = await serializable(async (tx) => ClassNarrativeService.submitWhenDone(tx, narrative, context, principal.user.id, false));
       if (resubmitted) return ClassNarrativeService.get(target, principal);
     }
     const revisionTargets = revision?.items ? revision.items.filter((item) => item.status === NarrativeRevisionStatus.OPEN).map((item) => item.target) : revision?.targets ?? [];
@@ -345,6 +345,7 @@ export class ClassNarrativeService {
       teaches_class: holding !== null && teaches && ReviewChainService.isReviewer(full, principal.user.id, permissions),
       can_return: status === ClassNarrativeStatus.APPROVED && ClassNarrativeService.mayReturn(chain, principal),
       photos_done: narrative?.photos_done_at != null && (checks ?? []).every((check) => check.have >= check.total),
+      photos_can_done: narrative?.photos_done_at == null && writable && homeroomWrites,
       photos_can_reopen: narrative?.photos_done_at != null && (pullable || writable) && homeroomWrites,
       // Blocked: nobody decides on it, as the unit has no phases for this report or every reviewer of the phase teaches the class.
       review: { phases: ClassNarrativeService.reviewPhases(chain, holding, approved), phase: holding, blocked: ReviewChainService.blocked(chain, holding) },
@@ -632,7 +633,7 @@ export class ClassNarrativeService {
   }
 
   static async markPhotosDone(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
-    const context = await ClassNarrativeService.context(target, principal);
+    const context = await ClassNarrativeService.photosContext(target, principal);
     await serializable(async (tx) => {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, grade_scopes: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
@@ -645,7 +646,7 @@ export class ClassNarrativeService {
   }
 
   static async reopenPhotos(target: NarrativeTarget, principal: AuthPrincipal): Promise<ClassNarrativeResponse> {
-    const context = await ClassNarrativeService.context(target, principal);
+    const context = await ClassNarrativeService.photosContext(target, principal);
     await serializable(async (tx) => {
       const narrative = await tx.classNarrative.findUnique({ where: ClassNarrativeService.where(context), select: { id: true, status: true, version: true, photos_done_at: true } });
       if (!narrative) throw new ResponseError(404, ClassNarrativeErrorMessage.NARRATIVE_NOT_FOUND);
@@ -653,6 +654,13 @@ export class ClassNarrativeService {
       if (narrative.photos_done_at !== null) await tx.classNarrative.update({ where: { id: narrative.id }, data: { photos_done_at: null } });
     });
     return ClassNarrativeService.get(target, principal);
+  }
+
+  // Only the homeroom teacher confirms or reopens the photos.
+  private static async photosContext(target: NarrativeTarget, principal: AuthPrincipal) {
+    const context = await ClassNarrativeService.context(target, principal);
+    if (!principal.user.permissions.includes(Permission.REPORT_WRITE) || !context.homeroom.includes(principal.claims.sub)) throw new ResponseError(403, ClassNarrativeErrorMessage.NOT_HOMEROOM_PHOTOS);
+    return context;
   }
 
   private static async homeroomContext(target: NarrativeTarget, principal: AuthPrincipal) {

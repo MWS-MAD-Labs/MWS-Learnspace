@@ -211,7 +211,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // The photos are confirmed before the narrative can go: every student has a highlight photo.
     expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(409);
     await seedReportPhotos(classId, "MONTHLY");
+    // Only the homeroom teacher confirms the photos.
+    expect((await read(artTeacher)).photos_can_done).toBe(false);
+    expect((await read()).photos_can_done).toBe(true);
+    expect((await call("POST", `${base()}/photos/done`, artTeacher)).status).toBe(403);
     expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(200);
+    expect((await read()).photos_can_done).toBe(false);
     expect(await status()).toBe("DRAFT");
     const last = await summaryDone(homeroom);
     expect(last.status).toBe(200);
@@ -333,7 +338,14 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(after.summary).toMatchObject({ done: true });
     const request = (await call<{ id: string }[]>("GET", `${base()}/reviews`, homeroom)).body.data![0]!;
     expect((await call("POST", `${base()}/revision-items/${request.id}/0`, artTeacher, { status: "RESOLVED" })).status).toBe(403);
+    // Photos reopened for the change: resolving the point and reading the narrative do not send it without a new confirmation.
+    expect((await call("POST", `${base()}/photos/reopen`, artTeacher)).status).toBe(403);
+    expect((await call("POST", `${base()}/photos/reopen`, homeroom)).status).toBe(200);
     expect((await call("POST", `${base()}/revision-items/${request.id}/0`, homeroom, { status: "RESOLVED" })).status).toBe(200);
+    expect((await read()).status).toBe("REVISION_REQUESTED");
+    expect((await read()).status).toBe("REVISION_REQUESTED");
+    expect((await call("POST", `${base()}/photos/done`, artTeacher)).status).toBe(403);
+    expect((await call("POST", `${base()}/photos/done`, homeroom)).status).toBe(200);
     expect((await read()).status).toBe("EDITOR_REVIEW");
   });
 

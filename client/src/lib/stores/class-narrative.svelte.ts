@@ -837,7 +837,7 @@ export class ClassNarrativeState {
   }
 
   get canMarkPhotosDone() {
-    return !!this.narrative && (this.narrative.status === null || this.narrative.status === NarrativeStatus.DRAFT || this.narrative.status === NarrativeStatus.REVISION_REQUESTED) && !this.narrative.photos_done && this.photosReady && !this.working;
+    return !!this.narrative && (this.narrative.status === null || this.narrative.status === NarrativeStatus.DRAFT || this.narrative.status === NarrativeStatus.REVISION_REQUESTED) && !this.narrative.photos_done && this.narrative.photos_can_done === true && this.photosReady && !this.working;
   }
 
   get canEditPhotos() {
