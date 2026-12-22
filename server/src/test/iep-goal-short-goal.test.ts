@@ -5,7 +5,7 @@ import type { IepProgramResponse } from "../model/iep-program-model";
 import { IepService } from "../service/iep-service";
 import { serializable } from "../utils/iep-transaction";
 import { weekEndOf } from "../utils/iep-plan-period";
-import { goal, iepWorld, monday, WRITER, prepareLegacyPlans } from "./iep-world";
+import { approveProgram, clearProgram, goal, iepWorld, monday, WRITER, prepareLegacyPlans } from "./iep-world";
 
 const world = iepWorld("sg");
 const { api, call, signIn } = world;
@@ -26,11 +26,13 @@ const carry = async (student: string, start: string) => {
 async function programOf(student: string, teacher: typeof world.teacherOne) {
   const cookie = await signIn(teacher, WRITER);
   const semester = await prismaClient.semester.findFirstOrThrow({ orderBy: { position: "asc" } });
+  await clearProgram(world.id(student), semester.id);
   const created = await call<IepProgramResponse>("POST", `/api/iep/students/${world.id(student)}/programs`, cookie, { semester_id: semester.id });
   const saved = await call<IepProgramResponse>("PUT", `/api/iep/programs/${created.body.data!.id}/sections/${IepProgramSection.GOALS}`, cookie, {
     expected_version: 1,
     data: { goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }, { statement: "Reads two pages alone", strategies: [] }] }], learning: [] },
   });
+  await approveProgram(created.body.data!.id);
   return saved.body.data!.content[IepProgramSection.GOALS].goals[0]!.short_goals;
 }
 

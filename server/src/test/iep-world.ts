@@ -17,7 +17,8 @@ import { centralId } from "./academic-fixtures";
 import { centralClass, deleteAllTestData, syncTestYear } from "./class-fixtures";
 import { FakeCentral, hubCookie } from "./fake-hub";
 import { centralSpecialEducation, centralStudent, centralSupport } from "./student-fixtures";
-import { createPersonTracker, type TestPerson } from "./test-utils";
+import { emptySections } from "../model/iep-program-model";
+import { createPersonTracker, seedAuthorId, type TestPerson } from "./test-utils";
 
 export const PRIMARY = centralId("primary");
 export const SECONDARY = centralId("secondary");
@@ -80,7 +81,42 @@ export async function prepareLegacyPlans(studentId: string, periods: PlanPeriod[
   return made.length;
 }
 
-export function iepWorld(label: string) {
+// The weekly work of a semester waits for the Plan IEP of the student to be approved: the IEP tests of the weekly work start with one
+// approved for every semester, as the school would have done.
+export async function approvePrograms(studentIds: string[]): Promise<void> {
+  const author = await seedAuthorId();
+  const semesters = await prismaClient.semester.findMany({ select: { id: true } });
+  for (const student_id of studentIds) {
+    for (const semester of semesters) {
+      if ((await prismaClient.iepProgram.count({ where: { student_id, semester_id: semester.id } })) > 0) continue;
+      await prismaClient.iepProgram.create({
+        data: {
+          student_id,
+          semester_id: semester.id,
+          status: "APPROVED",
+          content: emptySections() as unknown as Prisma.InputJsonValue,
+          created_by_id: author,
+          approved_at: new Date(),
+          changes: { create: { action: "APPROVED", changed_by_id: author } },
+        },
+      });
+    }
+  }
+}
+
+// A test that writes the Plan IEP of a semester itself: the approved one of the fixture goes, and `approveProgram` marks the new one approved.
+export async function clearProgram(studentId: string, semesterId: string): Promise<void> {
+  await prismaClient.iepProgram.deleteMany({ where: { student_id: studentId, semester_id: semesterId } });
+}
+
+export async function approveProgram(programId: string): Promise<void> {
+  const author = await seedAuthorId();
+  await prismaClient.iepProgram.update({ where: { id: programId }, data: { status: "APPROVED", approved_at: new Date(), changes: { create: { action: "APPROVED", changed_by_id: author } } } });
+}
+
+// `programs: false` leaves the Plan IEP to the test, for the tests of the Plan IEP itself and of the weekly work waiting for it.
+export function iepWorld(label: string, options: { programs?: boolean } = {}) {
+  const programs = options.programs ?? true;
   const people = createPersonTracker();
   const person = {
     teacherOne: people.create(`${label}-teacher-1`),
@@ -180,8 +216,9 @@ export function iepWorld(label: string) {
       await SupportSyncService.syncSupports();
       const students = await prismaClient.student.findMany({ where: { central_id: { in: ["ana", "cy", "dee", "bo"].map((name) => centralId(name)) } } });
       ids = Object.fromEntries(students.map((student) => [student.nick_name, student.id]));
+      if (programs) await approvePrograms(Object.values(ids));
     },
-    async reset() {
+    async reset(approve = programs) {
       const studentIds = { in: Object.values(ids) };
       await prismaClient.iepProgram.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepReportPublication.deleteMany({ where: { report: { student_id: studentIds } } });
@@ -189,6 +226,7 @@ export function iepWorld(label: string) {
       await prismaClient.iepWeeklyEvidence.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepPlan.deleteMany({ where: { student_id: studentIds } });
       await prismaClient.iepChange.deleteMany({ where: { plan_id: null } });
+      if (approve) await approvePrograms(Object.values(ids));
     },
     async teardown() {
       stopTestClock();
@@ -196,7 +234,7 @@ export function iepWorld(label: string) {
       FakeCentral.specialEducation([]);
       FakeCentral.resetSupports();
       FakeCentral.resetClasses();
-      await this.reset();
+      await this.reset(false);
       await deleteAllTestData();
       await people.cleanup();
     },

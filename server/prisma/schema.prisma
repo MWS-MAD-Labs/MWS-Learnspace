@@ -2344,28 +2344,44 @@ enum IepProgramAction {
   RETURNED
   APPROVED
   REOPENED
+  SECTION_DONE
+  SECTION_REOPENED
+}
+
+// The sections of the IEP of a semester; the SE teacher marks each one done, and the last one sends the IEP.
+enum IepProgramSection {
+  IDENTITY
+  TEAM
+  PERFORMANCE
+  SERVICES
+  GOALS
+  SCHEDULE
+  MEASURES
+  HOME
+  CONSENT
 }
 
 // The IEP of a student for a semester: the program the weekly plans follow. The sections live together in one document that is
 // checked section by section (docs/server/api-iep-program.md); the status and who wrote and approved it are columns.
 model IepProgram {
-  id             String             @id @default(uuid()) @db.Uuid
-  student_id     String             @db.Uuid
-  student        Student            @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  semester_id    String             @db.Uuid
-  semester       Semester           @relation(fields: [semester_id], references: [id], onDelete: Restrict)
-  status         IepProgramStatus   @default(DRAFT)
-  version        Int                @default(1)
+  id             String              @id @default(uuid()) @db.Uuid
+  student_id     String              @db.Uuid
+  student        Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  semester_id    String              @db.Uuid
+  semester       Semester            @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status         IepProgramStatus    @default(DRAFT)
+  version        Int                 @default(1)
   content        Json
-  created_by_id  String             @db.Uuid
-  created_by     User               @relation("IepProgramWriter", fields: [created_by_id], references: [id], onDelete: Restrict)
+  done_sections  IepProgramSection[] @default([])
+  created_by_id  String              @db.Uuid
+  created_by     User                @relation("IepProgramWriter", fields: [created_by_id], references: [id], onDelete: Restrict)
   submitted_at   DateTime?
   approved_at    DateTime?
-  approved_by_id String?            @db.Uuid
-  approved_by    User?              @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
+  approved_by_id String?             @db.Uuid
+  approved_by    User?               @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
   changes        IepProgramChange[]
-  created_at     DateTime           @default(now())
-  updated_at     DateTime           @updatedAt
+  created_at     DateTime            @default(now())
+  updated_at     DateTime            @updatedAt
 
   @@index([student_id, semester_id, status])
   @@map("iep_programs")

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage } from "../constants/iep";
-import { IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
+import { IEP_PROGRAM_REQUIRED_SECTIONS, IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
 import { LIMITS } from "../constants/limits";
 import { ResponseError } from "../error/response-error";
 import { TeacherRole, type IepProgramAction, type IepProgramStatus, type Prisma } from "../generated/prisma/client";
@@ -10,7 +10,7 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { emptySections, numberGoals, semesterInfo, type IepProgramListResponse, type IepProgramProfile, type IepProgramResponse } from "../model/iep-program-model";
 import { choicesOf, unknownChoices, type Choice } from "../utils/iep-program-choices";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { formatIsoDate, todayIn } from "../utils/date";
+import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { ageOn, teamOf } from "../utils/iep-program-profile";
 import { serializable } from "../utils/iep-transaction";
 import type { IepProgramCommandRequest, IepProgramSections } from "../validation/iep-program-validation";
@@ -22,6 +22,7 @@ const programSelect = {
   status: true,
   version: true,
   content: true,
+  done_sections: true,
   submitted_at: true,
   approved_at: true,
   created_at: true,
@@ -35,6 +36,7 @@ const programSelect = {
 type Row = Prisma.IepProgramGetPayload<{ select: typeof programSelect }>;
 
 const sectionsOf = (row: { content: Prisma.JsonValue }) => row.content as unknown as IepProgramSections;
+const doneOf = (row: { done_sections: string[] }) => row.done_sections as IepProgramSection[];
 
 // Every goal and short term goal keeps one id from the day it is written: the weekly goals that follow it point to it.
 function withIds(goals: IepProgramSections[IepProgramSection.GOALS]): IepProgramSections[IepProgramSection.GOALS] {
@@ -95,14 +97,16 @@ export class IepProgramService {
     } else {
       if (!writer) throw new ResponseError(403, AuthErrorMessage.ACCESS_DENIED);
       if (row.status !== "DRAFT") throw new ResponseError(409, IepProgramErrorMessage.NOT_DRAFT);
+      if (doneOf(row).includes(section)) throw new ResponseError(409, IepProgramErrorMessage.SECTION_DONE);
     }
     const named = section === IepProgramSection.SERVICES ? await IepProgramService.nameSubjects(data as IepProgramSections[IepProgramSection.SERVICES], sectionsOf(row)[IepProgramSection.SERVICES]) : data;
     const next = section === IepProgramSection.GOALS ? withIds(named as IepProgramSections[IepProgramSection.GOALS]) : named;
     await IepProgramService.assertChoices(section, next, sectionsOf(row));
     await serializable(async (tx) => {
-      const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true, content: true } });
+      const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true, content: true, done_sections: true } });
       if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
       if (current.version !== expectedVersion) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (section !== IepProgramSection.CONSENT && doneOf(current).includes(section)) throw new ResponseError(409, IepProgramErrorMessage.SECTION_DONE);
       if (current.status !== row.status) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       const content = { ...sectionsOf(current), [section]: next };
       await tx.iepProgram.update({ where: { id }, data: { content: content as unknown as Prisma.InputJsonValue, version: { increment: 1 } } });
@@ -111,21 +115,23 @@ export class IepProgramService {
     return IepProgramService.get(id, principal);
   }
 
-  // Sending, approving, sending back and reopening. Going back or reopening needs a reason.
+  // Sending, approving, sending back and reopening. Going back or reopening needs a reason. A section is marked done or opened again
+  // by the SE teacher while the IEP is a draft.
   static async command(id: string, request: IepProgramCommandRequest, principal: AuthPrincipal): Promise<IepProgramResponse> {
+    if (request.command === IepProgramCommand.MARK_DONE || request.command === IepProgramCommand.REOPEN_SECTION) return IepProgramService.sectionCommand(id, request, principal);
     const row = await IepProgramService.find(id);
     await IepAccessService.assertCanRead(row.student_id, principal);
     const reason = request.reason?.trim() ?? "";
     const send = request.command === IepProgramCommand.SUBMIT;
     if (send) await IepAccessService.assertCanWrite(row.student_id, principal);
     else await IepAccessService.assertCanGuide(row.student_id, principal);
-    const plan: Record<IepProgramCommand, { from: IepProgramStatus; to: IepProgramStatus; action: IepProgramAction; wrong: IepProgramErrorMessage }> = {
+    const plan: Record<Exclude<IepProgramCommand, IepProgramCommand.MARK_DONE | IepProgramCommand.REOPEN_SECTION>, { from: IepProgramStatus; to: IepProgramStatus; action: IepProgramAction; wrong: IepProgramErrorMessage }> = {
       [IepProgramCommand.SUBMIT]: { from: "DRAFT", to: "IN_REVIEW", action: "SUBMITTED", wrong: IepProgramErrorMessage.NOT_DRAFT },
       [IepProgramCommand.APPROVE]: { from: "IN_REVIEW", to: "APPROVED", action: "APPROVED", wrong: IepProgramErrorMessage.NOT_IN_REVIEW },
       [IepProgramCommand.RETURN]: { from: "IN_REVIEW", to: "DRAFT", action: "RETURNED", wrong: IepProgramErrorMessage.NOT_IN_REVIEW },
       [IepProgramCommand.REOPEN]: { from: "APPROVED", to: "DRAFT", action: "REOPENED", wrong: IepProgramErrorMessage.NOT_APPROVED },
     };
-    const step = plan[request.command];
+    const step = plan[request.command as keyof typeof plan];
     if (row.status !== step.from) throw new ResponseError(409, step.wrong);
     if ((request.command === IepProgramCommand.RETURN || request.command === IepProgramCommand.REOPEN) && reason === "") throw new ResponseError(400, IepProgramErrorMessage.REASON_REQUIRED);
     if (send) {
@@ -142,14 +148,60 @@ export class IepProgramService {
         data: {
           status: step.to,
           version: { increment: 1 },
-          ...(send ? { submitted_at: now } : {}),
+          ...(send ? { submitted_at: now, done_sections: IEP_PROGRAM_REQUIRED_SECTIONS } : {}),
           ...(request.command === IepProgramCommand.APPROVE ? { approved_at: now, approved_by_id: principal.user.id } : {}),
-          ...(request.command === IepProgramCommand.REOPEN || request.command === IepProgramCommand.RETURN ? { approved_at: null, approved_by_id: null } : {}),
+          ...(request.command === IepProgramCommand.REOPEN || request.command === IepProgramCommand.RETURN ? { approved_at: null, approved_by_id: null, done_sections: [] } : {}),
         },
       });
       await tx.iepProgramChange.create({ data: { program_id: id, action: step.action, reason: reason === "" ? null : reason, changed_by_id: principal.user.id } });
     });
     return IepProgramService.get(id, principal);
+  }
+
+  // Marks a section done, or opens it again. A section is done once it is filled; the last required one sends the IEP to the
+  // coordinator in the same transaction, as SUBMIT does.
+  private static async sectionCommand(id: string, request: IepProgramCommandRequest, principal: AuthPrincipal): Promise<IepProgramResponse> {
+    const row = await IepProgramService.find(id);
+    await IepAccessService.assertCanWrite(row.student_id, principal);
+    const section = request.section!;
+    const marking = request.command === IepProgramCommand.MARK_DONE;
+    if (!IEP_PROGRAM_REQUIRED_SECTIONS.includes(section)) throw new ResponseError(400, IepProgramErrorMessage.SECTION_NOT_REQUIRED);
+    if (row.status !== "DRAFT") throw new ResponseError(409, IepProgramErrorMessage.NOT_DRAFT);
+    const done = doneOf(row);
+    if (marking && done.includes(section)) throw new ResponseError(409, IepProgramErrorMessage.SECTION_DONE);
+    if (!marking && !done.includes(section)) throw new ResponseError(409, IepProgramErrorMessage.SECTION_NOT_DONE);
+    if (marking && IepProgramService.missing(sectionsOf(row)).includes(section)) throw new ResponseError(400, IepProgramErrorMessage.SECTION_NOT_FILLED);
+    await serializable(async (tx) => {
+      const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true, done_sections: true } });
+      if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
+      if (current.version !== request.expected_version || current.status !== "DRAFT") throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      const kept = doneOf(current).filter((item) => item !== section);
+      const next = marking ? IEP_PROGRAM_REQUIRED_SECTIONS.filter((item) => kept.includes(item) || item === section) : kept;
+      const send = marking && IEP_PROGRAM_REQUIRED_SECTIONS.every((item) => next.includes(item));
+      await tx.iepProgram.update({
+        where: { id },
+        data: { done_sections: next, version: { increment: 1 }, ...(send ? { status: "IN_REVIEW", submitted_at: new Date() } : {}) },
+      });
+      await tx.iepProgramChange.create({ data: { program_id: id, action: marking ? "SECTION_DONE" : "SECTION_REOPENED", section, changed_by_id: principal.user.id } });
+      if (send) await tx.iepProgramChange.create({ data: { program_id: id, action: "SUBMITTED", changed_by_id: principal.user.id } });
+    });
+    return IepProgramService.get(id, principal);
+  }
+
+  // Whether the student has a Plan IEP approved for the semester that holds the day: the weekly work of that semester waits for it.
+  // One approved once stays so while the coordinator reopens it for a change. A day no semester holds is not held back.
+  static async approvedFor(studentId: string, date: string): Promise<boolean> {
+    const day = parseIsoDate(date);
+    const holds = { start_date: { lte: day }, end_date: { gte: day } };
+    if ((await prismaClient.semester.count({ where: holds })) === 0) return true;
+    const approved = await prismaClient.iepProgram.count({
+      where: { student_id: studentId, semester: holds, OR: [{ status: "APPROVED" }, { changes: { some: { action: "APPROVED" } } }] },
+    });
+    return approved > 0;
+  }
+
+  static async assertApprovedFor(studentId: string, date: string): Promise<void> {
+    if (!(await IepProgramService.approvedFor(studentId, date))) throw new ResponseError(409, IepProgramErrorMessage.PLAN_IEP_NOT_APPROVED);
   }
 
   // The sections still empty that a coordinator needs filled to read the IEP: every one but the team (read from Central) and the consent
@@ -245,6 +297,8 @@ export class IepProgramService {
       can_manage: guide,
       can_record_consent: (writer || guide) && row.status !== "DRAFT",
       content: { ...content, [IepProgramSection.GOALS]: numberGoals(content[IepProgramSection.GOALS]) },
+      done_sections: doneOf(row),
+      required_sections: IEP_PROGRAM_REQUIRED_SECTIONS,
       submitted_at: row.submitted_at?.toISOString() ?? null,
       approved_at: row.approved_at?.toISOString() ?? null,
       approved_by: row.approved_by?.email ?? null,

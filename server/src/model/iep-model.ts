@@ -74,6 +74,8 @@ export type IepDesignResponse = {
   // The coordinator's notes, oldest first, and how many of them are not resolved yet.
   notes: IepNoteResponse[];
   open_note_count: number;
+  // Whether the Plan IEP of the semester of the week is approved: the weekly work and the reports wait for it.
+  plan_iep_approved: boolean;
 };
 
 export type IepStudentItem = {

@@ -42,6 +42,7 @@ import type {
   IepReopenRequest,
 } from "../validation/iep-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepProgramService } from "./iep-program-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { awaitingReportIds } from "./iep-report-review-service";
 
@@ -520,6 +521,7 @@ export class IepService {
       can_manage: canManage && (plan === null || plan.closed_at === null),
       notes: notes.map((note) => ({ id: note.id, goal_id: note.goal_id, field: note.field, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
       open_note_count: notes.filter((note) => note.resolved_at === null).length,
+      plan_iep_approved: await IepProgramService.approvedFor(studentId, week ?? todayIn(SCHOOL_TIME_ZONE)),
     };
   }
 

@@ -16,7 +16,7 @@ import { addDays, parseIsoDate, todayIn } from "../utils/date";
 import { centralId } from "./academic-fixtures";
 import { IepReportAutomationService } from "../service/iep-report-automation-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
-import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER, prepareLegacyPlans } from "./iep-world";
+import { approveProgram, clearProgram, DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WEEK_NOTES, WRITER, prepareLegacyPlans } from "./iep-world";
 import { closePortalFixture, openPortalToday } from "./portal-fixtures";
 import { TEST_RUN_ID, type TestPerson, seedPhoto } from "./test-utils";
 
@@ -221,11 +221,13 @@ describe("the weekly report of a plan", () => {
     const { planId, goalId } = await weekPlan("ana", teacher, W2);
     const cookie = await signIn(teacher, WRITER);
     const semester = await prismaClient.semester.findFirstOrThrow({ orderBy: { position: "asc" } });
+    await clearProgram(world.id("ana"), semester.id);
     const program = await call<IepProgramResponse>("POST", `/api/iep/students/${world.id("ana")}/programs`, cookie, { semester_id: semester.id });
     const saved = await call<IepProgramResponse>("PUT", `/api/iep/programs/${program.body.data!.id}/sections/GOALS`, cookie, {
       expected_version: 1,
       data: { goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }] }], learning: [] },
     });
+    await approveProgram(program.body.data!.id);
     const short = saved.body.data!.content.GOALS.goals[0]!.short_goals[0]!;
     await prismaClient.iepGoalVersion.updateMany({ where: { goal_id: goalId }, data: { short_goal_id: short.id } });
     // The report was built when the week was submitted; a touched entry makes it be built again.

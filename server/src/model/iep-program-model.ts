@@ -71,6 +71,9 @@ export type IepProgramResponse = {
   can_record_consent: boolean;
   profile: IepProgramProfile;
   content: IepProgramContent;
+  // The sections the SE teacher marked done, and the ones to mark before the IEP goes to the coordinator.
+  done_sections: IepProgramSection[];
+  required_sections: IepProgramSection[];
   submitted_at: string | null;
   approved_at: string | null;
   approved_by: string | null;

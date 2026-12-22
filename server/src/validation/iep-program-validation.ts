@@ -177,8 +177,13 @@ export class IepProgramValidation {
       expected_version: version(),
       command: z.enum(IepProgramCommand, { error: IepProgramErrorMessage.INVALID_COMMAND }),
       reason: z.string().trim().max(LIMITS.IEP_REASON_MAX).optional(),
+      section: z.enum(IepProgramSection, { error: IepProgramErrorMessage.INVALID_SECTION }).optional(),
     })
-    .strict();
+    .strict()
+    .refine((request) => (request.command === IepProgramCommand.MARK_DONE || request.command === IepProgramCommand.REOPEN_SECTION) === (request.section !== undefined), {
+      error: IepProgramErrorMessage.SECTION_REQUIRED,
+      path: ["section"],
+    });
 
   static readonly CATALOG_QUERY = z
     .object({ kind: z.enum(IepCatalogKind, { error: IepProgramErrorMessage.INVALID_KIND }).optional(), include_inactive: z.enum(["true", "false"]).optional() })

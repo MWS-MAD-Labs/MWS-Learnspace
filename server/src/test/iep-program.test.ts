@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { IepAdaptation, IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
+import { IEP_PROGRAM_REQUIRED_SECTIONS, IepAdaptation, IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
 import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
 import { emptySections } from "../model/iep-program-model";
 import { ageOn, teamOf } from "../utils/iep-program-profile";
-import { MANAGER, SECONDARY, WIDE, WRITER, iepWorld } from "./iep-world";
+import { MANAGER, SECONDARY, WEEK_NOTES, WIDE, WRITER, iepWorld, monday } from "./iep-world";
 
-const world = iepWorld("pg");
+const world = iepWorld("pg", { programs: false });
 const { call, signIn } = world;
 
 beforeAll(() => world.setup());
@@ -21,6 +21,10 @@ beforeEach(() => world.reset());
 const semesterId = async () => (await prismaClient.semester.findFirstOrThrow({ orderBy: { position: "asc" } })).id;
 const programsPath = (student: string) => `/api/iep/students/${world.id(student)}/programs`;
 const section = (id: string, key: IepProgramSection, cookie: string, version: number, data: unknown) => call<IepProgramResponse>("PUT", `/api/iep/programs/${id}/sections/${key}`, cookie, { expected_version: version, data });
+const done = (id: string, cookie: string, version: number, key: IepProgramSection) =>
+  call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, cookie, { expected_version: version, command: IepProgramCommand.MARK_DONE, section: key });
+const reopenSection = (id: string, cookie: string, version: number, key: IepProgramSection) =>
+  call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, cookie, { expected_version: version, command: IepProgramCommand.REOPEN_SECTION, section: key });
 const command = (id: string, cookie: string, version: number, name: IepProgramCommand, reason?: string) => call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, cookie, { expected_version: version, command: name, ...(reason ? { reason } : {}) });
 
 const goals = (over: Record<string, unknown> = {}) => ({
@@ -247,6 +251,94 @@ describe("the way an IEP goes", () => {
     expect(reopened.body.data).toMatchObject({ status: "DRAFT", approved_at: null, approved_by: null });
     const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, orderBy: { created_at: "asc" }, select: { action: true } });
     expect(changes.map((change) => change.action)).toContain("REOPENED");
+  });
+
+  it("is sent section by section: a done section is closed to writing, and the last one sends it to the coordinator", async () => {
+    const { teacher, id } = await started();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    let version = (await fill(id, teacher)).body.data!.version;
+
+    const first = await done(id, teacher, version, IepProgramSection.IDENTITY);
+    expect(first.status).toBe(200);
+    expect(first.body.data).toMatchObject({ status: "DRAFT", done_sections: [IepProgramSection.IDENTITY], required_sections: IEP_PROGRAM_REQUIRED_SECTIONS });
+    version = first.body.data!.version;
+    const written = await section(id, IepProgramSection.IDENTITY, teacher, version, { need_basis: "NOT_FORMAL", placement: null });
+    expect([written.status, written.body.errors]).toEqual([409, IepProgramErrorMessage.SECTION_DONE]);
+    expect((await done(id, teacher, version, IepProgramSection.IDENTITY)).body.errors).toBe(IepProgramErrorMessage.SECTION_DONE);
+    expect((await done(id, teacher, version, IepProgramSection.TEAM)).body.errors).toBe(IepProgramErrorMessage.SECTION_NOT_REQUIRED);
+    expect((await done(id, coordinator, version, IepProgramSection.HOME)).status).toBe(403);
+    expect((await command(id, teacher, version, IepProgramCommand.MARK_DONE)).status).toBe(400);
+    expect((await call("POST", `/api/iep/programs/${id}/commands`, teacher, { expected_version: version, command: IepProgramCommand.APPROVE, section: IepProgramSection.HOME })).status).toBe(400);
+
+    const rest = IEP_PROGRAM_REQUIRED_SECTIONS.filter((key) => key !== IepProgramSection.IDENTITY);
+    let last = first;
+    for (const key of rest) {
+      last = await done(id, teacher, version, key);
+      expect([key, last.status]).toEqual([key, 200]);
+      version = last.body.data!.version;
+      if (key !== rest.at(-1)) expect(last.body.data!.status).toBe("DRAFT");
+    }
+    expect(last.body.data).toMatchObject({ status: "IN_REVIEW", can_write: false });
+    expect(last.body.data!.submitted_at).not.toBeNull();
+    const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, orderBy: { created_at: "asc" }, select: { action: true } });
+    expect(changes.filter((change) => change.action === "SECTION_DONE")).toHaveLength(IEP_PROGRAM_REQUIRED_SECTIONS.length);
+    expect(changes.at(-1)!.action).toBe("SUBMITTED");
+  });
+
+  it("is not marked done while empty, and a done section is opened again only while the IEP is a draft", async () => {
+    const { teacher, id } = await started();
+    const empty = await done(id, teacher, 1, IepProgramSection.IDENTITY);
+    expect([empty.status, empty.body.errors]).toEqual([400, IepProgramErrorMessage.SECTION_NOT_FILLED]);
+    const filled = await fill(id, teacher);
+    const marked = await done(id, teacher, filled.body.data!.version, IepProgramSection.HOME);
+
+    const opened = await reopenSection(id, teacher, marked.body.data!.version, IepProgramSection.HOME);
+
+    expect(opened.body.data!.done_sections).toEqual([]);
+    expect((await section(id, IepProgramSection.HOME, teacher, opened.body.data!.version, { items: [{ title: "Focus", text: "Read at home" }] })).status).toBe(200);
+    expect((await reopenSection(id, teacher, opened.body.data!.version + 1, IepProgramSection.HOME)).body.errors).toBe(IepProgramErrorMessage.SECTION_NOT_DONE);
+    const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, select: { action: true, section: true } });
+    expect(changes).toContainEqual({ action: "SECTION_REOPENED", section: IepProgramSection.HOME });
+  });
+
+  it("starts over section by section when the coordinator sends it back or reopens it", async () => {
+    const { teacher, id } = await started();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    let version = (await fill(id, teacher)).body.data!.version;
+    for (const key of IEP_PROGRAM_REQUIRED_SECTIONS) version = (await done(id, teacher, version, key)).body.data!.version;
+
+    const back = await command(id, coordinator, version, IepProgramCommand.RETURN, "The goals need strategies");
+    expect(back.body.data).toMatchObject({ status: "DRAFT", done_sections: [] });
+
+    const sent = await command(id, teacher, back.body.data!.version, IepProgramCommand.SUBMIT);
+    expect(sent.body.data!.done_sections).toEqual(IEP_PROGRAM_REQUIRED_SECTIONS);
+    const approved = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.APPROVE);
+    const reopened = await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN, "A goal changed");
+    expect(reopened.body.data).toMatchObject({ status: "DRAFT", done_sections: [] });
+  });
+
+  it("opens the weekly work of its semester once approved, and keeps it open while the coordinator reopens it", async () => {
+    const { teacher, id } = await started();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    const { planId, design } = await world.api.readyPlan("ana", world.teacherOne, { period_start: monday(-1) });
+    const goalId = design.goals[0]!.id;
+    const week = { week_starting: monday(-1), expected_version: 0, ...WEEK_NOTES, entries: [{ goal_id: goalId, expected_goal_lifecycle_version: 1, score: 3, achievement_confirmed: false, strategy_support: "Picture cards", response_outcome: "Greeted a classmate" }] };
+    const save = () => call("PUT", `/api/iep/plans/${planId}/evidence`, teacher, week);
+    const opened = async () => (await world.api.plan(planId, teacher)).body.data!.plan_iep_approved;
+
+    expect(await opened()).toBe(false);
+    const locked = await save();
+    expect([locked.status, locked.body.errors]).toEqual([409, IepProgramErrorMessage.PLAN_IEP_NOT_APPROVED]);
+
+    let version = (await fill(id, teacher)).body.data!.version;
+    for (const key of IEP_PROGRAM_REQUIRED_SECTIONS) version = (await done(id, teacher, version, key)).body.data!.version;
+    expect(await opened()).toBe(false);
+    const approved = await command(id, coordinator, version, IepProgramCommand.APPROVE);
+
+    expect(await opened()).toBe(true);
+    expect((await save()).status).toBe(200);
+    await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN, "A goal changed");
+    expect(await opened()).toBe(true);
   });
 
   it("records the consent once the IEP has left the draft, by the SE teacher or the coordinator, and not before", async () => {

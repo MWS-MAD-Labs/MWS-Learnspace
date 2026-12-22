@@ -14,6 +14,18 @@ export enum IepProgramSection {
 
 export const IEP_PROGRAM_SECTIONS = Object.values(IepProgramSection);
 
+// The sections the SE teacher marks done: the team comes from Central and the consent is recorded once the IEP is sent. Marking the
+// last of them done sends the IEP to the coordinator.
+export const IEP_PROGRAM_REQUIRED_SECTIONS: IepProgramSection[] = [
+  IepProgramSection.IDENTITY,
+  IepProgramSection.PERFORMANCE,
+  IepProgramSection.SERVICES,
+  IepProgramSection.GOALS,
+  IepProgramSection.SCHEDULE,
+  IepProgramSection.MEASURES,
+  IepProgramSection.HOME,
+];
+
 // Why the student needs an IEP.
 export enum IepNeedBasis {
   IDENTIFIED = "IDENTIFIED",
@@ -74,12 +86,20 @@ export enum IepProgramCommand {
   APPROVE = "APPROVE",
   RETURN = "RETURN",
   REOPEN = "REOPEN",
+  MARK_DONE = "MARK_DONE",
+  REOPEN_SECTION = "REOPEN_SECTION",
 }
 
 export enum IepProgramErrorMessage {
   INVALID_SECTION = "Section must be one of the sections of the IEP",
   INVALID_KIND = "Kind must be a kind of IEP list",
-  INVALID_COMMAND = "Command must be SUBMIT, APPROVE, RETURN or REOPEN",
+  INVALID_COMMAND = "Command must be SUBMIT, APPROVE, RETURN, REOPEN, MARK_DONE or REOPEN_SECTION",
+  SECTION_REQUIRED = "Say which section is marked done or opened again",
+  SECTION_NOT_REQUIRED = "This section is not one the SE teacher marks done",
+  SECTION_DONE = "This section is done. Open it again to change it",
+  SECTION_NOT_DONE = "This section is not done",
+  SECTION_NOT_FILLED = "Fill in this section before marking it done",
+  PLAN_IEP_NOT_APPROVED = "The weekly work opens once the Plan IEP of the semester is approved",
   INVALID_DATE = "Dates are written as YYYY-MM-DD",
   INVALID_ACTIVE = "Active must be true or false",
   NOT_FOUND = "IEP not found",

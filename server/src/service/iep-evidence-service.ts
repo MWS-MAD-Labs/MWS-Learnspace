@@ -35,6 +35,7 @@ import type {
 } from "../validation/iep-evidence-validation";
 import { logger } from "../lib/logger";
 import { IepAccessService } from "./iep-access-service";
+import { IepProgramService } from "./iep-program-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
@@ -284,6 +285,7 @@ export class IepEvidenceService {
   static async save(planId: string, request: IepEvidenceSaveRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
+    await IepProgramService.assertApprovedFor(found.student_id, request.week_starting);
     await assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
     await assertSchoolWeek(found, request.week_starting);
@@ -311,6 +313,7 @@ export class IepEvidenceService {
   static async submit(planId: string, request: IepEvidenceSubmitRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
+    await IepProgramService.assertApprovedFor(found.student_id, request.week_starting);
     await assertPlanWeek(found, request.week_starting);
     assertWeekStarted(request.week_starting);
     await assertSchoolWeek(found, request.week_starting);
@@ -387,6 +390,7 @@ export class IepEvidenceService {
   static async restore(planId: string, number: number, request: IepEvidenceRestoreRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanWrite(found.student_id, principal);
+    await IepProgramService.assertApprovedFor(found.student_id, request.week_starting);
     await assertPlanWeek(found, request.week_starting);
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
