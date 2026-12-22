@@ -59,8 +59,13 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
   [IepProgramSection.PERFORMANCE]: z
     .object({
       assessments: open(),
-      areas: z
-        .array(z.object({ area: label(), strengths: text(LIMITS.IEP_PROGRAM_TEXT_MAX), needs: text(LIMITS.IEP_PROGRAM_TEXT_MAX), impact: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
+      // As the school writes it: the areas the student is strong in, and apart from them the areas of need, each with how it holds back learning.
+      strengths: z
+        .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
+        .max(LIMITS.IEP_PROGRAM_AREAS_MAX)
+        .refine((areas) => unique(areas.map((item) => item.area)), IepProgramErrorMessage.DUPLICATE),
+      needs: z
+        .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX), impact: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
         .max(LIMITS.IEP_PROGRAM_AREAS_MAX)
         .refine((areas) => unique(areas.map((item) => item.area)), IepProgramErrorMessage.DUPLICATE),
     })

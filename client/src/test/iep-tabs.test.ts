@@ -65,8 +65,8 @@ describe("the tabs of one student", () => {
     ["the SE teacher", [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]],
     ["the coordinator", [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE]],
     ["a reader", [Permission.USE, Permission.IEP_READ]],
-  ])("has the plan with the overview and each stretch of the IEP for %s", (_who, permissions) => {
-    expect(studentLabels(permissions)).toEqual([IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.WEEKLY, IepTabLabel.MONTHLY, IepTabLabel.MID_SEMESTER, IepTabLabel.PROGRAM]);
+  ])("has the Plan IEP first, then the plan with the overview and each stretch of the IEP for %s", (_who, permissions) => {
+    expect(studentLabels(permissions)).toEqual([IepTabLabel.PLAN_IEP, IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.WEEKLY, IepTabLabel.MONTHLY, IepTabLabel.MID_SEMESTER, IepTabLabel.PROGRAM]);
   });
 
   it("has no tab for a person who may not read the IEP", () => {

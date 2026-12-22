@@ -6,7 +6,7 @@ import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath,
 import { ButtonLabel, IepPlanText, IepProgramTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
+import { iepPlanIepRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
 import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
@@ -116,6 +116,7 @@ describe("the layout of a student", () => {
     [iepMonthlyRoute(IEP_STUDENT_ID), IepProgramTabLabel.MONTHLY],
     [`${iepMonthlyRoute(IEP_STUDENT_ID)}/2026-11`, IepProgramTabLabel.MONTHLY],
     [iepProgramRoute(IEP_STUDENT_ID), IepProgramTabLabel.SEMESTER],
+    [iepPlanIepRoute(IEP_STUDENT_ID), IepProgramTabLabel.STUDENTS],
   ])("keeps the tab the page is under lit for %s", async (path, label) => {
     await open(IepPlanStatus.READY, path);
 

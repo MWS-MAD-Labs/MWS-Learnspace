@@ -79,10 +79,15 @@ const PROGRAM = {
   identity: { need_basis: IepNeedBasis.IDENTIFIED, placement: "Kelas Reguler dengan bantuan guru pembimbing" },
   performance: {
     assessments: "Asesmen awal semester oleh Resource Center (observasi kelas, tes membaca permulaan, dan wawancara orang tua) menunjukkan Kirana belajar paling baik dengan petunjuk visual dan langkah pendek.",
-    areas: [
-      { area: "Area Membaca", strengths: "Mengenali sebagian besar huruf dan menyukai buku bergambar.", needs: "Merangkai suku kata menjadi kata masih sering tertukar, terutama huruf yang bentuknya mirip.", impact: "Kirana membutuhkan waktu lebih lama membaca instruksi tugas dan masih bergantung pada gambar." },
-      { area: "Area Regulasi Fokus & Interaksi Sosial", strengths: "Ramah saat disapa dan senang bekerja bersama satu teman yang ia kenal.", needs: "Perhatiannya mudah beralih saat suasana kelas ramai, dan ia menunggu diajak sebelum bergabung bermain.", impact: "Tugas meja sering belum selesai pada waktunya dan Kirana kurang terlibat saat kegiatan kelompok." },
-      { area: "Area Keterampilan Menulis & Bercerita", strengths: "Kaya ide ketika bercerita secara lisan tentang keluarganya.", needs: "Genggaman pensil belum stabil sehingga bentuk dan ukuran huruf belum konsisten.", impact: "Tulisan sulit dibaca dan Kirana cepat lelah saat harus menulis lebih dari satu baris." },
+    strengths: [
+      { area: "Area Membaca", text: "Mengenali sebagian besar huruf dan menyukai buku bergambar." },
+      { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Ramah saat disapa dan senang bekerja bersama satu teman yang ia kenal." },
+      { area: "Area Keterampilan Menulis & Bercerita", text: "Kaya ide ketika bercerita secara lisan tentang keluarganya." },
+    ],
+    needs: [
+      { area: "Area Membaca", text: "Merangkai suku kata menjadi kata masih sering tertukar, terutama huruf yang bentuknya mirip.", impact: "Kirana membutuhkan waktu lebih lama membaca instruksi tugas dan masih bergantung pada gambar." },
+      { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Perhatiannya mudah beralih saat suasana kelas ramai, dan ia menunggu diajak sebelum bergabung bermain.", impact: "Tugas meja sering belum selesai pada waktunya dan Kirana kurang terlibat saat kegiatan kelompok." },
+      { area: "Area Keterampilan Menulis & Bercerita", text: "Genggaman pensil belum stabil sehingga bentuk dan ukuran huruf belum konsisten.", impact: "Tulisan sulit dibaca dan Kirana cepat lelah saat harus menulis lebih dari satu baris." },
     ],
   },
   services: {

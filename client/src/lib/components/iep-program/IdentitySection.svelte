@@ -3,7 +3,8 @@
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepCatalogKind, IepNeedBasis, IepProgramSection } from "#lib/constants/iep-program.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { NEED_BASIS_LABEL, ageLabel } from "#lib/utils/iep-program.ts";
+  import { GENDER_LABEL } from "#lib/constants/academic.ts";
+  import { NEED_BASIS_LABEL, ageLabel, parentsLabel } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
@@ -21,10 +22,12 @@
   <dl class="read">
     <div><dt>{IepProgramFieldText.NAME}</dt><dd>{student.full_name}</dd></div>
     <div><dt>{IepProgramFieldText.NIS}</dt><dd>{student.nis ?? ""}</dd></div>
+    <div><dt>{IepProgramFieldText.GENDER}</dt><dd>{GENDER_LABEL[profile.gender]}</dd></div>
     <div>
       <dt>{IepProgramFieldText.BIRTH_DATE}</dt>
       <dd>{profile.birth_date ?? IepProgramText.NOT_ASSIGNED}{#if profile.age}<span class="muted note">({ageLabel(profile.age)})</span>{/if}</dd>
     </div>
+    <div><dt>{IepProgramFieldText.PARENTS}</dt><dd>{profile.parents.length > 0 ? parentsLabel(profile.parents) : IepProgramText.NOT_ASSIGNED}</dd></div>
     <div><dt>{IepProgramFieldText.ADDRESS}</dt><dd>{profile.address ?? IepProgramText.NOT_ASSIGNED}</dd></div>
     <div><dt>{IepProgramFieldText.PHONE}</dt><dd>{profile.phone ?? IepProgramText.NOT_ASSIGNED}</dd></div>
     <div><dt>{IepProgramFieldText.NEED_BASIS}</dt><dd>{saved.need_basis ? NEED_BASIS_LABEL[saved.need_basis] : IepProgramText.NOTHING_YET}</dd></div>

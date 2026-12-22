@@ -7,7 +7,8 @@
   import SchoolFooter from "#lib/components/iep/print/SchoolFooter.svelte";
   import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
-  import { CONSENT_LABEL, NEED_BASIS_LABEL, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { GENDER_LABEL } from "#lib/constants/academic.ts";
+  import { CONSENT_LABEL, NEED_BASIS_LABEL, parentsLabel, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
   import { adaptationRows, scheduleLines } from "#lib/utils/iep-program-print.ts";
   import type { IepProgram } from "#lib/validation/iep-program.ts";
   import PrintTable from "./PrintTable.svelte";
@@ -52,6 +53,7 @@
       <tr><th scope="row">{IepPrintText.STUDENT_NAME}</th><td>{program.student.full_name}</td></tr>
       <tr><th scope="row">{IepProgramFieldText.NIS}</th><td>{program.student.nis ?? ""}</td></tr>
       <tr><th scope="row">{IepProgramText.SEMESTER}</th><td>{program.semester.name}</td></tr>
+      {#if profile.unit}<tr><th scope="row">{IepProgramText.UNIT}</th><td>{profile.unit}</td></tr>{/if}
       <tr><th scope="row">{IepPrintText.PERIOD}</th><td>{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</td></tr>
       <tr><th scope="row">{IepPrintText.STATUS}</th><td>{PROGRAM_STATUS_LABEL[program.status]}</td></tr>
       {#if program.approved_by}<tr><th scope="row">{IepProgramText.APPROVED_BY}</th><td>{program.approved_by}{#if program.approved_at}{" "}{IepPrintText.APPROVED_ON} {program.approved_at.slice(0, 10)}{/if}</td></tr>{/if}
@@ -61,7 +63,9 @@
   {@render heading(IepProgramSection.IDENTITY)}
   <table class="facts">
     <tbody>
+      <tr><th scope="row">{IepProgramFieldText.GENDER}</th><td>{GENDER_LABEL[profile.gender]}</td></tr>
       <tr><th scope="row">{IepProgramFieldText.BIRTH_DATE}</th><td>{profile.birth_date ?? ""}{#if profile.age}{" "}({ageLabel(profile.age)}){/if}</td></tr>
+      <tr><th scope="row">{IepProgramFieldText.PARENTS}</th><td>{parentsLabel(profile.parents)}</td></tr>
       <tr><th scope="row">{IepProgramFieldText.ADDRESS}</th><td>{profile.address ?? ""}</td></tr>
       <tr><th scope="row">{IepProgramFieldText.PHONE}</th><td>{profile.phone ?? ""}</td></tr>
       <tr><th scope="row">{IepProgramFieldText.NEED_BASIS}</th><td>{content.IDENTITY.need_basis ? NEED_BASIS_LABEL[content.IDENTITY.need_basis] : ""}</td></tr>
@@ -85,15 +89,18 @@
       <tbody><tr><th scope="row">{IepProgramFieldText.ASSESSMENTS}</th><td>{content.PERFORMANCE.assessments}</td></tr></tbody>
     </table>
   {/if}
-  {#each content.PERFORMANCE.areas as item (item.area)}
-    <table class="facts block">
-      <thead><tr><th scope="col" colspan="2" class="title">{item.area}</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">{IepProgramFieldText.STRENGTHS}</th><td>{item.strengths}</td></tr>
-        <tr><th scope="row">{IepProgramFieldText.NEEDS}</th><td>{item.needs}</td></tr>
-        <tr><th scope="row">{IepProgramFieldText.IMPACT}</th><td>{item.impact}</td></tr>
-      </tbody>
-    </table>
+  <!-- As the document has it: the strengths, the needs and their impact, each a table of its areas. -->
+  {#each [{ title: IepProgramFieldText.STRENGTHS, rows: content.PERFORMANCE.strengths.map((item) => [item.area, item.text]) }, { title: IepProgramFieldText.NEEDS, rows: content.PERFORMANCE.needs.map((item) => [item.area, item.text]) }, { title: IepProgramFieldText.IMPACT, rows: content.PERFORMANCE.needs.map((item) => [item.area, item.impact]) }] as part (part.title)}
+    {#if part.rows.length > 0}
+      <table class="facts block">
+        <thead><tr><th scope="col" colspan="2" class="title">{part.title}</th></tr></thead>
+        <tbody>
+          {#each part.rows as [area, words] (area)}
+            <tr><th scope="row">{area}</th><td>{words}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
   {/each}
 
   {@render heading(IepProgramSection.SERVICES)}

@@ -8,7 +8,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { iepProgramPdfPath } from "#lib/constants/api.ts";
   import { GuardianPrintText, IepDeliveryText, IepPrintText, IepProgramText } from "#lib/constants/copy.ts";
-  import { iepProgramViewRoute, iepProgramRoute } from "#lib/constants/routes.ts";
+  import { iepPlanIepRoute, iepProgramViewRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE } from "#lib/utils/iep-program.ts";
@@ -45,7 +45,7 @@
   {:else}
     <p class="note" role="status">{IepDeliveryText.PREVIEW_NOTE}</p>
     <div class="download">
-      <Button label={IepPrintText.BACK_PROGRAM} variant={ButtonVariant.OUTLINE} onclick={() => goto(iepProgramRoute(studentId))} />
+      <Button label={IepPrintText.BACK_PROGRAM} variant={ButtonVariant.OUTLINE} onclick={() => goto(iepPlanIepRoute(studentId))} />
       <Button label={GuardianPrintText.DOWNLOAD_PDF} icon={Download} onclick={() => downloadFromUrl(iepProgramPdfPath(program.id))} />
     </div>
     {#if semesters.length > 1}

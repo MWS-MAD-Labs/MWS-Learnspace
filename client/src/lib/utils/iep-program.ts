@@ -70,7 +70,7 @@ export function sectionFilled(section: IepProgramSection, program: IepProgram): 
     case IepProgramSection.TEAM:
       return program.profile.team.every((member) => member.name !== null);
     case IepProgramSection.PERFORMANCE:
-      return content.PERFORMANCE.areas.length > 0 || content.PERFORMANCE.assessments !== "";
+      return content.PERFORMANCE.strengths.length > 0 || content.PERFORMANCE.needs.length > 0 || content.PERFORMANCE.assessments !== "";
     case IepProgramSection.SERVICES:
       return content.SERVICES.subjects.length > 0 || content.SERVICES.non_academic.items.length > 0 || Object.values(content.SERVICES.accommodations).some((list) => list.length > 0);
     case IepProgramSection.GOALS:
@@ -206,7 +206,15 @@ export const newId = () => crypto.randomUUID();
 export const emptyStrategy = () => ({ title: "", description: "" });
 export const emptyShortGoal = () => ({ id: newId(), number: "", statement: "", strategies: [] as { title: string; description: string }[] });
 export const emptyGoal = (area: string) => ({ id: newId(), number: "", area, statement: "", short_goals: [] as ReturnType<typeof emptyShortGoal>[] });
-export const emptyArea = (area: string) => ({ area, strengths: "", needs: "", impact: "" });
+export const RELATION_LABEL = { FATHER: "Father", MOTHER: "Mother", GUARDIAN: "Guardian" } as const;
+// The parents as the identity of the document names them: "Bimo Wiratama (Father), Laras Wiratama (Mother)".
+export const parentsLabel = (parents: readonly { name: string; relationship: keyof typeof RELATION_LABEL | null }[]) =>
+  parents.map((parent) => (parent.relationship ? `${parent.name} (${RELATION_LABEL[parent.relationship]})` : parent.name)).join(", ");
+export const emptyStrength = (area: string) => ({ area, text: "" });
+export const emptyNeed = (area: string) => ({ area, text: "", impact: "" });
+// The first area of the list not yet in the rows, for a new row; none when every area is taken.
+export const freeArea = (options: readonly { value: string }[], taken: readonly { area: string }[]) =>
+  options.find((option) => !taken.some((item) => item.area.toLowerCase() === option.value.toLowerCase()))?.value;
 export const emptyService = () => ({
   name: "",
   days: [] as IepWeekday[],

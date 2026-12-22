@@ -13,9 +13,9 @@ import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { CATALOG, PROGRAM_ID, completeContent, iepProgram, programList } from "./iep-program-fixtures.ts";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
-vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep/students/x/program/view") } }));
+vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep/students/x/plan-iep/view") } }));
 
-const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/program/view/+page.svelte");
+const { default: PrintPage } = await import("../routes/(app)/iep/students/[id]/plan-iep/view/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const LIST = iepStudentProgramsPath(IEP_STUDENT_ID);
@@ -51,7 +51,7 @@ describe("the IEP of the semester laid out for paper", () => {
   });
 });
 
-describe("/iep/students/[id]/program/view", () => {
+describe("/iep/students/[id]/plan-iep/view", () => {
   it("holds the nine sections one after the other with their numbers, and the signatures at the end", async () => {
     open();
 
@@ -71,6 +71,20 @@ describe("/iep/students/[id]/program/view", () => {
     expect(title.tagName).toBe("STRONG");
     expect(title.nextElementSibling?.textContent).toBe("Reads aloud with the teacher");
     expect(title.parentElement?.textContent).toBe("Read aloudReads aloud with the teacher");
+  });
+
+  it("reads the strengths, the needs and the impact as three tables of areas, and the gender and the parents from Central", async () => {
+    const content = completeContent();
+    content.PERFORMANCE = { assessments: "Observation", strengths: [{ area: "Area Membaca", text: "Reads long texts" }], needs: [{ area: "Area Kognitif", text: "Loses focus", impact: "Needs prompts" }] };
+    open(iepProgram({ content }));
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+
+    const table = (title: string) => screen.getAllByRole("table").find((item) => item.querySelector("thead th.title")?.textContent === title)!;
+    expect(within(table(IepProgramFieldText.STRENGTHS)).getByRole("rowheader", { name: "Area Membaca" }).nextElementSibling?.textContent).toBe("Reads long texts");
+    expect(within(table(IepProgramFieldText.NEEDS)).getByRole("rowheader", { name: "Area Kognitif" }).nextElementSibling?.textContent).toBe("Loses focus");
+    expect(within(table(IepProgramFieldText.IMPACT)).getByRole("rowheader", { name: "Area Kognitif" }).nextElementSibling?.textContent).toBe("Needs prompts");
+    expect(screen.getByRole("rowheader", { name: IepProgramFieldText.GENDER }).nextElementSibling?.textContent).toBe("Female");
+    expect(screen.getByRole("rowheader", { name: IepProgramFieldText.PARENTS }).nextElementSibling?.textContent).toBe("Raden Soerjo (Father)");
   });
 
   it("reads each scheduled service as a table under its name, the label of each line on the left", async () => {
@@ -136,7 +150,7 @@ describe("/iep/students/[id]/program/view", () => {
     expect(switcher.getAllByRole("button").length).toBe(2);
     expect(switcher.getAllByRole("button").filter((button) => button.getAttribute("aria-current") === "true")).toHaveLength(1);
     await userEvent.click(switcher.getByRole("button", { name: /Semester 1 2025\/2026/ }));
-    expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/semester/${IEP_STUDENT_ID}/view?program=99999999-9999-4999-8999-999999999999`);
+    expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/plan-iep/${IEP_STUDENT_ID}/view?program=99999999-9999-4999-8999-999999999999`);
     expect(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: IepPrintText.BACK_PROGRAM })).toBeInTheDocument();
   });

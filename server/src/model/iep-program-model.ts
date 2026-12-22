@@ -1,12 +1,13 @@
 import type { IepProgramSections } from "../validation/iep-program-validation";
 import { IepProgramSection, type IepTeamRole } from "../constants/iep-program";
 import { formatIsoDate } from "../utils/date";
+import type { Gender } from "../generated/prisma/client";
 
 // What a new IEP holds: every section empty.
 export const emptySections = (): IepProgramSections => ({
   [IepProgramSection.IDENTITY]: { need_basis: null, placement: null },
   [IepProgramSection.TEAM]: {},
-  [IepProgramSection.PERFORMANCE]: { assessments: "", areas: [] },
+  [IepProgramSection.PERFORMANCE]: { assessments: "", strengths: [], needs: [] },
   [IepProgramSection.SERVICES]: { subjects: [], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   [IepProgramSection.GOALS]: { goals: [], learning: [] },
   [IepProgramSection.SCHEDULE]: { services: [] },
@@ -43,6 +44,12 @@ export function numberGoals(goals: Goals): IepProgramGoalsResponse {
 
 // What the IEP shows of the student that Central holds: read, never written here.
 export type IepProgramProfile = {
+  gender: Gender;
+  // The grade and the unit the student is in, for the heading of the document ("Junior High").
+  grade: string | null;
+  unit: string | null;
+  // The active guardians, the primary one first: the names of the parents in the identity.
+  parents: { name: string; relationship: "FATHER" | "MOTHER" | "GUARDIAN" | null }[];
   birth_date: string | null;
   age: { years: number; months: number } | null;
   address: string | null;

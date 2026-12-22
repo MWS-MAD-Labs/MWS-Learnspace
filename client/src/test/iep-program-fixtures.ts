@@ -1,3 +1,4 @@
+import { Gender } from "#lib/constants/academic.ts";
 import { IepCatalogKind, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramProfile } from "#lib/validation/iep-program.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
@@ -10,7 +11,7 @@ const SHORT = "e4d40000-0000-4000-8000-000000000001";
 export const emptyContent = (): IepProgramContent => ({
   IDENTITY: { need_basis: null, placement: null },
   TEAM: {},
-  PERFORMANCE: { assessments: "", areas: [] },
+  PERFORMANCE: { assessments: "", strengths: [], needs: [] },
   SERVICES: { subjects: [], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   GOALS: { goals: [], learning: [] },
   SCHEDULE: { services: [] },
@@ -23,7 +24,7 @@ export const emptyContent = (): IepProgramContent => ({
 export const completeContent = (): IepProgramContent => ({
   ...emptyContent(),
   IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], placement: null },
-  PERFORMANCE: { assessments: "Reading check", areas: [] },
+  PERFORMANCE: { assessments: "Reading check", strengths: [], needs: [] },
   SERVICES: { subjects: [{ subject_id: null, subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   SCHEDULE: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
   MEASURES: { methods: [], other: "Portfolio", communication: [] },
@@ -38,6 +39,10 @@ export const completeContent = (): IepProgramContent => ({
 export const startedContent = (): IepProgramContent => ({ ...emptyContent(), IDENTITY: completeContent().IDENTITY, GOALS: completeContent().GOALS });
 
 export const profile = (over: Partial<IepProgramProfile> = {}): IepProgramProfile => ({
+  gender: Gender.FEMALE,
+  grade: "Grade 8",
+  unit: "Junior High",
+  parents: [{ name: "Raden Soerjo", relationship: "FATHER" }],
   birth_date: "2012-03-14",
   age: { years: 14, months: 8 },
   address: "Jl. Merpati No. 12, Ciputat",

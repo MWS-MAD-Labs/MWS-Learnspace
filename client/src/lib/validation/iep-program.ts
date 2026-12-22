@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { Gender } from "#lib/constants/academic.ts";
 
 // Shapes from docs/server/api-iep-program.md.
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -21,22 +22,31 @@ export const identitySchema = z.object({ need_basis: z.enum(IepNeedBasis).nullab
 // The team is read from Central and the IEP starts with the semester: nothing is written here.
 export const teamSchema = z.object({});
 
+const relationship = z.enum(["FATHER", "MOTHER", "GUARDIAN"]);
 export const profileSchema = z.object({
+  gender: z.enum(Gender),
+  grade: z.string().nullable(),
+  unit: z.string().nullable(),
+  parents: z.array(z.object({ name: z.string(), relationship: relationship.nullable() })),
   birth_date: date.nullable(),
   age: z.object({ years: z.number().int().min(0), months: z.number().int().min(0).max(11) }).nullable(),
   address: z.string().nullable(),
   phone: z.string().nullable(),
-  team: z.array(z.object({ role: z.enum(IepTeamRole), name: z.string().nullable(), relationship: z.enum(["FATHER", "MOTHER", "GUARDIAN"]).nullable() })),
+  team: z.array(z.object({ role: z.enum(IepTeamRole), name: z.string().nullable(), relationship: relationship.nullable() })),
 });
+// As the school writes it: the areas the student is strong in, and apart from them the areas of need with their impact on learning.
 export const performanceSchema = z.object({
   assessments: text,
-  areas: z.array(z.object({ area: label, strengths: text, needs: text, impact: text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
+  strengths: z.array(z.object({ area: label, text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
+  needs: z.array(z.object({ area: label, text, impact: text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
 });
-// What is written: every area has its three texts. A stored IEP from before may hold an empty one, so reading uses performanceSchema.
+// What is written: every text of an area filled. A stored IEP from before may hold an empty one, so reading uses performanceSchema.
 const filledText = z.string().trim().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX);
+const uniqueAreas = (items: { area: string }[]) => new Set(items.map((item) => item.area.toLowerCase())).size === items.length;
 export const performancePayloadSchema = z.object({
   assessments: text,
-  areas: z.array(z.object({ area: label, strengths: filledText, needs: filledText, impact: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
+  strengths: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
+  needs: z.array(z.object({ area: label, text: filledText, impact: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
 });
 export const servicesSchema = z.object({
   subjects: z.array(z.object({ subject_id: z.uuid().nullable().default(null), subject: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX),

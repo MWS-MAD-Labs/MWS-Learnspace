@@ -11,7 +11,9 @@ describe("a student under the tab it is read from", () => {
     [`/iep/plan/${ID}/goal`, `/iep/students/${ID}/plan/goal`],
     [`/iep/monthly/${ID}/2026-11`, `/iep/students/${ID}/monthly/2026-11`],
     [`/iep/mid-semester/${ID}`, `/iep/students/${ID}/mid-semester`],
-    [`/iep/semester/${ID}/view`, `/iep/students/${ID}/program/view`],
+    [`/iep/semester/${ID}`, `/iep/students/${ID}/program`],
+    [`/iep/plan-iep/${ID}`, `/iep/students/${ID}/plan-iep`],
+    [`/iep/plan-iep/${ID}/view`, `/iep/students/${ID}/plan-iep/view`],
   ])("loads the page of %s", (pretty, page) => {
     expect(iepPageOf(pretty)).toBe(page);
   });
@@ -22,7 +24,8 @@ describe("a student under the tab it is read from", () => {
 
   it("sends an old address of a page of the student to the one under its tab", () => {
     expect(prettyAddress(`/iep/students/${ID}/weekly`)).toBe(`/iep/weekly/${ID}`);
-    expect(prettyAddress(`/iep/students/${ID}/program/view`)).toBe(`/iep/semester/${ID}/view`);
+    expect(prettyAddress(`/iep/students/${ID}/program`)).toBe(`/iep/semester/${ID}`);
+    expect(prettyAddress(`/iep/students/${ID}/plan-iep/view`)).toBe(`/iep/plan-iep/${ID}/view`);
     expect(prettyAddress(`/iep/students/${ID}`)).toBeNull();
     expect(prettyAddress(`/iep/students/${ID}/reports/r1`)).toBeNull();
   });

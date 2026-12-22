@@ -11,8 +11,10 @@ export function choicesOf<S extends IepProgramSection>(section: S, data: IepProg
       const identity = data as IepProgramSections[IepProgramSection.IDENTITY];
       return identity.placement === null ? [] : [{ kind: "PLACEMENT", label: identity.placement }];
     }
-    case IepProgramSection.PERFORMANCE:
-      return (data as IepProgramSections[IepProgramSection.PERFORMANCE]).areas.map((item) => ({ kind: "PERFORMANCE_AREA" as const, label: item.area }));
+    case IepProgramSection.PERFORMANCE: {
+      const performance = data as IepProgramSections[IepProgramSection.PERFORMANCE];
+      return [...performance.strengths, ...performance.needs].map((item) => ({ kind: "PERFORMANCE_AREA" as const, label: item.area }));
+    }
     case IepProgramSection.SERVICES: {
       const services = data as IepProgramSections[IepProgramSection.SERVICES];
       return [

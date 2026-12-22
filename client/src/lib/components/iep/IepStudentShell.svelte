@@ -22,7 +22,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, leavesForPlan, onMonthPage, onPlanPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, leavesForPlan, onMonthPage, onPlanPage, onPlanIepPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -108,7 +108,7 @@
   <section class="page">
     {#if student.status === LoadStatus.OK && design}
       <PageHeader title={IepText.TITLE} />
-      <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={atPlan ? IEP_STUDENTS_TAB : page.url.pathname} actions={barItems} />
+      <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={atPlan || onPlanIepPage(page.url.pathname, studentId) ? IEP_STUDENTS_TAB : page.url.pathname} actions={barItems} />
       <PageHeader title={design.student.full_name} {back} />
       <p class="state">
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}

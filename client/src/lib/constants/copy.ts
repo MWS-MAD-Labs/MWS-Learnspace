@@ -1243,6 +1243,7 @@ export enum IepText {
 
 export enum IepTabLabel {
   NAVIGATION = "Student IEP sections",
+  PLAN_IEP = "Plan IEP",
   PROGRAM = "IEP Semester",
   MID_SEMESTER = "IEP Mid Semester",
   MONTHLY = "IEP Monthly",
@@ -3051,7 +3052,7 @@ export enum IepPrintText {
   SHEET_ACTIONS = "Sheet actions",
   SEMESTER_REPORTS = "Semester Reports",
   SEMESTERS = "Semesters",
-  BACK_PROGRAM = "Back to IEP",
+  BACK_PROGRAM = "Back to Plan IEP",
   ABOUT = "About",
   TITLE = "Individualized Education Program",
   MARK = "\u2713",
@@ -3094,14 +3095,15 @@ export enum IepPrintText {
 export enum IepProgramText {
   SEMESTER_REPORT = "Semester Report",
   SEMESTERS = "Semesters",
+  UNIT = "Unit",
   TAB = "IEP",
-  TITLE = "IEP of the Semester",
+  TITLE = "Plan IEP",
   LOADING = "Loading the IEP...",
   FAILED = "The IEP could not be loaded.",
-  EMPTY_TITLE = "No IEP for this semester yet",
-  EMPTY_MESSAGE = "The SE teacher starts the IEP of the semester here. The weekly goals follow from it.",
-  EMPTY_READER = "The SE teacher has not started the IEP of this semester.",
-  START = "Start IEP",
+  EMPTY_TITLE = "No Plan IEP for This Semester Yet",
+  EMPTY_MESSAGE = "The SE teacher writes the plan of the semester here: the long and short term goals with their strategies. The weekly goals follow from it.",
+  EMPTY_READER = "The SE teacher has not started the Plan IEP of this semester.",
+  START = "Start Plan IEP",
   NO_SEMESTER = "No semester is known for the school year yet.",
   SEMESTER = "Semester",
   EDIT = "Edit",
@@ -3110,6 +3112,10 @@ export enum IepProgramText {
   SAVED = "Saved",
   NOTHING_YET = "Nothing written yet.",
   ADD = "Add",
+  ADD_STRENGTH = "Add Strength",
+  ADD_NEED = "Add Need",
+  REMOVE_STRENGTH = "Remove Strength",
+  REMOVE_NEED = "Remove Need",
   REMOVE = "Remove",
   CHOOSE = "Choose",
   RETIRED = "no longer in the list",
@@ -3171,6 +3177,7 @@ export enum IepProgramSectionTitle {
 export enum IepProgramFieldText {
   YES = "Yes",
   NEED_BASIS = "Why the student needs an IEP",
+  GENDER = "Gender",
   BIRTH_DATE = "Date of Birth",
   ADDRESS = "Address",
   PHONE = "Phone",
@@ -3332,7 +3339,7 @@ export enum IepCatalogKindLabel {
 // The page where a report is looked at, as the sheet or as the guardians read it.
 export enum IepViewText {
   VIEW = "View",
-  IEP_SEMESTER = "IEP Semester",
+  IEP_SEMESTER = "Plan IEP",
   PROGRESS_REPORT = "Progress Report",
 }
 

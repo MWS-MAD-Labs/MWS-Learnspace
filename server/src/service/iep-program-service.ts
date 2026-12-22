@@ -26,7 +26,7 @@ const programSelect = {
   approved_at: true,
   created_at: true,
   updated_at: true,
-  student: { select: { id: true, nis: true, full_name: true, class_id: true, birth_date: true, address: true, phone: true, iep_principal_name: true, iep_se_head_name: true } },
+  student: { select: { id: true, nis: true, full_name: true, gender: true, class_id: true, grade: { select: { name: true, unit: { select: { name: true } } } }, birth_date: true, address: true, phone: true, iep_principal_name: true, iep_se_head_name: true } },
   semester: { select: { id: true, name: true, start_date: true, end_date: true } },
   created_by: { select: { email: true } },
   approved_by: { select: { email: true } },
@@ -158,7 +158,7 @@ export class IepProgramService {
     const { IDENTITY, PERFORMANCE, SERVICES, GOALS, SCHEDULE, MEASURES, HOME } = content;
     const filled: [IepProgramSection, boolean][] = [
       [IepProgramSection.IDENTITY, IDENTITY.need_basis !== null],
-      [IepProgramSection.PERFORMANCE, PERFORMANCE.areas.length > 0 || PERFORMANCE.assessments !== ""],
+      [IepProgramSection.PERFORMANCE, PERFORMANCE.strengths.length > 0 || PERFORMANCE.needs.length > 0 || PERFORMANCE.assessments !== ""],
       [IepProgramSection.SERVICES, SERVICES.subjects.length > 0 || SERVICES.non_academic.items.length > 0 || Object.values(SERVICES.accommodations).some((list) => list.length > 0)],
       [IepProgramSection.GOALS, GOALS.goals.length > 0 && GOALS.goals.every((goal) => goal.short_goals.length > 0)],
       [IepProgramSection.SCHEDULE, SCHEDULE.services.length > 0],
@@ -212,6 +212,10 @@ export class IepProgramService {
     ];
     const birth = student.birth_date ? formatIsoDate(student.birth_date) : null;
     return {
+      gender: student.gender,
+      grade: student.grade?.name ?? null,
+      unit: student.grade?.unit?.name ?? null,
+      parents: parents.map((parent) => ({ name: parent.full_name, relationship: parent.relationship })),
       birth_date: birth,
       age: birth ? ageOn(birth, todayIn(SCHOOL_TIME_ZONE)) : null,
       address: student.address,

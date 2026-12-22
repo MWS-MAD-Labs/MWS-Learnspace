@@ -132,29 +132,42 @@ describe("writing a section", () => {
     }
   });
 
-  it("needs the strengths, the needs and the impact of every area", async () => {
+  it("keeps the strengths and the needs in two lists of their own areas, as the document does, with the impact on each need", async () => {
     const { teacher, id } = await started();
-    const area = { area: "Area Membaca", strengths: "Reads aloud", needs: "Longer texts", impact: "Slower in class" };
+    const strength = { area: "Area Membaca", text: "Reads long texts alone" };
+    const need = { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Loses focus in busy groups", impact: "Needs prompts to follow steps" };
 
-    for (const over of [{ strengths: "" }, { needs: "  " }, { impact: "" }]) {
-      expect([over, (await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [{ ...area, ...over }] })).status]).toEqual([over, 400]);
+    for (const body of [
+      { assessments: "", strengths: [{ ...strength, text: "" }], needs: [] },
+      { assessments: "", strengths: [], needs: [{ ...need, text: "  " }] },
+      { assessments: "", strengths: [], needs: [{ ...need, impact: "" }] },
+      // The old shape with one row for each area is refused.
+      { assessments: "", areas: [{ area: "Area Membaca", strengths: "a", needs: "b", impact: "c" }] },
+    ]) {
+      expect([body, (await section(id, IepProgramSection.PERFORMANCE, teacher, 1, body)).status]).toEqual([body, 400]);
     }
-    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [area] })).status).toBe(200);
+    const saved = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "Observation", strengths: [strength], needs: [need] });
+    expect(saved.status).toBe(200);
+    const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
+    expect(read.body.data!.content.PERFORMANCE).toEqual({ assessments: "Observation", strengths: [strength], needs: [need] });
+    // An area may be both a strength and a need.
+    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 2, { assessments: "", strengths: [strength], needs: [{ ...need, area: strength.area }] })).status).toBe(200);
   });
 
   it("does not take the same area or subject twice", async () => {
     const { teacher, id } = await started();
 
-    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", areas: [{ area: "Area Membaca", strengths: "a", needs: "b", impact: "c" }, { area: "area membaca", strengths: "a", needs: "b", impact: "c" }] });
+    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [{ area: "Area Membaca", text: "a" }, { area: "area membaca", text: "b" }], needs: [] });
+    const needTwice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [], needs: [{ area: "Area Membaca", text: "a", impact: "b" }, { area: "Area Membaca", text: "c", impact: "d" }] });
 
-    expect(twice.status).toBe(400);
+    expect([twice.status, needTwice.status]).toEqual([400, 400]);
   });
 });
 
 describe("the way an IEP goes", () => {
   // The sections the coordinator needs, written into the stored content (their choices come from the list of the school, which these tests do not fill).
   const rest = {
-    [IepProgramSection.PERFORMANCE]: { assessments: "Reading check", areas: [] },
+    [IepProgramSection.PERFORMANCE]: { assessments: "Reading check", strengths: [], needs: [] },
     [IepProgramSection.SERVICES]: { subjects: [{ subject_id: null, subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
     [IepProgramSection.SCHEDULE]: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
     [IepProgramSection.MEASURES]: { methods: [], other: "Portfolio", communication: [] },
@@ -263,7 +276,7 @@ describe("the way an IEP goes", () => {
 });
 
 describe("what Central holds", () => {
-  it("is read into the IEP, not written: the birth date and age, the address and phone, and the team of the student", async () => {
+  it("is read into the IEP, not written: the gender, the unit, the parents, the birth date and age, the address and phone, and the team of the student", async () => {
     const { teacher, id } = await started();
     const ana = world.id("ana");
     await prismaClient.student.update({ where: { id: ana }, data: { birth_date: new Date("2012-03-14T00:00:00Z"), address: "Jl. Merpati No. 12", phone: "0811111", iep_principal_name: "Mahrukh Bashir", iep_se_head_name: "Hana Nuzula" } });
@@ -273,7 +286,9 @@ describe("what Central holds", () => {
     try {
       const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
 
-      expect(read.body.data!.profile).toMatchObject({ birth_date: "2012-03-14", address: "Jl. Merpati No. 12", phone: "0811111" });
+      expect(read.body.data!.profile).toMatchObject({ birth_date: "2012-03-14", address: "Jl. Merpati No. 12", phone: "0811111", parents: [{ name: "Raden Soerjo", relationship: "FATHER" }] });
+      const synced = await prismaClient.student.findUniqueOrThrow({ where: { id: ana }, select: { gender: true, grade: { select: { name: true, unit: { select: { name: true } } } } } });
+      expect(read.body.data!.profile).toMatchObject({ gender: synced.gender, grade: synced.grade?.name ?? null, unit: synced.grade?.unit?.name ?? null });
       expect(read.body.data!.profile.age!.years).toBeGreaterThanOrEqual(14);
       expect(read.body.data!.profile.team.map((row) => [row.role, row.name, row.relationship])).toEqual([
         ["PRINCIPAL", "Mahrukh Bashir", null],
@@ -299,7 +314,7 @@ describe("what Central holds", () => {
 
     const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
 
-    expect(read.body.data!.profile).toMatchObject({ birth_date: null, age: null, address: null, phone: null });
+    expect(read.body.data!.profile).toMatchObject({ birth_date: null, age: null, address: null, phone: null, parents: [] });
     expect(read.body.data!.profile.team.filter((row) => row.name === null).map((row) => row.role)).toEqual(expect.arrayContaining(["PRINCIPAL", "SE_HEAD", "PARENT"]));
   });
 });

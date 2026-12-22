@@ -14,7 +14,7 @@ import { CATALOG, PROGRAM_ID, SEMESTER_ID, completeContent, iepProgram, programL
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
-const { default: ProgramPage } = await import("../routes/(app)/iep/students/[id]/program/+page.svelte");
+const { default: ProgramPage } = await import("../routes/(app)/iep/students/[id]/plan-iep/+page.svelte");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
 const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
@@ -52,7 +52,7 @@ afterEach(() => {
 
 beforeEach(() => as(WRITER));
 
-describe("/iep/students/[id]/program", () => {
+describe("/iep/students/[id]/plan-iep", () => {
   it("offers the SE teacher to start the IEP when there is none, and tells a reader it was not started", async () => {
     mockApi({ [LIST]: [ok(programList({ items: [], can_create: true }))], [CATALOG_PATH]: [ok({ items: CATALOG })] });
     render(ProgramPage);
@@ -155,6 +155,8 @@ describe("/iep/students/[id]/program", () => {
       await screen.findByRole("heading", { name: IepProgramText.TITLE });
 
       expect(screen.queryByRole("region", { name: "IEP Document" })).toBeNull();
+      // The semester report is in the IEP Semester tab, not under the plan.
+      expect(screen.queryByRole("region", { name: IepProgramText.SEMESTER_REPORT })).toBeNull();
       expect(screen.queryByRole("link", { name: "Open IEP Sheet" })).toBeNull();
       expect(screen.queryByRole("button", { name: IepPrintText.PRINT })).toBeNull();
       cleanup();
@@ -215,6 +217,10 @@ describe("/iep/students/[id]/program", () => {
     expect(within(identity).getByText(/14 years 8 months/)).toBeInTheDocument();
     expect(within(identity).getByText("Jl. Merpati No. 12, Ciputat")).toBeInTheDocument();
     expect(within(identity).getByText("08121234567")).toBeInTheDocument();
+    expect(within(identity).getByText("Female")).toBeInTheDocument();
+    expect(within(identity).getByText("Raden Soerjo (Father)")).toBeInTheDocument();
+    // The unit of the student is in the heading, as the document says "Junior High".
+    expect(screen.getByText("Junior High")).toBeInTheDocument();
     const team = screen.getByRole("table");
     expect(within(team).getByText("Mahrukh Bashir")).toBeInTheDocument();
     expect(within(team).getByText(/Raden Soerjo/)).toBeInTheDocument();
@@ -225,6 +231,8 @@ describe("/iep/students/[id]/program", () => {
     expect(within(identity).queryByLabelText(IepProgramFieldText.ADDRESS)).toBeNull();
     expect(within(identity).queryByLabelText(IepProgramFieldText.PHONE)).toBeNull();
     expect(within(identity).queryByLabelText(IepProgramFieldText.BIRTH_DATE)).toBeNull();
+    expect(within(identity).queryByLabelText(IepProgramFieldText.GENDER)).toBeNull();
+    expect(within(identity).queryByLabelText(IepProgramFieldText.PARENTS)).toBeNull();
   });
 
   it("lists the nine sections in an index that jumps to each, and marks the ones that hold something", async () => {
@@ -424,20 +432,40 @@ describe("/iep/students/[id]/program", () => {
     expect(save()).toBeDisabled();
   });
 
-  it("needs the strengths, the needs and the impact of an area before it can be saved", async () => {
-    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+  it("writes the strengths and the needs as two lists of areas, the impact with each need, and saves only once every text is filled", async () => {
+    const saved = iepProgram({ version: 2 });
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.PERFORMANCE)]: [ok(saved)] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     await userEvent.click(within(section(IepProgramSection.PERFORMANCE)).getByRole("button", { name: IepProgramText.EDIT }));
-    await userEvent.click(within(section(IepProgramSection.PERFORMANCE)).getByRole("button", { name: IepProgramText.ADD }));
+    await userEvent.click(within(section(IepProgramSection.PERFORMANCE)).getByRole("button", { name: IepProgramText.ADD_STRENGTH }));
+    await userEvent.click(within(section(IepProgramSection.PERFORMANCE)).getByRole("button", { name: IepProgramText.ADD_NEED }));
     const save = () => screen.getByRole("button", { name: IepProgramText.SAVE });
 
     expect(save()).toBeDisabled();
-    await userEvent.type(document.getElementById("program-strengths-0")!, "Reads aloud");
-    await userEvent.type(document.getElementById("program-needs-0")!, "Longer texts");
+    await userEvent.type(document.getElementById("program-strength-0")!, "Reads aloud");
+    await userEvent.type(document.getElementById("program-need-0")!, "Longer texts");
     expect(save()).toBeDisabled();
     await userEvent.type(document.getElementById("program-impact-0")!, "Slower in class");
     expect(save()).toBeEnabled();
+    await userEvent.click(save());
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT")).toMatchObject({
+      data: { assessments: "", strengths: [{ area: "Area Membaca", text: "Reads aloud" }], needs: [{ area: "Area Membaca", text: "Longer texts", impact: "Slower in class" }] },
+    });
+  });
+
+  it("reads the strengths, the needs and the impact as three numbered lists of areas, as the document does", async () => {
+    const content = { ...iepProgram().content, PERFORMANCE: { assessments: "Observation", strengths: [{ area: "Area Membaca", text: "Reads long texts" }], needs: [{ area: "Area Kognitif", text: "Loses focus", impact: "Needs prompts" }] } };
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    const card = section(IepProgramSection.PERFORMANCE);
+
+    expect(within(within(card).getByRole("region", { name: IepProgramFieldText.STRENGTHS })).getByText("Reads long texts")).toBeInTheDocument();
+    expect(within(within(card).getByRole("region", { name: IepProgramFieldText.NEEDS })).getByText("Loses focus")).toBeInTheDocument();
+    expect(within(within(card).getByRole("region", { name: IepProgramFieldText.IMPACT })).getByText("Needs prompts")).toBeInTheDocument();
   });
 
   it("reads only the rows that were marked, with the mark in its column", async () => {

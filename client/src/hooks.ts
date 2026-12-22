@@ -1,9 +1,9 @@
 import { PUBLIC_APP_BASE_PATH } from "$app/env/public";
 
-// A student is opened under the tab of the IEP it is read from: /iep/weekly/{id}, /iep/plan/{id}, /iep/monthly/{id}, /iep/mid-semester/{id} and
-// /iep/semester/{id}. The pages are the ones under /iep/students/{id}, so the address shown is one thing and the page that loads another.
+// A student is opened under the tab of the IEP it is read from: /iep/weekly/{id}, /iep/plan/{id}, /iep/monthly/{id}, /iep/mid-semester/{id},
+// /iep/semester/{id} and /iep/plan-iep/{id}. The pages are the ones under /iep/students/{id}, so the address shown is one thing and the page that loads another.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PAGE_OF_TAB: Record<string, string> = { weekly: "weekly", plan: "plan", monthly: "monthly", "mid-semester": "mid-semester", semester: "program" };
+const PAGE_OF_TAB: Record<string, string> = { weekly: "weekly", plan: "plan", monthly: "monthly", "mid-semester": "mid-semester", semester: "program", "plan-iep": "plan-iep" };
 
 export function iepPageOf(pathname: string): string | null {
   const [, root, tab, id, ...rest] = pathname.split("/");

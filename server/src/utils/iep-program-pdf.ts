@@ -4,6 +4,7 @@ import {
   IEP_PROGRAM_CONSENT_LABEL,
   IEP_PROGRAM_NEED_BASIS_LABEL,
   IEP_PROGRAM_PERIOD_WORDS,
+  IEP_PROGRAM_GENDER_LABEL,
   IEP_PROGRAM_RELATION_LABEL,
   IEP_PROGRAM_SECTION_TITLE,
   IEP_PROGRAM_STATUS_LABEL,
@@ -83,8 +84,10 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
   const content = program.content;
   const profile = program.profile;
   const identity: [string, string][] = [
+    [Text.GENDER, IEP_PROGRAM_GENDER_LABEL[profile.gender]],
     [Text.BIRTH_DATE, `${profile.birth_date ?? ""}${profile.age ? ` (${profile.age.years} years ${profile.age.months} months)` : ""}`],
     [Text.ADDRESS, profile.address ?? ""],
+    [Text.PARENTS, profile.parents.map((parent) => `${parent.name}${parent.relationship ? ` (${IEP_PROGRAM_RELATION_LABEL[parent.relationship]})` : ""}`).join(", ")],
     [Text.PHONE, profile.phone ?? ""],
     [Text.NEED_BASIS, content.IDENTITY.need_basis ? IEP_PROGRAM_NEED_BASIS_LABEL[content.IDENTITY.need_basis] : ""],
     [Text.PLACEMENT, content.IDENTITY.placement ?? ""],
@@ -103,6 +106,7 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
       [Text.STUDENT_NAME, program.student.full_name],
       [Text.NIS, program.student.nis ?? ""],
       [Text.SEMESTER, program.semester.name],
+      ...(profile.unit ? ([[Text.UNIT, profile.unit]] as [string, string][]) : []),
       [Text.PERIOD, `${program.semester.start_date} to ${program.semester.end_date}`],
       [Text.STATUS, IEP_PROGRAM_STATUS_LABEL[program.status]],
       ...(program.approved_by ? ([[Text.APPROVED_BY, `${program.approved_by}${program.approved_at ? ` on ${program.approved_at.slice(0, 10)}` : ""}`]] as [string, string][]) : []),
@@ -117,7 +121,9 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     ),
     heading(IepProgramSection.PERFORMANCE),
     ...(content.PERFORMANCE.assessments ? [facts([[Text.ASSESSMENTS, content.PERFORMANCE.assessments]])] : []),
-    ...content.PERFORMANCE.areas.map((item) => titled(item.area, [[Text.STRENGTHS, item.strengths], [Text.NEEDS, item.needs], [Text.IMPACT, item.impact]])),
+    ...(content.PERFORMANCE.strengths.length > 0 ? [titled(Text.STRENGTHS, content.PERFORMANCE.strengths.map((item): [string, string] => [item.area, item.text]))] : []),
+    ...(content.PERFORMANCE.needs.length > 0 ? [titled(Text.NEEDS, content.PERFORMANCE.needs.map((item): [string, string] => [item.area, item.text]))] : []),
+    ...(content.PERFORMANCE.needs.length > 0 ? [titled(Text.IMPACT, content.PERFORMANCE.needs.map((item): [string, string] => [item.area, item.impact]))] : []),
     heading(IepProgramSection.SERVICES),
     adaptations(Text.SUBJECT, content.SERVICES.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation }))),
     ...(nonAcademicRows.length > 0 ? [titled(Text.NON_ACADEMIC, nonAcademicRows)] : []),
