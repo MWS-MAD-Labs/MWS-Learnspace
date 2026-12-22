@@ -18,7 +18,7 @@ export function visibleIepTabs(permissions: readonly string[]) {
 
 // The tabs of one student: the overview, the plan and each stretch of the IEP. The plan belongs to one student, so it is here and not in the row of the
 // whole IEP; whoever may read the IEP sees it, and a reader only reads it.
-export const visibleStudentTabs = (permissions: readonly string[], studentId: string) => (permissions.includes(Permission.IEP_READ) ? iepStudentTabs(studentId) : []);
+export const visibleStudentTabs = (permissions: readonly string[], studentId: string, planIepApproved = true) => (permissions.includes(Permission.IEP_READ) ? iepStudentTabs(studentId, planIepApproved) : []);
 
 // The Narrative Texts are written by the people who write the IEP only.
 export const canOpenNarrativeTexts = (permissions: readonly string[]) => permissions.includes(Permission.IEP_WRITE);

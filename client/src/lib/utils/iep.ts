@@ -247,7 +247,7 @@ export function goalFormAddress(studentId: string, week: string | null, goalId: 
 
 // ---- Tabs of one student
 
-export type IepStudentTab = { label: IepTabLabel; href: string };
+export type IepStudentTab = { label: IepTabLabel; href: string; locked?: boolean; title?: string };
 
 export const iepPlanRoute = (studentId: string) => `${IEP_PLAN_TAB}/${encodeURIComponent(studentId)}`;
 
@@ -257,16 +257,26 @@ export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) => withWe
 
 // The IEP of a student: the Plan IEP of the semester first, where it is written, then where it stands (Overview), the plan of the week, then the documents, one for each stretch: the weeks, the months
 // and the semester. The weeks and the months are always there; until the plan is ready they say so and where to go.
-export function iepStudentTabs(studentId: string): IepStudentTab[] {
+// The weeks and the reports wait for the Plan IEP of the semester: until it is approved their tabs are shown with a lock and lead nowhere.
+export function iepStudentTabs(studentId: string, planIepApproved = true): IepStudentTab[] {
+  const waits = (tab: IepStudentTab): IepStudentTab => (planIepApproved ? tab : { ...tab, locked: true, title: IepTabLabel.LOCKED });
   return [
     { label: IepTabLabel.PLAN_IEP, href: iepPlanIepRoute(studentId) },
     { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
     { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
-    { label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) },
-    { label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) },
-    { label: IepTabLabel.MID_SEMESTER, href: iepMidSemesterRoute(studentId) },
-    { label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) },
+    waits({ label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) }),
+    waits({ label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) }),
+    waits({ label: IepTabLabel.MID_SEMESTER, href: iepMidSemesterRoute(studentId) }),
+    waits({ label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) }),
   ];
+}
+
+// The page looked at is under a locked tab, or is a report of the student: its address goes to the Plan IEP instead.
+export function lockedRedirect(pathname: string, tabs: readonly IepStudentTab[], studentId: string): string | null {
+  if (!tabs.some((tab) => tab.locked)) return null;
+  const under = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const locked = tabs.some((tab) => tab.locked && under(tab.href)) || under(iepStudentReportsRoute(studentId));
+  return locked ? iepPlanIepRoute(studentId) : null;
 }
 
 // The tab a report belongs to: the weekly report to the weeks, the monthly one to the months, the mid semester report to its own tab and the semester report to the semester.

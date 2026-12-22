@@ -75,6 +75,8 @@ export enum IepProgramCommand {
   APPROVE = "APPROVE",
   RETURN = "RETURN",
   REOPEN = "REOPEN",
+  MARK_DONE = "MARK_DONE",
+  REOPEN_SECTION = "REOPEN_SECTION",
 }
 
 // The lists the IEP chooses from, which the coordinator keeps.

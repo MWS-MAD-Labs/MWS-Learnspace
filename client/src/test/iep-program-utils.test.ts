@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, missingSections, needsFilling, rangeError, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isLastRequired, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
-import { CATALOG, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
+import { CATALOG, REQUIRED, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
 
 const semester = (id: string, start: string, end: string) => ({ id, name: id, position: 1, start_date: start, end_date: end, half_end_date: null });
 const year = (...semesters: ReturnType<typeof semester>[]): AcademicYear => ({ id: "a1b10000-0000-4000-8000-000000000001", name: "2026/2027", start_date: "2026-07-01", end_date: null, is_active: true, semesters });
@@ -64,13 +64,31 @@ describe("what an IEP needs to be sent", () => {
 });
 
 describe("what a person can do with the IEP", () => {
-  it("lets the SE teacher send a draft, and the coordinator approve or send back what waits and reopen what was approved", () => {
-    expect(programCommands(iepProgram()).map((offer) => offer.command)).toEqual([IepProgramCommand.SUBMIT]);
+  it("leaves the SE teacher no command in the header, since the last section marked Done sends the draft, and lets the coordinator approve or send back what waits and reopen what was approved", () => {
+    expect(programCommands(iepProgram())).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([
       [IepProgramCommand.APPROVE, false],
       [IepProgramCommand.RETURN, true],
     ]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([[IepProgramCommand.REOPEN, true]]);
+  });
+
+  it("offers Done on a required section still open, on only once it is filled, and tells the last one apart", () => {
+    const filled = iepProgram({ content: completeContent() });
+    expect(offersDone(iepProgram(), IepProgramSection.IDENTITY)).toBe(true);
+    expect(canMarkDone(iepProgram(), IepProgramSection.IDENTITY)).toBe(false);
+    expect(canMarkDone(filled, IepProgramSection.IDENTITY)).toBe(true);
+    expect([IepProgramSection.TEAM, IepProgramSection.CONSENT].map((key) => offersDone(filled, key))).toEqual([false, false]);
+    expect(offersDone(iepProgram({ can_write: false }), IepProgramSection.IDENTITY)).toBe(false);
+
+    const sixDone = iepProgram({ content: completeContent(), done_sections: REQUIRED.filter((key) => key !== IepProgramSection.HOME) });
+    expect(isLastRequired(sixDone, IepProgramSection.HOME)).toBe(true);
+    expect(isLastRequired(filled, IepProgramSection.HOME)).toBe(false);
+    expect(progressLabel(sixDone)).toBe("6 of 7 Required Sections Done");
+    // A done section is read only until it is reopened.
+    expect(canEditSection(sixDone, IepProgramSection.IDENTITY)).toBe(false);
+    expect(canReopenSection(sixDone, IepProgramSection.IDENTITY)).toBe(true);
+    expect(canReopenSection(sixDone, IepProgramSection.HOME)).toBe(false);
   });
 
   it("gives a reader nothing, and nothing to the coordinator while it is a draft", () => {

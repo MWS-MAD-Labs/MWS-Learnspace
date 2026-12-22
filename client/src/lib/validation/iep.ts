@@ -98,6 +98,8 @@ export const iepDesignSchema = z.object({
   can_manage: z.boolean(),
   notes: z.array(iepNoteSchema).max(LIMITS.IEP_NOTES_READ_MAX),
   open_note_count: z.number().int().min(0),
+  // The Plan IEP of the semester of the week is approved: the weekly work and the reports wait for it.
+  plan_iep_approved: z.boolean(),
 });
 
 export const iepStudentSchema = z.object({

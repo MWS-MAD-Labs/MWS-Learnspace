@@ -1,4 +1,4 @@
-0# Project Rules
+# Project Rules
 
 ## Codebase context
 
@@ -66,6 +66,11 @@
 - Confirmation actions must be disabled when the required reason or input is missing.
 - Actions that materially pull back or change state, such as Back to Draft and Reopen, must ask for confirmation.
 - Card actions in the top-right corner may use `IconButton` only when the tooltip fully explains the action.
+- Before designing anything new, reuse the existing components, tables, and patterns (Report, Classes).
+- In student tables, only the student name is a link.
+- Add buttons use `AddButton` (outline, a plus and the word "Add", the full name in the tooltip) at the right end of the heading row.
+- Each input has one character counter.
+- The table cell rule is tested in `table-cell-rules.test.ts`; the visibility rules in `visibility-rules.test.ts`.
 
 ## Communication and review
 

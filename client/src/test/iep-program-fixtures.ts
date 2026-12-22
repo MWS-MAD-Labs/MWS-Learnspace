@@ -1,5 +1,5 @@
 import { Gender } from "#lib/constants/academic.ts";
-import { IepCatalogKind, IepProgramStatus } from "#lib/constants/iep-program.ts";
+import { IepCatalogKind, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramProfile } from "#lib/validation/iep-program.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 
@@ -57,6 +57,16 @@ export const profile = (over: Partial<IepProgramProfile> = {}): IepProgramProfil
   ...over,
 });
 
+export const REQUIRED = [
+  IepProgramSection.IDENTITY,
+  IepProgramSection.PERFORMANCE,
+  IepProgramSection.SERVICES,
+  IepProgramSection.GOALS,
+  IepProgramSection.SCHEDULE,
+  IepProgramSection.MEASURES,
+  IepProgramSection.HOME,
+];
+
 export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   id: PROGRAM_ID,
   student: { id: IEP_STUDENT_ID, nis: "2600009", full_name: "Alya Putri" },
@@ -68,6 +78,8 @@ export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   can_record_consent: false,
   profile: profile(),
   content: emptyContent(),
+  done_sections: [],
+  required_sections: REQUIRED,
   submitted_at: null,
   approved_at: null,
   approved_by: null,

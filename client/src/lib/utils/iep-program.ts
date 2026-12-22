@@ -14,7 +14,7 @@ import {
   IepTeamRoleLabel,
 } from "#lib/constants/copy.ts";
 import { IepAdaptation, IepByTimetable, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
-import { BadgeTone } from "#lib/constants/ui.ts";
+import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import {
   consentSchema,
@@ -145,8 +145,8 @@ export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boo
 
 // The buttons a person has for the IEP as it stands: the SE teacher sends the draft, the coordinator approves or sends back what waits and
 // reopens what was approved.
+// The commands of the whole IEP in the header: the coordinator's. The SE teacher sends it by marking the last section Done.
 export function programCommands(program: IepProgram): ProgramCommandOffer[] {
-  if (program.can_write && program.status === IepProgramStatus.DRAFT) return [{ command: IepProgramCommand.SUBMIT, needsReason: false }];
   if (program.can_manage && program.status === IepProgramStatus.IN_REVIEW) {
     return [
       { command: IepProgramCommand.APPROVE, needsReason: false },
@@ -159,7 +159,26 @@ export function programCommands(program: IepProgram): ProgramCommandOffer[] {
 
 // Whether the person may edit a section now: the draft by the SE teacher, the consent once the IEP has left the draft.
 export const canEditSection = (program: IepProgram, section: IepProgramSection) =>
-  section === IepProgramSection.TEAM ? false : section === IepProgramSection.CONSENT ? program.can_record_consent : program.can_write;
+  section === IepProgramSection.TEAM ? false : section === IepProgramSection.CONSENT ? program.can_record_consent : program.can_write && !isSectionDone(program, section);
+
+// ---- Done per section: the SE teacher marks each required section Done; the last one sends the IEP to the coordinator.
+
+export const isRequired = (program: IepProgram, section: IepProgramSection) => program.required_sections.includes(section);
+export const isSectionDone = (program: IepProgram, section: IepProgramSection) => program.done_sections.includes(section);
+const drafting = (program: IepProgram) => program.can_write && program.status === IepProgramStatus.DRAFT;
+
+// Done is offered on a required section still open; it is on only once the section holds what the coordinator needs.
+export const offersDone = (program: IepProgram, section: IepProgramSection) => drafting(program) && isRequired(program, section) && !isSectionDone(program, section);
+export const canMarkDone = (program: IepProgram, section: IepProgramSection) => offersDone(program, section) && !missingSections(program).includes(section);
+export const canReopenSection = (program: IepProgram, section: IepProgramSection) => drafting(program) && isSectionDone(program, section);
+// The section is the only required one still open, so marking it Done sends the IEP.
+export const isLastRequired = (program: IepProgram, section: IepProgramSection) => {
+  const open = program.required_sections.filter((item) => !program.done_sections.includes(item));
+  return open.length === 1 && open[0] === section;
+};
+export const doneCount = (program: IepProgram) => program.required_sections.filter((item) => program.done_sections.includes(item)).length;
+export const progressLabel = (program: IepProgram) => `${doneCount(program)} ${IepProgramText.OF} ${program.required_sections.length} ${IepProgramText.REQUIRED_DONE}`;
+export const positionLabel = (section: IepProgramSection) => `${sectionNumber(section)} ${IepProgramText.OF} ${IEP_PROGRAM_SECTIONS.length} · ${SECTION_TITLE[section]}`;
 
 // The choices of a list: the items that are on, and any label the IEP already holds that was taken off, so it stays a choice.
 export function catalogOptions(items: readonly IepCatalogItem[], held: readonly string[] = []): { value: string; label: string; retired: boolean }[] {
@@ -272,4 +291,26 @@ export function daysLabel(days: readonly IepWeekday[]): string {
   const inARow = chosen.every((day, index) => WEEKDAYS.indexOf(day) === first + index);
   if (inARow && chosen.length >= 3) return `${IepWeekdayLabel[chosen[0]!]} ${IepDaysWord.TO} ${IepWeekdayLabel[chosen.at(-1)!]}`;
   return chosen.map((day) => IepWeekdayLabel[day]).join(", ");
+}
+
+// The table of the short term goals of one long term goal, as the school's document has it: the number, the goal and its strategies.
+export function shortGoalColumns(withActions: boolean): TableColumn[] {
+  return [
+    { key: "number", label: IepProgramText.NO, width: "8%" },
+    { key: "statement", label: IepProgramFieldText.SHORT_GOAL, width: withActions ? "40%" : "42%" },
+    { key: "strategies", label: IepProgramText.STRATEGIES },
+    ...(withActions ? [{ key: "actions", label: "", accessibleLabel: IepProgramText.SHORT_GOAL_ACTIONS, width: "3rem" }] : []),
+  ];
+}
+
+// The tab of a long term goal: its number and its area.
+export const goalTabLabel = (goal: { number: string; area: string }, index: number) => `${IepProgramFieldText.GOAL} ${goal.number || index + 1} · ${goal.area}`;
+
+// The progress of the sections is told while the SE teacher still marks them.
+export const showsProgress = (program: IepProgram) => program.status === IepProgramStatus.DRAFT && program.can_write;
+
+// What the line under the title says of where the IEP stands.
+export function programHint(program: IepProgram): string {
+  if (program.status === IepProgramStatus.DRAFT) return program.can_write ? IepProgramText.DONE_HINT : "";
+  return program.status === IepProgramStatus.IN_REVIEW ? IepProgramText.WAITING_HINT : IepProgramText.APPROVED_HINT;
 }

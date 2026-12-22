@@ -29,8 +29,8 @@ export async function saveProgramSection(programId: string, section: IepProgramS
   return change(await putJsonWithRefresh(iepProgramSectionPath(programId, section), { expected_version: expectedVersion, data }), [HttpStatus.OK], parseProgram);
 }
 
-export async function commandProgram(programId: string, expectedVersion: number, command: IepProgramCommand, reason?: string): Promise<ChangeResult<IepProgram>> {
-  return change(await postJsonWithRefresh(iepProgramCommandPath(programId), { expected_version: expectedVersion, command, ...(reason ? { reason } : {}) }), [HttpStatus.OK], parseProgram);
+export async function commandProgram(programId: string, expectedVersion: number, command: IepProgramCommand, reason?: string, section?: IepProgramSection): Promise<ChangeResult<IepProgram>> {
+  return change(await postJsonWithRefresh(iepProgramCommandPath(programId), { expected_version: expectedVersion, command, ...(reason ? { reason } : {}), ...(section ? { section } : {}) }), [HttpStatus.OK], parseProgram);
 }
 
 export const fetchCatalog = (params: { kind?: IepCatalogKind; includeInactive?: boolean } = {}): Promise<ApiResult<IepCatalogItem[]>> =>

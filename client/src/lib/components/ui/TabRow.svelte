@@ -5,7 +5,7 @@
 
   // The row of tabs of a page and, at the right, the buttons the page below puts there (Send); under each other on a narrow screen.
   // Tabs alone are not shown: a row with one tab says nothing. The row is not shown at all with neither tabs nor buttons.
-  type Props = { label: string; tabs: readonly { label: string; href: string }[]; current: string; actions?: readonly BarAction[] };
+  type Props = { label: string; tabs: readonly { label: string; href: string; locked?: boolean; title?: string }[]; current: string; actions?: readonly BarAction[] };
   let { label, tabs, current, actions = [] }: Props = $props();
 </script>
 

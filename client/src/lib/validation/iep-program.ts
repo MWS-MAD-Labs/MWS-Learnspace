@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Gender } from "#lib/constants/academic.ts";
 
@@ -126,6 +126,8 @@ export const programSchema = z.object({
     HOME: homeSchema,
     CONSENT: consentSchema,
   }),
+  done_sections: z.array(z.enum(IepProgramSection)),
+  required_sections: z.array(z.enum(IepProgramSection)),
   submitted_at: z.string().nullable(),
   approved_at: z.string().nullable(),
   approved_by: z.string().nullable(),

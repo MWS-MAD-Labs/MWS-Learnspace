@@ -20,6 +20,16 @@ describe("Tabs", () => {
     expect(screen.queryByRole("button", { name: "More Tabs" })).toBeNull();
   });
 
+  it("shows a locked tab in its place with a lock and what opens it, and no link to follow", () => {
+    render(Tabs, { label: "Sections", tabs: [{ label: "One", href: "/one" }, { label: "Two", href: "/two", locked: true, title: "Opens later" }], current: "/one" });
+
+    expect(screen.queryByRole("link", { name: "Two" })).toBeNull();
+    const locked = screen.getByText("Two", { selector: "[aria-disabled]" });
+    expect(locked).toHaveAttribute("aria-disabled", "true");
+    expect(locked).toHaveAttribute("title", "Opens later");
+    expect(locked.querySelector("svg")).not.toBeNull();
+  });
+
   it("never scrolls, on any screen", () => {
     for (const source of Object.values(sources)) expect(source).not.toMatch(/overflow-x:\s*(auto|scroll)/);
   });

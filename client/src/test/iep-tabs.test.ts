@@ -3,6 +3,8 @@ import { IepProgramTabLabel } from "#lib/constants/copy.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepTabLabel } from "#lib/constants/copy.ts";
 import { canOpenNarrativeTexts, visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
+import { iepMonthlyRoute, iepPlanIepRoute, iepStudentReportsRoute, iepStudentRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
+import { lockedRedirect } from "#lib/utils/iep.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { reportItem } from "./iep-report-fixtures.ts";
 import { NarrativeView, filterByName, parseKind, parseView, periodRailRows, pickPeriod } from "#lib/utils/iep-period-reports.ts";
@@ -72,5 +74,26 @@ describe("the tabs of one student", () => {
   it("has no tab for a person who may not read the IEP", () => {
     expect(studentLabels([Permission.USE])).toEqual([]);
     expect(studentLabels([Permission.USE, Permission.IEP_WRITE])).toEqual([]);
+  });
+  it.each([
+    ["the SE teacher", [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]],
+    ["the coordinator", [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE]],
+    ["a reader", [Permission.USE, Permission.IEP_READ]],
+  ])("shows the weeks and the reports with a lock for %s until the Plan IEP of the semester is approved", (_who, permissions) => {
+    const locked = (approved: boolean) => visibleStudentTabs(permissions, IEP_STUDENT_ID, approved).filter((tab) => tab.locked).map((tab) => tab.label);
+    expect(locked(false)).toEqual([IepTabLabel.WEEKLY, IepTabLabel.MONTHLY, IepTabLabel.MID_SEMESTER, IepTabLabel.PROGRAM]);
+    expect(visibleStudentTabs(permissions, IEP_STUDENT_ID, false).find((tab) => tab.locked)?.title).toBe(IepTabLabel.LOCKED);
+    expect(locked(true)).toEqual([]);
+  });
+
+  it("sends an address under a locked tab, or a report, to the Plan IEP, and leaves the open tabs where they are", () => {
+    const tabs = visibleStudentTabs([Permission.USE, Permission.IEP_READ], IEP_STUDENT_ID, false);
+    const planIep = iepPlanIepRoute(IEP_STUDENT_ID);
+    expect(lockedRedirect(iepWeeklyRoute(IEP_STUDENT_ID), tabs, IEP_STUDENT_ID)).toBe(planIep);
+    expect(lockedRedirect(`${iepMonthlyRoute(IEP_STUDENT_ID)}/x`, tabs, IEP_STUDENT_ID)).toBe(planIep);
+    expect(lockedRedirect(`${iepStudentReportsRoute(IEP_STUDENT_ID)}/r1`, tabs, IEP_STUDENT_ID)).toBe(planIep);
+    expect(lockedRedirect(planIep, tabs, IEP_STUDENT_ID)).toBeNull();
+    expect(lockedRedirect(iepStudentRoute(IEP_STUDENT_ID), tabs, IEP_STUDENT_ID)).toBeNull();
+    expect(lockedRedirect(iepWeeklyRoute(IEP_STUDENT_ID), visibleStudentTabs([Permission.USE, Permission.IEP_READ], IEP_STUDENT_ID, true), IEP_STUDENT_ID)).toBeNull();
   });
 });

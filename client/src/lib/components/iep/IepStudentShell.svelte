@@ -22,7 +22,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, iepBackTarget, leavesForPlan, onMonthPage, onPlanPage, onPlanIepPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, lockedRedirect, iepBackTarget, leavesForPlan, onMonthPage, onPlanPage, onPlanIepPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -74,7 +74,12 @@
   // The middle of the semester has its reports beside it, and no plan is needed to read them.
   const midPage = $derived(page.url.pathname === iepMidSemesterRoute(studentId));
   const atPlan = $derived(onPlanPage(page.url.pathname, studentId));
-  const studentTabs = $derived(visibleStudentTabs(session.user?.permissions ?? [], studentId));
+  const studentTabs = $derived(visibleStudentTabs(session.user?.permissions ?? [], studentId, design?.plan_iep_approved ?? true));
+  // An address under a tab that waits for the Plan IEP goes to the Plan IEP.
+  const lockedTo = $derived(lockedRedirect(page.url.pathname, studentTabs, studentId));
+  $effect(() => {
+    if (lockedTo) void goto(lockedTo, { replaceState: true });
+  });
   const studentCurrent = $derived(activeTabHref(page.url.pathname, studentTabs, studentId, student.reportType) ?? "");
   const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
   const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
@@ -121,7 +126,7 @@
         <div class="content">
           {#if waiting && !student.switching}
             <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
-          {:else if !waiting}
+          {:else if !waiting && !lockedTo}
             {@render children()}
           {/if}
         </div>

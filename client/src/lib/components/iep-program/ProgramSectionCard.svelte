@@ -1,27 +1,42 @@
 <script lang="ts">
-  import { Pencil } from "@lucide/svelte";
   import type { Snippet } from "svelte";
-  import { Card, IconButton } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, Badge, Button, Card } from "#lib/components/ui/index.ts";
+  import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
   import { IepProgramText } from "#lib/constants/copy.ts";
   import type { IepProgramSection } from "#lib/constants/iep-program.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { SECTION_TITLE, canEditSection, needsFilling, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { SECTION_TITLE, canEditSection, isSectionDone, needsFilling, offersDone, positionLabel, sectionNumber } from "#lib/utils/iep-program.ts";
 
-  // One numbered section of the IEP: read as it was saved, or edited in place with Save and Cancel in the bar at the foot of the page.
-  let { state: program, section, view, edit }: { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet } = $props();
+  // One numbered section of the IEP, shown alone: Done and its actions at the top right, read as saved or edited in place, and at the
+  // foot the way to the sections beside it, or Cancel and Save while it is edited. `more` adds actions of the section to the menu.
+  type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet; more?: readonly ActionMenuItem[] };
+  let { state: program, section, view, edit, more = [] }: Props = $props();
 
   const editing = $derived(program.editing === section);
-  const mayEdit = $derived(program.program !== null && canEditSection(program.program, section) && program.editing === null);
+  const doc = $derived(program.program!);
+  const mayEdit = $derived(canEditSection(doc, section) && program.editing === null);
+  const done = $derived(isSectionDone(doc, section));
+  const items = $derived<ActionMenuItem[]>([
+    ...(mayEdit ? [{ label: IepProgramText.EDIT, action: () => program.edit(section) }, ...more] : []),
+    ...(program.canReopenSection(section) ? [{ label: IepProgramText.REOPEN_SECTION, action: () => void program.reopenSection(section) }] : []),
+  ]);
+  const title = $derived(SECTION_TITLE[section]);
 </script>
 
-<div class="card" class:editing class:needed={program.program !== null && needsFilling(program.program, section)} id="program-{section}">
+<div class="card" class:editing class:needed={needsFilling(doc, section) && !done} id="program-{section}">
   <Card>
     <section class="section" aria-labelledby="program-title-{section}">
       <header class="head">
-        <h2 id="program-title-{section}"><span class="number">{sectionNumber(section)}</span>{SECTION_TITLE[section]}</h2>
-        {#if mayEdit}
-          <IconButton label={IepProgramText.EDIT} icon={Pencil} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => program.edit(section)} />
+        <h2 id="program-title-{section}"><span class="number">{sectionNumber(section)}</span>{title}</h2>
+        {#if !editing}
+          <div class="tools">
+            {#if done}<Badge label={IepProgramText.DONE_BADGE} tone={BadgeTone.SUCCESS} />{/if}
+            {#if offersDone(doc, section)}
+              <Button label={IepProgramText.DONE} size={ButtonSize.COMPACT} disabled={!program.canMarkDone(section)} title={program.canMarkDone(section) ? undefined : IepProgramText.INCOMPLETE_HINT} loading={program.saving} onclick={() => program.markDone(section)} />
+            {/if}
+            {#if items.length > 0}<ActionsMenu id="program-actions-{section}" label="{title} {IepProgramText.SECTION_ACTIONS}" {items} />{/if}
+          </div>
         {/if}
       </header>
       {#if editing}
@@ -39,16 +54,26 @@
       {:else}
         <div class="body">{@render view()}</div>
       {/if}
+      <footer class="foot">
+        {#if editing}
+          <span class="where">{IepProgramText.EDITING} {title}</span>
+          <div class="buttons">
+            <Button label={IepProgramText.CANCEL} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} onclick={() => program.cancel()} />
+            <Button label={IepProgramText.SAVE} size={ButtonSize.COMPACT} type={ButtonType.SUBMIT} form="program-form" loading={program.saving} disabled={!program.canSave} />
+          </div>
+        {:else}
+          <Button label={IepProgramText.PREVIOUS} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} disabled={!program.hasPrevious} onclick={() => program.previous()} />
+          <span class="where">{positionLabel(section)}</span>
+          <Button label={IepProgramText.NEXT} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} disabled={!program.hasNext} onclick={() => program.next()} />
+        {/if}
+      </footer>
     </section>
   </Card>
 </div>
 
 <style lang="scss">
-  // The cards stop below the top edge when the index jumps to them.
   .card {
-    scroll-margin-top: var(--space-4);
-
-    // A section still to be filled before sending: a thin border in the warning colour, taken off once it holds something.
+    // A section still to be filled before it can be marked Done: a thin border in the warning colour, taken off once it holds something.
     &.needed :global(.card) {
       border-color: var(--color-warning);
     }
@@ -69,6 +94,13 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    min-height: 2rem;
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   h2 {
@@ -95,6 +127,26 @@
   // What the sections write inside it, with the same look in every section.
   .body :global {
     @include program-form;
+  }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .where {
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .buttons {
+    display: flex;
+    gap: var(--space-2);
   }
 
   .refusal {

@@ -3,11 +3,12 @@ import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { commandProgram, createProgram, fetchCatalog, fetchProgram, fetchPrograms, saveProgramSection } from "#lib/api/iep-program-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
-import { IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
+import { IEP_PROGRAM_SECTIONS, IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { catalogOptions, currentSemesterId, draftOf, isSectionValid, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyShortGoal, isLastRequired, isSectionValid, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList } from "#lib/validation/iep-program.ts";
 import { Baseline } from "./baseline.svelte.ts";
+import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
 
 type Draft = IepProgramContent[IepProgramSection];
@@ -25,6 +26,9 @@ export class IepProgramState {
   asking = $state<IepProgramCommand | null>(null);
   reason = $state("");
   reasonTouched = $state(false);
+  // One section is shown at a time, and in the goals one long term goal at a time.
+  active = $state<IepProgramSection>(IepProgramSection.IDENTITY);
+  goal = $state(0);
 
   readonly #baseline = new Baseline<Draft | null>(() => this.draft);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
@@ -34,6 +38,9 @@ export class IepProgramState {
   readonly canSave = $derived(this.editing !== null && this.draft !== null && this.dirty && isSectionValid(this.editing, this.draft) && !this.saving);
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepProgramText.REASON_REQUIRED : undefined);
   readonly canConfirm = $derived(this.reason.trim() !== "" && !this.saving);
+  readonly position = $derived(IEP_PROGRAM_SECTIONS.indexOf(this.active));
+  readonly hasPrevious = $derived(this.position > 0);
+  readonly hasNext = $derived(this.position < IEP_PROGRAM_SECTIONS.length - 1);
   #request = 0;
 
   constructor(readonly studentId: string) {}
@@ -88,8 +95,83 @@ export class IepProgramState {
     if (await this.#settle(result, IepProgramText.SAVED)) await this.load(result.status === LoadStatus.OK ? result.data.id : undefined);
   }
 
+  go(section: IepProgramSection) {
+    if (this.editing !== null) return;
+    this.active = section;
+  }
+
+  previous() {
+    if (this.hasPrevious) this.go(IEP_PROGRAM_SECTIONS[this.position - 1]!);
+  }
+
+  next() {
+    if (this.hasNext) this.go(IEP_PROGRAM_SECTIONS[this.position + 1]!);
+  }
+
+  pickGoal(index: number) {
+    this.goal = index;
+  }
+
+  canMarkDone(section: IepProgramSection) {
+    return this.program !== null && this.editing === null && !this.saving && canMarkDone(this.program, section);
+  }
+
+  canReopenSection(section: IepProgramSection) {
+    return this.program !== null && this.editing === null && !this.saving && canReopenSection(this.program, section);
+  }
+
+  // Done closes the section and goes on to the next one; on the last required section it asks first, since it sends the IEP.
+  async markDone(section: IepProgramSection) {
+    if (!this.program || !this.canMarkDone(section)) return;
+    const last = isLastRequired(this.program, section);
+    if (last && !(await confirm.ask({ title: IepProgramText.LAST_DONE_TITLE, message: IepProgramText.LAST_DONE_MESSAGE, confirmLabel: IepProgramText.LAST_DONE_CONFIRM }))) return;
+    if (!(await this.#send(IepProgramCommand.MARK_DONE, undefined, section, last ? IepProgramText.SENT : IepProgramText.MARKED_DONE))) return;
+    if (!last && this.active === section) this.next();
+  }
+
+  async reopenSection(section: IepProgramSection) {
+    if (!this.program || !this.canReopenSection(section)) return;
+    const title = `${IepProgramText.REOPEN_SECTION_TITLE} ${SECTION_TITLE[section]}?`;
+    if (!(await confirm.ask({ title, message: IepProgramText.REOPEN_SECTION_MESSAGE, confirmLabel: IepProgramText.REOPEN_SECTION_CONFIRM }))) return;
+    await this.#send(IepProgramCommand.REOPEN_SECTION, undefined, section, IepProgramText.REOPENED);
+  }
+
+  // The goals are written one long term goal at a time: a new one is added and picked, a short term goal goes to the one picked.
+  addLongGoal(area: string) {
+    this.edit(IepProgramSection.GOALS);
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    if (!draft) return;
+    draft.goals.push(emptyGoal(area));
+    this.goal = draft.goals.length - 1;
+  }
+
+  addShortGoal() {
+    this.edit(IepProgramSection.GOALS);
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    draft?.goals[this.goal]?.short_goals.push(emptyShortGoal());
+  }
+
+  removeGoal(index: number) {
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    if (!draft) return;
+    draft.goals.splice(index, 1);
+    this.goal = Math.max(0, Math.min(this.goal, draft.goals.length - 1));
+  }
+
+  // A short term goal is taken out from the table, after asking, and saved at once.
+  async removeShortGoal(goalIndex: number, shortIndex: number) {
+    if (!this.program || this.editing !== null) return;
+    if (!(await confirm.ask({ title: IepProgramText.REMOVE_SHORT_TITLE, message: IepProgramText.REMOVE_SHORT_MESSAGE, confirmLabel: IepProgramText.REMOVE }))) return;
+    this.edit(IepProgramSection.GOALS);
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    draft?.goals[goalIndex]?.short_goals.splice(shortIndex, 1);
+    if (this.canSave) await this.save();
+    else this.cancel();
+  }
+
   edit(section: IepProgramSection) {
     if (!this.program) return;
+    if (this.editing === section) return;
     this.refusal = null;
     this.draft = draftOf(this.program.content, section);
     this.editing = section;
@@ -143,12 +225,12 @@ export class IepProgramState {
     if (await this.#send(this.asking, this.reason.trim())) this.closeAsking();
   }
 
-  async #send(command: IepProgramCommand, reason?: string): Promise<boolean> {
+  async #send(command: IepProgramCommand, reason?: string, section?: IepProgramSection, success: string = IepProgramText.SAVED): Promise<boolean> {
     if (!this.program) return false;
     this.saving = true;
-    const result = await commandProgram(this.program.id, this.program.version, command, reason);
+    const result = await commandProgram(this.program.id, this.program.version, command, reason, section);
     this.saving = false;
-    return this.#settle(result, IepProgramText.SAVED);
+    return this.#settle(result, success);
   }
 
   async #settle(result: ChangeResult<IepProgram>, success: string): Promise<boolean> {

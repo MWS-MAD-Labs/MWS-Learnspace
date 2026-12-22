@@ -1,12 +1,15 @@
 <script lang="ts">
+  import { Lock } from "@lucide/svelte";
   import { goto } from "$app/navigation";
   import { ShellText } from "#lib/constants/copy.ts";
   import { activeTabHref, fitTabs } from "#lib/utils/tabs.ts";
   import ActionsMenu from "./ActionsMenu.svelte";
 
-  type Tab = { label: string; href: string };
+  // A locked tab is shown with a lock and is not a link: `title` says what opens it.
+  type Tab = { label: string; href: string; locked?: boolean; title?: string };
 
   // Link tabs that never scroll: the ones that do not fit go into More at the end, and the active tab stays in the row.
+  // A locked tab stays in its place, so the way through the tabs does not change once it opens.
   let { label, tabs, current }: { label: string; tabs: readonly Tab[]; current: string } = $props();
 
   let available = $state(0);
@@ -21,13 +24,19 @@
 
 <nav class="tabs" aria-label={label} bind:clientWidth={available}>
   {#each tabs as tab, index (tab.href)}
-    {#if shown.includes(index)}<a href={tab.href} class="tab" aria-current={tab.href === active ? "page" : undefined}>{tab.label}</a>{/if}
+    {#if shown.includes(index)}
+      {#if tab.locked}
+        <span class="tab locked" aria-disabled="true" title={tab.title}><Lock size={14} aria-hidden="true" />{tab.label}</span>
+      {:else}
+        <a href={tab.href} class="tab" aria-current={tab.href === active ? "page" : undefined}>{tab.label}</a>
+      {/if}
+    {/if}
   {/each}
   {#if hidden.length > 0}
-    <ActionsMenu id={menuId} label={ShellText.MORE_TABS_LABEL} text={ShellText.MORE_TABS} items={hidden.map((tab) => ({ label: tab.label, action: () => void goto(tab.href) }))} />
+    <ActionsMenu id={menuId} label={ShellText.MORE_TABS_LABEL} text={ShellText.MORE_TABS} items={hidden.map((tab) => ({ label: tab.label, disabled: tab.locked, action: () => void goto(tab.href) }))} />
   {/if}
   <div class="measure" aria-hidden="true">
-    {#each tabs as tab, index (tab.href)}<span class="tab" bind:offsetWidth={widths[index]}>{tab.label}</span>{/each}
+    {#each tabs as tab, index (tab.href)}<span class="tab" class:locked={tab.locked} bind:offsetWidth={widths[index]}>{#if tab.locked}<span class="lock"></span>{/if}{tab.label}</span>{/each}
     <span class="tab" bind:offsetWidth={moreWidth}>{ShellText.MORE_TABS}<span class="chevron"></span></span>
   </div>
 </nav>
@@ -85,6 +94,22 @@
     .chevron {
       display: inline-block;
       width: 1.25rem;
+    }
+
+    .lock {
+      display: inline-block;
+      width: 14px;
+    }
+
+    &.locked {
+      gap: var(--space-1);
+      color: var(--color-text-subtle, var(--color-text-muted));
+      opacity: 0.7;
+      cursor: not-allowed;
+
+      &:hover {
+        color: var(--color-text-subtle, var(--color-text-muted));
+      }
     }
 
     &[aria-current="page"] {

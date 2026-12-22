@@ -16,10 +16,22 @@ const MS_PER_MINUTE = 60_000;
 
 declare global {
   var __syncSchedulerTimer: ReturnType<typeof setInterval> | undefined;
+  var __syncSchedulerRunning: boolean | undefined;
+}
+
+// A short interval can come round before the last run ends: that tick is skipped.
+async function runSyncs() {
+  if (globalThis.__syncSchedulerRunning) return;
+  globalThis.__syncSchedulerRunning = true;
+  try {
+    await runAll();
+  } finally {
+    globalThis.__syncSchedulerRunning = false;
+  }
 }
 
 // Each sync refers to the one before: years, classes, students, then support teachers, PC rooms and guardians.
-async function runSyncs() {
+async function runAll() {
   try {
     await AcademicSyncService.syncAcademicYears();
   } catch (error) {

@@ -53,6 +53,7 @@ export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
   can_manage: false,
   notes: [],
   open_note_count: 0,
+  plan_iep_approved: true,
   ...overrides,
 });
 
