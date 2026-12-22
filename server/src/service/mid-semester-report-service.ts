@@ -58,12 +58,9 @@ export class MidSemesterReportService {
     const semester = await MidSemesterReportService.semesterOf(kind, classId, semesterId);
     const activities = await MidSemesterReportService.activitiesOf(classId);
     await prismaClient.$transaction(async (tx) => {
-      const report = await tx.classReport.upsert({
-        where: { class_id_kind_month: { kind, class_id: classId, month: semester.start_date } },
-        create: { kind, class_id: classId, month: semester.start_date, semester_id: semester.id, created_by_id: principal.user.id },
-        update: {},
-        select: { id: true },
-      });
+      // Opened by several readers at once: ON CONFLICT DO NOTHING makes the report once, where an upsert would make the others fail.
+      await tx.classReport.createMany({ data: [{ kind, class_id: classId, month: semester.start_date, semester_id: semester.id, created_by_id: principal.user.id }], skipDuplicates: true });
+      const report = await tx.classReport.findUniqueOrThrow({ where: { class_id_kind_month: { kind, class_id: classId, month: semester.start_date } }, select: { id: true } });
       const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
       const missing = activities.filter((row) => !have.has(row.subject.id));
       if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })), skipDuplicates: true });

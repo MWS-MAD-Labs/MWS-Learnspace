@@ -110,6 +110,21 @@ describe.each(KINDS)("the $kind report of a class", (which) => {
     await people.cleanup();
   });
 
+  // A page asks for its report from more than one place at once, so the first opening may come several times together.
+  it("is made once when it is first opened by several requests together, and every one of them reads it", async () => {
+    const cookie = await signIn(homeroom);
+    const results = await Promise.all(Array.from({ length: 5 }, () => call("GET", base(), cookie)));
+    expect(results.map((result) => result.status)).toEqual([200, 200, 200, 200, 200]);
+    const reports = await prismaClient.classReport.findMany({ where: { class_id: classId, kind: current.kind }, select: { id: true } });
+    expect(reports).toHaveLength(1);
+    expect(await prismaClient.classReportSubject.count({ where: { report_id: reports[0]!.id } })).toBe(3);
+
+    const monthly = await Promise.all(Array.from({ length: 5 }, () => call("GET", `/api/classes/${classId}/monthly-reports/2026-08`, cookie)));
+    expect(monthly.map((result) => result.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(await prismaClient.classReport.count({ where: { class_id: classId, kind: "MONTHLY", month: new Date("2026-08-01T00:00:00Z") } })).toBe(1);
+    await prismaClient.classReport.deleteMany({ where: { class_id: classId, kind: "MONTHLY" } });
+  });
+
   it("is made with every Central subject, grouped by pillar with ungrouped subjects last", async () => {
     const res = await report();
 

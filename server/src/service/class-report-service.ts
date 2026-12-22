@@ -36,13 +36,10 @@ export class ClassReportService {
     // The month of a Mid Semester or Semester report has no monthly one; one made before this rule still opens.
     const existing = await prismaClient.classReport.findUnique({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
     if (!existing && (await ReportMonthService.periodOfClass(classId, month))) throw new ResponseError(409, ClassReportErrorMessage.PERIOD_MONTH);
-    await serializable(async (tx) => {
-      const report = await tx.classReport.upsert({
-        where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } },
-        create: { class_id: classId, month: first, created_by_id: principal.user.id },
-        update: {},
-        select: { id: true },
-      });
+    // Opened by several readers at once: ON CONFLICT DO NOTHING makes the report once, where an upsert would make the others fail.
+    await prismaClient.$transaction(async (tx) => {
+      await tx.classReport.createMany({ data: [{ kind: "MONTHLY", class_id: classId, month: first, created_by_id: principal.user.id }], skipDuplicates: true });
+      const report = await tx.classReport.findUniqueOrThrow({ where: { class_id_kind_month: { kind: "MONTHLY", class_id: classId, month: first } }, select: { id: true } });
       const have = new Set((await tx.classReportSubject.findMany({ where: { report_id: report.id }, select: { subject_id: true } })).map((row) => row.subject_id));
       const missing = subjects.filter((row) => !have.has(row.subject.id));
       if (missing.length > 0) await tx.classReportSubject.createMany({ data: missing.map((row) => ({ report_id: report.id, subject_id: row.subject.id, subject_name: row.subject.name, scale: row.scale })), skipDuplicates: true });
