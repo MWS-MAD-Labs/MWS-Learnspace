@@ -1118,11 +1118,13 @@ export class ClassNarrativeService {
   }
 
   static async load(narrativeId: string) {
-    const narrative = await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrativeId }, select: { grade_scopes: true } });
+    const narrative = await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrativeId }, select: { class_id: true, grade_scopes: true } });
     const subjects = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId }, select: { subject_id: true, focus: true, objectives: true, objective_levels: true, religion_sections: true, grade_scopes: true } });
     const groups = await prismaClient.classNarrativeGroup.findMany({ where: { narrative_id: narrativeId }, select: { id: true, subject_id: true, religion_code: true, grade_id: true, is_rest: true, level: true, texts: true } });
-    const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true, student: { select: { religion_code: true, grade_id: true } } } });
-    return { grade_scopes: narrative.grade_scopes, subjects, groups, members };
+    const members = await prismaClient.classNarrativeMember.findMany({ where: { narrative_id: narrativeId }, select: { group_id: true, student_id: true, subject_id: true } });
+    // Everyone in the class and everyone a group names: a student only the group of the rest reaches is in no member row.
+    const students = await prismaClient.student.findMany({ where: { OR: [{ class_id: narrative.class_id }, { id: { in: members.map((member) => member.student_id) } }] }, select: { id: true, religion_code: true, grade_id: true } });
+    return { grade_scopes: narrative.grade_scopes, subjects, groups, members, students };
   }
 
   // The words of the student as the tokens of a text name them.
@@ -1134,7 +1136,7 @@ export class ClassNarrativeService {
 
   // The group that reaches the student: the one that names the student, else the group of the rest, else none. `subjectId` is null for the homeroom summary.
   private static groupOf(data: Awaited<ReturnType<typeof ClassNarrativeService.load>>, subjectId: string | null, studentId: string) {
-    const student = data.members.find((member) => member.student_id === studentId)?.student;
+    const student = data.students.find((row) => row.id === studentId);
     const subject = data.subjects.find((row) => row.subject_id === subjectId);
     const scopes = subjectId === null ? jsonObject(data.grade_scopes) : jsonObject(subject?.grade_scopes);
     const scopedGrade = student?.grade_id && scopes[student.grade_id] !== undefined ? student.grade_id : null;
@@ -1162,12 +1164,12 @@ export class ClassNarrativeService {
     const levels = new Map<string, Record<string, number>>();
     const objectivesBySubject = new Map<string, ReportObjective[]>();
     const focusBySubject = new Map<string, string>();
+    const student = data.students.find((row) => row.id === studentId);
     for (const subject of data.subjects) {
-      const student = data.members.find((member) => member.student_id === studentId);
-      const religion = student?.student.religion_code;
+      const religion = student?.religion_code;
       const religionSections = jsonObject(subject.religion_sections);
       const scoped = religion && Object.keys(religionSections).length > 0 ? religionSection(religionSections[religion]) : null;
-      const gradeScope = student?.student.grade_id && jsonObject(subject.grade_scopes)[student.student.grade_id] !== undefined ? gradeSubjectScope(jsonObject(subject.grade_scopes)[student.student.grade_id], { focus: "", objectives: subject.objectives as unknown as ReportObjective[], objective_levels: subject.objective_levels as Record<string, Record<string, number>>, version: 0, done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null }) : null;
+      const gradeScope = student?.grade_id && jsonObject(subject.grade_scopes)[student.grade_id] !== undefined ? gradeSubjectScope(jsonObject(subject.grade_scopes)[student.grade_id], { focus: "", objectives: subject.objectives as unknown as ReportObjective[], objective_levels: subject.objective_levels as Record<string, Record<string, number>>, version: 0, done: false, learning_objective_status: ClassNarrativeLearningObjectiveStatus.PENDING, learning_objective_reason: null }) : null;
       const objectives = scoped?.objectives ?? gradeScope?.objectives ?? subject.objectives as unknown as ReportObjective[];
       const byObjective = scoped?.objective_levels ?? gradeScope?.objective_levels ?? subject.objective_levels as Record<string, Record<string, number>>;
       focusBySubject.set(subject.subject_id, scoped?.focus ?? gradeScope?.focus ?? subject.focus);

@@ -45,7 +45,7 @@ export class ClassNarrativeValidation {
   static readonly SAVE_SUBJECT = z
     .object({
       expected_version: z.number().int().min(0),
-      religion_code: z.string().trim().min(1).max(40).optional(),
+      religion_code: z.string().trim().min(1).max(LIMITS.RELIGION_CODE_MAX).optional(),
       title: z.string().trim().min(1).max(LIMITS.LEARNING_OBJECTIVE_TITLE_MAX).optional(),
       focus: z.string().trim().max(LIMITS.REPORT_FOCUS_MAX),
       // The objectives of a monthly report, each with its id once it has one.
@@ -93,7 +93,8 @@ export class ClassNarrativeValidation {
   }
 
   static readonly CLASS_PARAMS = z.object({ id: z.uuid(AcademicErrorMessage.INVALID_CLASS_ID) }).strict();
-  static readonly GRADE_QUERY = z.object({ grade_id: z.uuid().optional() }).strict();
+  // The grade a call is for, and for the Done and Reopen of a religion subject the religion.
+  static readonly SCOPE_QUERY = z.object({ grade_id: z.uuid().optional(), religion_code: z.string().trim().min(1).max(LIMITS.RELIGION_CODE_MAX).optional() }).strict();
 
   static readonly SUBJECT_PARAMS = z.object({ subject_id: z.uuid(ClassNarrativeErrorMessage.INVALID_SUBJECT_ID) }).strict();
 
