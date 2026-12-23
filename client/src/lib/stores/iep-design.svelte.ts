@@ -183,13 +183,6 @@ export class IepDesignState {
     return this.planId ? fetchIepPlan(this.planId, week) : fetchIepDesign(this.studentId, week);
   }
 
-  // The month of the weeks shown; null until one is picked, which shows the month of the week looked at.
-  weekMonth = $state<string | null>(null);
-
-  setWeekMonth(month: string) {
-    this.weekMonth = month;
-  }
-
   // The week of the plan that is looked at, by its first day; null looks at the week of today in the plan, else its first week.
   week = $state<string | null>(null);
 
@@ -248,7 +241,6 @@ export class IepDesignState {
     const request = ++this.#request;
     this.planId = planId;
     this.week = week;
-    this.weekMonth = null;
     this.switching = true;
     const result = await this.#fetchDesign();
     if (request !== this.#request) return;

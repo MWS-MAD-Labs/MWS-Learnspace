@@ -4,12 +4,12 @@
   import { page } from "$app/state";
   import { Badge, EmptyState, ErrorState, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
-  import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
-  import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
-  import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
-  import { IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+  import IepMidPicker from "#lib/components/iep/IepMidPicker.svelte";
+  import IepPeriodPicker from "#lib/components/iep/IepPeriodPicker.svelte";
+  import IepSectionsMenu from "#lib/components/iep/IepSectionsMenu.svelte";
+  import IepWeekPicker from "#lib/components/iep/IepWeekPicker.svelte";
+  import { IepMonthSectionText, IepPlanText, IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { prettyAddress } from "#lib/utils/iep-address.ts";
@@ -17,6 +17,7 @@
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { monthPanelRows } from "#lib/utils/iep-month-panel.ts";
+  import { monthRows } from "#lib/utils/iep-period-picker.ts";
   import { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -79,12 +80,12 @@
   });
   const studentCurrent = $derived(activeTabHref(page.url.pathname, studentTabs, studentId, student.reportType) ?? "");
   const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
-  const showPanel = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
+  const showPeriods = $derived(student.plans.length > 0 && design !== null && design.plan !== null && !onPrintPage(page.url.pathname, studentId) && !onOverview && (weekPage || monthPage));
   // What the page puts at the right of the row of tabs, such as Send to Coordinator.
   const barItems = $derived(student.barActions.flatMap((entry) => entry.items));
-  // The months of the school year with their reports, for the card beside the page of a month.
-  const monthRows = $derived(monthPanelRows(monthRowsOf(student.calendar, student.plans, student.recentReports), student.calendar, student.plans, schoolToday()));
-  const showSide = $derived(showPanel || midPage);
+  // The months of the school year with their reports, for the picker above the page of a month.
+  const months = $derived(monthRows(monthPanelRows(monthRowsOf(student.calendar, student.plans, student.recentReports), student.calendar, student.plans, schoolToday())));
+  const showPicker = $derived(showPeriods || midPage);
   async function pickMid(id: string) {
     await goto(`${iepMidSemesterRoute(studentId)}?report=${encodeURIComponent(id)}`, { replaceState: true });
   }
@@ -117,25 +118,23 @@
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planName(design.plan)}</span>{/if}
       </p>
       <TabRow label={IepTabLabel.NAVIGATION} tabs={studentTabs} current={studentCurrent} actions={barItems} />
-      <div class="body" class:with-panel={showSide}>
-        <div class="content">
-          {#if waiting && !student.switching}
-            <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
-          {:else if !waiting && !lockedTo}
-            {@render children()}
-          {/if}
-        </div>
-        {#if showSide}
-          <div class="side">
+      {#if showPicker}
+        <div class="period">
           {#if midPage}
-            <IepMidPanel {studentId} selected={page.url.searchParams.get("report")} onselect={(id) => pickMid(id)} />
+            <IepMidPicker {studentId} selected={page.url.searchParams.get("report")} onselect={(id) => pickMid(id)} />
           {:else if monthPage}
-            <IepMonthPanel rows={monthRows} selected={design.plan?.month ?? ""} onselect={(month) => pickMonth(month)} />
+            <IepPeriodPicker id="iep-months" label={IepMonthSectionText.MONTHS} rows={months} selected={design.plan?.month ?? ""} previousLabel={IepPlanText.PREVIOUS_MONTH} nextLabel={IepPlanText.NEXT_MONTH} onselect={(month) => pickMonth(month)} />
           {:else}
-          <IepStudentWeeks onpick={(day) => pick(day)} />
+            <IepWeekPicker onpick={(day) => pick(day)} />
           {/if}
-            {#if student.sections.length > 0}<IepSectionsIndex sections={student.sections} />{/if}
-          </div>
+          {#if student.sections.length > 0}<div class="sections"><IepSectionsMenu sections={student.sections} /></div>{/if}
+        </div>
+      {/if}
+      <div class="content">
+        {#if waiting && !student.switching}
+          <IepLockedPage {design} name={lockedName} {week} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
+        {:else if !waiting && !lockedTo}
+          {@render children()}
         {/if}
       </div>
     {:else if student.status === LoadStatus.FORBIDDEN || student.status === LoadStatus.NOT_FOUND}
@@ -156,37 +155,16 @@
     gap: var(--space-6);
   }
 
-  // The page and, beside it, the weeks of the student; above it on a narrow screen.
-  .body {
+  // The period looked at above the page, with the list of its sections at the right end.
+  .period {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-
-    &.with-panel {
-      @include desktop-up {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) 12rem;
-        align-items: start;
-
-        > .side {
-          position: sticky;
-          top: var(--space-4);
-        }
-      }
-
-      @include below-desktop {
-        > .side {
-          order: -1;
-        }
-      }
-    }
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
 
-  .side {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    min-width: 0;
+  .sections {
+    margin-inline-start: auto;
   }
 
   .content {

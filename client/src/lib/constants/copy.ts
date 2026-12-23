@@ -1156,14 +1156,21 @@ export enum IepReviewText {
   REVIEW_PLAN = "Review Plan",
 }
 
+// The row above a week, a month or a mid semester that moves between them.
+export enum IepPeriodPickerText {
+  PREVIOUS_WEEK = "Previous Week",
+  NEXT_WEEK = "Next Week",
+  PREVIOUS_REPORT = "Previous Report",
+  NEXT_REPORT = "Next Report",
+  CHOOSE = "Choose from the list",
+  FILLED = "Filled",
+}
+
 export enum IepWeekPanelText {
-  TITLE = "Weeks",
   PLAN = "Plan",
   EVIDENCE = "Evidence",
   REPORT = "Report",
   DONE = "Done",
-  CLOSE = "Close Weeks",
-  OPEN = "Open Weeks",
 }
 
 export enum IepPlanText {

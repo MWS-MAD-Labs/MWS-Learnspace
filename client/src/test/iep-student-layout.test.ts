@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepWeeksPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepPeriodPickerText, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepPlanIepRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
@@ -25,6 +25,17 @@ const DESIGN = iepStudentPath(IEP_STUDENT_ID);
 const PLANS = iepStudentPlansPath(IEP_STUDENT_ID);
 const children = createRawSnippet(() => ({ render: () => "<p>Tab content</p>" }));
 const tabs = () => screen.queryByRole("navigation", { name: IepTabLabel.NAVIGATION });
+
+// The weeks are behind the name of the week looked at, the months in a choice beside it.
+const openList = () => userEvent.click(screen.getByRole("button", { name: new RegExp(IepPeriodPickerText.CHOOSE) }));
+const pickWeek = async (name: RegExp) => {
+  await openList();
+  await userEvent.click(await screen.findByRole("menuitem", { name }));
+};
+const pickMonth = async (name: string) => {
+  await userEvent.click(screen.getByRole("button", { name: new RegExp(`^${IepPlanText.MONTH}`) }));
+  await userEvent.click(await screen.findByRole("option", { name }));
+};
 
 const open = async (status: IepPlanStatus, path = iepWeeklyRoute(IEP_STUDENT_ID)) => {
   pageState.params = { id: IEP_STUDENT_ID };
@@ -198,21 +209,22 @@ describe("the layout of a student", () => {
     await screen.findByRole("heading", { name: "Alya Putri" });
 
     expect(screen.getByTitle("2 Nov to 8 Nov")).toHaveTextContent("November 2026");
-    const picker = within(screen.getByRole("complementary", { name: IepPlanText.SWITCH }));
-    expect(picker.getAllByRole("button", { name: /^Week \d, .*Plan (Draft|Closed)/ })).toHaveLength(2);
-    expect(picker.getByRole("button", { name: "Week 1, November 2026 | 2 – 8. Plan Draft" })).toHaveAttribute("aria-current", "true");
-    expect(picker.getByText("W1, 2-8 Nov")).toBeInTheDocument();
-    expect(picker.getByText("W2, 9-15 Nov")).toBeInTheDocument();
-    expect(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeDisabled();
+    const picker = within(screen.getByRole("group", { name: IepPlanText.SWITCH }));
+    expect(picker.getByText("Plan Draft")).toBeInTheDocument();
     expect(picker.queryByRole("button", { name: IepPlanText.THIS_WEEK })).toBeNull();
+    await openList();
+    const listed = screen.getAllByRole("menuitem");
+    expect(listed.map((item) => item.getAttribute("aria-label"))).toEqual(["Week 1, November 2026 | 2 – 8. Plan Draft", "Week 2, November 2026 | 9 – 15. Plan Draft"]);
+    expect(listed[0]).toHaveAttribute("aria-current", "true");
+    expect(listed[0]).toHaveTextContent("W1, 2-8 Nov");
+    await userEvent.keyboard("{Escape}");
 
-    await userEvent.click(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH }));
-    expect(picker.getAllByRole("button", { name: /^Week \d, October 2026 .*Plan Closed/ })).toHaveLength(4);
-    expect(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH })).toBeDisabled();
-    expect(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeEnabled();
-
-    await userEvent.click(picker.getByRole("button", { name: "Week 4, October 2026 | 26 Oct – 1 Nov. Plan Closed. Evidence Not Started" }));
+    // The arrow goes on into the month before.
+    await userEvent.click(picker.getByRole("button", { name: IepPeriodPickerText.PREVIOUS_WEEK }));
     expect(await screen.findByTitle("26 Oct to 1 Nov")).toBeInTheDocument();
+    await openList();
+    expect(screen.getAllByRole("menuitem", { name: /^Week \d, October 2026 .*Plan Closed/ })).toHaveLength(4);
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
     expect(await screen.findByTitle("2 Nov to 8 Nov")).toBeInTheDocument();
   });
@@ -254,16 +266,14 @@ describe("the week in the address of a student", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
-    const picker = within(screen.getByRole("complementary", { name: IepPlanText.SWITCH }));
 
-    await userEvent.click(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH }));
-    await userEvent.click(picker.getByRole("button", { name: /^Week 4, October 2026/ }));
+    await pickMonth("October 2026");
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`${pageState.url.pathname}?week=2026-10-26`, { replaceState: true }));
     await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
     await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(pageState.url.pathname, { replaceState: true }));
   });
 
-  it("lists the months of the school year and leaves a week the student has no plan in out of reach", async () => {
+  it("leaves a week the student has no plan in out of reach, and offers no month without a week to open", async () => {
     pageState.params = { id: IEP_STUDENT_ID };
     pageState.url = new URL(`http://app.test${iepWeeklyRoute(IEP_STUDENT_ID)}`);
     const calendar = [
@@ -275,16 +285,14 @@ describe("the week in the address of a student", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
-    const picker = within(screen.getByRole("complementary", { name: IepPlanText.SWITCH }));
 
     // The calendar comes after the page; until then the picker holds the weeks of the plans.
-    const second = await picker.findByRole("button", { name: /^Week 2, November 2026/ });
-    expect(second).toBeDisabled();
-    expect(second).toHaveAccessibleName(/No plan$/);
-    await userEvent.click(picker.getByRole("button", { name: IepPlanText.PREVIOUS_MONTH }));
-    expect(await picker.findByRole("button", { name: /^Week 4, September 2026 \| 28 – 30\. No plan$/ })).toBeDisabled();
-    await userEvent.click(picker.getByRole("button", { name: IepPlanText.NEXT_MONTH }));
-    expect(picker.getByRole("button", { name: /^Week 1, November 2026 \| 2 – 8/ })).toBeEnabled();
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: IepPeriodPickerText.PREVIOUS_WEEK })).toBeDisabled());
+    expect(screen.getByRole("button", { name: IepPeriodPickerText.NEXT_WEEK })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${IepPlanText.MONTH}`) })).toBeNull();
+    await openList();
+    expect(screen.getByRole("menuitem", { name: /^Week 1, November 2026/ })).toBeEnabled();
+    expect(screen.getByRole("menuitem", { name: /^Week 2, November 2026.*No plan$/ })).toBeDisabled();
   });
 });
 
@@ -460,7 +468,7 @@ describe("looking at another week of the student", () => {
   });
 });
 
-describe("the rail of weeks beside a student", () => {
+describe("the picker of weeks above a student", () => {
   const OLDER = "4e7a0000-0000-4000-8000-000000000002";
   const plan = (id: string, period_start: string, week_number: number) => ({ id, period_start, period_end: addDays(period_start, 6), weeks: 1, copied_from_id: null, month: "2026-11", week_number, days: 7, closing: [], plan_status: IepPlanStatus.DRAFT, goal_count: 1, evidence_state: "NOT_STARTED", report: null, units: [{ week_starting: period_start, week_number: week_number, evidence_state: "NOT_STARTED", report: null }] });
   const items = [plan(PLAN_ID, "2026-11-09", 2), plan(OLDER, "2026-11-02", 1)];
@@ -473,24 +481,23 @@ describe("the rail of weeks beside a student", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
-    return within(screen.queryByRole("complementary", { name: IepPlanText.SWITCH }) ?? document.body);
+    return within(screen.queryByRole("group", { name: IepPlanText.SWITCH }) ?? document.body);
   };
 
-  it("always shows the weeks of the month as a card of its own with the way to the month before and after", async () => {
-    const rail = await open();
+  it("shows no card beside the page: the week is above it, and another is chosen from its list", async () => {
+    const picker = await open();
 
-    expect(rail.getByText("W1, 2-8 Nov")).toBeInTheDocument();
-    expect(rail.queryByRole("button", { name: "Close Weeks" })).toBeNull();
-    expect(rail.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeInTheDocument();
-    await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(picker.getByRole("button", { name: /^W2, 9-15 Nov/ })).toBeInTheDocument();
+    await pickWeek(/^Week 1, November 2026/);
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
   });
 
   it("stays on the page when a week whose plan is not ready is chosen, since the page says what it waits for", async () => {
-    const rail = await open(iepWeeklyRoute(IEP_STUDENT_ID));
+    await open(iepWeeklyRoute(IEP_STUDENT_ID));
     goto.mockClear();
 
-    await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
+    await pickWeek(/^Week 1, November 2026/);
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
     expect([...new Set(goto.mock.calls.map(([address]) => String(address).split("?")[0]))]).toEqual([iepWeeklyRoute(IEP_STUDENT_ID)]);
@@ -498,22 +505,22 @@ describe("the rail of weeks beside a student", () => {
   });
 
   it("stays on the page when the week chosen has a plan that is ready", async () => {
-    const rail = await open(iepWeeklyRoute(IEP_STUDENT_ID), IepPlanStatus.READY);
+    await open(iepWeeklyRoute(IEP_STUDENT_ID), IepPlanStatus.READY);
     goto.mockClear();
 
-    await userEvent.click(rail.getByRole("button", { name: /^Week 1, November 2026/ }));
+    await pickWeek(/^Week 1, November 2026/);
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalled());
     expect(goto.mock.calls.map(([address]) => String(address).split("?")[0])).toEqual([iepWeeklyRoute(IEP_STUDENT_ID)]);
   });
 
-  it("has no weeks beside the IEP of the semester, which is not a week, and has them beside the rest", async () => {
+  it("has no weeks above the IEP of the semester, which is not a week, and has them above the rest", async () => {
     await open(iepProgramRoute(IEP_STUDENT_ID));
-    expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
+    expect(screen.queryByRole("group", { name: IepPlanText.SWITCH })).toBeNull();
     cleanup();
 
     await open(iepWeeklyRoute(IEP_STUDENT_ID));
-    expect(screen.getByRole("complementary", { name: IepPlanText.SWITCH })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: IepPlanText.SWITCH })).toBeInTheDocument();
   });
 
 });
@@ -544,11 +551,12 @@ describe("the weeks of one plan of a month", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
-    const picker = within(await screen.findByRole("complementary", { name: IepPlanText.SWITCH }));
+    const picker = within(await screen.findByRole("group", { name: IepPlanText.SWITCH }));
     const reads = () => fetch.mock.calls.filter(([url]) => String(url).includes("/plans/")).length;
     const before = reads();
 
-    await userEvent.click(await picker.findByRole("button", { name: /^Week 2, November 2026/ }));
+    await vi.waitFor(() => expect(picker.getByRole("button", { name: IepPeriodPickerText.NEXT_WEEK })).toBeEnabled());
+    await userEvent.click(picker.getByRole("button", { name: IepPeriodPickerText.NEXT_WEEK }));
 
     await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(`${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-11-09`, { replaceState: true }));
     expect(reads()).toBe(before);
@@ -556,7 +564,7 @@ describe("the weeks of one plan of a month", () => {
   });
 });
 
-describe("the months beside the page of a month", () => {
+describe("the months above the page of a month", () => {
   const OCT = "4e7a0000-0000-4000-8000-0000000000c1";
   const unit = (week_starting: string, week_number: number) => ({ week_starting, week_number, evidence_state: "NOT_STARTED", report: null });
   const plan = (id: string, month: string, start: string, end: string) => ({
@@ -587,16 +595,17 @@ describe("the months beside the page of a month", () => {
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     render(Layout, { children });
     await screen.findByRole("heading", { name: "Alya Putri" });
-    const months = within(await screen.findByRole("complementary", { name: "Months" }));
+    const months = within(await screen.findByRole("group", { name: "Months" }));
 
-    expect(screen.queryByRole("complementary", { name: IepPlanText.SWITCH })).toBeNull();
-    expect(months.getAllByRole("button").map((button) => button.textContent?.replace(/\s+/g, " ").trim())).toEqual(["October2026 Not Started", "November2026 Not Started"]);
-    expect(months.getByRole("button", { name: /November/ })).toHaveAttribute("aria-current", "true");
-
-    await userEvent.click(months.getByRole("button", { name: /October/ }));
+    expect(screen.queryByRole("group", { name: IepPlanText.SWITCH })).toBeNull();
+    expect(months.getByText("Not Started")).toBeInTheDocument();
+    expect(months.getByRole("button", { name: IepPlanText.NEXT_MONTH })).toBeDisabled();
+    await openList();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toEqual(["October 2026Not Started", "November 2026Not Started"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: /^October/ }));
 
     await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(expect.stringContaining(iepMonthlyRoute(IEP_STUDENT_ID)), { replaceState: true }));
-    await vi.waitFor(() => expect(months.getByRole("button", { name: /October/ })).toHaveAttribute("aria-current", "true"));
+    await vi.waitFor(() => expect(months.getByRole("button", { name: /^October 2026/ })).toBeInTheDocument());
   });
 });
 

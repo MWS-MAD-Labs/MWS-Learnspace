@@ -6,7 +6,8 @@
   import IconButton from "./IconButton.svelte";
 
   // `current` marks the item being looked at; `mark` is a dot after the label with a word for what it says.
-  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; mark?: { label: string; tone: BadgeTone.SUCCESS | BadgeTone.WARNING }; action: () => void };
+  // `hint` is a muted word at the right; `title` says the item in full for the tooltip and screen readers.
+  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; hint?: string; title?: string; mark?: { label: string; tone: BadgeTone.SUCCESS | BadgeTone.WARNING }; action: () => void };
 
   // `icon` is what the button shows; the three dots by default. `text` shows a word with a chevron instead, such as More after a row of tabs.
   type Props = { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component; text?: string };
@@ -18,7 +19,7 @@
   const enabledItems = () => Array.from(menu?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
   const close = (restoreFocus = false) => {
     open = false;
-    if (restoreFocus) queueMicrotask(() => trigger?.focus());
+    if (restoreFocus) queueMicrotask(() => trigger?.focus({ preventScroll: true }));
   };
   const openMenu = (anchor?: HTMLButtonElement) => {
     if (anchor) trigger = anchor;
@@ -106,10 +107,12 @@
           role="menuitem"
           aria-current={item.current ? "true" : undefined}
           disabled={item.disabled}
+          title={item.title}
+          aria-label={item.title}
           onclick={() => {
             item.action();
             close(true);
-          }}>{item.label}{#if item.mark}<span class="mark" class:warning={item.mark.tone === BadgeTone.WARNING} role="img" aria-label={item.mark.label} title={item.mark.label}></span>{/if}</button
+          }}><span class="label">{item.label}</span>{#if item.hint}<span class="hint">{item.hint}</span>{/if}{#if item.mark}<span class="mark" class:warning={item.mark.tone === BadgeTone.WARNING} role="img" aria-label={item.mark.label} title={item.mark.label}></span>{/if}</button
         >
       {/each}
     </div>
@@ -167,7 +170,8 @@
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
-    margin-inline-start: var(--space-2);
+    flex: none;
+    margin-inline-start: auto;
     border-radius: 50%;
     background: var(--color-success);
 
@@ -176,9 +180,20 @@
     }
   }
 
+  .hint {
+    margin-inline-start: auto;
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+
   .menu button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
     width: 100%;
-    max-width: 15rem;
+    max-width: 20rem;
     white-space: normal;
     overflow-wrap: anywhere;
     padding: var(--space-2) var(--space-3);
