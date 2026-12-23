@@ -4,12 +4,12 @@
   import { page } from "$app/state";
   import { Badge, EmptyState, ErrorState, InlineLoader, PageHeader, TabRow } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-    import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
+  import IepSectionsIndex from "#lib/components/iep/IepSectionsIndex.svelte";
   import IepLockedPage from "#lib/components/iep/IepLockedPage.svelte";
   import IepMidPanel from "#lib/components/iep/IepMidPanel.svelte";
   import IepMonthPanel from "#lib/components/iep/IepMonthPanel.svelte";
   import IepStudentWeeks from "#lib/components/iep/IepStudentWeeks.svelte";
-  import { IepProgramTabLabel, IepTabLabel, IepText, NavLabel } from "#lib/constants/copy.ts";
+  import { IepProgramTabLabel, IepTabLabel, IepText } from "#lib/constants/copy.ts";
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { prettyAddress } from "#lib/utils/iep-address.ts";
@@ -21,8 +21,8 @@
   import { provideIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
-  import { visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, lockedRedirect, iepBackTarget, leavesForPlan, onMonthPage, onPlanPage, onPlanIepPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, lockedRedirect, iepBackTarget, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -34,7 +34,7 @@
     previous = from ? { pathname: from.url.pathname, search: from.url.search } : null;
   });
   const backHref = $derived(iepBackTarget(previous, page.url.pathname, studentId));
-  const back = $derived({ href: backHref, text: NavLabel.IEP, label: IepText.BACK });
+  const back = $derived({ href: backHref, text: backHref === IEP_STUDENTS_TAB ? IepProgramTabLabel.STUDENTS : IepText.BACK, label: IepText.BACK });
   const student = new IepDesignState(studentId, schoolToday, weekOfSearch(page.url.searchParams), canReviewReports(session.user?.permissions ?? []));
   provideIepStudent(student);
   // Pages tell their report to the row of tabs while this layout is there.
@@ -61,8 +61,6 @@
   const ready = $derived(planHasWeeks(status));
   // The week looked at stays in the address, so a reload and a shared link come back to it. This week needs no mark.
   const week = $derived(student.addressWeek);
-  // One row of tabs for the whole IEP: a student is opened under the tab it is read from, so the tab of that page stays lit.
-  const tabs = $derived(visibleIepTabs(session.user?.permissions ?? []));
 
   // The semester and the months are not a week, so they have no weeks beside them; the weeks, and the pages of a week, have.
   // A report has the weeks beside it when it is a weekly one and the months when it is a monthly one; its sheet for print has neither, and
@@ -73,7 +71,6 @@
   // The overview is of the whole year, so no week is picked beside it.
   // The middle of the semester has its reports beside it, and no plan is needed to read them.
   const midPage = $derived(page.url.pathname === iepMidSemesterRoute(studentId));
-  const atPlan = $derived(onPlanPage(page.url.pathname, studentId));
   const studentTabs = $derived(visibleStudentTabs(session.user?.permissions ?? [], studentId, design?.plan_iep_approved ?? true));
   // An address under a tab that waits for the Plan IEP goes to the Plan IEP.
   const lockedTo = $derived(lockedRedirect(page.url.pathname, studentTabs, studentId));
@@ -112,8 +109,6 @@
 {#if allowed}
   <section class="page">
     {#if student.status === LoadStatus.OK && design}
-      <PageHeader title={IepText.TITLE} />
-      <TabRow label={IepProgramTabLabel.NAVIGATION} {tabs} current={atPlan || onPlanIepPage(page.url.pathname, studentId) ? IEP_STUDENTS_TAB : page.url.pathname} actions={barItems} />
       <PageHeader title={design.student.full_name} {back} />
       <p class="state">
         {#if design.student.class}<span>{design.student.class.name}</span>{/if}
@@ -121,7 +116,7 @@
         <Badge label={PLAN_STATUS_LABEL[status]} tone={PLAN_STATUS_TONE[status]} />
         {#if design.plan}<span title={planPeriodLabel(design.plan)}>{planName(design.plan)}</span>{/if}
       </p>
-      <TabRow label={IepTabLabel.NAVIGATION} tabs={studentTabs} current={studentCurrent} />
+      <TabRow label={IepTabLabel.NAVIGATION} tabs={studentTabs} current={studentCurrent} actions={barItems} />
       <div class="body" class:with-panel={showSide}>
         <div class="content">
           {#if waiting && !student.switching}

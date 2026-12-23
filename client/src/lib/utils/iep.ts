@@ -255,19 +255,19 @@ export const iepPlanRoute = (studentId: string) => `${IEP_PLAN_TAB}/${encodeURIC
 // of the IEP of the student.
 export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) => withWeek(iepReviewRoute(item.student.id), item.plan?.period_start ?? null);
 
-// The IEP of a student: the Plan IEP of the semester first, where it is written, then where it stands (Overview), the plan of the week, then the documents, one for each stretch: the weeks, the months
-// and the semester. The weeks and the months are always there; until the plan is ready they say so and where to go.
+// The IEP of a student: the Plan IEP of the semester first, where it is written, then the plan of the week, the documents, one for each stretch, and at the end
+// how the student moves (Progress). The weeks and the months are always there; until the plan is ready they say so and where to go.
 // The weeks and the reports wait for the Plan IEP of the semester: until it is approved their tabs are shown with a lock and lead nowhere.
 export function iepStudentTabs(studentId: string, planIepApproved = true): IepStudentTab[] {
   const waits = (tab: IepStudentTab): IepStudentTab => (planIepApproved ? tab : { ...tab, locked: true, title: IepTabLabel.LOCKED });
   return [
     { label: IepTabLabel.PLAN_IEP, href: iepPlanIepRoute(studentId) },
-    { label: IepTabLabel.OVERVIEW, href: iepStudentRoute(studentId) },
     { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
     waits({ label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) }),
     waits({ label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) }),
     waits({ label: IepTabLabel.MID_SEMESTER, href: iepMidSemesterRoute(studentId) }),
     waits({ label: IepTabLabel.PROGRAM, href: iepProgramRoute(studentId) }),
+    { label: IepTabLabel.PROGRESS, href: iepStudentRoute(studentId) },
   ];
 }
 
@@ -330,12 +330,6 @@ export const onWeekPage = (pathname: string, studentId: string) => {
 };
 
 // The pages of a month: the months of the school year are beside them, in place of the weeks.
-// The plan of a student is read on its own page, from any page of the student: the tabs are for the whole IEP, so the plan is not one of them.
-export const onPlanPage = (pathname: string, studentId: string) => [iepPlanRoute(studentId), `${iepStudentRoute(studentId)}/plan`].some((base) => pathname === base || pathname.startsWith(`${base}/`));
-
-// The Plan IEP belongs to one student and has no tab in the row of the whole IEP: the students stay lit, as for the plan.
-export const onPlanIepPage = (pathname: string, studentId: string) => [iepPlanIepRoute(studentId), `${iepStudentRoute(studentId)}/plan-iep`].some((base) => pathname === base || pathname.startsWith(`${base}/`));
-
 export const onMonthPage = (pathname: string, studentId: string) => pathname === iepMonthlyRoute(studentId) || pathname.startsWith(`${iepMonthlyRoute(studentId)}/`);
 
 // The pages that wait for a ready plan: the weeks, the evidence, the months and the reports. Until then the address goes to the plan.

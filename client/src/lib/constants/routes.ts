@@ -44,6 +44,8 @@ export const IEP_STUDENTS_TAB = `${Route.IEP}/students`;
 export const IEP_PLAN_TAB = `${Route.IEP}/plan`;
 // The plan of the semester of one student, as the school writes its IEP document.
 export const IEP_PLAN_IEP_TAB = `${Route.IEP}/plan-iep`;
+// The list of the reports of a kind, for all the students.
+export const iepReportsListRoute = (kind: string) => `${Route.IEP_REPORTS}?kind=${encodeURIComponent(kind)}`;
 export const IEP_WEEKLY_TAB = `${Route.IEP}/weekly`;
 export const IEP_MONTHLY_TAB = `${Route.IEP}/monthly`;
 export const IEP_MID_SEMESTER_TAB = `${Route.IEP}/mid-semester`;

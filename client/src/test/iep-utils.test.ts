@@ -5,7 +5,7 @@ import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, iepPlanRoute, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onPlanPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, emptyGoalForm, goalFormAddress, goalFormErrors, goalFormOfShortGoal, goalFormOf, hasGoalFormErrors, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, iepPlanRoute, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, toGoalBody, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState, type GoalForm } from "#lib/utils/iep.ts";
 import { iepMidSemesterRoute, iepMonthlyRoute, iepPlanIepRoute, iepProgramRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
 import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion, TEACHER } from "./iep-fixtures.ts";
@@ -184,15 +184,15 @@ describe("the columns of the student list", () => {
 describe("the tabs of a student", () => {
   const base = `/iep/students/${IEP_STUDENT_ID}`;
 
-  it("has the Plan IEP first, then the overview, the plan, the weeks, the months, the mid semester and the semester at the right, whether or not the plan is ready", () => {
+  it("has the Plan IEP first, then the plan, the weeks, the months, the mid semester, the semester and the progress at the right, whether or not the plan is ready", () => {
     expect(iepStudentTabs(IEP_STUDENT_ID).map((tab) => [tab.label, tab.href])).toEqual([
       [IepTabLabel.PLAN_IEP, iepPlanIepRoute(IEP_STUDENT_ID)],
-      [IepTabLabel.OVERVIEW, base],
       [IepTabLabel.PLAN, `${iepPlanRoute(IEP_STUDENT_ID)}`],
       [IepTabLabel.WEEKLY, `${iepWeeklyRoute(IEP_STUDENT_ID)}`],
       [IepTabLabel.MONTHLY, `${iepMonthlyRoute(IEP_STUDENT_ID)}`],
       [IepTabLabel.MID_SEMESTER, `${iepMidSemesterRoute(IEP_STUDENT_ID)}`],
       [IepTabLabel.PROGRAM, `${iepProgramRoute(IEP_STUDENT_ID)}`],
+      [IepTabLabel.PROGRESS, base],
     ]);
   });
 
@@ -560,16 +560,5 @@ describe("the week a student opens on when the address names none", () => {
   it("is today's week when nothing waits, for a reviewer too", () => {
     expect(defaultPlanWeek([plan("2026-11-02", "APPROVED"), plan("2026-07-01", null)], true)).toBeNull();
     expect(defaultPlanWeek([], true)).toBeNull();
-  });
-});
-
-describe("the plan of a student", () => {
-  it("is told on its own pages and not on the others, whichever address it is read from", () => {
-    const id = "e4d40000-0000-4000-8000-0000000000aa";
-    expect(onPlanPage(iepPlanRoute(id), id)).toBe(true);
-    expect(onPlanPage(`${iepPlanRoute(id)}/goal`, id)).toBe(true);
-    expect(onPlanPage(`/iep/students/${id}/plan`, id)).toBe(true);
-    expect(onPlanPage(`/iep/students/${id}/weekly`, id)).toBe(false);
-    expect(onPlanPage(`/iep/students/${id}`, id)).toBe(false);
   });
 });

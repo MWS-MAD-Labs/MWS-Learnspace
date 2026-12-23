@@ -6,10 +6,10 @@
   import type { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { BadgeTone, ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { SECTION_TITLE, canEditSection, isSectionDone, needsFilling, offersDone, positionLabel, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { SECTION_TITLE, canEditSection, isSectionDone, needsFilling, offersDone, positionLabel, sectionChoices, sectionNumber } from "#lib/utils/iep-program.ts";
 
   // One numbered section of the IEP, shown alone: Done and its actions at the top right, read as saved or edited in place, and at the
-  // foot the way to the sections beside it, or Cancel and Save while it is edited. `more` adds actions of the section to the menu.
+  // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited. `more` adds actions of the section to the menu.
   type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet; more?: readonly ActionMenuItem[] };
   let { state: program, section, view, edit, more = [] }: Props = $props();
 
@@ -22,6 +22,7 @@
     ...(program.canReopenSection(section) ? [{ label: IepProgramText.REOPEN_SECTION, action: () => void program.reopenSection(section) }] : []),
   ]);
   const title = $derived(SECTION_TITLE[section]);
+  const sections = $derived(sectionChoices(doc, section).map(({ section: target, ...choice }) => ({ ...choice, action: () => program.go(target) })));
 </script>
 
 <div class="card" class:editing class:needed={needsFilling(doc, section) && !done} id="program-{section}">
@@ -63,7 +64,7 @@
           </div>
         {:else}
           <Button label={IepProgramText.PREVIOUS} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} disabled={!program.hasPrevious} onclick={() => program.previous()} />
-          <span class="where">{positionLabel(section)}</span>
+          <ActionsMenu id="program-sections" label={IepProgramText.GO_TO_SECTION} text={positionLabel(section)} items={sections} />
           <Button label={IepProgramText.NEXT} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} disabled={!program.hasNext} onclick={() => program.next()} />
         {/if}
       </footer>

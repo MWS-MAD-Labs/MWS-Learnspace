@@ -1,7 +1,7 @@
 import { IepPeriodColumnLabel, IepPeriodListText } from "#lib/constants/copy.ts";
 import { IEP_NARRATIVE_STATUS_LABEL } from "#lib/constants/iep-report-narrative.ts";
 import { IepReportType } from "#lib/constants/iep.ts";
-import { IEP_MID_SEMESTER_TAB, IEP_MONTHLY_TAB, IEP_SEMESTER_TAB, IEP_WEEKLY_TAB, iepNarrativeRoute } from "#lib/constants/routes.ts";
+import { iepNarrativeRoute, iepReportsListRoute } from "#lib/constants/routes.ts";
 import type { TableColumn } from "#lib/constants/ui.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
 import { reportHomeRoute } from "./iep.ts";
@@ -43,15 +43,7 @@ export const DOCUMENT_LIST_COLUMNS: readonly TableColumn[] = [
   { key: PeriodColumn.UPDATED, label: IepPeriodColumnLabel.UPDATED },
 ];
 
-// The tab that lists the reports of a kind.
-export const IEP_KIND_TAB: Record<IepReportType, string> = {
-  [IepReportType.WEEKLY]: IEP_WEEKLY_TAB,
-  [IepReportType.MONTHLY]: IEP_MONTHLY_TAB,
-  [IepReportType.MID_SEMESTER]: IEP_MID_SEMESTER_TAB,
-  [IepReportType.SEMESTER]: IEP_SEMESTER_TAB,
-};
-
-// The kind named in the address of the narrative list, Weekly when it names none that exists.
+// The kind named in the address of a list, Weekly when it names none that exists.
 export const parseKind = (value: string | null): IepReportType => Object.values(IepReportType).find((type) => type === value) ?? IepReportType.WEEKLY;
 
 export const periodOptions = (periods: readonly { period_start: string; period_end: string }[]) => periods.map((row) => ({ value: row.period_start, label: reportPeriodLabel(row.period_start, row.period_end) }));
@@ -74,6 +66,12 @@ export const periodRowHref = (item: IepReportItem, narrative: boolean) => (narra
 export const periodCell = (item: IepReportItem, key: string) => (key === PeriodColumn.NARRATIVE ? narrativeProgress(item) : reportCell(item, key));
 
 export const PERIOD_PARAM = "period";
+
+// The old address of the list of a kind goes to the Reports tab, on the period it names.
+export function oldListTarget(type: IepReportType, search: URLSearchParams): string {
+  const period = search.get(PERIOD_PARAM);
+  return `${iepReportsListRoute(type)}${period ? `&${PERIOD_PARAM}=${encodeURIComponent(period)}` : ""}`;
+}
 
 // The card beside the table: what the periods of a kind are called, and a row for each period that has reports.
 export const PERIOD_RAIL_TITLE: Record<IepReportType, IepPeriodListText> = {

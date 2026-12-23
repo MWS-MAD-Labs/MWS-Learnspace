@@ -180,6 +180,10 @@ export const doneCount = (program: IepProgram) => program.required_sections.filt
 export const progressLabel = (program: IepProgram) => `${doneCount(program)} ${IepProgramText.OF} ${program.required_sections.length} ${IepProgramText.REQUIRED_DONE}`;
 export const positionLabel = (section: IepProgramSection) => `${sectionNumber(section)} ${IepProgramText.OF} ${IEP_PROGRAM_SECTIONS.length} · ${SECTION_TITLE[section]}`;
 
+// The list of sections behind the position in the footer: each with its number, the one looked at, and whether it is Done.
+export const sectionChoices = (program: IepProgram, active: IepProgramSection) =>
+  IEP_PROGRAM_SECTIONS.map((section) => ({ section, label: `${sectionNumber(section)}. ${SECTION_TITLE[section]}`, current: section === active, done: isSectionDone(program, section) ? IepProgramText.DONE_BADGE : undefined }));
+
 // The choices of a list: the items that are on, and any label the IEP already holds that was taken off, so it stays a choice.
 export function catalogOptions(items: readonly IepCatalogItem[], held: readonly string[] = []): { value: string; label: string; retired: boolean }[] {
   const active = items.filter((item) => item.is_active).map((item) => ({ value: item.label, label: item.label, retired: false }));

@@ -104,6 +104,22 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(screen.getByText("0 of 7 Required Sections Done")).toBeInTheDocument();
   });
 
+  it("opens the list of all sections from the foot, with the Done ones marked, and goes to the one picked", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ done_sections: ["IDENTITY"] as never }))] });
+    render(ProgramPage);
+
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.GO_TO_SECTION }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items).toHaveLength(9);
+    expect(items[0]).toHaveAttribute("aria-current", "true");
+    expect(screen.getAllByRole("img", { name: IepProgramText.DONE_BADGE })).toHaveLength(1);
+    expect(items[0]).toContainElement(screen.getByRole("img", { name: IepProgramText.DONE_BADGE }));
+    await userEvent.click(items[4]!);
+    expect(screen.getByText(/^5 of 9 · /)).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem")).toBeNull();
+  });
+
   it("edits a section with Save off until something changed, and sends it with the version", async () => {
     const saved = iepProgram({ version: 2, content: { ...iepProgram().content, IDENTITY: { need_basis: "IDENTIFIED" as never, placement: null } } });
     const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.IDENTITY)]: [ok(saved)] });

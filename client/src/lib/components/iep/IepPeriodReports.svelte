@@ -10,9 +10,9 @@
   import { ClassText, IepPeriodListText, RosterText } from "#lib/constants/copy.ts";
   import type { IepReportType } from "#lib/constants/iep.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { iepNarrativeListRoute } from "#lib/constants/routes.ts";
+  import { iepNarrativeListRoute, iepReportsListRoute } from "#lib/constants/routes.ts";
   import { IepPeriodReportsState } from "#lib/stores/iep-period-reports.svelte.ts";
-  import { DOCUMENT_LIST_COLUMNS, NARRATIVE_LIST_COLUMNS, IEP_KIND_TAB, PERIOD_PARAM, PERIOD_RAIL_TITLE, PeriodColumn, filterByName, narrativeStatusLabel, periodCell, periodRailRows, periodRowHref } from "#lib/utils/iep-period-reports.ts";
+  import { DOCUMENT_LIST_COLUMNS, NARRATIVE_LIST_COLUMNS, PERIOD_PARAM, PERIOD_RAIL_TITLE, PeriodColumn, filterByName, narrativeStatusLabel, periodCell, periodRailRows, periodRowHref } from "#lib/utils/iep-period-reports.ts";
   import { REPORT_STATUS_LABEL, REPORT_STATUS_TONE } from "#lib/utils/iep-report.ts";
 
   // One row for each student of the SE teacher with the report of a kind and a period. In the Narrative tab a row opens the cards of its narrative, in the tab
@@ -26,8 +26,8 @@
   const shown = $derived(filterByName(reports.items, search));
 
   function choose(start: string) {
-    const base = narrative ? iepNarrativeListRoute(type) : IEP_KIND_TAB[type];
-    void goto(`${base}${base.includes("?") ? "&" : "?"}${PERIOD_PARAM}=${encodeURIComponent(start)}`, { replaceState: true });
+    const base = narrative ? iepNarrativeListRoute(type) : iepReportsListRoute(type);
+    void goto(`${base}&${PERIOD_PARAM}=${encodeURIComponent(start)}`, { replaceState: true });
     void reports.setPeriod(start);
   }
 

@@ -5,7 +5,8 @@
   import { FloatingAlign, floating } from "#lib/utils/floating.ts";
   import IconButton from "./IconButton.svelte";
 
-  export type ActionMenuItem = { label: string; disabled?: boolean; action: () => void };
+  // `current` marks the item being looked at; `done` is a word for a finished item, shown as a green dot.
+  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; done?: string; action: () => void };
 
   // `icon` is what the button shows; the three dots by default. `text` shows a word with a chevron instead, such as More after a row of tabs.
   type Props = { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component; text?: string };
@@ -103,11 +104,12 @@
         <button
           type="button"
           role="menuitem"
+          aria-current={item.current ? "true" : undefined}
           disabled={item.disabled}
           onclick={() => {
             item.action();
             close(true);
-          }}>{item.label}</button
+          }}>{item.label}{#if item.done}<span class="done" role="img" aria-label={item.done} title={item.done}></span>{/if}</button
         >
       {/each}
     </div>
@@ -161,6 +163,15 @@
     box-shadow: var(--shadow-md);
   }
 
+  .done {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline-start: var(--space-2);
+    border-radius: 50%;
+    background: var(--color-success);
+  }
+
   .menu button {
     width: 100%;
     max-width: 15rem;
@@ -180,6 +191,10 @@
     &:focus-visible {
       background: var(--color-accent);
       outline: none;
+    }
+
+    &[aria-current="true"] {
+      font-weight: 600;
     }
 
     &:disabled {

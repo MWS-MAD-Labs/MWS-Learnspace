@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { IepProgramTabLabel } from "#lib/constants/copy.ts";
+import { IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { IepTabLabel } from "#lib/constants/copy.ts";
 import { canOpenNarrativeTexts, visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
@@ -7,7 +8,7 @@ import { iepMonthlyRoute, iepPlanIepRoute, iepStudentReportsRoute, iepStudentRou
 import { lockedRedirect } from "#lib/utils/iep.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
 import { reportItem } from "./iep-report-fixtures.ts";
-import { NarrativeView, filterByName, parseKind, parseView, periodRailRows, pickPeriod } from "#lib/utils/iep-period-reports.ts";
+import { NarrativeView, filterByName, oldListTarget, parseKind, parseView, periodRailRows, pickPeriod } from "#lib/utils/iep-period-reports.ts";
 
 const labels = (permissions: string[]) => visibleIepTabs(permissions).map((tab) => tab.label);
 
@@ -21,14 +22,14 @@ describe("the tabs of the IEP page", () => {
 
   it.each([
     ["a reader", [Permission.USE, Permission.IEP_READ]],
-  ])("shows the overview, the students, the narrative and a list of each kind of report to %s", (_who, permissions) => {
-    expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
-    expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students", "/iep/weekly", "/iep/monthly", "/iep/mid-semester", "/iep/semester"]);
+  ])("shows the overview, the students and the reports to %s", (_who, permissions) => {
+    expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.REPORTS]);
+    expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students", "/iep/reports"]);
   });
 
   it("has no Plan tab for anyone: the plan of a student is read in the page of the student", () => {
     for (const permissions of [[Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE], [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]]) {
-      expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.WEEKLY, IepProgramTabLabel.MONTHLY, IepProgramTabLabel.MID_SEMESTER, IepProgramTabLabel.SEMESTER]);
+      expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.REPORTS]);
     }
   });
 
@@ -50,6 +51,11 @@ describe("the tabs of the IEP page", () => {
     expect(parseView(null, true)).toBe(NarrativeView.PERIOD);
   });
 
+  it("sends the old address of a list to the Reports tab, with its period", () => {
+    expect(oldListTarget(IepReportType.MONTHLY, new URLSearchParams())).toBe("/iep/reports?kind=MONTHLY");
+    expect(oldListTarget(IepReportType.WEEKLY, new URLSearchParams("period=2026-11-02"))).toBe("/iep/reports?kind=WEEKLY&period=2026-11-02");
+  });
+
   it("reads the kind of the address and picks the period asked for, else the newest", () => {
     expect(parseKind("SEMESTER")).toBe("SEMESTER");
     expect(parseKind("nope")).toBe("WEEKLY");
@@ -67,8 +73,8 @@ describe("the tabs of one student", () => {
     ["the SE teacher", [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]],
     ["the coordinator", [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE]],
     ["a reader", [Permission.USE, Permission.IEP_READ]],
-  ])("has the Plan IEP first, then the plan with the overview and each stretch of the IEP for %s", (_who, permissions) => {
-    expect(studentLabels(permissions)).toEqual([IepTabLabel.PLAN_IEP, IepTabLabel.OVERVIEW, IepTabLabel.PLAN, IepTabLabel.WEEKLY, IepTabLabel.MONTHLY, IepTabLabel.MID_SEMESTER, IepTabLabel.PROGRAM]);
+  ])("has the Plan IEP first, then the plan, each stretch of the IEP and the progress for %s", (_who, permissions) => {
+    expect(studentLabels(permissions)).toEqual([IepTabLabel.PLAN_IEP, IepTabLabel.PLAN, IepTabLabel.WEEKLY, IepTabLabel.MONTHLY, IepTabLabel.MID_SEMESTER, IepTabLabel.PROGRAM, IepTabLabel.PROGRESS]);
   });
 
   it("has no tab for a person who may not read the IEP", () => {
