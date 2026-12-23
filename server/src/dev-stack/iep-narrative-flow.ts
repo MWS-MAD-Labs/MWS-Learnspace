@@ -23,8 +23,10 @@ export async function ensureIepPhases(reportId: string, writer: AuthPrincipal, r
 // Writes the cards with the words given; a card not given keeps what it holds (the four of a week are in the evidence).
 export async function writeIepCards(reportId: string, writer: AuthPrincipal, values: Values = {}): Promise<void> {
   for (const [part, value] of Object.entries(values) as [IepNarrativePart, unknown][]) {
-    const section = (await IepReportNarrativeService.get(reportId, writer)).sections.find((row) => row.part === part);
+    let section = (await IepReportNarrativeService.get(reportId, writer)).sections.find((row) => row.part === part);
     if (!section) continue;
+    // The cards of a month are filled and done from its last week, so one that is done is opened first, which takes the narrative back from the reviewers.
+    if (section.done) section = (await IepReportNarrativeService.reopen(reportId, part, writer)).sections.find((row) => row.part === part)!;
     await IepReportNarrativeService.save(reportId, part, { expected_version: section.version, value }, writer);
   }
 }

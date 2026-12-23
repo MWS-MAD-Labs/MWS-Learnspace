@@ -5,16 +5,13 @@ import type { AuthPrincipal } from "../model/auth-model";
 import { AttendanceCorrectionService } from "../service/attendance-correction-service";
 import { AttendanceService } from "../service/attendance-service";
 import { FedcObservationService } from "../service/fedc-observation-service";
-import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
-import { IepWeekService } from "../service/iep-week-service";
-import { writeHandGoals } from "./iep-hand-goals";
-import { seedIep } from "./seed-iep";
+import { seedIep, seedPlanIepDraft } from "./seed-iep";
 import { HolidayService } from "../service/holiday-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
 import { ObservationDefinitionService } from "../service/observation-definition-service";
 import { SchoolHourService } from "../service/school-hour-service";
 import { UserService } from "../service/user-service";
-import { addDays, parseIsoDate, schoolDaysBetween } from "../utils/date";
+import { addDays, schoolDaysBetween } from "../utils/date";
 import { actorById, type DevActor } from "./actors";
 import { UNITS, type DevWorld } from "./world";
 
@@ -70,6 +67,7 @@ async function clearAppData() {
   await prismaClient.iepWeeklyEvidence.deleteMany();
   await prismaClient.iepChange.deleteMany();
   await prismaClient.iepPlan.deleteMany();
+  await prismaClient.iepProgram.deleteMany();
   await prismaClient.attendanceCorrectionRequest.deleteMany();
   await prismaClient.attendanceChange.deleteMany();
   await prismaClient.attendanceRecord.deleteMany();
@@ -229,18 +227,14 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
     await assign(third.id, "guru-se-dua");
     seeded.observations += 4;
 
-    // ---- IEP starts empty so the flow can be walked from "No Plan". UAT_IEP=sample gives one student a finished plan with its
-    // report at the director and a plan that runs now, and a second student a draft plan.
+    // ---- IEP starts empty so the flow can be walked from the Plan IEP. UAT_IEP=sample gives one student an approved Plan IEP with the last
+    // weeks written and approved and this week begun, and a second student a Plan IEP that is still being written.
     if (process.env.UAT_IEP === "sample") {
       const teacher = who("guru-se");
       const iep = await seedIep({ today, studentId: first.id, teacher, coordinator });
       seeded.evidenceWeeks += iep.evidenceWeeks;
       seeded.reports += iep.reports;
-      const { current } = await IepWeekService.around(prismaClient, today, 0);
-      const month = (await IepPlanAutomationService.schoolPeriods(today)).find((period) => period.start <= today && today <= period.end) ?? { start: current.start, end: current.end, weeks: 1 };
-      await IepPlanAutomationService.prepare(second.id, [month]);
-      const draft = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: second.id, period_start: parseIsoDate(month.start) }, select: { id: true } });
-      await writeHandGoals(draft.id, [{ goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"] }], teacher.user.id);
+      await seedPlanIepDraft({ today, studentId: second.id, teacher });
     }
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
     seeded.guardianLogins = guardians.map((guardian) => ({ student: guardian.student.full_name, guardian: guardian.full_name, email: guardian.email }));

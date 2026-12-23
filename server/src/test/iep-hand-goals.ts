@@ -5,8 +5,8 @@ import { currentWeekOf } from "../service/iep-week-goal-picked";
 import { parseIsoDate } from "../utils/date";
 import { joinPoints } from "../utils/iep-points";
 
-// Goals as they were written by hand before the Plan IEP became the place for them. The app has no way to do this any more: only the sample
-// data and the tests of the plans of old write them, straight into the database.
+// Goals as they were written by hand before the Plan IEP became the place for them. The app has no way to do this any more: only the
+// tests of the plans of old write them, straight into the database.
 export type HandGoal = {
   goal_points: string[];
   strategy_points: string[];

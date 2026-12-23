@@ -6,7 +6,7 @@ import { UNITS } from "../src/dev-stack/world";
 import { prismaClient } from "../src/lib/prisma";
 import { todayIn } from "../src/utils/date";
 
-// Adds one whole month of the IEP to a student of the UAT: five goals, every week written and approved, photos, and the monthly report with its
+// Adds one whole month of the IEP to a student of the UAT: an approved Plan IEP with five goals, every week written and approved, photos, and the monthly report with its
 // narrative. It clears nothing, and refuses any database that is not for UAT.
 //   bun run uat:iep-month                                  the second student of guru-se, October 2026
 //   bun run uat:iep-month --month 2026-09 --student 1      another month, the student by his place in the list of guru-se

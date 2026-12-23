@@ -3,7 +3,7 @@ import { web } from "../application/web";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
-import { makePlanReady, reviseHandGoal, writeHandGoals, type HandGoal } from "../dev-stack/iep-hand-goals";
+import { makePlanReady, reviseHandGoal, writeHandGoals, type HandGoal } from "./iep-hand-goals";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
