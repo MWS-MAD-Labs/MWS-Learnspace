@@ -2,13 +2,14 @@
   import type { Snippet } from "svelte";
   import { ActionsMenu, Badge, Button, Card } from "#lib/components/ui/index.ts";
   import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
-  import { IepProgramText } from "#lib/constants/copy.ts";
+  import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
+  import { IepNoteText, IepProgramText } from "#lib/constants/copy.ts";
   import type { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { BadgeTone, ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { SECTION_TITLE, canEditSection, isSectionDone, needsFilling, offersDone, positionLabel, sectionChoices, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { SECTION_TITLE, canEditSection, canResolveNotes, doneWaits, isReviewing, isSectionDone, needsFilling, offersDone, positionLabel, sectionChoices, sectionNotes, sectionNumber } from "#lib/utils/iep-program.ts";
 
-  // One numbered section of the IEP, shown alone: Done and its actions at the top right, read as saved or edited in place, and at the
+  // One numbered section of the IEP, shown alone, with the notes of the coordinator on it under what it says: Done and its actions at the top right, read as saved or edited in place, and at the
   // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited. `more` adds actions of the section to the menu.
   type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet; more?: readonly ActionMenuItem[] };
   let { state: program, section, view, edit, more = [] }: Props = $props();
@@ -19,6 +20,7 @@
   const done = $derived(isSectionDone(doc, section));
   const items = $derived<ActionMenuItem[]>([
     ...(mayEdit ? [{ label: IepProgramText.EDIT, action: () => program.edit(section) }, ...more] : []),
+    ...(isReviewing(doc) && !editing ? [{ label: IepNoteText.ADD, action: () => program.openNote(section) }] : []),
     ...(program.canReopenSection(section) ? [{ label: IepProgramText.REOPEN_SECTION, action: () => void program.reopenSection(section) }] : []),
   ]);
   const title = $derived(SECTION_TITLE[section]);
@@ -34,7 +36,7 @@
           <div class="tools">
             {#if done}<Badge label={IepProgramText.DONE_BADGE} tone={BadgeTone.SUCCESS} />{/if}
             {#if offersDone(doc, section)}
-              <Button label={IepProgramText.DONE} size={ButtonSize.COMPACT} disabled={!program.canMarkDone(section)} title={program.canMarkDone(section) ? undefined : IepProgramText.INCOMPLETE_HINT} loading={program.saving} onclick={() => program.markDone(section)} />
+              <Button label={IepProgramText.DONE} size={ButtonSize.COMPACT} disabled={!program.canMarkDone(section)} title={doneWaits(doc, section)} loading={program.saving} onclick={() => program.markDone(section)} />
             {/if}
             {#if items.length > 0}<ActionsMenu id="program-actions-{section}" label="{title} {IepProgramText.SECTION_ACTIONS}" {items} />{/if}
           </div>
@@ -55,6 +57,7 @@
       {:else}
         <div class="body">{@render view()}</div>
       {/if}
+      <IepNoteList notes={sectionNotes(doc, section)} state={program} canWrite={canResolveNotes(doc)} canManage={doc.can_manage} disabled={program.editing !== null} />
       <footer class="foot">
         {#if editing}
           <span class="where">{IepProgramText.EDITING} {title}</span>

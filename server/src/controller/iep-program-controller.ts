@@ -5,6 +5,7 @@ import { IEP_PROGRAM_SECTION_SCHEMAS, IepProgramValidation, type IepProgramSecti
 import { IepValidation } from "../validation/iep-validation";
 import { Validation } from "../validation/validation";
 import { IepCatalogService } from "../service/iep-catalog-service";
+import { IepProgramNoteService } from "../service/iep-program-note-service";
 import { IepProgramService } from "../service/iep-program-service";
 import { iepProgramFileName, renderIepProgramPdf } from "../utils/iep-program-pdf";
 import { pdfHeaders } from "../utils/pdf-kit";
@@ -51,6 +52,22 @@ export class IepProgramController {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const request = Validation.validate(IepProgramValidation.COMMAND, await body(c));
     return c.json({ data: await IepProgramService.command(params.id, request, c.get("principal")) });
+  }
+
+  static async addNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepProgramValidation.NOTE, await body(c));
+    return c.json({ data: await IepProgramNoteService.add(params.id, request, c.get("principal")) }, 201);
+  }
+
+  static async resolveNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepProgramNoteService.resolve(params.id, c.get("principal")) });
+  }
+
+  static async withdrawNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepProgramNoteService.withdraw(params.id, c.get("principal")) });
   }
 
   static async catalog(c: Ctx) {

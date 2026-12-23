@@ -31,6 +31,7 @@ const programSelect = {
   semester: { select: { id: true, name: true, start_date: true, end_date: true } },
   created_by: { select: { email: true } },
   approved_by: { select: { email: true } },
+  notes: { orderBy: { created_at: "desc" }, take: LIMITS.IEP_NOTES_READ_MAX, select: { id: true, section: true, text: true, created_at: true, resolved_at: true, author: { select: { email: true } } } },
 } as const satisfies Prisma.IepProgramSelect;
 
 type Row = Prisma.IepProgramGetPayload<{ select: typeof programSelect }>;
@@ -142,6 +143,7 @@ export class IepProgramService {
       const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true } });
       if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
       if (current.version !== request.expected_version || current.status !== step.from) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (send || request.command === IepProgramCommand.APPROVE) await IepProgramService.assertNoOpenNotes(tx, id);
       const now = new Date();
       await tx.iepProgram.update({
         where: { id },
@@ -175,9 +177,11 @@ export class IepProgramService {
       const current = await tx.iepProgram.findUnique({ where: { id }, select: { version: true, status: true, done_sections: true } });
       if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
       if (current.version !== request.expected_version || current.status !== "DRAFT") throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
+      if (marking) await IepProgramService.assertNoOpenNotes(tx, id, section);
       const kept = doneOf(current).filter((item) => item !== section);
       const next = marking ? IEP_PROGRAM_REQUIRED_SECTIONS.filter((item) => kept.includes(item) || item === section) : kept;
       const send = marking && IEP_PROGRAM_REQUIRED_SECTIONS.every((item) => next.includes(item));
+      if (send) await IepProgramService.assertNoOpenNotes(tx, id);
       await tx.iepProgram.update({
         where: { id },
         data: { done_sections: next, version: { increment: 1 }, ...(send ? { status: "IN_REVIEW", submitted_at: new Date() } : {}) },
@@ -186,6 +190,12 @@ export class IepProgramService {
       if (send) await tx.iepProgramChange.create({ data: { program_id: id, action: "SUBMITTED", changed_by_id: principal.user.id } });
     });
     return IepProgramService.get(id, principal);
+  }
+
+  // An open note of the coordinator holds back its section, the sending and the approval.
+  private static async assertNoOpenNotes(tx: Prisma.TransactionClient, id: string, section?: IepProgramSection) {
+    const open = await tx.iepProgramNote.count({ where: { program_id: id, resolved_at: null, ...(section ? { section } : {}) } });
+    if (open > 0) throw new ResponseError(409, IepProgramErrorMessage.OPEN_NOTES);
   }
 
   // Whether the student has a Plan IEP approved for the semester that holds the day: the weekly work of that semester waits for it.
@@ -299,6 +309,7 @@ export class IepProgramService {
       content: { ...content, [IepProgramSection.GOALS]: numberGoals(content[IepProgramSection.GOALS]) },
       done_sections: doneOf(row),
       required_sections: IEP_PROGRAM_REQUIRED_SECTIONS,
+      notes: row.notes.toReversed().map((note) => ({ id: note.id, section: note.section as IepProgramSection, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
       submitted_at: row.submitted_at?.toISOString() ?? null,
       approved_at: row.approved_at?.toISOString() ?? null,
       approved_by: row.approved_by?.email ?? null,

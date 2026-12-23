@@ -1,16 +1,18 @@
-<script lang="ts">
+<script lang="ts" generics="N extends Pick<IepNote, 'id' | 'text' | 'author' | 'created_at' | 'resolved_at' | 'field'>">
   import { Check, X } from "@lucide/svelte";
   import { Badge, IconButton } from "#lib/components/ui/index.ts";
   import { IepNoteText } from "#lib/constants/copy.ts";
   import { BadgeTone, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
-  import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { NOTE_FIELD_LABEL } from "#lib/utils/iep-goal-table.ts";
   import { canResolveNote, canWithdrawNote } from "#lib/utils/iep.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
   import type { IepNote } from "#lib/validation/iep.ts";
 
-  let { notes, state, canWrite, canManage }: { notes: readonly IepNote[]; state: IepDesignState; canWrite: boolean; canManage: boolean } = $props();
+  // `canWrite` may resolve a note, `canManage` may take back their own.
+  type Keeper = { saving: boolean; resolveNote: (note: N) => unknown; withdrawNote: (note: N) => unknown };
+  type Props = { notes: readonly N[]; state: Keeper; canWrite: boolean; canManage: boolean; disabled?: boolean };
+  let { notes, state, canWrite, canManage, disabled = false }: Props = $props();
 </script>
 
 {#if notes.length > 0}
@@ -25,10 +27,10 @@
         <div class="aside">
           <Badge label={note.resolved_at === null ? IepNoteText.OPEN : IepNoteText.RESOLVED} tone={note.resolved_at === null ? BadgeTone.WARNING : BadgeTone.NEUTRAL} />
           {#if canResolveNote(note, canWrite)}
-            <IconButton label={IepNoteText.RESOLVE} icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.saving} onclick={() => state.resolveNote(note)} />
+            <IconButton label={IepNoteText.RESOLVE} icon={Check} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={disabled || state.saving} onclick={() => state.resolveNote(note)} />
           {/if}
           {#if canWithdrawNote(note, canManage, session.user?.email)}
-            <IconButton label={IepNoteText.WITHDRAW} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={state.saving} onclick={() => state.withdrawNote(note)} />
+            <IconButton label={IepNoteText.WITHDRAW} icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={disabled || state.saving} onclick={() => state.withdrawNote(note)} />
           {/if}
         </div>
       </li>

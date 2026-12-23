@@ -103,6 +103,7 @@ export enum IepProgramErrorMessage {
   INVALID_DATE = "Dates are written as YYYY-MM-DD",
   INVALID_ACTIVE = "Active must be true or false",
   NOT_FOUND = "IEP not found",
+  OPEN_NOTES = "Resolve the notes of the coordinator first",
   SEMESTER_NOT_FOUND = "Semester not found",
   ALREADY_EXISTS = "This student already has an IEP for the semester",
   NOT_DRAFT = "The IEP can be written only while it is a draft",

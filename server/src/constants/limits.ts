@@ -167,6 +167,8 @@ export const LIMITS = {
   IEP_REVISION_ITEMS_MAX: 50,
   // A note of the coordinator on a plan or one of its goals.
   IEP_NOTE_MAX: 500,
+  // The most notes a Plan IEP is read with, the newest kept.
+  IEP_NOTES_READ_MAX: 500,
   IEP_EVIDENCE_TEXT_MAX: 2000,
   IEP_EVIDENCE_OUTCOME_MAX: 4000,
   IEP_EVIDENCE_CONTEXT_MAX: 500,

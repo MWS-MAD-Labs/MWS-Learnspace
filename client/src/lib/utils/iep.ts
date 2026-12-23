@@ -439,8 +439,8 @@ export function iepBackTarget(previous: { pathname: string; search: string } | n
 export const notesOf = (notes: readonly IepNote[], goalId: string | null) => notes.filter((note) => note.goal_id === goalId);
 
 // The SE Teacher resolves an open note; the coordinator who wrote it can take it back while it is open.
-export const canResolveNote = (note: IepNote, canWrite: boolean) => canWrite && note.resolved_at === null;
-export const canWithdrawNote = (note: IepNote, canManage: boolean, email: string | undefined) => canManage && note.resolved_at === null && email !== undefined && note.author === email;
+export const canResolveNote = (note: Pick<IepNote, "resolved_at">, canWrite: boolean) => canWrite && note.resolved_at === null;
+export const canWithdrawNote = (note: Pick<IepNote, "resolved_at" | "author">, canManage: boolean, email: string | undefined) => canManage && note.resolved_at === null && email !== undefined && note.author === email;
 
 // ---- The plans of a student
 

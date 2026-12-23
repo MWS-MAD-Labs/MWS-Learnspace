@@ -58,6 +58,9 @@ export type IepProgramProfile = {
   team: { role: IepTeamRole; name: string | null; relationship: "FATHER" | "MOTHER" | "GUARDIAN" | null }[];
 };
 
+// A note of the coordinator on a section, open until it is resolved.
+export type IepProgramNoteResponse = { id: string; section: IepProgramSection; text: string; author: string; created_at: string; resolved_at: string | null };
+
 export type IepProgramResponse = {
   id: string;
   student: { id: string; nis: string | null; full_name: string };
@@ -74,6 +77,8 @@ export type IepProgramResponse = {
   // The sections the SE teacher marked done, and the ones to mark before the IEP goes to the coordinator.
   done_sections: IepProgramSection[];
   required_sections: IepProgramSection[];
+  // The notes of the coordinator, oldest first.
+  notes: IepProgramNoteResponse[];
   submitted_at: string | null;
   approved_at: string | null;
   approved_by: string | null;

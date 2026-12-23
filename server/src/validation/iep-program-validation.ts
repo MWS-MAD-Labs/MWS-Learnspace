@@ -185,6 +185,13 @@ export class IepProgramValidation {
       path: ["section"],
     });
 
+  static readonly NOTE = z
+    .object({
+      section: z.enum(IepProgramSection, { error: IepProgramErrorMessage.INVALID_SECTION }),
+      text: z.string({ error: IepErrorMessage.NOTE_TEXT_REQUIRED }).trim().min(1, IepErrorMessage.NOTE_TEXT_REQUIRED).max(LIMITS.IEP_NOTE_MAX),
+    })
+    .strict();
+
   static readonly CATALOG_QUERY = z
     .object({ kind: z.enum(IepCatalogKind, { error: IepProgramErrorMessage.INVALID_KIND }).optional(), include_inactive: z.enum(["true", "false"]).optional() })
     .strict();
@@ -197,4 +204,5 @@ export class IepProgramValidation {
 }
 
 export type IepProgramCreateRequest = z.infer<typeof IepProgramValidation.CREATE>;
+export type IepProgramNoteRequest = z.infer<typeof IepProgramValidation.NOTE>;
 export type IepProgramCommandRequest = z.infer<typeof IepProgramValidation.COMMAND>;

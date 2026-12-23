@@ -192,6 +192,7 @@ export type IepPath =
   | `/api/iep/notes/${string}`
   | `/api/iep/reports/${string}`
   | `/api/iep/programs/${string}`
+  | `/api/iep/program-notes/${string}`
   | `/api/iep/narrative-templates`
   | `/api/iep/revision-items/${string}`
   | `/api/iep/narrative-templates?${string}`
@@ -205,6 +206,9 @@ export const iepProgramPath = (programId: string): IepPath => `/api/iep/programs
 export const iepProgramPdfPath = (programId: string): IepPath => `${iepProgramPath(programId)}/pdf`;
 export const iepProgramSectionPath = (programId: string, section: string): IepPath => `${iepProgramPath(programId)}/sections/${encodeURIComponent(section)}`;
 export const iepProgramCommandPath = (programId: string): IepPath => `${iepProgramPath(programId)}/commands`;
+export const iepProgramNotesPath = (programId: string): IepPath => `${iepProgramPath(programId)}/notes`;
+export const iepProgramNotePath = (noteId: string): IepPath => `/api/iep/program-notes/${encodeURIComponent(noteId)}`;
+export const iepProgramNoteResolvePath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/resolve`;
 export const iepCatalogPath = (params: { kind?: string; includeInactive?: boolean } = {}): IepPath => {
   const query = new URLSearchParams();
   if (params.kind) query.set("kind", params.kind);

@@ -128,6 +128,9 @@ export const programSchema = z.object({
   }),
   done_sections: z.array(z.enum(IepProgramSection)),
   required_sections: z.array(z.enum(IepProgramSection)),
+  notes: z
+    .array(z.object({ id: z.uuid(), section: z.enum(IepProgramSection), text: z.string().min(1).max(LIMITS.IEP_NOTE_MAX), author: z.string(), created_at: z.string(), resolved_at: z.string().nullable() }))
+    .max(LIMITS.IEP_NOTES_READ_MAX),
   submitted_at: z.string().nullable(),
   approved_at: z.string().nullable(),
   approved_by: z.string().nullable(),
@@ -150,6 +153,7 @@ export const catalogResponseSchema = z.object({ data: z.object({ items: z.array(
 export const catalogItemResponseSchema = z.object({ data: catalogItemSchema });
 
 export type IepProgram = z.infer<typeof programSchema>;
+export type IepProgramNote = IepProgram["notes"][number];
 export type IepProgramList = z.infer<typeof programListResponseSchema>["data"];
 export type IepCatalogItem = z.infer<typeof catalogItemSchema>;
 export type IepAmount = z.infer<typeof amountSchema>;

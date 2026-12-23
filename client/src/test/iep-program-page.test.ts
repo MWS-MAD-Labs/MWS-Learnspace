@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, ApiPath } from "#lib/constants/api.ts";
-import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+import { IepNoteText, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
 import { IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -249,7 +249,7 @@ describe("/iep/students/[id]/plan-iep", () => {
     });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
-    expect(screen.getByRole("button", { name: IepProgramText.APPROVE }).closest("header")).not.toBeNull();
+    expect(screen.getByRole("button", { name: IepProgramText.APPROVE }).closest("section")).toHaveAccessibleName(IepProgramText.REVIEW);
     expect(screen.queryByRole("button", { name: IepProgramText.DONE })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: IepProgramText.RETURN }));
@@ -276,7 +276,9 @@ describe("/iep/students/[id]/plan-iep", () => {
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true, can_record_consent: true }))] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
-    expect(screen.queryByRole("button", { name: `${TITLE.IDENTITY} ${IepProgramText.SECTION_ACTIONS}` })).toBeNull();
+    await menu(IepProgramSection.IDENTITY);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([IepNoteText.ADD]);
+    await userEvent.keyboard("{Escape}");
     await menu(IepProgramSection.CONSENT);
     expect(screen.getByRole("menuitem", { name: IepProgramText.EDIT })).toBeInTheDocument();
   });

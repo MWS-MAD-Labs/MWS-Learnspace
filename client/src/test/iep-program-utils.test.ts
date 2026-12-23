@@ -67,8 +67,8 @@ describe("what a person can do with the IEP", () => {
   it("leaves the SE teacher no command in the header, since the last section marked Done sends the draft, and lets the coordinator approve or send back what waits and reopen what was approved", () => {
     expect(programCommands(iepProgram())).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([
-      [IepProgramCommand.APPROVE, false],
       [IepProgramCommand.RETURN, true],
+      [IepProgramCommand.APPROVE, false],
     ]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([[IepProgramCommand.REOPEN, true]]);
   });

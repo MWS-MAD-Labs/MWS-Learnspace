@@ -141,16 +141,26 @@ export function missingSections(program: IepProgram): IepProgramSection[] {
 // A section the writer still has to fill before the IEP can be sent: marked on its card while the IEP is a draft they may write.
 export const needsFilling = (program: IepProgram, section: IepProgramSection) => program.can_write && program.status === IepProgramStatus.DRAFT && missingSections(program).includes(section);
 
-export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boolean };
+// `waits` says why a command cannot be used yet.
+export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boolean; waits?: IepProgramText };
+
+// ---- Notes of the coordinator on a section
+
+export const openNotes = (program: IepProgram, section?: IepProgramSection) => program.notes.filter((note) => note.resolved_at === null && (section === undefined || note.section === section));
+export const openNotesLabel = (count: number) => `${count} ${count === 1 ? IepProgramText.OPEN_NOTE_ONE : IepProgramText.OPEN_NOTE_MANY}`;
+export const sectionNotes = (program: IepProgram, section: IepProgramSection) => program.notes.filter((note) => note.section === section);
+// The coordinator writes a note while the IEP is with them. The one who has the IEP resolves it: the SE teacher a draft, the coordinator in review.
+export const isReviewing = (program: IepProgram) => program.can_manage && program.status === IepProgramStatus.IN_REVIEW;
+export const canResolveNotes = (program: IepProgram) => program.can_write || isReviewing(program);
 
 // The buttons a person has for the IEP as it stands: the SE teacher sends the draft, the coordinator approves or sends back what waits and
 // reopens what was approved.
 // The commands of the whole IEP in the header: the coordinator's. The SE teacher sends it by marking the last section Done.
 export function programCommands(program: IepProgram): ProgramCommandOffer[] {
-  if (program.can_manage && program.status === IepProgramStatus.IN_REVIEW) {
+  if (isReviewing(program)) {
     return [
-      { command: IepProgramCommand.APPROVE, needsReason: false },
       { command: IepProgramCommand.RETURN, needsReason: true },
+      { command: IepProgramCommand.APPROVE, needsReason: false, waits: openNotes(program).length > 0 ? IepProgramText.APPROVE_WAITS : undefined },
     ];
   }
   if (program.can_manage && program.status === IepProgramStatus.APPROVED) return [{ command: IepProgramCommand.REOPEN, needsReason: true }];
@@ -169,7 +179,13 @@ const drafting = (program: IepProgram) => program.can_write && program.status ==
 
 // Done is offered on a required section still open; it is on only once the section holds what the coordinator needs.
 export const offersDone = (program: IepProgram, section: IepProgramSection) => drafting(program) && isRequired(program, section) && !isSectionDone(program, section);
-export const canMarkDone = (program: IepProgram, section: IepProgramSection) => offersDone(program, section) && !missingSections(program).includes(section);
+// Why Done cannot be used yet: the section is not filled, or a note is open, on it or, for the Done that sends, on any section.
+export function doneWaits(program: IepProgram, section: IepProgramSection): IepProgramText | undefined {
+  if (missingSections(program).includes(section)) return IepProgramText.INCOMPLETE_HINT;
+  if (openNotes(program, section).length > 0) return IepProgramText.DONE_WAITS;
+  return isLastRequired(program, section) && openNotes(program).length > 0 ? IepProgramText.SEND_WAITS : undefined;
+}
+export const canMarkDone = (program: IepProgram, section: IepProgramSection) => offersDone(program, section) && doneWaits(program, section) === undefined;
 export const canReopenSection = (program: IepProgram, section: IepProgramSection) => drafting(program) && isSectionDone(program, section);
 // The section is the only required one still open, so marking it Done sends the IEP.
 export const isLastRequired = (program: IepProgram, section: IepProgramSection) => {
@@ -180,9 +196,16 @@ export const doneCount = (program: IepProgram) => program.required_sections.filt
 export const progressLabel = (program: IepProgram) => `${doneCount(program)} ${IepProgramText.OF} ${program.required_sections.length} ${IepProgramText.REQUIRED_DONE}`;
 export const positionLabel = (section: IepProgramSection) => `${sectionNumber(section)} ${IepProgramText.OF} ${IEP_PROGRAM_SECTIONS.length} · ${SECTION_TITLE[section]}`;
 
-// The list of sections behind the position in the footer: each with its number, the one looked at, and whether it is Done.
+// What the list of sections says of one: an open note first, since it is what waits, else Done.
+function sectionMark(program: IepProgram, section: IepProgramSection) {
+  const open = openNotes(program, section).length;
+  if (open > 0) return { label: openNotesLabel(open), tone: BadgeTone.WARNING as const };
+  return isSectionDone(program, section) ? { label: IepProgramText.DONE_BADGE, tone: BadgeTone.SUCCESS as const } : undefined;
+}
+
+// The list of sections behind the position in the footer: each with its number, the one looked at, and its mark.
 export const sectionChoices = (program: IepProgram, active: IepProgramSection) =>
-  IEP_PROGRAM_SECTIONS.map((section) => ({ section, label: `${sectionNumber(section)}. ${SECTION_TITLE[section]}`, current: section === active, done: isSectionDone(program, section) ? IepProgramText.DONE_BADGE : undefined }));
+  IEP_PROGRAM_SECTIONS.map((section) => ({ section, label: `${sectionNumber(section)}. ${SECTION_TITLE[section]}`, current: section === active, mark: sectionMark(program, section) }));
 
 // The choices of a list: the items that are on, and any label the IEP already holds that was taken off, so it stays a choice.
 export function catalogOptions(items: readonly IepCatalogItem[], held: readonly string[] = []): { value: string; label: string; retired: boolean }[] {

@@ -113,7 +113,7 @@
           </div>
         </Card>
       {/if}
-      <IepNoteDialog state={student} />
+      <IepNoteDialog state={student} title={student.noting?.goalId ? IepNoteText.TITLE_GOAL : IepNoteText.TITLE} />
       <IepReopenDialog state={student} />
       <IepHistoryDialog state={student} />
     {/if}

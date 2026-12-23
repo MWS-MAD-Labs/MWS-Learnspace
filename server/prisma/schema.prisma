@@ -169,6 +169,8 @@ model User {
   iep_programs_written           IepProgram[]                  @relation("IepProgramWriter")
   iep_programs_approved          IepProgram[]                  @relation("IepProgramApprover")
   iep_program_changes            IepProgramChange[]
+  iep_program_notes_written      IepProgramNote[]              @relation("IepProgramNoteAuthor")
+  iep_program_notes_resolved     IepProgramNote[]              @relation("IepProgramNoteResolver")
   iep_catalog_items              IepCatalogItem[]
   iep_narrative_templates        IepNarrativeTemplate[]
   iep_revision_resolved          IepRevisionItem[]
@@ -2346,6 +2348,9 @@ enum IepProgramAction {
   REOPENED
   SECTION_DONE
   SECTION_REOPENED
+  NOTE_ADDED
+  NOTE_RESOLVED
+  NOTE_WITHDRAWN
 }
 
 // The sections of the IEP of a semester; the SE teacher marks each one done, and the last one sends the IEP.
@@ -2380,6 +2385,7 @@ model IepProgram {
   approved_by_id String?             @db.Uuid
   approved_by    User?               @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
   changes        IepProgramChange[]
+  notes          IepProgramNote[]
   created_at     DateTime            @default(now())
   updated_at     DateTime            @updatedAt
 
@@ -2400,6 +2406,24 @@ model IepProgramChange {
 
   @@index([program_id, created_at])
   @@map("iep_program_changes")
+}
+
+// What the coordinator asks to change in a section of a Plan IEP. An open note holds back the section, the sending and the approval.
+model IepProgramNote {
+  id             String            @id @default(uuid()) @db.Uuid
+  program_id     String            @db.Uuid
+  program        IepProgram        @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  section        IepProgramSection
+  text           String            @db.VarChar(500)
+  author_id      String            @db.Uuid
+  author         User              @relation("IepProgramNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
+  resolved_at    DateTime?
+  resolved_by_id String?           @db.Uuid
+  resolved_by    User?             @relation("IepProgramNoteResolver", fields: [resolved_by_id], references: [id], onDelete: Restrict)
+  created_at     DateTime          @default(now())
+
+  @@index([program_id, resolved_at])
+  @@map("iep_program_notes")
 }
 
 model IepCatalogItem {

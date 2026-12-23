@@ -80,6 +80,7 @@ export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   content: emptyContent(),
   done_sections: [],
   required_sections: REQUIRED,
+  notes: [],
   submitted_at: null,
   approved_at: null,
   approved_by: null,

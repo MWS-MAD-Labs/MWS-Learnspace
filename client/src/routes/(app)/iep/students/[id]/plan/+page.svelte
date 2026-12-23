@@ -140,7 +140,7 @@
       </Table>
     {/if}
   </IepDocSection>
-  <IepNoteDialog {state} />
+  <IepNoteDialog {state} title={state.noting?.goalId ? IepNoteText.TITLE_GOAL : IepNoteText.TITLE} />
   <IepReopenDialog {state} />
   <IepGoalRevisionDialog {state} />
   <IepHistoryDialog {state} />

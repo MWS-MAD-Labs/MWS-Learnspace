@@ -1,12 +1,12 @@
 <script lang="ts">
   import { ChevronDown, MoreHorizontal } from "@lucide/svelte";
   import { onMount, type Component } from "svelte";
-  import { ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
+  import { BadgeTone, ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
   import { FloatingAlign, floating } from "#lib/utils/floating.ts";
   import IconButton from "./IconButton.svelte";
 
-  // `current` marks the item being looked at; `done` is a word for a finished item, shown as a green dot.
-  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; done?: string; action: () => void };
+  // `current` marks the item being looked at; `mark` is a dot after the label with a word for what it says.
+  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; mark?: { label: string; tone: BadgeTone.SUCCESS | BadgeTone.WARNING }; action: () => void };
 
   // `icon` is what the button shows; the three dots by default. `text` shows a word with a chevron instead, such as More after a row of tabs.
   type Props = { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component; text?: string };
@@ -109,7 +109,7 @@
           onclick={() => {
             item.action();
             close(true);
-          }}>{item.label}{#if item.done}<span class="done" role="img" aria-label={item.done} title={item.done}></span>{/if}</button
+          }}>{item.label}{#if item.mark}<span class="mark" class:warning={item.mark.tone === BadgeTone.WARNING} role="img" aria-label={item.mark.label} title={item.mark.label}></span>{/if}</button
         >
       {/each}
     </div>
@@ -163,13 +163,17 @@
     box-shadow: var(--shadow-md);
   }
 
-  .done {
+  .mark {
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
     margin-inline-start: var(--space-2);
     border-radius: 50%;
     background: var(--color-success);
+
+    &.warning {
+      background: var(--color-warning);
+    }
   }
 
   .menu button {

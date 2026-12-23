@@ -2,12 +2,13 @@
   import { Button, Dialog, Textarea } from "#lib/components/ui/index.ts";
   import { ButtonLabel, IepNoteText } from "#lib/constants/copy.ts";
   import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
-  import type { IepDesignState } from "#lib/stores/iep-design.svelte.ts";
 
-  let { state }: { state: IepDesignState } = $props();
+  // The note of the coordinator being written, on whatever `title` names.
+  type Writer = { noting: unknown; noteText: string; noteError?: string; maxNote: number; canSaveNote: boolean; saving: boolean; refusal: string | null; setNoteText: (value: string) => void; closeNote: () => void; saveNote: () => unknown };
+  let { state, title }: { state: Writer; title: string } = $props();
 </script>
 
-<Dialog id="iep-note" title={state.noting?.goalId ? IepNoteText.TITLE_GOAL : IepNoteText.TITLE} open={state.noting !== null} onclose={() => state.closeNote()}>
+<Dialog id="iep-note" {title} open={state.noting !== null} onclose={() => state.closeNote()}>
   <form
     id="iep-note-fields"
     onsubmit={(event) => {
