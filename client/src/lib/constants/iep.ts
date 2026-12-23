@@ -150,19 +150,12 @@ export enum IepOverviewReason {
 // Stands for "every plan" in the status select, which works with text values.
 export const ALL_PLAN_STATUSES = "ALL";
 
-// The lists of students a coordinator or a director works from, as the server names them.
 // The lists of reports a reviewer works from, as the server names them.
 export enum IepReviewQueue {
   AWAITING = "AWAITING",
   REVISION_REQUESTED = "REVISION_REQUESTED",
   APPROVED = "APPROVED",
   ALL = "ALL",
-}
-
-export enum IepQueue {
-  ALL = "ALL",
-  READY_TO_MARK = "READY_TO_MARK",
-  REPORTS_TO_REVIEW = "REPORTS_TO_REVIEW",
 }
 
 // The same for every type and every status of report.

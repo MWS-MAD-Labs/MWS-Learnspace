@@ -63,8 +63,6 @@ export const iepStudent = (overrides: Partial<IepStudent> = {}): IepStudent => (
   class: { id: "7c1e0000-0000-4000-8000-000000000001", name: "Grade 1 Alpha" },
   plan_status: IepPlanStatus.DRAFT,
   plan_version: 1,
-  ready_to_mark: false,
-  ready_plan_count: 0,
   open_note_count: 0,
   active_goal_count: 1,
   outstanding_actions: [IepOutstanding.NOT_READY],

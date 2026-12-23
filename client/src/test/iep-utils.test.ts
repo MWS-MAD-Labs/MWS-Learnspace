@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ClassText, IepJourneyText, IepOverviewStep, IepListText, IepPlanText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportType } from "#lib/constants/iep.ts";
-import { Permission } from "#lib/constants/permissions.ts";
-import { BadgeTone } from "#lib/constants/ui.ts";
+import { ClassText, IepJourneyText, IepOverviewStep, IepPlanText, IepStepText, IepTabLabel, IepOutstandingHint, IepOutstandingLabel } from "#lib/constants/copy.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { currentWeekItem } from "#lib/utils/iep-evidence.ts";
-import { IEP_COLUMNS, canResolveNote, canWithdrawNote, iepListStatus, iepQueueTabs, notesOf, iepColumns, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planMonthName, planHolding, planWeekOf, planWeekEnd, waitingPlanLabel, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, visibleGoals, hasBothGoalStatuses, readyBlock, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState } from "#lib/utils/iep.ts";
-import { iepMidSemesterRoute, iepMonthlyRoute, iepPlanIepRoute, iepProgramRoute, iepReviewRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
+import { IEP_COLUMNS, canResolveNote, canWithdrawNote, notesOf, iepColumns, iepCell, activeTabHref, iepBackTarget, iepNextStep, iepStudentTabs, leavesForPlan, planChipLabel, planMonths, pickerChipLabel, pickerChipTitle, planPeriodLabel, planHolding, planWeekOf, planWeekEnd, weekOfSearch, weeksOfMonth, withWeek, outstandingItems, visibleGoals, hasBothGoalStatuses, overviewNext, onWeekPage, onReportPage, onPrintPage, weekReportTarget, reportHomeRoute, defaultPlanWeek, iepJourney, JourneyState } from "#lib/utils/iep.ts";
+import { iepMidSemesterRoute, iepMonthlyRoute, iepPlanIepRoute, iepProgramRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
 import type { IepNote } from "#lib/validation/iep.ts";
-import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent, iepVersion } from "./iep-fixtures.ts";
+import { IEP_STUDENT_ID, iepDesign, iepGoal, iepPlanInfo, iepStudent } from "./iep-fixtures.ts";
 
 describe("iepBackTarget", () => {
   const STUDENT = "464ab1ec-b1f3-404d-a55d-d928fa82b31d";
@@ -64,11 +62,10 @@ describe("what to do next on the plan", () => {
   const owned = iepGoal();
   const next = (over: Parameters<typeof iepDesign>[0] = {}) => iepNextStep(iepDesign({ can_manage: true, goals: [owned], plan_status: IepPlanStatus.DRAFT, ...over }))?.message;
 
-  it("is the Plan IEP until it is approved, then its goals, then the coordinator marking a plan put back to a draft", () => {
+  it("is the Plan IEP until it is approved, then its goals being prepared", () => {
     expect(next({ plan_iep_approved: false })).toBe(IepStepText.PLAN_IEP_FIRST);
     expect(next({ plan_status: IepPlanStatus.NOT_STARTED, goals: [] })).toBe(IepStepText.PREPARING);
-    expect(next()).toBe(IepStepText.MARK_READY);
-    expect(next({ can_manage: false })).toBe(IepStepText.ASK_COORDINATOR);
+    expect(next()).toBe(IepStepText.PREPARING);
   });
 
   it("says nothing for a ready plan, because the cards for the week and the reports say what comes next", () => {
@@ -150,50 +147,7 @@ describe("this week", () => {
   });
 });
 
-describe("the lists of the coordinator and the director", () => {
-  const COUNTS = { all: 9, ready_to_mark: 2, reports_to_review: 1, attention: true };
-
-  it("gives the coordinator two lists with their counts, and the director none (the reports are in the Narrative tab)", () => {
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], COUNTS)).toEqual([
-      { value: IepQueue.ALL, label: IepListText.ALL_STUDENTS, count: 9, dot: false },
-      { value: IepQueue.READY_TO_MARK, label: IepListText.READY_TO_MARK, count: 2, dot: true },
-    ]);
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_APPROVE], COUNTS)).toEqual([]);
-  });
-
-  it("gives the SE Teacher and a reader no lists, and counts nothing before the counts are known", () => {
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_WRITE], COUNTS)).toEqual([]);
-    expect(iepQueueTabs([Permission.IEP_READ], COUNTS)).toEqual([]);
-    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.count)).toEqual([0, 0]);
-  });
-
-  it("says Ready to Mark in the status of a draft that can be marked, and the state of the plan for every other", () => {
-    expect(iepListStatus(iepStudent({ ready_to_mark: true }))).toEqual({ label: IepListText.READY_TO_MARK, tone: BadgeTone.PRIMARY });
-    expect(iepListStatus(iepStudent({ plan_status: IepPlanStatus.DRAFT }))).toMatchObject({ label: "Draft", tone: BadgeTone.INFO });
-    expect(iepListStatus(iepStudent({ plan_status: IepPlanStatus.READY }))).toMatchObject({ label: "Ready", tone: BadgeTone.SUCCESS });
-  });
-
-  it("puts a dot on a list only while something waits in it", () => {
-    const none = { all: 9, ready_to_mark: 0, reports_to_review: 0, attention: false };
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], none).map((tab) => tab.dot)).toEqual([false, false]);
-    expect(iepQueueTabs([Permission.IEP_READ, Permission.IEP_MANAGE], { ...none, ready_to_mark: 1 }).map((tab) => tab.dot)).toEqual([false, true]);
-    expect(iepQueueTabs([Permission.IEP_MANAGE], null).map((tab) => tab.dot)).toEqual([false, false]);
-  });
-
-  it("names the plan that waits by its month, with how many more wait after it", () => {
-    const plan = iepPlanInfo({ month: "2026-06", week_number: 2 });
-    expect(planMonthName(plan)).toBe("June 2026");
-    expect(waitingPlanLabel({ plan, ready_plan_count: 1 })).toBe("June 2026");
-    expect(waitingPlanLabel({ plan, ready_plan_count: 3 })).toBe("June 2026 +2");
-    expect(waitingPlanLabel({ plan: null, ready_plan_count: 0 })).toBe(ClassText.EMPTY_VALUE);
-  });
-
-  it("adds the week column to the list of plans to mark only", () => {
-    expect(iepColumns(true, IepQueue.READY_TO_MARK).map((column) => column.key).slice(0, 2)).toEqual(["student", "waiting-plan"]);
-    expect(iepColumns(true, IepQueue.ALL).some((column) => column.key === "waiting-plan")).toBe(false);
-    expect(iepCell(iepStudent({ plan: iepPlanInfo({ month: "2026-06", week_number: 2 }), ready_plan_count: 2 }), "waiting-plan")).toBe("June 2026 +1");
-  });
-
+describe("the columns of the list of students", () => {
   it("gives the coordinator the action column and nobody else", () => {
     expect(iepColumns(true).some((column) => column.key === "actions")).toBe(false);
     expect(iepColumns(false).some((column) => column.key === "actions")).toBe(false);
@@ -323,7 +277,7 @@ describe("the list of students says what matters", () => {
   const quiet = iepStudent({ awaiting_review: 0, overdue_weeks: 0, outstanding_actions: [] });
 
   it("leaves out a column in which no student has a value, and keeps one in which some has", () => {
-    const labels = (rows: Parameters<typeof iepColumns>[2]) => iepColumns(true, undefined, rows).map((column) => column.label);
+    const labels = (rows: Parameters<typeof iepColumns>[1]) => iepColumns(true, rows).map((column) => column.label);
 
     expect(labels([quiet])).not.toContain("Awaiting Review");
     expect(labels([quiet])).not.toContain("Overdue");
@@ -351,17 +305,8 @@ describe("the way through the IEP", () => {
   });
 });
 
-describe("what keeps a plan from being marked ready", () => {
+describe("the filter of the goals", () => {
   const owned = iepGoal();
-  it("is no goal, no active goal, no one responsible, or a note left open, in that order, and nothing when none holds", () => {
-    expect(readyBlock(iepDesign({ goals: [] }))).toBe(IepStepText.ADD_GOAL);
-    expect(readyBlock(iepDesign({ goals: [iepGoal({ status: IepGoalStatus.ACHIEVED })] }))).toBe(IepStepText.ALL_ACHIEVED);
-    expect(readyBlock(iepDesign({ goals: [iepGoal({ current: iepVersion({ owners: [] }) })] }))).toBe(IepStepText.ASSIGN_OWNER);
-    expect(readyBlock(iepDesign({ goals: [owned], open_note_count: 1, can_write: true }))).toBe(IepStepText.RESOLVE_NOTES);
-    expect(readyBlock(iepDesign({ goals: [owned], open_note_count: 1, can_write: false }))).toBe(IepStepText.WAIT_FOR_NOTES);
-    expect(readyBlock(iepDesign({ goals: [owned] }))).toBeNull();
-  });
-
   it("shows the filter of the goals only for a plan with both active and achieved goals", () => {
     const achieved = iepGoal({ status: IepGoalStatus.ACHIEVED });
     expect(hasBothGoalStatuses([owned])).toBe(false);
@@ -377,12 +322,10 @@ describe("what the Overview says comes next", () => {
   const item = (evidence_state: IepEvidenceState, report: { id: string; status: string } | null = null) => ({ evidence_state, report });
   const ID = "c4d10000-0000-4000-8000-000000000001";
 
-  it("is the Plan IEP until it is approved, and the review for the coordinator of a plan put back to a draft", () => {
+  it("is the Plan IEP until it is approved, then the goals being prepared", () => {
     const draft = (over: Parameters<typeof iepDesign>[0]) => overviewNext(iepDesign({ plan_status: IepPlanStatus.DRAFT, goals: [owned], can_manage: false, ...over }), null, false);
     expect(draft({ plan_iep_approved: false })).toMatchObject({ message: IepStepText.PLAN_IEP_FIRST, href: iepPlanIepRoute(IEP_STUDENT_ID) });
     expect(draft({ goals: [] })).toMatchObject({ message: IepStepText.PREPARING, href: null });
-    expect(draft({ can_manage: true })?.href).toContain(iepReviewRoute(IEP_STUDENT_ID));
-    expect(draft({})).toMatchObject({ message: IepStepText.ASK_COORDINATOR, href: null });
   });
 
   it("is the week to write, to finish and to send, for the SE teacher, and what waits for the others", () => {

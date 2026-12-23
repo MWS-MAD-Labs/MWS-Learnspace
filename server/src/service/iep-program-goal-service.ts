@@ -67,8 +67,8 @@ export class IepProgramGoalService {
         }
       }
     }
-    // The job leaves a plan the coordinator put back to draft as it is, unless it has goals to add.
-    const ready = plan.readiness === IepReadiness.DRAFT && (revise || goals.length > 0);
+    // An approved Plan IEP is what makes the plan ready, so a draft becomes ready even when every goal is there already.
+    const ready = plan.readiness === IepReadiness.DRAFT;
     if (changes.length === 0 && !ready) return 0;
 
     const made = new Set(goals.map((goal) => goal.id));

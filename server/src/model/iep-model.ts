@@ -84,12 +84,7 @@ export type IepStudentItem = {
   student: { id: string; nis: string | null; full_name: string };
   class: { id: string; name: string } | null;
   plan_status: IepPlanStatus;
-  // The version of the plan, for marking it ready from the list.
   plan_version: number;
-  // A draft with an active goal someone is responsible for and no note left open: the coordinator can mark it ready.
-  ready_to_mark: boolean;
-  // In the list of plans to mark: how many plans of the student wait to be marked, of any week; 0 in the other lists.
-  ready_plan_count: number;
   open_note_count: number;
   active_goal_count: number;
   outstanding_actions: IepOutstanding[];
@@ -104,7 +99,7 @@ export type IepStudentItem = {
 };
 
 // `attention`: something waits for the caller, so the menu shows a dot.
-export type IepQueueCountsResponse = { all: number; ready_to_mark: number; reports_to_review: number; attention: boolean };
+export type IepQueueCountsResponse = { all: number; reports_to_review: number; attention: boolean };
 
 export type IepStudentListResponse = {
   items: IepStudentItem[];

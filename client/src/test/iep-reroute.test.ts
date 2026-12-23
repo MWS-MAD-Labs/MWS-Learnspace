@@ -12,6 +12,13 @@ describe("the old plan of a student", () => {
   });
 });
 
+describe("the old page where a plan was marked ready", () => {
+  it("leads to the Plan IEP, whose approval makes the plan ready", async () => {
+    const { load } = await import("../routes/(app)/iep/review/[id]/+page.ts");
+    expect(() => load({ params: { id: ID } })).toThrow(expect.objectContaining({ status: 307, location: iepPlanIepRoute(ID) }));
+  });
+});
+
 describe("a student under the tab it is read from", () => {
   it.each([
     [`/iep/weekly/${ID}`, `/iep/students/${ID}/weekly`],

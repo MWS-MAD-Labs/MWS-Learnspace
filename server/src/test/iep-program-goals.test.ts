@@ -112,6 +112,18 @@ describe("approving the Plan IEP", () => {
     expect(plan.goals.map((item) => item.versions.length)).toEqual([1, 1]);
     expect(plan.readiness).toBe(IepReadiness.READY);
   });
+
+  it("makes a plan left as a draft ready again by the job, its goals as they were, but never one without an approved Plan IEP", async () => {
+    const { plan } = await approvedPlan();
+    await prismaClient.iepPlan.update({ where: { id: plan.id }, data: { readiness: IepReadiness.DRAFT } });
+
+    await IepPlanAutomationService.run(THIS_MONDAY);
+
+    const after = await planOf();
+    expect(after.readiness).toBe(IepReadiness.READY);
+    expect(after.goals.map((item) => [item.id, item.versions.length])).toEqual(plan.goals.map((item) => [item.id, 1]));
+    expect(await prismaClient.iepPlan.count({ where: { student_id: { not: world.id("ana") }, readiness: IepReadiness.READY } })).toBe(0);
+  });
 });
 
 describe("picking the goals of a week from the Plan IEP", () => {

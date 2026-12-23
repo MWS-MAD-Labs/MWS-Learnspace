@@ -3,7 +3,7 @@ import { IepErrorMessage } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import type { IepDesignResponse, IepQueueCountsResponse, IepStudentListResponse } from "../model/iep-model";
-import { DIRECTOR, iepWorld, MANAGER, monday, READER, SECONDARY, WRITER } from "./iep-world";
+import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, WRITER } from "./iep-world";
 
 const world = iepWorld("note");
 const { api, signIn, call } = world;
@@ -124,40 +124,6 @@ describe("notes", () => {
 });
 
 describe("the queues", () => {
-  it("tells a draft with a goal and no open note that it can be marked ready, and the list keeps its version", async () => {
-    await api.draftPlan("ana", world.teacherOne);
-    const cookie = await signIn(world.coordinator, MANAGER);
-
-    const item = (await list(cookie)).body.data!.items.find((row) => row.student.full_name === "Ana")!;
-
-    expect(item).toMatchObject({ ready_to_mark: true, open_note_count: 0, plan_version: 2, plan_status: "DRAFT" });
-    expect(item.plan).not.toBeNull();
-    const marked = (await list(cookie)).body.data!.items.filter((row) => row.ready_to_mark);
-    expect(marked.map((row) => row.student.full_name)).toEqual(["Ana"]);
-  });
-
-  it("does not mark a student ready who has an open note, a plan that is ready already, no plan, or no SE teacher", async () => {
-    const cookie = await signIn(world.coordinator, MANAGER);
-    const ana = await api.draftPlan("ana", world.teacherOne);
-    await api.readyPlan("dee", world.teacherTwo);
-    await addNote(ana.planId, cookie, { text: "Open" });
-
-    const rows = (await list(cookie)).body.data!.items;
-
-    expect(rows.find((row) => row.student.full_name === "Ana")).toMatchObject({ ready_to_mark: false, open_note_count: 1 });
-    expect(rows.find((row) => row.student.full_name === "Dee")).toMatchObject({ ready_to_mark: false, plan_status: "READY" });
-    expect(rows.find((row) => row.student.full_name === "Cy")).toMatchObject({ ready_to_mark: false, plan_status: "NOT_STARTED", plan_version: 0, plan: null });
-  });
-
-  it("does not mark a draft whose goal nobody is responsible for", async () => {
-    const { design } = await api.draftPlan("ana", world.teacherOne);
-    await prismaClient.iepGoalOwner.deleteMany({ where: { version: { goal_id: design.goals[0]!.id } } });
-
-    const item = (await list(await signIn(world.coordinator, MANAGER))).body.data!.items.find((row) => row.student.full_name === "Ana")!;
-
-    expect(item.ready_to_mark).toBe(false);
-  });
-
   it("finds students by part of the name, whatever the case, and refuses a search that is too long", async () => {
     const cookie = await signIn(world.coordinator, MANAGER);
 
@@ -166,50 +132,29 @@ describe("the queues", () => {
     expect((await list(cookie, `?search=${"a".repeat(101)}`)).status).toBe(400);
   });
 
-  it("lists only the students ready to be marked in that queue, and counts each queue", async () => {
-    await api.draftPlan("ana", world.teacherOne);
-    const dee = await api.draftPlan("dee", world.teacherTwo);
+  it("lists every student with the state of the plan and its open notes, a draft plan waiting for nobody", async () => {
     const cookie = await signIn(world.coordinator, MANAGER);
-    await addNote(dee.planId, cookie, { text: "Open" });
+    const ana = await api.draftPlan("ana", world.teacherOne);
+    await api.readyPlan("dee", world.teacherTwo);
+    await addNote(ana.planId, cookie, { text: "Open" });
 
-    expect(names(await list(cookie, "?queue=READY_TO_MARK"))).toEqual(["Ana"]);
-    expect(names(await list(cookie, "?queue=ALL"))).toEqual(["Ana", "Cy", "Dee"]);
-    expect((await counts(cookie)).body.data).toEqual({ all: 3, ready_to_mark: 1, reports_to_review: 0, attention: true });
+    const rows = (await list(cookie, "?queue=ALL")).body.data!.items;
+
+    expect(rows.map((row) => [row.student.full_name, row.plan_status, row.open_note_count])).toEqual([["Ana", "DRAFT", 1], ["Cy", "NOT_STARTED", 0], ["Dee", "READY", 0]]);
+    expect((await counts(cookie)).body.data).toEqual({ all: 3, reports_to_review: 0, attention: false });
   });
 
-  it("counts a plan waiting in any week: a past or a coming one, and a student once however many plans wait", async () => {
-    const cookie = await signIn(world.coordinator, MANAGER);
-    const june = await api.draftPlan("ana", world.teacherOne, { period_start: monday(-20) });
-    const later = await api.draftPlan("ana", world.teacherOne, { period_start: monday(3) });
-    await api.draftPlan("ana", world.teacherOne, { period_start: monday(0) });
-
-    const rows = (await list(cookie, "?queue=READY_TO_MARK")).body.data!.items;
-
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ ready_plan_count: 3, ready_to_mark: true });
-    expect(rows[0]!.plan!.id).toBe(june.planId);
-    expect((await counts(cookie)).body.data).toMatchObject({ ready_to_mark: 1, attention: true });
-    const dee = await api.draftPlan("dee", world.teacherTwo, { period_start: monday(-20) });
-    await addNote(dee.planId, cookie, { text: "Open" });
-    expect((await counts(cookie)).body.data).toMatchObject({ ready_to_mark: 1 });
-    expect((await list(cookie, "?queue=ALL")).body.data!.items.find((row) => row.student.full_name === "Ana")).toMatchObject({ ready_plan_count: 0 });
-    expect(later.planId).not.toBe(june.planId);
-  });
-
-  it("leaves the queue of students to mark ready to the coordinator, and keeps the counts to those who review", async () => {
-    await api.draftPlan("ana", world.teacherOne);
-
-    expect(names(await list(await signIn(world.teacherOne, WRITER), "?queue=READY_TO_MARK"))).toEqual([]);
-    expect(names(await list(await signIn(world.director, DIRECTOR), "?queue=READY_TO_MARK"))).toEqual([]);
-    expect((await counts(await signIn(world.director, DIRECTOR))).body.data).toEqual({ all: 3, ready_to_mark: 0, reports_to_review: 0, attention: false });
+  it("keeps the counts to those who review, each for the students they reach", async () => {
+    expect((await counts(await signIn(world.director, DIRECTOR))).body.data).toEqual({ all: 3, reports_to_review: 0, attention: false });
     expect((await counts(await signIn(world.teacherOne, WRITER))).status).toBe(403);
-    expect((await counts(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).body.data).toEqual({ all: 1, ready_to_mark: 0, reports_to_review: 0, attention: false });
+    expect((await counts(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).body.data).toEqual({ all: 1, reports_to_review: 0, attention: false });
   });
 
   it("refuses a queue it does not know, and the old awaiting_review", async () => {
     const cookie = await signIn(world.coordinator, MANAGER);
 
     expect((await list(cookie, "?queue=maybe")).status).toBe(400);
+    expect((await list(cookie, "?queue=READY_TO_MARK")).status).toBe(400);
     expect((await list(cookie, "?awaiting_review=true")).status).toBe(400);
   });
 });

@@ -1,25 +1,23 @@
 <script lang="ts">
   import { Badge, EmptyState, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
-  import { ClassText, IepListText, IepText } from "#lib/constants/copy.ts";
+  import { ClassText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
-  import { IepQueue } from "#lib/constants/iep.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
-  import { IepColumn, iepColumns, iepListStatus, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
+  import { IepColumn, iepColumns, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
   // The table of students, as the students of a class: plain names. A student is opened from the tables of the reports.
   let { list, reviewer = false }: { list: IepListState; reviewer?: boolean } = $props();
 </script>
 
 {#if list.slice && list.slice.total === 0}
-  <EmptyState title={list.search.trim() !== "" ? ClassText.NO_MATCH : list.queue === IepQueue.READY_TO_MARK ? IepListText.EMPTY_READY : IepText.EMPTY} />
+  <EmptyState title={list.search.trim() !== "" ? ClassText.NO_MATCH : IepText.EMPTY} />
 {:else if list.slice && list.data}
-  <Table columns={iepColumns(reviewer, list.queue, list.data.items)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION} stackOnMobile={false} stickyFirst>
+  <Table columns={iepColumns(reviewer, list.data.items)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION} stackOnMobile={false} stickyFirst>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
         <span class="name">{item.student.full_name}</span>
       {:else if column.key === IepColumn.STATUS}
-        {@const status = iepListStatus(item)}
-        <Badge label={status.label} tone={status.tone} />
+        <Badge label={PLAN_STATUS_LABEL[item.plan_status]} tone={PLAN_STATUS_TONE[item.plan_status]} />
       {:else if column.key === IepColumn.NEEDS}
         {#if item.need_types.length === 1}
           <span class="nowrap">{SPECIAL_NEED_LABEL[item.need_types[0]!]}</span>

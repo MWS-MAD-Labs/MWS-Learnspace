@@ -29,7 +29,6 @@ export enum IepWeekDecision {
 
 export enum IepQueue {
   ALL = "ALL",
-  READY_TO_MARK = "READY_TO_MARK",
   REPORTS_TO_REVIEW = "REPORTS_TO_REVIEW",
 }
 
@@ -78,7 +77,7 @@ export enum IepErrorMessage {
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",
   INVALID_PLAN_STATUS = "Plan status must be NOT_STARTED, DRAFT, READY or CLOSED",
-  INVALID_QUEUE = "Queue must be ALL, READY_TO_MARK or REPORTS_TO_REVIEW",
+  INVALID_QUEUE = "Queue must be ALL or REPORTS_TO_REVIEW",
   INVALID_SEARCH = "Search must be at most 100 characters",
   INVALID_VERSION = "The version must be a whole number",
   CONFIRM_REQUIRED = "Confirm that the goal is reopened",

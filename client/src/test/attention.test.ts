@@ -35,10 +35,10 @@ describe("who has something waiting", () => {
 });
 
 describe("the IEP source", () => {
-  const COUNTS = { all: 3, ready_to_mark: 1, reports_to_review: 0 };
+  const COUNTS = { all: 3, reports_to_review: 1 };
 
   it("says what the server says of the lists of the person, and null when it cannot tell", async () => {
-    mockApi({ [iepQueueCountsPath()]: [ok({ ...COUNTS, attention: true }), ok({ ...COUNTS, ready_to_mark: 0, attention: false }), { status: 503, body: {} }] });
+    mockApi({ [iepQueueCountsPath()]: [ok({ ...COUNTS, attention: true }), ok({ ...COUNTS, reports_to_review: 0, attention: false }), { status: 503, body: {} }] });
     const load = ATTENTION_SOURCES[AttentionKey.IEP]!.load;
 
     expect(await load()).toBe(true);

@@ -110,8 +110,6 @@ export const iepStudentSchema = z.object({
   class: z.object({ id: z.uuid(), name: z.string().min(1).max(LIMITS.CLASS_NAME_MAX) }).nullable(),
   plan_status: z.enum(IepPlanStatus),
   plan_version: z.number().int().min(0),
-  ready_to_mark: z.boolean(),
-  ready_plan_count: z.number().int().min(0).max(LIMITS.IEP_PLANS_MAX),
   open_note_count: z.number().int().min(0),
   active_goal_count: z.number().int().min(0),
   outstanding_actions: z.array(z.enum(IepOutstanding)),
@@ -166,7 +164,7 @@ export const iepWorkSchema = z.object({
 });
 export const iepWorkResponseSchema = z.object({ data: iepWorkSchema });
 
-export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), ready_to_mark: z.number().int().min(0), reports_to_review: z.number().int().min(0), attention: z.boolean() });
+export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), reports_to_review: z.number().int().min(0), attention: z.boolean() });
 export const iepQueueCountsResponseSchema = z.object({ data: iepQueueCountsSchema });
 
 export type IepVersion = z.infer<typeof iepVersionSchema>;

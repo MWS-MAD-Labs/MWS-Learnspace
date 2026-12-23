@@ -1114,20 +1114,16 @@ export enum IepColumnLabel {
   GOALS = "Active Goals",
   OPEN_ITEMS = "Open Items",
   ACTIONS = "Action",
-  WAITING_PLAN = "Plan",
 }
 
 export enum IepNoteText {
   TO_REVISE = "To revise:",
   ADD = "Add Note",
-  ADD_PLAN = "Add Note to the Plan",
   TITLE = "Add a Note",
-  TITLE_GOAL = "Note on a Goal",
   TITLE_SECTION = "Note on",
   LABEL = "Note",
   REQUIRED = "Write the note.",
   SAVE = "Save Note",
-  PLAN_NOTES = "Notes on the Plan",
   OPEN = "Open",
   RESOLVED = "Resolved",
   RESOLVE = "Resolve Note",
@@ -1139,20 +1135,6 @@ export enum IepNoteText {
   WITHDRAWN = "Note withdrawn.",
   BY = "by",
   CAPTION = "Notes of the coordinator",
-}
-
-export enum IepReviewText {
-  LABEL = "Review of plans",
-  BACK = "Back to the List",
-  REVIEWING = "Reviewing",
-  OF = "of",
-  WAITING = "waiting",
-  NOT_WAITING = "This plan is not waiting to be marked ready.",
-  ADD_NOTE = "Add Note",
-  NEXT = "Next",
-  PREVIOUS = "Previous",
-  TITLE = "Review Plan",
-  BACK_TO_LIST = "IEP Lists",
 }
 
 // The row above a week, a month or a mid semester that moves between them.
@@ -1202,15 +1184,10 @@ export enum IepText {
   STATUS_LABEL = "Status",
   ALL_STATUSES = "All Statuses",
   BACK = "Back",
-  NO_PLAN = "This student has no IEP yet.",
   ADD_GOAL = "Add Goal",
   NEW_VERSION = "New Version",
   REOPEN = "Reopen",
   HISTORY = "Version History",
-  MARK_READY = "Mark Ready",
-  BACK_TO_DRAFT = "Back to Draft",
-  READY_MARKED = "IEP marked ready.",
-  DRAFT_MARKED = "IEP is a draft again.",
   GOAL_REOPENED = "Goal reopened.",
   GOALS = "Goals",
   NO_GOALS = "There are no goals yet.",
@@ -1228,18 +1205,11 @@ export enum IepText {
   OPEN_MANY = "Open Items",
   OPEN_LIST = "Open items of",
   PLAN_LABEL = "IEP status",
-  LEARNING_CONTEXT = "Learning Context",
   NEED_TYPES = "Need Types",
   NEED_TYPES_LIST = "Needs of",
   NEED_ONE = "Need",
   NEED_MANY = "Needs",
-  SUPPORT_SUMMARY = "Learning Support Summary",
-  ACCOMMODATIONS = "Classroom Accommodations",
   NOT_ASSIGNED = "Not Assigned",
-  NOT_RECORDED = "Not recorded",
-  ASSIGNMENT_REQUIRED = "Assign an SE Teacher in Central before writing this IEP.",
-  DRAFT_TITLE = "Back to Draft",
-  DRAFT_MESSAGE = "The IEP stops being ready. Weekly evidence and new reports are paused until it is marked ready again.",
 }
 
 export enum IepTabLabel {
@@ -1508,7 +1478,6 @@ export enum IepEvidenceFormText {
 
 // The mark of a goal that follows a short term goal of the Plan IEP.
 export enum IepGoalPageText {
-  IEP_TAG = "IEP",
 }
 
 export enum IepFormText {
@@ -1734,13 +1703,6 @@ export enum IepJourneyText {
 export enum IepStepText {
   PLAN_IEP_FIRST = "The Plan IEP of the semester comes first. The weeks open once the coordinator approves it.",
   PREPARING = "The goals of the Plan IEP are being prepared. They appear within the hour.",
-  ADD_GOAL = "The plan has no goal yet. Its goals come from the approved Plan IEP.",
-  ALL_ACHIEVED = "Every goal is achieved. Add a Short Term Goal to the Plan IEP or reopen one.",
-  ASSIGN_OWNER = "No goal has an SE Teacher responsible for it yet.",
-  MARK_READY = "Mark the plan ready to start weekly evidence.",
-  ASK_COORDINATOR = "Ask the SE coordinator to mark the plan ready.",
-  RESOLVE_NOTES = "The coordinator left notes. Change the plan, then resolve each note.",
-  WAIT_FOR_NOTES = "Waiting for the SE Teacher to resolve the notes.",
   REPORTS_NEED_EVIDENCE = "Reports are built from submitted weekly evidence. Submit a week first.",
   NO_PERIOD_WITH_EVIDENCE = "No submitted evidence yet. Submit a week of weekly evidence first.",
   NO_PERIOD_OF_TYPE = "No period of this type has submitted evidence yet.",
@@ -1770,18 +1732,9 @@ export enum IepOverviewText {
 export enum IepListText {
   STUDENT_ONE = "student",
   STUDENT_MANY = "students",
-  TO_MARK = "plans to mark ready",
-  TO_REVIEW = "reports to review",
   FILTER_STATUS = "Filter by status",
   AWAITING_REVIEW = "Awaiting Review",
-  ALL_STUDENTS = "All Students",
-  READY_TO_MARK = "Ready to Mark",
-  REPORTS_TO_REVIEW = "Reports to Review",
-  TABS_LABEL = "Lists of students",
   ACTIONS = "Action",
-  MARK_READY_TITLE = "Review the Plan",
-  MARK_READY_MESSAGE = "Weekly evidence and reports can start for this student. You can put the plan back to draft later.",
-  EMPTY_READY = "No plan is waiting to be marked ready.",
   EMPTY_REVIEW = "No report is waiting for your review.",
 }
 

@@ -1,15 +1,15 @@
 import { TabBarState, type BarAction } from "./tab-bar.svelte.ts";
 import { fetchEvidenceWeeks } from "#lib/api/iep-evidence-api.ts";
 import { fetchStudentReports } from "#lib/api/iep-report-api.ts";
-import { addIepNote, deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, reviewIepGoal, setIepReadiness } from "#lib/api/iep-api.ts";
+import { deleteIepGoal, resolveIepNote, withdrawIepNote, fetchIepDesign, fetchIepPlan, fetchIepPlans, fetchIepProgress, fetchIepWeeks, reopenIepGoal, reviewIepGoal } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepReportQuery } from "#lib/constants/api.ts";
 import { IepFormText, IepGoalListText, IepNoteText, IepText, ToastMessage } from "#lib/constants/copy.ts";
-import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalDecision, IepReadiness, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
+import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalDecision, IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { defaultPlanWeek, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
+import { defaultPlanWeek, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -86,10 +86,6 @@ export class IepDesignState {
   // True once the person changed the end of a new goal, so moving the start no longer moves the end.
   saving = $state(false);
   refusal = $state<string | null>(null);
-  // The note being written: for a goal, or for the plan as a whole when goalId is null.
-  noting = $state<{ goalId: string | null } | null>(null);
-  noteText = $state("");
-  noteTouched = $state(false);
   reopening = $state<IepGoal | null>(null);
   // The goal the coordinator is sending back; the reason is the one the reopen dialog uses.
   revising = $state<IepGoal | null>(null);
@@ -113,9 +109,6 @@ export class IepDesignState {
   readonly reasonError = $derived(this.reasonTouched && this.reason.trim() === "" ? IepFormText.REASON_REQUIRED : undefined);
   readonly canReopen = $derived(this.reason.trim() !== "" && !this.saving);
   readonly maxReason = LIMITS.IEP_REASON_MAX;
-  readonly maxNote = LIMITS.IEP_NOTE_MAX;
-  readonly noteError = $derived(this.noteTouched && this.noteText.trim() === "" ? IepNoteText.REQUIRED : undefined);
-  readonly canSaveNote = $derived(this.noting !== null && this.noteText.trim() !== "" && !this.saving);
 
   constructor(
     readonly studentId: string,
@@ -368,33 +361,6 @@ export class IepDesignState {
 
   // ---- Notes of the coordinator
 
-  openNote(goalId: string | null) {
-    this.noting = { goalId };
-    this.noteText = "";
-    this.noteTouched = false;
-    this.refusal = null;
-  }
-
-  closeNote() {
-    this.noting = null;
-  }
-
-  setNoteText(value: string) {
-    this.noteText = value.slice(0, LIMITS.IEP_NOTE_MAX);
-    this.noteTouched = true;
-    this.refusal = null;
-  }
-
-  async saveNote() {
-    const noting = this.noting;
-    this.noteTouched = true;
-    if (!noting || !this.canSaveNote) return;
-    this.saving = true;
-    const result = await addIepNote(this.planId ?? "", { goal_id: noting.goalId, text: this.noteText.trim() });
-    this.saving = false;
-    await this.#settle(result, () => this.closeNote(), IepNoteText.ADDED);
-  }
-
   // The SE Teacher says a note was dealt with.
   async resolveNote(note: IepNote) {
     if (this.saving) return;
@@ -486,23 +452,4 @@ export class IepDesignState {
     this.history = null;
   }
 
-  // ---- Readiness
-
-  async setReadiness(readiness: IepReadiness) {
-    const design = this.design;
-    if (!design || this.saving) return;
-    // A plan that does not meet what the server asks is not marked ready, so nothing is sent.
-    if (readiness === IepReadiness.READY && readyBlock(design) !== null) return;
-    // Taking the IEP back to a draft pauses what depends on it, so it is asked first.
-    if (readiness === IepReadiness.DRAFT && !(await confirm.ask({ title: IepText.DRAFT_TITLE, message: IepText.DRAFT_MESSAGE, confirmLabel: IepText.DRAFT_TITLE }))) return;
-    this.saving = true;
-    const result = await setIepReadiness(this.planId ?? "", { expected_version: design.version, readiness });
-    this.saving = false;
-    await this.#settle(result, () => {}, readiness === IepReadiness.READY ? IepText.READY_MARKED : IepText.DRAFT_MARKED);
-    // A refusal that is not a conflict (the plan is not ready yet) shows as a message.
-    if (this.refusal) {
-      toast.error(this.refusal);
-      this.refusal = null;
-    }
-  }
 }

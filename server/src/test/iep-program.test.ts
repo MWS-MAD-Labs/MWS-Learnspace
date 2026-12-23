@@ -283,7 +283,8 @@ describe("the way an IEP goes", () => {
     expect(last.body.data!.submitted_at).not.toBeNull();
     const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, orderBy: { created_at: "asc" }, select: { action: true } });
     expect(changes.filter((change) => change.action === "SECTION_DONE")).toHaveLength(IEP_PROGRAM_REQUIRED_SECTIONS.length);
-    expect(changes.at(-1)!.action).toBe("SUBMITTED");
+    // The last Done and the sending are written in the same moment, so their order says nothing.
+    expect(changes.slice(-2).map((change) => change.action).sort()).toEqual(["SECTION_DONE", "SUBMITTED"]);
   });
 
   it("is not marked done while empty, and a done section is opened again only while the IEP is a draft", async () => {

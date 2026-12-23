@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalReviewPath, iepGoalPath, iepWeekSendPath, iepWeekReviewPath, iepWeekReviewDecisionPath, iepWeekPhotosPath, iepWeekPhotoStudentsPath, iepWeekPhotoRemovePath, iepWeekScoresPath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
-import type { IepGoalDecision, IepReadiness } from "#lib/constants/iep.ts";
+import { iepGoalReviewPath, iepGoalPath, iepWeekSendPath, iepWeekReviewPath, iepWeekReviewDecisionPath, iepWeekPhotosPath, iepWeekPhotoStudentsPath, iepWeekPhotoRemovePath, iepWeekScoresPath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepPlanReadPath, iepStudentPlansPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import type { IepGoalDecision } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { iepDesignResponseSchema, iepWeekSendResponseSchema, iepWeekReviewDecisionResponseSchema, type IepWeekReviewDecision, type IepWeekSend, iepWeekPhotosResponseSchema, type IepWeekPhotos, iepScoreBoardResponseSchema, type IepScoreBoard, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, type IepOverview, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
@@ -65,14 +65,6 @@ export async function reopenIepGoal(goalId: string, body: { expected_lifecycle_v
 // The coordinator approves a goal that waits for review, or sends it back with the reason.
 export async function reviewIepGoal(goalId: string, body: { expected_lifecycle_version: number; decision: IepGoalDecision; comment?: string }): Promise<ChangeResult<IepDesign>> {
   return change(await putJsonWithRefresh(iepGoalReviewPath(goalId), body), [HttpStatus.OK], parseDesign);
-}
-
-export async function setIepReadiness(planId: string, body: { expected_version: number; readiness: IepReadiness }): Promise<ChangeResult<IepDesign>> {
-  return change(await putJsonWithRefresh(iepReadinessPath(planId), body), [HttpStatus.OK], parseDesign);
-}
-
-export async function addIepNote(planId: string, body: { goal_id: string | null; text: string }): Promise<ChangeResult<IepDesign>> {
-  return change(await postJsonWithRefresh(iepNotesPath(planId), body), [HttpStatus.CREATED], parseDesign);
 }
 
 export async function resolveIepNote(noteId: string): Promise<ChangeResult<IepDesign>> {

@@ -59,7 +59,6 @@ export const iepWeeklyRoute = (studentId: string) => `${IEP_WEEKLY_TAB}/${encode
 export const iepWeeklyWeekRoute = (studentId: string, week: string) => `${iepWeeklyRoute(studentId)}?week=${encodeURIComponent(week)}`;
 export const iepMonthlyRoute = (studentId: string) => `${IEP_MONTHLY_TAB}/${encodeURIComponent(studentId)}`;
 export const iepMonthRoute = (studentId: string, month: string) => `${iepMonthlyRoute(studentId)}/${encodeURIComponent(month)}`;
-export const iepReviewRoute = (studentId: string) => `${Route.IEP}/review/${encodeURIComponent(studentId)}`;
 export const iepStudentRoute = (studentId: string) => `${Route.IEP}/students/${encodeURIComponent(studentId)}`;
 export const studentObservationsRoute = (studentId: string) => `${Route.OBSERVATIONS}/students/${encodeURIComponent(studentId)}`;
 

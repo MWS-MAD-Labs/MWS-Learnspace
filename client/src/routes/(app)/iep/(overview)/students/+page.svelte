@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import IepStudentTable from "#lib/components/iep/IepStudentTable.svelte";
-  import { Button, ErrorState, InlineLoader, SearchInput, Select, TabList } from "#lib/components/ui/index.ts";
+  import { Button, ErrorState, InlineLoader, SearchInput, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepCatalogText, IepListText, IepText, RosterText } from "#lib/constants/copy.ts";
   import { ALL_PLAN_STATUSES, IepPlanStatus } from "#lib/constants/iep.ts";
@@ -13,13 +13,12 @@
   import { IepListState } from "#lib/stores/iep-list.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
-  import { PLAN_STATUS_LABEL, iepQueueTabs } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL } from "#lib/utils/iep.ts";
 
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
   const list = new IepListState();
   const reviewer = $derived(canReviewReports(session.user?.permissions ?? []));
   const coordinator = $derived(session.user?.permissions.includes(Permission.IEP_MANAGE) ?? false);
-  const tabs = $derived(iepQueueTabs(session.user?.permissions ?? [], list.counts));
   type StatusFilter = IepPlanStatus | typeof ALL_PLAN_STATUSES;
   const statusOptions: { value: StatusFilter; label: string }[] = [
     { value: ALL_PLAN_STATUSES, label: IepText.ALL_STATUSES },
@@ -33,17 +32,12 @@
 
   onMount(() => {
     if (!allowed) return;
-    list.showCounts = coordinator;
     void list.load();
-    void list.loadCounts();
   });
 </script>
 
 {#if allowed}
   <section class="page">
-    {#if tabs.length > 1}
-      <TabList id="iep-queue" label={IepListText.TABS_LABEL} {tabs} value={list.queue} onchange={(value) => list.setQueue(value)} />
-    {/if}
     {#if list.status === LoadStatus.OK && list.data}
       <div class="bar">
         <div class="filters">

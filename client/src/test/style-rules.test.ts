@@ -18,7 +18,6 @@ const GOLD_ALLOWED = [
   "/src/lib/components/ui/ScoreMeter.svelte",
   "/src/lib/components/guardian/GuardianReportList.svelte",
   "/src/lib/components/guardian/GuardianReportView.svelte",
-  "/src/lib/components/iep/IepGoalCard.svelte",
 ];
 
 type Rule = { name: string; pattern: RegExp; allowedIn?: string[] };
