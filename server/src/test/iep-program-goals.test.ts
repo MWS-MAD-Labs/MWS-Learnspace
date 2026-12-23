@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
+import { IepCoverageStatus } from "../constants/iep";
 import { IepYearlyErrorMessage } from "../constants/iep-yearly";
 import { LIMITS } from "../constants/limits";
 import { IepGoalReviewStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
@@ -8,9 +9,12 @@ import type { IepEvidenceResponse } from "../model/iep-evidence-model";
 import { emptySections, type IepProgramResponse } from "../model/iep-program-model";
 import type { IepWeekGoalsResponse } from "../model/iep-week-goal-model";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
-import { currentWeekOf } from "../service/iep-week-goal-picked";
+import { IepCoverageService } from "../service/iep-coverage-service";
+import { shortGoalIdsOn } from "../service/iep-short-goal";
+import { currentWeekOf, weekUnitsOf } from "../service/iep-week-goal-picked";
+import { carriedOf } from "../service/iep-week-goal-service";
 import { wordsOfShortGoal } from "../utils/iep-short-goal-words";
-import { parseIsoDate } from "../utils/date";
+import { addDays, formatIsoDate, parseIsoDate } from "../utils/date";
 import { goal, iepWorld, MANAGER, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
 import { seedAuthorId } from "./test-utils";
 
@@ -122,6 +126,10 @@ describe("picking the goals of a week from the Plan IEP", () => {
     const picked = await call<IepWeekGoalsResponse>("POST", goalsPath(plan.id, week), teacher, { goal_ids: [plan.goals[0]!.id] });
     expect(picked.status).toBe(200);
     expect(picked.body.data!.goals.map((item) => item.short_goal?.number)).toEqual(["1.1"]);
+
+    // The evidence of the week names the goal by the same number.
+    const evidence = await call<IepEvidenceResponse>("GET", `/api/iep/plans/${plan.id}/evidence?week_starting=${week}`, teacher);
+    expect(evidence.body.data!.goals.map((item) => item.short_goal_number)).toEqual(["1.1"]);
   });
 
   it("puts no goal in a week by itself, and refuses evidence until one is picked", async () => {
@@ -167,6 +175,71 @@ describe("picking the goals of a week from the Plan IEP", () => {
     const plan = await planOf();
     const picked = await call("POST", goalsPath(plan.id, await currentWeekOf(plan)), await signIn(world.teacherOne, WRITER), { goal_ids: [ONE] });
     expect(picked).toMatchObject({ status: 409, body: { errors: IepProgramErrorMessage.PLAN_IEP_NOT_APPROVED } });
+  });
+});
+
+describe("the weeks a plan of the year asks for", () => {
+  const statuses = async (planId: string) => new Map((await IepCoverageService.forPlan(planId)).weeks.map((week) => [week.week_starting, week.status]));
+
+  it("starts with the week the Plan IEP was approved in, keeps what was written before, and asks nothing of a semester with none", async () => {
+    const { program, plan, week } = await approvedPlan();
+    await prismaClient.iepProgramChange.updateMany({ where: { program_id: program.id, action: "APPROVED" }, data: { created_at: new Date(`${THIS_MONDAY}T05:00:00Z`) } });
+    const starts = (await weekUnitsOf(plan)).map((unit) => unit.start);
+    const [written, before, after] = [-2, -1, 1].map((step) => starts[starts.indexOf(week) + step]!) as [string, string, string];
+    await prismaClient.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: plan.id, week_starting: parseIsoDate(written), author_id: await seedAuthorId(), status: "SUBMITTED" } });
+
+    const found = await statuses(plan.id);
+    expect(found.get(written)).toBe(IepCoverageStatus.SUBMITTED);
+    expect(found.get(before)).toBe(IepCoverageStatus.NO_GOAL);
+    expect(found.get(week)).toBe(IepCoverageStatus.MISSING);
+    expect(found.get(after)).toBe(IepCoverageStatus.UPCOMING);
+
+    const second = (await semesters())[1]!;
+    const later = [...found].filter(([start]) => start >= formatIsoDate(second.start_date) && start <= formatIsoDate(second.end_date));
+    expect(later.length).toBeGreaterThan(0);
+    expect(new Set(later.map(([, status]) => status)).has(IepCoverageStatus.UPCOMING)).toBe(false);
+
+    // A report that sums up the weeks waits only for those the plan asks for.
+    expect(await IepCoverageService.owedWeekStarts(plan.student_id, written, week)).toEqual([week]);
+  });
+
+  it("keeps asking from the first approval while the Plan IEP is written again", async () => {
+    const { program, plan, week } = await approvedPlan();
+    await prismaClient.iepProgramChange.updateMany({ where: { program_id: program.id, action: "APPROVED" }, data: { created_at: new Date(`${addDays(THIS_MONDAY, -7)}T05:00:00Z`) } });
+    await prismaClient.iepProgram.update({ where: { id: program.id }, data: { status: "DRAFT", approved_at: null } });
+    const before = (await weekUnitsOf(plan)).map((unit) => unit.start).filter((start) => start < week).at(-1)!;
+
+    expect((await statuses(plan.id)).get(before)).toBe(IepCoverageStatus.MISSING);
+  });
+});
+
+describe("the goals carried into a new semester", () => {
+  // The last week of the first semester holds a goal of it, and the next one is the first week of the second.
+  async function overTheSemester(secondShorts: ReturnType<typeof short>[]) {
+    const { plan } = await approvedPlan();
+    await approve((await inReview(secondShorts, 1)).id);
+    const second = (await semesters())[1]!;
+    const units = await weekUnitsOf(plan);
+    const at = units.findIndex((unit) => unit.start >= formatIsoDate(second.start_date));
+    const [last, next] = [units[at - 1]!.start, units[at]!.start];
+    await prismaClient.iepWeekGoal.create({ data: { plan_id: plan.id, week_starting: parseIsoDate(last), goal_id: plan.goals[0]!.id, source: "PICKED" } });
+    const carried = async (week: string) => carriedOf(prismaClient, plan.id, week, await shortGoalIdsOn(prismaClient, plan.student_id, week));
+    const send = async () => prismaClient.iepWeeklyEvidence.create({ data: { student_id: plan.student_id, plan_id: plan.id, week_starting: parseIsoDate(last), author_id: await seedAuthorId(), status: "SUBMITTED" } });
+    return { plan, last, next, carried, send };
+  }
+
+  it("leaves behind the ones the new Plan IEP does not hold, and does not wait for the week before", async () => {
+    const { next, carried, send } = await overTheSemester([short(OTHER, "Writes a page alone")]);
+    expect(await carried(next)).toEqual({ ids: [], previous_week_to_send: null });
+    await send();
+    expect(await carried(next)).toEqual({ ids: [], previous_week_to_send: null });
+  });
+
+  it("brings over the ones the new Plan IEP holds too, once the week before is sent", async () => {
+    const { plan, last, next, carried, send } = await overTheSemester([PAGES[0]!]);
+    expect(await carried(next)).toEqual({ ids: [], previous_week_to_send: last });
+    await send();
+    expect(await carried(next)).toEqual({ ids: [plan.goals[0]!.id], previous_week_to_send: null });
   });
 });
 

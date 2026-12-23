@@ -11,6 +11,8 @@ const weekText = z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX);
 export const evidenceGoalSchema = z.object({
   id: z.uuid(),
   number: z.number().int().positive(),
+  // Its number in the Plan IEP (1.1); null for a goal that follows no short term goal.
+  short_goal_number: z.string().nullable(),
   lifecycle_version: z.number().int().positive(),
   goal_text: z.string().min(1).max(LIMITS.IEP_TEXT_MAX),
   // Empty when the short term goal has no strategy.

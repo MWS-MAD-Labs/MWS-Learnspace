@@ -245,10 +245,7 @@ export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STU
 export const iepStudentProgressPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/progress`;
 export const iepStudentPlansPath = (studentId: string): IepPath => `${iepStudentPath(studentId)}/plans`;
 export const iepPlanReadPath = (planId: string): IepPath => `/api/iep/plans/${encodeURIComponent(planId)}`;
-export const iepGoalsPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/goals`;
-export const iepGoalsBatchPath = (planId: string): IepPath => `${iepGoalsPath(planId)}/batch`;
 export const iepReadinessPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/readiness`;
-export const iepGoalVersionsPath = (goalId: string): IepPath => `/api/iep/goals/${encodeURIComponent(goalId)}/versions`;
 export const iepNotesPath = (planId: string): IepPath => `${iepPlanReadPath(planId)}/notes`;
 export const iepNotePath = (noteId: string): IepPath => `/api/iep/notes/${encodeURIComponent(noteId)}`;
 export const iepNoteResolvePath = (noteId: string): IepPath => `${iepNotePath(noteId)}/resolve`;

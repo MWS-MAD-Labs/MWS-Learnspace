@@ -3,11 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { createRawSnippet, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepEvidenceWeeksPath, iepPlanReadPath, iepProgressPath, iepStudentPath, iepStudentPlansPath, iepStudentReportsPath, iepWeeksPath } from "#lib/constants/api.ts";
-import { ButtonLabel, IepPeriodPickerText, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
+import { ButtonLabel, IepJourneyText, IepPeriodPickerText, IepPlanText, IepTabLabel, IepText } from "#lib/constants/copy.ts";
 import { IepPlanStatus } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { iepPlanIepRoute, iepProgramRoute, iepStudentReportsRoute, iepStudentRoute, Route, IEP_STUDENTS_TAB, iepMonthlyRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
-import { iepPlanRoute } from "#lib/utils/iep.ts";
 import { addDays } from "#lib/utils/school-date.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -68,14 +67,11 @@ describe("the layout of a student", () => {
     expect(screen.getByText("Tab content")).toBeInTheDocument();
   });
 
-  it("has the tabs of the student under its name, the plan among them, lit on the plan page and not on the others", async () => {
+  it("has the tabs of the student under its name, with the Plan IEP first and no other plan", async () => {
     await open(IepPlanStatus.READY);
     const sub = within(screen.getByRole("navigation", { name: "Student IEP sections" }));
-    expect(sub.getByRole("link", { name: "Plan" })).toHaveAttribute("href", iepPlanRoute(IEP_STUDENT_ID));
-    expect(sub.getByRole("link", { name: "Plan" })).not.toHaveAttribute("aria-current");
-    cleanup();
-    await open(IepPlanStatus.READY, iepPlanRoute(IEP_STUDENT_ID));
-    expect(within(screen.getByRole("navigation", { name: "Student IEP sections" })).getByRole("link", { name: "Plan" })).toHaveAttribute("aria-current", "page");
+    expect(sub.getAllByRole("link")[0]).toHaveAttribute("href", iepPlanIepRoute(IEP_STUDENT_ID));
+    expect(sub.queryByRole("link", { name: "Plan" })).toBeNull();
   });
 
   describe("the way back", () => {
@@ -135,7 +131,7 @@ describe("the layout of a student", () => {
 
     expect(await screen.findByText("Monthly Is Not Open Yet")).toBeInTheDocument();
     expect(screen.getByText("How This IEP Goes")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Plan" })).toHaveAttribute("href", iepPlanRoute(IEP_STUDENT_ID));
+    expect(screen.getByRole("link", { name: IepJourneyText.OPEN_PLAN })).toHaveAttribute("href", iepPlanIepRoute(IEP_STUDENT_ID));
     expect(screen.queryByText("Tab content")).toBeNull();
     expect(goto).not.toHaveBeenCalled();
   });
@@ -144,13 +140,6 @@ describe("the layout of a student", () => {
     await open(IepPlanStatus.DRAFT, iepWeeklyRoute(IEP_STUDENT_ID));
 
     expect(await screen.findByText("Weekly Is Not Open Yet")).toBeInTheDocument();
-  });
-
-  it("leaves the plan tab open for a plan that is not ready", async () => {
-    await open(IepPlanStatus.DRAFT, iepPlanRoute(IEP_STUDENT_ID));
-
-    expect(screen.getByText("Tab content")).toBeInTheDocument();
-    expect(goto).not.toHaveBeenCalled();
   });
 
   it("says the IEP cannot be opened for a student out of reach, and shows no tab content", async () => {

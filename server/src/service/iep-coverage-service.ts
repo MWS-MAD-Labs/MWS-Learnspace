@@ -7,6 +7,8 @@ import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
 import { formatIsoDate, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
 import { type PlanUnit } from "../utils/iep-plan-period";
+import { IN_FORCE_ORDER } from "../utils/iep-goal-version";
+import { planIepWeeksOf } from "./iep-plan-iep-weeks";
 import { planWeeksOf } from "./iep-plan-weeks";
 import { IepAccessService } from "./iep-access-service";
 
@@ -20,7 +22,7 @@ const ASKED = [IepCoverageStatus.SUBMITTED, IepCoverageStatus.DRAFT, IepCoverage
 type PlanLite = { id: string; student_id: string; period_start: Date; period_end: Date; weeks: number };
 
 // Which weeks of a plan the teacher still owes evidence for. A week is asked for when school is held, a goal is still active,
-// and the student was not away every school day for a reason the school accepts.
+// the Plan IEP of the semester was approved by then, and the student was not away every school day for a reason the school accepts.
 export class IepCoverageService {
   static async get(planId: string, principal: AuthPrincipal): Promise<IepCoverageResponse> {
     const plan = await IepCoverageService.plan(planId);
@@ -156,17 +158,18 @@ export class IepCoverageService {
     const units = await planWeeksOf(prismaClient, plan);
     const from = units[0]!.start;
     const lastDay = units[units.length - 1]!.end;
-    const [evidence, goals, away, holidays] = await Promise.all([
+    const [evidence, goals, away, holidays, planIepOf] = await Promise.all([
       prismaClient.iepWeeklyEvidence.findMany({ where: { plan_id: plan.id }, select: { week_starting: true, status: true } }),
-      prismaClient.iepGoal.findMany({ where: { plan_id: plan.id }, select: { status: true, achieved_at: true } }),
+      prismaClient.iepGoal.findMany({ where: { plan_id: plan.id }, select: { status: true, achieved_at: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { short_goal_id: true } } } }),
       prismaClient.attendanceRecord.findMany({ where: { student_id: plan.student_id, status: { in: EXCUSED }, date: { gte: parseIsoDate(from), lte: parseIsoDate(lastDay) } }, select: { date: true } }),
       IepCoverageService.holidays(from, lastDay),
+      planIepWeeksOf(prismaClient, plan.id),
     ]);
     const today = todayIn(SCHOOL_TIME_ZONE);
     const written = new Map(evidence.map((row) => [formatIsoDate(row.week_starting), row.status]));
     const awayDays = new Set(away.map((row) => formatIsoDate(row.date)));
     // A goal asks for a stretch until the one it was achieved in; a goal still active asks for every stretch.
-    const asking = goals.map((goal) => (goal.status === IepGoalStatus.ACTIVE || goal.achieved_at === null ? null : todayIn(SCHOOL_TIME_ZONE, goal.achieved_at)));
+    const asking = goals.map((goal) => ({ short: goal.versions[0]?.short_goal_id ?? null, achievedOn: goal.status === IepGoalStatus.ACTIVE || goal.achieved_at === null ? null : todayIn(SCHOOL_TIME_ZONE, goal.achieved_at) }));
 
     return units.map(({ start, end }) => {
       const state = written.get(start);
@@ -177,7 +180,8 @@ export class IepCoverageService {
         const names = [...new Set(holidays.filter((holiday) => holiday.start_date <= end && holiday.end_date >= start).map((holiday) => holiday.name))];
         return { week_starting: start, status: IepCoverageStatus.HOLIDAY, note: names.join(", ") || null };
       }
-      const hasGoal = asking.length > 0 && asking.some((achievedOn) => achievedOn === null || start <= achievedOn);
+      const planIep = planIepOf(start, end);
+      const hasGoal = planIep.open && asking.some((goal) => planIep.holds(goal.short) && (goal.achievedOn === null || start <= goal.achievedOn));
       if (!hasGoal) return { week_starting: start, status: IepCoverageStatus.NO_GOAL, note: null };
       if (days.every((day) => awayDays.has(day))) return { week_starting: start, status: IepCoverageStatus.EXCUSED, note: null };
       if (start > today) return { week_starting: start, status: IepCoverageStatus.UPCOMING, note: null };

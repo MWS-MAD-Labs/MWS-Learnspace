@@ -24,6 +24,12 @@ describe("the week as one table like the Plan", () => {
     expect(screen.getByText("Yes")).toBeInTheDocument();
   });
 
+  it("numbers the goals as the Plan IEP does", () => {
+    render(IepWeeklyTables, { evidence: evidenceWeek({ goals: [evidenceGoal({ short_goal_number: "1.1" }), evidenceGoal({ id: SECOND, number: 2, short_goal_number: "2.1" })], entries: [] }) });
+
+    expect(labels().filter((label) => label?.startsWith("Goal"))).toEqual(["Goal 1.1", "Goal 2.1"]);
+  });
+
   it("does not number a single goal", () => {
     render(IepWeeklyTables, { evidence: evidenceWeek() });
 

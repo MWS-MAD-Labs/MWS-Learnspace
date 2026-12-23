@@ -183,16 +183,6 @@ export type IepWorkItem = IepWork["items"][number];
 export type IepCalendarWeek = z.infer<typeof iepCalendarWeekSchema>;
 export type IepNote = z.infer<typeof iepNoteSchema>;
 
-export type IepGoalBody = {
-  goal_points: string[];
-  strategy_points: string[];
-  short_goal_id: string | null;
-  baseline_score?: number | null;
-  baseline_response?: string | null;
-  // The week of the plan the goal is written for; the current week when left out.
-  week_starting?: string;
-};
-
 // Shapes from docs/server/api-iep.md, "Progres siswa".
 const weekDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 

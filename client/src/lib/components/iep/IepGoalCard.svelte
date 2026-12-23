@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
-    import { ActionsMenu, PointList } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, PointList } from "#lib/components/ui/index.ts";
   import { IepGoalListText, IepGoalPageText, IepNoteText, IepText } from "#lib/constants/copy.ts";
   import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
   import { IepGoalStatus } from "#lib/constants/iep.ts";
@@ -17,7 +16,6 @@
   const current = $derived(goal.current);
   const active = $derived(goal.status === IepGoalStatus.ACTIVE);
   const items = $derived<ActionMenuItem[]>([
-    ...(canWrite && active ? [{ label: IepText.NEW_VERSION, action: () => goto(plan.goalAddress(goal.id)) }] : []),
     ...(canManage ? [{ label: IepNoteText.ADD, action: () => plan.openNote(goal.id) }] : []),
     ...(canManage && !active ? [{ label: IepText.REOPEN, action: () => plan.openReopen(goal) }] : []),
     ...(goal.can_delete ? [{ label: IepGoalListText.DELETE, disabled: plan.saving, action: () => plan.deleteGoal(goal) }] : []),

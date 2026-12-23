@@ -1,15 +1,18 @@
+import { render, screen, within } from "@testing-library/svelte";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepWeekGoalsPath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepWeekGoalsText } from "#lib/constants/copy.ts";
 import { IepGoalReviewStatus, IepGoalStatus, IepWeekGoalSource } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import IepWeekGoalsCard from "#lib/components/iep/IepWeekGoals.svelte";
+import { iepPlanIepRoute } from "#lib/constants/routes.ts";
 import { IepWeekGoalsState } from "#lib/stores/iep-week-goals.svelte.ts";
-import { allGoalsAchieved, canPickGoals, canSavePick, pendingText, pickHold } from "#lib/utils/iep-week-goals.ts";
+import { allGoalsAchieved, canPickGoals, canSavePick, pendingText, pickHold, weekGoalGroups } from "#lib/utils/iep-week-goals.ts";
 import type { IepWeekGoalItem, IepWeekGoals } from "#lib/validation/iep-week-goals.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
-import { PLAN_ID } from "./iep-fixtures.ts";
-
+import { IEP_STUDENT_ID, PLAN_ID } from "./iep-fixtures.ts";
 
 const WEEK = "2026-11-09";
 const item = (n: number, over: Partial<IepWeekGoalItem> = {}): IepWeekGoalItem => ({
@@ -100,5 +103,48 @@ describe("the state of the goals of a week", () => {
     await state.save();
     expect(state.refusal).toBe("The week was sent");
     expect(state.week?.state).toBe("SUBMITTED");
+  });
+});
+
+const LONG = (n: number) => ({ id: `10000000-0000-4000-8000-00000000000${n}`, number: String(n), area: n === 1 ? "Area Membaca" : "", statement: `Long goal ${n}` });
+const short = (n: number, long: number, number: string, over: Partial<IepWeekGoalItem> = {}) => item(n, { short_goal: { id: `20000000-0000-4000-8000-00000000000${n}`, number }, long_goal: LONG(long), ...over });
+
+describe("the goals of a week under the long term goals of the Plan IEP", () => {
+  const grouped = week({ goals: [short(4, 2, "2.1", { source: IepWeekGoalSource.PICKED }), short(1, 1, "1.10", { source: IepWeekGoalSource.CARRIED })], available: [item(5), short(2, 1, "1.2"), short(3, 1, "1.1")] });
+
+  it("puts each under its long term goal in the order of the document, held or not, and those without one last", () => {
+    expect(weekGoalGroups(grouped).map((group) => [group.label, group.rows.map((row) => [row.goal.short_goal?.number ?? null, row.held])])).toEqual([
+      ["Long Term Goal 1 · Area Membaca", [["1.1", false], ["1.2", false], ["1.10", true]]],
+      ["Long Term Goal 2", [["2.1", true]]],
+      [IepWeekGoalsText.OTHER_GOALS, [[null, false]]],
+    ]);
+  });
+
+  const show = async (data: IepWeekGoals) => {
+    mockApi({ [iepWeekGoalsPath(PLAN_ID, WEEK)]: [ok(data)] });
+    const state = new IepWeekGoalsState(PLAN_ID, WEEK);
+    await state.load();
+    render(IepWeekGoalsCard, { state, planGoalCount: 3, planIepHref: iepPlanIepRoute(IEP_STUDENT_ID) });
+    return state;
+  };
+
+  it("names each goal by its number, keeps the held ones ticked, and lets the others be ticked", async () => {
+    const state = await show(grouped);
+    const first = within(screen.getByRole("region", { name: "Long Term Goal 1 · Area Membaca" }));
+    expect(first.getByText("Goal 1.1")).toBeInTheDocument();
+    expect(first.getByText("Long goal 1")).toBeInTheDocument();
+    expect(first.getByRole("checkbox", { name: "1.10. Goal 1" })).toBeChecked();
+    expect(first.getByRole("checkbox", { name: "1.10. Goal 1" })).toBeDisabled();
+    expect(first.getByText(IepWeekGoalsText.CARRIED)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: IepWeekGoalsText.PICK })).toBeDisabled();
+
+    await userEvent.click(first.getByRole("checkbox", { name: "1.2. Goal 2" }));
+    expect([...state.ticked]).toEqual([item(2).id]);
+    expect(screen.getByRole("button", { name: IepWeekGoalsText.PICK })).toBeEnabled();
+  });
+
+  it("leads to the Plan IEP once every goal is achieved, for the one who writes it only", async () => {
+    await show(week({ goals: [], available: [] }));
+    expect(screen.getByRole("link", { name: IepWeekGoalsText.OPEN_PLAN_IEP })).toHaveAttribute("href", iepPlanIepRoute(IEP_STUDENT_ID));
   });
 });

@@ -1,9 +1,9 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepGoalReviewPath, iepGoalPath, iepWeekSendPath, iepWeekReviewPath, iepWeekReviewDecisionPath, iepWeekPhotosPath, iepWeekPhotoStudentsPath, iepWeekPhotoRemovePath, iepWeekScoresPath, iepGoalReopenPath, iepGoalsBatchPath, iepGoalsPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepGoalVersionsPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
+import { iepGoalReviewPath, iepGoalPath, iepWeekSendPath, iepWeekReviewPath, iepWeekReviewDecisionPath, iepWeekPhotosPath, iepWeekPhotoStudentsPath, iepWeekPhotoRemovePath, iepWeekScoresPath, iepGoalReopenPath, iepNotePath, iepNoteResolvePath, iepNotesPath, iepPlanReadPath, iepStudentPlansPath, iepProgressPath, iepStudentProgressPath, iepOverviewPath, iepQueueCountsPath, iepSemesterWeeksPath, iepWeekPath, iepWeeksPath, iepWorkPath, iepReadinessPath, iepStudentPath, iepStudentsPath, type ApiUrl, type IepQuery } from "#lib/constants/api.ts";
 import type { IepGoalDecision, IepReadiness } from "#lib/constants/iep.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { iepDesignResponseSchema, iepWeekSendResponseSchema, iepWeekReviewDecisionResponseSchema, type IepWeekReviewDecision, type IepWeekSend, iepWeekPhotosResponseSchema, type IepWeekPhotos, iepScoreBoardResponseSchema, type IepScoreBoard, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, type IepOverview, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepGoalBody, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
+import { iepDesignResponseSchema, iepWeekSendResponseSchema, iepWeekReviewDecisionResponseSchema, type IepWeekReviewDecision, type IepWeekSend, iepWeekPhotosResponseSchema, type IepWeekPhotos, iepScoreBoardResponseSchema, type IepScoreBoard, iepListResponseSchema, iepPlanListResponseSchema, type IepPlanItem, iepProgressResponseSchema, iepStudentProgressResponseSchema, type IepStudentProgress, iepQueueCountsResponseSchema, iepOverviewResponseSchema, type IepOverview, iepWeekResponseSchema, iepWeeksResponseSchema, iepWorkResponseSchema, type IepWork, type IepCalendarWeek, type IepDesign, type IepList, type IepProgress, type IepQueueCounts } from "#lib/validation/iep.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postFormWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -52,19 +52,6 @@ export const fetchIepPlan = (planId: string, week?: string): Promise<ApiResult<I
 export async function fetchIepPlans(studentId: string): Promise<ApiResult<IepPlanItem[]>> {
   const result = await read(iepStudentPlansPath(studentId), iepPlanListResponseSchema);
   return result.status === LoadStatus.OK ? { status: LoadStatus.OK, data: result.data.items } : result;
-}
-
-export async function addIepGoal(planId: string, body: IepGoalBody): Promise<ChangeResult<IepDesign>> {
-  return change(await postJsonWithRefresh(iepGoalsPath(planId), body), [HttpStatus.CREATED], parseDesign);
-}
-
-// Goals written together are all made or none.
-export async function addIepGoals(planId: string, goals: IepGoalBody[]): Promise<ChangeResult<IepDesign>> {
-  return change(await postJsonWithRefresh(iepGoalsBatchPath(planId), { goals }), [HttpStatus.CREATED], parseDesign);
-}
-
-export async function reviseIepGoal(goalId: string, body: IepGoalBody & { expected_lifecycle_version: number }): Promise<ChangeResult<IepDesign>> {
-  return change(await postJsonWithRefresh(iepGoalVersionsPath(goalId), body), [HttpStatus.OK], parseDesign);
 }
 
 export async function deleteIepGoal(goalId: string, lifecycleVersion: number): Promise<ChangeResult<IepDesign>> {

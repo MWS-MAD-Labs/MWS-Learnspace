@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepReportPath, iepStudentReportsPath } from "#lib/constants/api.ts";
-import { IepClosingText, IepMonthSectionText } from "#lib/constants/copy.ts";
+import { IepMonthSectionText } from "#lib/constants/copy.ts";
 import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -14,7 +14,6 @@ const { goto } = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock("$app/navigation", () => ({ goto, afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
 
-const { default: PlanPage } = await import("../routes/(app)/iep/students/[id]/plan/+page.svelte");
 const { default: MonthlyPage } = await import("../routes/(app)/iep/students/[id]/monthly/+page.svelte");
 const { default: MonthPage } = await import("../routes/(app)/iep/students/[id]/monthly/[month]/+page.svelte");
 const { default: Harness } = await import("./harness/IepStudentReadyHarness.svelte");
@@ -69,40 +68,6 @@ afterEach(() => {
   toast.clear();
   goto.mockClear();
   vi.unstubAllGlobals();
-});
-
-describe("the Plan tab in a week that closes a period", () => {
-  const closingPlan = iepPlanInfo({ period_start: "2026-11-23", period_end: "2026-11-30", month: "2026-11", week_number: 4, days: 8, closing: ["MONTH"] });
-
-  it("gathers the month above the plan of the week, from the running report", async () => {
-    mockApi({
-      [LIST]: [ok({ items: [monthly], paging: { page: 1, size: 100, total: 1, total_pages: 1 } })],
-      [iepReportPath(MONTH_ID)]: [ok(detail(monthly))],
-    });
-    as(WRITER);
-    render(Harness, { component: PlanPage, design: design(closingPlan), today: "2026-11-24" });
-
-    const card = await screen.findByRole("article", { name: IepClosingText.MONTH });
-    expect(within(card).getByText("Greets a classmate by name")).toBeInTheDocument();
-    expect(screen.queryByText(/This week closes the period/)).toBeNull();
-  });
-
-  it("says the summary is not there yet while no weekly report was approved", async () => {
-    mockApi({ [LIST]: [ok({ items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } })] });
-    as(WRITER);
-    render(Harness, { component: PlanPage, design: design(closingPlan), today: "2026-11-24" });
-
-    const card = await screen.findByRole("article", { name: IepClosingText.MONTH });
-    expect(within(card).getByText(new RegExp(IepClosingText.NONE))).toBeInTheDocument();
-  });
-
-  it("shows nothing of the kind in an ordinary week", async () => {
-    mockApi({ [LIST]: [ok({ items: [], paging: { page: 1, size: 100, total: 0, total_pages: 0 } })] });
-    as(WRITER);
-    render(Harness, { component: PlanPage, design: design(), today: "2026-11-12" });
-
-    await screen.findByText("Greets a classmate by name");
-  });
 });
 
 describe("/iep/students/[id]/monthly", () => {

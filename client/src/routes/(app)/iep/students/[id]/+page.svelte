@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import IepYearProgress from "#lib/components/iep/IepYearProgress.svelte";
+  import IepGoalsTable from "#lib/components/iep/IepGoalsTable.svelte";
   import IepJourney from "#lib/components/iep/IepJourney.svelte";
   import IepSummaryCard from "#lib/components/iep/IepSummaryCard.svelte";
   import { InlineLoader } from "#lib/components/ui/index.ts";
@@ -47,6 +48,9 @@
     {#if ready && year.data}
       <IepSummaryCard name={design.student.full_name} className={design.student.class?.name ?? null} {tiles} submitted={year.data.summary.weeks_submitted} expected={year.data.summary.weeks_expected} />
       <IepYearProgress progress={year} />
+    {/if}
+    {#if design.goals.length > 0}
+      <IepGoalsTable {state} {design} />
     {/if}
   {/if}
 {/if}

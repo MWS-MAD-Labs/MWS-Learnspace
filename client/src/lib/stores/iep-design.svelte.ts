@@ -9,7 +9,7 @@ import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalDecision, IepReadiness, Iep
 import { LIMITS } from "#lib/constants/limits.ts";
 import { DEFAULT_PAGE_SIZE, PageSize } from "#lib/constants/ui.ts";
 import { setWeekCalendar } from "#lib/utils/iep-evidence.ts";
-import { defaultPlanWeek, goalFormAddress, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
+import { defaultPlanWeek, planHolding, planWeekEnd, planWeekOf, visibleGoals, type GoalFilter, readyBlock } from "#lib/utils/iep.ts";
 import { pageOf } from "#lib/utils/table.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { EvidenceWeeks } from "#lib/validation/iep-evidence.ts";
@@ -361,21 +361,9 @@ export class IepDesignState {
     else await this.#settle(result, () => {}, IepGoalListText.DELETED);
   }
 
-  // ---- Goal form
-
-  // Where the page for writing a goal is, with the week looked at in its address; a goal named there is revised.
-  goalAddress(goalId: string | null): string {
-    return goalFormAddress(this.studentId, this.addressWeek, goalId);
-  }
-
   // The week kept in an address, so a reload and a shared link come back to it; this week needs no mark.
   get addressWeek(): string | null {
     return this.isThisWeek ? null : this.weekLooked;
-  }
-
-  // The plan as it came back from a change made on a page of its own, such as the goals written together.
-  adopt(design: IepDesign) {
-    this.design = design;
   }
 
   // ---- Notes of the coordinator

@@ -299,13 +299,13 @@ export function weekProgress(evidence: Pick<Evidence, "state" | "review_status">
   }
 }
 
-export type WeeklyGoalRow = { key: string; number: number | null; goal: string; strategy: string; score: number | null; outcome: string; achieved: boolean };
+export type WeeklyGoalRow = { key: string; number: number | string | null; goal: string; strategy: string; score: number | null; outcome: string; achieved: boolean };
 
 // A row for each goal of the week with what was written against it, and one for each entry of a goal no longer active (such as one achieved by this very week).
 export function weeklyGoalRows(evidence: Pick<Evidence, "goals" | "entries">): WeeklyGoalRow[] {
   const rows: WeeklyGoalRow[] = evidence.goals.map((goal) => {
     const entry = evidence.entries.find((item) => item.goal_id === goal.id);
-    return { key: goal.id, number: goal.number, goal: goal.goal_text, strategy: entry?.strategy_support || goal.strategy_support, score: entry?.score ?? null, outcome: entry?.response_outcome ?? "", achieved: entry?.achievement_confirmed ?? false };
+    return { key: goal.id, number: goal.short_goal_number ?? goal.number, goal: goal.goal_text, strategy: entry?.strategy_support || goal.strategy_support, score: entry?.score ?? null, outcome: entry?.response_outcome ?? "", achieved: entry?.achievement_confirmed ?? false };
   });
   for (const entry of evidence.entries) {
     if (evidence.goals.some((goal) => goal.id === entry.goal_id)) continue;
@@ -318,7 +318,7 @@ export type WeeklyFieldKind = "text" | "score" | "achieved" | "points";
 export type WeeklyField = { key: string; start: boolean; label: string; kind: WeeklyFieldKind; text: string; score: number | null; achieved: boolean; points: readonly string[] };
 
 // The week as rows to read, as the Plan reads its goals: each goal with its strategy, score, outcome and whether it was achieved, one under the other, then the notes of the week.
-// Only the goal is numbered, and only when there is more than one; `start` marks where a goal or the notes begin, to set them apart.
+// Only the goal is numbered, by its number in the Plan IEP when it has one, and only when there is more than one; `start` marks where a goal or the notes begin, to set them apart.
 export function weeklyFieldRows(evidence: Pick<Evidence, "goals" | "entries" | "strengths" | "challenges" | "special_note" | "home_school_points">): WeeklyField[] {
   const goals = weeklyGoalRows(evidence);
   const base = { start: false, text: "", score: null, achieved: false, points: [] as readonly string[] };

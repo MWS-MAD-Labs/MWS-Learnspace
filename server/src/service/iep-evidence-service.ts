@@ -43,6 +43,7 @@ import { IepYearlyErrorMessage } from "../constants/iep-yearly";
 import { planWeeksOf } from "./iep-plan-weeks";
 import { goalIsIn, pickedGoalIds } from "./iep-week-goal-picked";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
+import { shortGoalNumbersOf } from "./iep-short-goal";
 
 type Tx = Prisma.TransactionClient;
 
@@ -210,10 +211,10 @@ export async function respond(planId: string, week: string, principal: AuthPrinc
   const holidayNames = await IepCoverageService.holidayNamesOf((await unitsOf(plan)).find((unit) => unit.start === week)!);
   const picked = await pickedGoalIds(prismaClient, planId, week);
   const last = (await unitsOf(plan)).find((unit) => unit.start === week)?.last ?? false;
-  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), picked, last);
+  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), await shortGoalNumbersOf(prismaClient, plan.student_id), picked, last);
 }
 
-function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, picked: ReadonlySet<string> | null, last: boolean): IepEvidenceResponse {
+function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, shortNumbers: ReadonlyMap<string, string>, picked: ReadonlySet<string> | null, last: boolean): IepEvidenceResponse {
   const goals = plan.goals.filter((goal) => (picked ? picked.has(goal.id) : goalIsIn(goal, plan, week)));
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
@@ -231,6 +232,7 @@ function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, ev
     goals: goals.map((goal) => ({
       id: goal.id,
       number: goalNumberOf(numbers, goal),
+      short_goal_number: shortNumbers.get(goal.versions[0]!.short_goal_id ?? "") ?? null,
       lifecycle_version: goal.lifecycle_version,
       goal_text: goal.versions[0]!.goal_text,
       strategy_support: goal.versions[0]!.strategy_support,

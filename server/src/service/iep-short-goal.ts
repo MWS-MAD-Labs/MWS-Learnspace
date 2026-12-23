@@ -43,6 +43,13 @@ export async function assertShortGoalOf(db: Db, studentId: string, shortGoalId: 
   if (!(await shortGoalNumbersOf(db, studentId)).has(shortGoalId)) throw new ResponseError(400, IepErrorMessage.SHORT_GOAL_NOT_FOUND);
 }
 
+// Whether one semester of the school holds both days; days no semester holds count as together.
+export async function sameSemester(db: Pick<typeof prismaClient, "semester">, first: Date, second: Date): Promise<boolean> {
+  const semesters = await db.semester.findMany({ select: { start_date: true, end_date: true } });
+  const holding = (day: Date) => semesters.findIndex((item) => item.start_date <= day && day <= item.end_date);
+  return holding(first) === holding(second);
+}
+
 // The ids of the short term goals of the Plan IEP of the semester that holds a day; null for a day no semester holds, which nothing is held to.
 export async function shortGoalIdsOn(db: Pick<typeof prismaClient, "iepProgram" | "semester">, studentId: string, date: string): Promise<Set<string> | null> {
   const day = parseIsoDate(date);

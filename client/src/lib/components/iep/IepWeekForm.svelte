@@ -21,7 +21,7 @@
       {@const form = state.forms[goal.id]!}
       {@const errors = form.score === "" && form.response_outcome === "" ? {} : entryErrors(form)}
       <article class="card">
-        <header><GoalTag number={goal.number} /><p class="text">{goal.goal_text}</p></header>
+        <header><GoalTag number={goal.number} short={goal.short_goal_number} /><p class="text">{goal.goal_text}</p></header>
         <div class="row">
           <Select id="score-{goal.id}" label={IepEvidenceFormText.SCORE_LABEL} {options} value={form.score} onchange={(value) => (form.score = value)} error={errors.score} />
           <Checkbox id="achieved-{goal.id}" label={IepWeekFormText.ACHIEVED} checked={form.achieved && canAchieve(form.score)} disabled={!canAchieve(form.score)} onchange={(on) => (form.achieved = on)} />

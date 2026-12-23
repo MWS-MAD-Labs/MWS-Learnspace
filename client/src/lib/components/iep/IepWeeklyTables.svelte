@@ -6,7 +6,7 @@
   import type { Evidence } from "#lib/validation/iep-evidence.ts";
   import ClampedText from "./ClampedText.svelte";
 
-  // The week as it was written in the Plan tab, to read: what is written on the left and its words on the right, each goal under the one before and the notes of the week last.
+  // The week as it was written, to read: what is written on the left and its words on the right, each goal under the one before and the notes of the week last.
   let { evidence }: { evidence: Evidence } = $props();
 
   const T = IepWeeklySectionText;

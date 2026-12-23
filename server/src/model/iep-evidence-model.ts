@@ -7,6 +7,8 @@ type Person = { person_id: string; name: string; email: string };
 export type IepEvidenceGoalResponse = {
   id: string;
   number: number;
+  // Its number in the Plan IEP (1.1); null for a goal that follows no short term goal.
+  short_goal_number: string | null;
   lifecycle_version: number;
   goal_text: string;
   strategy_support: string;

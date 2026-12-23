@@ -85,7 +85,7 @@ export async function prepareLegacyPlans(studentId: string, periods: PlanPeriod[
 // approved for every semester, as the school would have done.
 export async function approvePrograms(studentIds: string[]): Promise<void> {
   const author = await seedAuthorId();
-  const semesters = await prismaClient.semester.findMany({ select: { id: true } });
+  const semesters = await prismaClient.semester.findMany({ select: { id: true, start_date: true } });
   for (const student_id of studentIds) {
     for (const semester of semesters) {
       if ((await prismaClient.iepProgram.count({ where: { student_id, semester_id: semester.id } })) > 0) continue;
@@ -96,8 +96,9 @@ export async function approvePrograms(studentIds: string[]): Promise<void> {
           status: "APPROVED",
           content: emptySections() as unknown as Prisma.InputJsonValue,
           created_by_id: author,
-          approved_at: new Date(),
-          changes: { create: { action: "APPROVED", changed_by_id: author } },
+          // Approved as the semester began, so every week of it asks for evidence.
+          approved_at: semester.start_date,
+          changes: { create: { action: "APPROVED", changed_by_id: author, created_at: semester.start_date } },
         },
       });
     }

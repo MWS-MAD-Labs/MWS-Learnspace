@@ -1,11 +1,12 @@
 <script lang="ts">
   import { goalTagLabel } from "#lib/utils/iep.ts";
 
-  // "Goal 1": the short name of a goal, the same in every week, so a long sentence is not what tells two goals apart.
-  let { number }: { number: number } = $props();
+  // "Goal 1": the short name of a goal, the same in every week, so a long sentence is not what tells two goals apart. `short` is its number in the
+  // Plan IEP, where the goals of a week are read: "Goal 1.1".
+  let { number, short = null }: { number: number; short?: string | null } = $props();
 </script>
 
-<span class="tag">{goalTagLabel(number)}</span>
+<span class="tag">{goalTagLabel(number, short)}</span>
 
 <style lang="scss">
   .tag {

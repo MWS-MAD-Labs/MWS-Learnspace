@@ -10,7 +10,7 @@
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepEvidenceText, IepPeriodText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
-  import { Route } from "#lib/constants/routes.ts";
+  import { Route, iepPlanIepRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
@@ -20,7 +20,7 @@
   import { WEEKLY_SECTION_TITLE, WeeklySection, evidenceSummary, weekLabelParts, weekProgress, weeklySectionId, weeklySectionNumber } from "#lib/utils/iep-evidence.ts";
   import { weeklySectionItems } from "#lib/utils/iep-sections.ts";
 
-  // The week as it was written in the Plan tab, to read: how far it went in review, its goals and notes as tables, its photos, and the weekly report
+  // The week as it was written, to read: how far it went in review, its goals and notes as tables, its photos, and the weekly report
   // the page of the week adds as its last section. Nothing is written here.
   let { report, review }: { report?: Snippet; review?: Snippet } = $props();
 
@@ -131,7 +131,7 @@
       </header>
 
       {#if picker}
-        <IepWeekGoals state={picker} planGoalCount={student.design?.goals.length ?? 0} addGoalHref={student.goalAddress(null)} />
+        <IepWeekGoals state={picker} planGoalCount={student.design?.goals.length ?? 0} planIepHref={iepPlanIepRoute(student.studentId)} />
       {/if}
 
       <div class="sections">

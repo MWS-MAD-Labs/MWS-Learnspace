@@ -7,42 +7,50 @@
   import { IepWeekGoalSource } from "#lib/constants/iep.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import type { IepWeekGoalsState } from "#lib/stores/iep-week-goals.svelte.ts";
-  import { allGoalsAchieved, canPickGoals, pendingText, pickHold } from "#lib/utils/iep-week-goals.ts";
+  import { allGoalsAchieved, canPickGoals, pendingText, pickHold, weekGoalGroups } from "#lib/utils/iep-week-goals.ts";
 
-  // The first step of a week: the goals it holds, which stay until they are achieved, and the approved goals the teacher can add to it.
-  let { state, planGoalCount, addGoalHref }: { state: IepWeekGoalsState; planGoalCount: number; addGoalHref: string } = $props();
+  // The first step of a week: the short term goals of the Plan IEP under their long term goals. Those the week holds stay until they are achieved; the
+  // teacher ticks the others to add them.
+  let { state, planGoalCount, planIepHref }: { state: IepWeekGoalsState; planGoalCount: number; planIepHref: string } = $props();
 
   const week = $derived(state.week);
   const hold = $derived(pickHold(week));
+  const groups = $derived(week ? weekGoalGroups(week) : []);
 </script>
 
 <section class="card" aria-labelledby="week-goals-title">
   <h2 id="week-goals-title">{IepWeekGoalsText.TITLE}</h2>
   {#if state.status === LoadStatus.OK && week}
-    <ul class="list" aria-label={IepWeekGoalsText.LEGEND}>
-      {#each week.goals as goal (goal.id)}
-        <li class="row">
-          <Checkbox id="week-goal-{goal.id}" label="{goal.number}. {goal.goal_points.join(' ')}" checked disabled hideLabel />
-          <GoalTag number={goal.number} />
-          <div class="text"><ClampedText text={goal.goal_points.join(" ")} lines={2} /></div>
-          <span title={goal.source === IepWeekGoalSource.CARRIED ? IepWeekGoalsText.CARRIED_HINT : IepWeekGoalsText.PICKED_HINT}>
-            <Badge label={goal.source === IepWeekGoalSource.CARRIED ? IepWeekGoalsText.CARRIED : IepWeekGoalsText.PICKED} tone={BadgeTone.INFO} />
-          </span>
-        </li>
-      {/each}
-      {#each week.available as goal (goal.id)}
-        <li class="row">
-          <Checkbox id="week-goal-{goal.id}" label="{goal.number}. {goal.goal_points.join(' ')}" checked={state.ticked.has(goal.id)} disabled={!canPickGoals(week)} hideLabel onchange={(on) => state.toggle(goal.id, on)} />
-          <GoalTag number={goal.number} />
-          <div class="text"><ClampedText text={goal.goal_points.join(" ")} lines={2} /></div>
-        </li>
-      {/each}
-    </ul>
+    {#each groups as group (group.key)}
+      <section class="group" aria-labelledby="week-long-{group.key}">
+        <!-- A plan with no long term goal at all needs no name over its goals. -->
+        <div class="long" class:hidden={groups.length === 1 && group.statement === null}>
+          <h3 id="week-long-{group.key}">{group.label}</h3>
+          {#if group.statement}<ClampedText text={group.statement} lines={1} />{/if}
+        </div>
+        <ul class="list" aria-labelledby="week-long-{group.key}">
+          {#each group.rows as { goal, held } (goal.id)}
+            {@const text = goal.goal_points.join(" ")}
+            <li class="row">
+              <Checkbox id="week-goal-{goal.id}" label="{goal.short_goal?.number ?? goal.number}. {text}" checked={held || state.ticked.has(goal.id)} disabled={held || !canPickGoals(week)} hideLabel onchange={(on) => state.toggle(goal.id, on)} />
+              <GoalTag number={goal.number} short={goal.short_goal?.number} />
+              <div class="text"><ClampedText {text} lines={2} /></div>
+              {#if held}
+                {@const carried = goal.source === IepWeekGoalSource.CARRIED}
+                <span title={carried ? IepWeekGoalsText.CARRIED_HINT : IepWeekGoalsText.PICKED_HINT}>
+                  <Badge label={carried ? IepWeekGoalsText.CARRIED : IepWeekGoalsText.PICKED} tone={BadgeTone.INFO} />
+                </span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/each}
     {#if week.goals.length === 0 && week.available.length === 0}
       {#if allGoalsAchieved(week, planGoalCount)}
         <EmptyState title={IepWeekGoalsText.ALL_ACHIEVED}>
           {#snippet action()}
-            {#if week.can_write}<a class="add" href={addGoalHref}>{IepWeekGoalsText.ADD_GOAL}</a>{/if}
+            {#if week.can_write}<a class="add" href={planIepHref}>{IepWeekGoalsText.OPEN_PLAN_IEP}</a>{/if}
           {/snippet}
         </EmptyState>
       {:else if week.pending_review === 0}
@@ -76,6 +84,33 @@
   h2 {
     margin: 0;
     font-size: var(--text-md);
+  }
+
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .long {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .hidden {
+    @include visually-hidden;
+  }
+
+  h3 {
+    margin: 0;
+    color: var(--color-primary);
+    font-size: var(--text-sm);
+    font-weight: 600;
   }
 
   .list {

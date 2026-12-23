@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { iepPageOf } from "../hooks.ts";
 import { prettyAddress } from "#lib/utils/iep-address.ts";
+import { iepPlanIepRoute } from "#lib/constants/routes.ts";
 
 const ID = "5d2c0000-0000-4000-8000-000000000001";
+
+describe("the old plan of a student", () => {
+  it("leads to the Plan IEP, and so does the page where its goals were written", async () => {
+    const { load } = await import("../routes/(app)/iep/students/[id]/plan/[...rest]/+page.ts");
+    expect(() => load({ params: { id: ID } })).toThrow(expect.objectContaining({ status: 307, location: iepPlanIepRoute(ID) }));
+  });
+});
 
 describe("a student under the tab it is read from", () => {
   it.each([

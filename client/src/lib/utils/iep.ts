@@ -1,7 +1,6 @@
 import {
   GoalTagText,
   IepColumnLabel,
-  IepFormText,
   IepGoalStatusLabel,
   IepIncompleteText,
   IepListText,
@@ -18,10 +17,9 @@ import {
 import { ALL_GOAL_STATUSES, IepEvidenceState, IepGoalStatus, IepOutstanding, IepPlanStatus, IepQueue, IepReportStatus, IepReportType, SpecialNeedType } from "#lib/constants/iep.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { iepMidSemesterRoute, iepMonthlyRoute, iepPlanIepRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB, IEP_PLAN_TAB } from "#lib/constants/routes.ts";
+import { iepMidSemesterRoute, iepMonthlyRoute, iepPlanIepRoute, iepProgramRoute, iepReportViewRoute, iepReviewRoute, iepWeeklyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB } from "#lib/constants/routes.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { IepDesign, IepGoal, IepGoalBody, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
-import { cleanPoints, emptyPoints, splitPoints } from "./points.ts";
+import type { IepDesign, IepGoal, IepNote, IepPlanInfo, IepPlanItem, IepQueueCounts, IepStudent } from "#lib/validation/iep.ts";
 import { weekLabel } from "./iep-evidence.ts";
 import { monthYearLabel, shortDateLabel, shortMonthLabel } from "./school-date.ts";
 
@@ -103,8 +101,8 @@ export const GOAL_STATUS_TONE: Record<IepGoalStatus, BadgeTone> = {
   [IepGoalStatus.ACHIEVED]: BadgeTone.ACCENT,
 };
 
-// "Goal 1": the short name of a goal.
-export const goalTagLabel = (number: number) => `${GoalTagText.NAME} ${number}`;
+// "Goal 1": the short name of a goal, or "Goal 1.1" by its number in the Plan IEP.
+export const goalTagLabel = (number: number, short: string | null = null) => `${GoalTagText.NAME} ${short ?? number}`;
 
 export const goalCardTone = (status: IepGoalStatus) => GOAL_STATUS_TONE[status];
 
@@ -172,97 +170,21 @@ export function iepCell(item: IepStudent, key: string): string {
   }
 }
 
-// ---- Goal form
-
-export type GoalForm = {
-  goal_points: string[];
-  strategy_points: string[];
-  // The short term goal of the IEP of the semester the words come from; null for a goal written on its own.
-  short_goal_id: string | null;
-  // Where the student stood before the goal began; both are optional.
-  baseline_score: number | null;
-  baseline_response: string;
-};
-
-export type GoalFormErrors = { goal_points?: string; strategy_points?: string };
-
-export const emptyGoalForm = (): GoalForm => ({ goal_points: emptyPoints(), strategy_points: emptyPoints(), short_goal_id: null, baseline_score: null, baseline_response: "" });
-
-// The form of a goal as it stands now, to write the next version from.
-export const goalFormOf = (goal: IepGoal): GoalForm => ({
-  goal_points: [...goal.current.goal_points],
-  strategy_points: [...goal.current.strategy_points],
-  short_goal_id: goal.current.short_goal?.id ?? null,
-  baseline_score: goal.current.baseline_score ?? null,
-  baseline_response: goal.current.baseline_response ?? "",
-});
-
-// At least one point with something in it, and none past the limit of a point.
-const noPoints = (points: readonly string[]) => cleanPoints(points).length === 0 || points.some((point) => point.length > LIMITS.IEP_GOAL_POINT_MAX);
-
-// The points are kept as one text, one to a line, which holds IEP_TEXT_MAX letters.
-export const pointsLength = (points: readonly string[]) => cleanPoints(points).join("\n").length;
-const tooLong = (points: readonly string[]) => pointsLength(points) > LIMITS.IEP_TEXT_MAX;
-
-export function goalFormErrors(form: GoalForm): GoalFormErrors {
-  const errors: GoalFormErrors = {};
-  if (noPoints(form.goal_points)) errors.goal_points = IepFormText.GOAL_REQUIRED;
-  else if (tooLong(form.goal_points)) errors.goal_points = IepFormText.GOAL_TOO_LONG;
-  if (noPoints(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_REQUIRED;
-  else if (tooLong(form.strategy_points)) errors.strategy_points = IepFormText.STRATEGY_TOO_LONG;
-  return errors;
-}
-
-const withARow = (points: string[]) => (points.length > 0 ? points : emptyPoints());
-
-// A goal that starts from a short term goal of the IEP of the semester: its words are the goal, its strategies the strategy, one point each.
-export const goalFormOfShortGoal = (short: { id: string; statement: string; strategies: readonly { title: string; description: string }[] }): GoalForm => ({
-  goal_points: withARow(splitPoints(short.statement).slice(0, LIMITS.IEP_POINTS_MAX)),
-  // A short term goal may have no strategy yet: the card still has the box to write one in.
-  strategy_points: withARow(short.strategies.map((strategy) => `${strategy.title}: ${strategy.description}`).slice(0, LIMITS.IEP_POINTS_MAX)),
-  short_goal_id: short.id,
-  baseline_score: null,
-  baseline_response: "",
-});
-
-export const hasGoalFormErrors = (errors: GoalFormErrors) => Object.keys(errors).length > 0;
-
-export const toGoalBody = (form: GoalForm): IepGoalBody => ({
-  goal_points: cleanPoints(form.goal_points),
-  strategy_points: cleanPoints(form.strategy_points),
-  short_goal_id: form.short_goal_id,
-  baseline_score: form.baseline_score,
-  baseline_response: form.baseline_response.trim() === "" ? null : form.baseline_response.trim(),
-});
-
-// The address of the page where a goal is written: this plan's week stays in it, and a goal being revised is named.
-export const IEP_GOAL_PARAM = "goal";
-export function goalFormAddress(studentId: string, week: string | null, goalId: string | null): string {
-  const query = new URLSearchParams();
-  if (week) query.set(IEP_WEEK_PARAM, week);
-  if (goalId) query.set(IEP_GOAL_PARAM, goalId);
-  const text = query.toString();
-  return `${iepPlanRoute(studentId)}/goal${text ? `?${text}` : ""}`;
-}
-
 // ---- Tabs of one student
 
 export type IepStudentTab = { label: IepTabLabel; href: string; locked?: boolean; title?: string };
-
-export const iepPlanRoute = (studentId: string) => `${IEP_PLAN_TAB}/${encodeURIComponent(studentId)}`;
 
 // Reviewing the plans that wait to be marked ready, one after the other: a page of its own, on the week that waits, apart from the tabs
 // of the IEP of the student.
 export const reviewHref = (item: Pick<IepStudent, "student" | "plan">) => withWeek(iepReviewRoute(item.student.id), item.plan?.period_start ?? null);
 
-// The IEP of a student: the Plan IEP of the semester first, where it is written, then the plan of the week, the documents, one for each stretch, and at the end
+// The IEP of a student: the Plan IEP of the semester first, where its goals are written, then the documents, one for each stretch, and at the end
 // how the student moves (Progress). The weeks and the months are always there; until the plan is ready they say so and where to go.
 // The weeks and the reports wait for the Plan IEP of the semester: until it is approved their tabs are shown with a lock and lead nowhere.
 export function iepStudentTabs(studentId: string, planIepApproved = true): IepStudentTab[] {
   const waits = (tab: IepStudentTab): IepStudentTab => (planIepApproved ? tab : { ...tab, locked: true, title: IepTabLabel.LOCKED });
   return [
     { label: IepTabLabel.PLAN_IEP, href: iepPlanIepRoute(studentId) },
-    { label: IepTabLabel.PLAN, href: iepPlanRoute(studentId) },
     waits({ label: IepTabLabel.WEEKLY, href: iepWeeklyRoute(studentId) }),
     waits({ label: IepTabLabel.MONTHLY, href: iepMonthlyRoute(studentId) }),
     waits({ label: IepTabLabel.MID_SEMESTER, href: iepMidSemesterRoute(studentId) }),
@@ -322,11 +244,11 @@ export function reportHomeRoute(studentId: string, report: { id: string; report_
   return report.report_type === IepReportType.MID_SEMESTER ? iepMidSemesterRoute(studentId) : `${iepProgramRoute(studentId)}#report-${report.id}`;
 }
 
-// The pages of a week, with the weeks beside them: the overview, the plan, the weeks, the evidence of the week, and its report. Not the page
-// where goals are written, the semester, or the months, which move by their own stretch.
+// The pages of a week, with the picker of weeks above them: the overview, the weeks, the evidence of the week, and its report. Not the
+// semester or the months, which move by their own stretch.
 export const onWeekPage = (pathname: string, studentId: string) => {
   const under = (route: string) => pathname === route || pathname.startsWith(`${route}/`);
-  return pathname === iepStudentRoute(studentId) || (!pathname.startsWith(`${iepPlanRoute(studentId)}/goal`) && [iepWeeklyRoute(studentId), iepPlanRoute(studentId), iepStudentReportsRoute(studentId)].some(under));
+  return pathname === iepStudentRoute(studentId) || [iepWeeklyRoute(studentId), iepStudentReportsRoute(studentId)].some(under);
 };
 
 // The pages of a month: the months of the school year are beside them, in place of the weeks.
@@ -340,13 +262,12 @@ export const leavesForPlan = (pathname: string, studentId: string) =>
 
 export type IepNextStep = { message: IepStepText };
 
-// While the plan is a draft: the next thing it needs before it can be marked ready. A ready plan needs no hint, because
-// the cards for this week and the reports say what comes next.
-export function iepNextStep(design: IepDesign): IepNextStep | null {
-  // A plan that is ready or closed has nothing left to do before the weeks.
+// While the plan is not ready: what it waits for. Its goals come from the Plan IEP, whose approval also makes it ready; a plan that was put back to
+// a draft is marked by the coordinator. A ready plan needs no hint, because the cards for this week and the reports say what comes next.
+export function iepNextStep(design: Pick<IepDesign, "plan_status" | "plan_iep_approved" | "goals" | "can_manage">): IepNextStep | null {
   if (design.plan_status === IepPlanStatus.READY || design.plan_status === IepPlanStatus.CLOSED) return null;
-  const blocked = readyBlock(design);
-  if (blocked) return { message: blocked };
+  if (!design.plan_iep_approved) return { message: IepStepText.PLAN_IEP_FIRST };
+  if (design.goals.length === 0) return { message: IepStepText.PREPARING };
   return { message: design.can_manage ? IepStepText.MARK_READY : IepStepText.ASK_COORDINATOR };
 }
 
@@ -370,17 +291,13 @@ export enum JourneyState {
 
 export type JourneyStep = { title: string; detail: string; state: JourneyState };
 
-// The steps from the plan of the month to the reports, each with where it stands: told while the plan is not ready, so a page that is not
-// open yet says why and what comes first.
-export function iepJourney(design: Pick<IepDesign, "plan" | "plan_status" | "goals"> & Partial<Pick<IepDesign, "open_note_count" | "can_manage" | "can_write">>): JourneyStep[] {
+// The steps from the Plan IEP to the reports, each with where it stands: told while the plan is not ready, so a page that is not open yet says why
+// and what comes first.
+export function iepJourney(design: Pick<IepDesign, "plan_status" | "plan_iep_approved">): JourneyStep[] {
   const ready = planHasWeeks(design.plan_status);
-  const month = design.plan ? planName(design.plan) : "";
-  const count = design.goals.length;
-  const planDetail = !design.plan ? IepJourneyText.NO_PLAN : ready ? IepJourneyText.READY : count === 0 ? IepJourneyText.DRAFT_EMPTY : `${IepJourneyText.DRAFT_GOALS} ${count} ${count === 1 ? IepJourneyText.GOAL_ONE : IepJourneyText.GOAL_MANY}.`;
-  const next = design.plan && !ready ? iepNextStep(design as IepDesign) : null;
+  const approved = ready || design.plan_iep_approved;
   return [
-    { title: `${IepJourneyText.PLAN} ${month || IepJourneyText.THIS_MONTH}`, detail: planDetail, state: ready ? JourneyState.DONE : JourneyState.NOW },
-    { title: IepJourneyText.MARK_TITLE, detail: ready ? IepJourneyText.MARKED : (next?.message ?? IepStepText.ADD_GOAL), state: ready ? JourneyState.DONE : design.plan && count > 0 && next && (next.message === IepStepText.MARK_READY || next.message === IepStepText.ASK_COORDINATOR) ? JourneyState.NOW : JourneyState.LOCKED },
+    { title: IepJourneyText.PLAN_IEP_TITLE, detail: approved ? IepJourneyText.PLAN_IEP_APPROVED : IepJourneyText.PLAN_IEP_DETAIL, state: approved ? JourneyState.DONE : JourneyState.NOW },
     { title: IepJourneyText.WEEKLY_TITLE, detail: IepJourneyText.WEEKLY_DETAIL, state: ready ? JourneyState.NOW : JourneyState.LOCKED },
     { title: IepJourneyText.MONTHLY_TITLE, detail: IepJourneyText.MONTHLY_DETAIL, state: JourneyState.LOCKED },
   ];
@@ -390,11 +307,14 @@ export function iepJourney(design: Pick<IepDesign, "plan" | "plan_status" | "goa
 
 export type IepOverviewNext = { message: IepOverviewStep | IepStepText; href: string | null; label: IepOverviewStep | null };
 
-// Where the student stands and what comes next for the person looking: the plan to make and mark ready, then the week to write, the report
+// Where the student stands and what comes next for the person looking: the Plan IEP and the plan it makes ready, then the week to write, the report
 // to send, and the review of it. `plan` is the plan item of the week looked at, with its evidence and its report.
 export function overviewNext(design: IepDesign, plan: Pick<IepPlanItem, "evidence_state" | "report"> | null, canReview: boolean): IepOverviewNext | null {
   const step = iepNextStep(design);
-  if (step) return { message: step.message, href: design.can_write ? iepPlanRoute(design.student.id) : null, label: design.can_write ? IepOverviewStep.OPEN : null };
+  if (step) {
+    const href = step.message === IepStepText.PLAN_IEP_FIRST ? iepPlanIepRoute(design.student.id) : step.message === IepStepText.MARK_READY ? reviewHref(design) : null;
+    return { message: step.message, href, label: href ? IepOverviewStep.OPEN : null };
+  }
   if (design.plan_status === IepPlanStatus.NOT_STARTED) return null;
   const weekly = iepWeeklyRoute(design.student.id);
   const to = (message: IepOverviewStep, href: string | null): IepOverviewNext => ({ message, href, label: href ? IepOverviewStep.OPEN : null });
