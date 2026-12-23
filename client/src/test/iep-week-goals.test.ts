@@ -23,6 +23,8 @@ const item = (n: number, over: Partial<IepWeekGoalItem> = {}): IepWeekGoalItem =
   strategy_points: ["Cards"],
   baseline_score: null,
   baseline_response: null,
+  short_goal: null,
+  long_goal: null,
   ...over,
 });
 const week = (over: Partial<IepWeekGoals> = {}): IepWeekGoals => ({ plan_id: PLAN_ID, week_starting: WEEK, state: "DRAFT", no_school: false, can_write: true, goals: [item(1, { source: IepWeekGoalSource.CARRIED })], available: [item(2), item(3)], pending_review: 0, previous_week_to_send: null, ...over });

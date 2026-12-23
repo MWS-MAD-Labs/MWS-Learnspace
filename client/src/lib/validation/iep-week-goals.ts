@@ -14,6 +14,9 @@ export const iepWeekGoalItemSchema = z.object({
   strategy_points: z.array(z.string()),
   baseline_score: z.number().int().min(1).max(5).nullable(),
   baseline_response: z.string().max(LIMITS.IEP_BASELINE_RESPONSE_MAX).nullable(),
+  // Where the goal sits in the Plan IEP; null for one written without it.
+  short_goal: z.object({ id: z.uuid(), number: z.string() }).nullable(),
+  long_goal: z.object({ id: z.uuid(), number: z.string(), area: z.string(), statement: z.string() }).nullable(),
 });
 
 export const iepWeekGoalsResponseSchema = z.object({

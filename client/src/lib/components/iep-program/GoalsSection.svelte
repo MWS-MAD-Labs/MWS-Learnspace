@@ -113,7 +113,7 @@
               <h4>{IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}</h4>
               <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goal.short_goals.splice(shortIndex, 1)} />
             </header>
-            <Textarea id="program-short-{index}-{shortIndex}" label={IepProgramFieldText.SHORT_GOAL} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={short.statement} />
+            <Textarea id="program-short-{index}-{shortIndex}" label={IepProgramFieldText.SHORT_GOAL} rows={3} maxlength={LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX} bind:value={short.statement} />
             {#each short.strategies as strategy, strategyIndex (strategyIndex)}
               <div class="strategy" role="group" aria-label="{IepProgramFieldText.STRATEGY} {strategyIndex + 1}">
                 <header class="level">

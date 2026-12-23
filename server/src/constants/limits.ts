@@ -144,6 +144,8 @@ export const LIMITS = {
   IEP_RECOMMENDATIONS_MAX: 8,
   // The IEP of a semester: long texts, one line, a label chosen from a list, a name, and how many of each a document holds.
   IEP_PROGRAM_TEXT_MAX: 4000,
+  // A short term goal becomes a goal of the weeks, whose words are kept in IEP_TEXT_MAX.
+  IEP_PROGRAM_SHORT_GOAL_MAX: 2000,
   IEP_PROGRAM_LINE_MAX: 300,
   IEP_PROGRAM_LABEL_MAX: 200,
   IEP_PROGRAM_SHORT_MAX: 100,

@@ -26,6 +26,7 @@ export enum IepYearlyErrorMessage {
   WEEK_GOALS_REQUIRED = "Pick at least one goal",
   DUPLICATE_WEEK_GOAL = "A goal can be picked only once in a week",
   GOAL_NOT_APPROVED = "The goal is not approved yet",
+  GOAL_NOT_IN_PLAN_IEP = "The goal is not in the Plan IEP of this semester",
   GOAL_NOT_PICKED = "The goal is not picked for this week",
   PREVIOUS_WEEK_NOT_SUBMITTED = "Send the week before first: the goals it did not achieve come to this week",
   WEEK_HAS_NO_GOALS = "Pick the goals of this week first",

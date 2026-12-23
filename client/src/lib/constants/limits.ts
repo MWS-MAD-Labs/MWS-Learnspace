@@ -134,6 +134,8 @@ export const LIMITS = {
   IEP_NARRATIVE_MAX: 4000,
   // The IEP of a semester (same values as the server).
   IEP_PROGRAM_TEXT_MAX: 4000,
+  // A short term goal becomes a goal of the weeks (same as the server).
+  IEP_PROGRAM_SHORT_GOAL_MAX: 2000,
   IEP_PROGRAM_LINE_MAX: 300,
   IEP_PROGRAM_LABEL_MAX: 200,
   IEP_PROGRAM_SHORT_MAX: 100,

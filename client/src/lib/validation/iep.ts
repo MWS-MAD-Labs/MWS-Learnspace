@@ -6,13 +6,15 @@ import { LIMITS } from "#lib/constants/limits.ts";
 const person = z.object({ person_id: z.string().min(1).max(LIMITS.CENTRAL_ID_MAX), name: z.string().max(LIMITS.MEMBER_NAME_MAX), email: z.string().max(LIMITS.EMAIL_MAX) });
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 // Read, not written: a point from before the limit of a point may be longer than one can be written now.
-const points = z.array(z.string().min(1).max(LIMITS.IEP_TEXT_MAX)).min(1).max(LIMITS.IEP_POINTS_MAX);
+const strategies = z.array(z.string().min(1).max(LIMITS.IEP_TEXT_MAX)).max(LIMITS.IEP_POINTS_MAX);
+const points = strategies.min(1);
 
 export const iepVersionSchema = z.object({
   id: z.uuid(),
   version: z.number().int().positive(),
   goal_points: points,
-  strategy_points: points,
+  // Empty when the short term goal it comes from has no strategy.
+  strategy_points: strategies,
   // The short term goal of the IEP of the semester this goal follows, with its number ("1.1"); null when it was written without one.
   short_goal: z.object({ id: z.uuid(), number: z.string().nullable() }).nullable(),
   owners: z.array(person).max(LIMITS.IEP_OWNERS_MAX),

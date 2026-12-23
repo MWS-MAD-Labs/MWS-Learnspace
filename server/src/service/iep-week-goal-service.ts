@@ -13,6 +13,8 @@ import type { IepWeekGoalsRequest } from "../validation/iep-yearly-validation";
 import { IepAccessService } from "./iep-access-service";
 import { assertPlanWeek, assertSchoolWeek, assertWeekStarted } from "./iep-evidence-service";
 import { IN_FORCE_ORDER } from "../utils/iep-goal-version";
+import { IepProgramService } from "./iep-program-service";
+import { shortGoalIdsOn, shortGoalLinksOf } from "./iep-short-goal";
 import { goalNumberOf, goalNumbersOf } from "./iep-goal-number";
 
 type Db = Prisma.TransactionClient | typeof prismaClient;
@@ -29,6 +31,9 @@ export async function carriedOf(db: Db, planId: string, week: string): Promise<{
   const rows = await db.iepWeekGoal.findMany({ where: { plan_id: planId, week_starting: previous.week_starting, goal: { status: IepGoalStatus.ACTIVE } }, select: { goal_id: true } });
   return { ids: rows.map((row) => row.goal_id), previous_week_to_send: null };
 }
+
+// A goal that follows a short term goal is offered in the semester whose Plan IEP holds it; one written without any is offered always.
+const isOffered = (goal: { versions: { short_goal_id: string | null }[] }, offered: ReadonlySet<string> | null) => offered === null || goal.versions[0]!.short_goal_id === null || offered.has(goal.versions[0]!.short_goal_id);
 
 // The goals of one student that a teacher picks from for each week of the plan: those picked or carried over come back, week after week, until they are achieved.
 export class IepWeekGoalService {
@@ -47,15 +52,18 @@ export class IepWeekGoalService {
     await assertPlanWeek(plan, week);
     assertWeekStarted(week);
     await assertSchoolWeek(plan, week);
+    await IepProgramService.assertApprovedFor(plan.student_id, week);
     await serializable(async (tx) => {
       const evidence = await tx.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week) } }, select: { status: true } });
       if (evidence?.status === IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_LOCKED);
       const carried = await carriedOf(tx, planId, week);
       if (carried.previous_week_to_send) throw new ResponseError(409, IepYearlyErrorMessage.PREVIOUS_WEEK_NOT_SUBMITTED);
-      const goals = await tx.iepGoal.findMany({ where: { id: { in: request.goal_ids }, plan_id: planId }, select: { id: true, status: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { approved_at: true } } } });
+      const goals = await tx.iepGoal.findMany({ where: { id: { in: request.goal_ids }, plan_id: planId }, select: { id: true, status: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { approved_at: true, short_goal_id: true } } } });
       if (goals.length !== request.goal_ids.length) throw new ResponseError(404, IepErrorMessage.GOAL_NOT_FOUND);
       if (goals.some((goal) => goal.versions[0]!.approved_at === null)) throw new ResponseError(409, IepYearlyErrorMessage.GOAL_NOT_APPROVED);
       if (goals.some((goal) => goal.status !== IepGoalStatus.ACTIVE)) throw new ResponseError(409, IepErrorMessage.GOAL_NOT_ACTIVE);
+      const offered = await shortGoalIdsOn(tx, plan.student_id, week);
+      if (goals.some((goal) => !isOffered(goal, offered))) throw new ResponseError(409, IepYearlyErrorMessage.GOAL_NOT_IN_PLAN_IEP);
       const date = parseIsoDate(week);
       await tx.iepWeekGoal.createMany({ data: carried.ids.map((goalId) => ({ plan_id: planId, week_starting: date, goal_id: goalId, source: IepWeekGoalSource.CARRIED })), skipDuplicates: true });
       const before = await tx.iepWeekGoal.count({ where: { plan_id: planId, week_starting: date } });
@@ -74,16 +82,18 @@ export class IepWeekGoalService {
 
   private static async build(plan: Awaited<ReturnType<typeof IepWeekGoalService.plan>>, week: string, principal: AuthPrincipal): Promise<IepWeekGoalsResponse> {
     const date = parseIsoDate(week);
-    const [rows, evidence, goals, numbers, canWrite, noSchool] = await Promise.all([
+    const [rows, evidence, goals, numbers, canWrite, noSchool, offered, links] = await Promise.all([
       prismaClient.iepWeekGoal.findMany({ where: { plan_id: plan.id, week_starting: date }, select: { goal_id: true, source: true } }),
       prismaClient.iepWeeklyEvidence.findUnique({ where: { plan_id_week_starting: { plan_id: plan.id, week_starting: date } }, select: { status: true } }),
       prismaClient.iepGoal.findMany({
         where: { plan_id: plan.id },
-        select: { id: true, origin_goal_id: true, status: true, review_status: true, lifecycle_version: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { approved_at: true, goal_text: true, strategy_support: true, baseline_score: true, baseline_response: true } } },
+        select: { id: true, origin_goal_id: true, status: true, review_status: true, lifecycle_version: true, versions: { orderBy: IN_FORCE_ORDER, take: 1, select: { approved_at: true, goal_text: true, strategy_support: true, baseline_score: true, baseline_response: true, short_goal_id: true } } },
       }),
       goalNumbersOf(prismaClient, plan.student_id),
       IepAccessService.canWrite(plan.student_id, principal),
       assertSchoolWeek(plan, week).then(() => false, () => true),
+      shortGoalIdsOn(prismaClient, plan.student_id, week),
+      shortGoalLinksOf(prismaClient, plan.student_id),
     ]);
     // A week not started, or one that waits for the week before, shows what it holds; the goals that will come to it are known once the week before is sent.
     const started = week <= todayIn(SCHOOL_TIME_ZONE);
@@ -91,6 +101,7 @@ export class IepWeekGoalService {
     const source = new Map<string, IepWeekGoalSource>([...carried.ids.map((id) => [id, IepWeekGoalSource.CARRIED] as const), ...rows.map((row) => [row.goal_id, row.source] as const)]);
     const item = (goal: (typeof goals)[number], from: IepWeekGoalSource | null): IepWeekGoalItem => {
       const version = goal.versions[0]!;
+      const link = version.short_goal_id ? links.get(version.short_goal_id) : undefined;
       return {
         id: goal.id,
         number: goalNumberOf(numbers, goal),
@@ -102,8 +113,11 @@ export class IepWeekGoalService {
         strategy_points: splitPoints(version.strategy_support),
         baseline_score: version.baseline_score,
         baseline_response: version.baseline_response,
+        short_goal: link?.short_goal ?? null,
+        long_goal: link?.long_goal ?? null,
       };
     };
+    const open = goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && isOffered(goal, offered));
     const byNumber = (a: IepWeekGoalItem, b: IepWeekGoalItem) => a.number - b.number;
     return {
       plan_id: plan.id,
@@ -112,8 +126,8 @@ export class IepWeekGoalService {
       no_school: noSchool,
       can_write: canWrite && plan.closed_at === null && evidence?.status !== IepEvidenceStatus.SUBMITTED,
       goals: goals.filter((goal) => source.has(goal.id)).map((goal) => item(goal, source.get(goal.id)!)).sort(byNumber),
-      available: goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && goal.versions[0]!.approved_at !== null).map((goal) => item(goal, null)).sort(byNumber),
-      pending_review: goals.filter((goal) => !source.has(goal.id) && goal.status === IepGoalStatus.ACTIVE && goal.versions[0]!.approved_at === null).length,
+      available: open.filter((goal) => goal.versions[0]!.approved_at !== null).map((goal) => item(goal, null)).sort(byNumber),
+      pending_review: open.filter((goal) => goal.versions[0]!.approved_at === null).length,
       previous_week_to_send: carried.previous_week_to_send,
     };
   }

@@ -173,7 +173,7 @@ export const goalsPayloadSchema = z.object({
           .array(
             z.object({
               id: z.uuid(),
-              statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX),
+              statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX),
               strategies: z.array(z.object({ title: z.string().min(1).max(LIMITS.IEP_PROGRAM_LINE_MAX), description: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_STRATEGIES_MAX),
             }),
           )

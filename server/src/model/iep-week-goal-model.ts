@@ -1,3 +1,4 @@
+import type { ShortGoalLink } from "../service/iep-short-goal";
 import type { IepGoalReviewStatus, IepGoalStatus, IepWeekGoalSource } from "../generated/prisma/client";
 
 // A goal of a plan as the teacher sees it when choosing the goals of a week.
@@ -14,6 +15,9 @@ export type IepWeekGoalItem = {
   strategy_points: string[];
   baseline_score: number | null;
   baseline_response: string | null;
+  // The short term goal of the Plan IEP it comes from and the long term goal above it; null for a goal written without one.
+  short_goal: ShortGoalLink["short_goal"] | null;
+  long_goal: ShortGoalLink["long_goal"] | null;
 };
 
 export type IepWeekGoalsResponse = {

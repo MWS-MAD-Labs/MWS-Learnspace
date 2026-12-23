@@ -108,7 +108,7 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
                   z
                     .object({
                       id: id().optional(),
-                      statement: text(),
+                      statement: text(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX),
                       strategies: z.array(z.object({ title: line(), description: text() }).strict()).max(LIMITS.IEP_PROGRAM_STRATEGIES_MAX),
                     })
                     .strict(),

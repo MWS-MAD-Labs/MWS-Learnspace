@@ -3,6 +3,7 @@ import { IepProgramSection } from "../constants/iep-program";
 import { ResponseError } from "../error/response-error";
 import type { prismaClient } from "../lib/prisma";
 import { numberGoals } from "../model/iep-program-model";
+import { parseIsoDate } from "../utils/date";
 import type { IepProgramSections } from "../validation/iep-program-validation";
 
 type Db = Pick<typeof prismaClient, "iepProgram">;
@@ -40,4 +41,13 @@ export async function shortGoalLinksOf(db: Db, studentId: string): Promise<Map<s
 export async function assertShortGoalOf(db: Db, studentId: string, shortGoalId: string | null): Promise<void> {
   if (shortGoalId === null) return;
   if (!(await shortGoalNumbersOf(db, studentId)).has(shortGoalId)) throw new ResponseError(400, IepErrorMessage.SHORT_GOAL_NOT_FOUND);
+}
+
+// The ids of the short term goals of the Plan IEP of the semester that holds a day; null for a day no semester holds, which nothing is held to.
+export async function shortGoalIdsOn(db: Pick<typeof prismaClient, "iepProgram" | "semester">, studentId: string, date: string): Promise<Set<string> | null> {
+  const day = parseIsoDate(date);
+  const holds = { start_date: { lte: day }, end_date: { gte: day } };
+  if ((await db.semester.count({ where: holds })) === 0) return null;
+  const programs = await db.iepProgram.findMany({ where: { student_id: studentId, semester: holds }, select: { content: true } });
+  return new Set(programs.flatMap((program) => (program.content as unknown as IepProgramSections)[IepProgramSection.GOALS]?.goals.flatMap((goal) => goal.short_goals.map((short) => short.id as string)) ?? []));
 }

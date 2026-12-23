@@ -1,0 +1,194 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { IepProgramCommand, IepProgramErrorMessage, IepProgramSection } from "../constants/iep-program";
+import { IepYearlyErrorMessage } from "../constants/iep-yearly";
+import { LIMITS } from "../constants/limits";
+import { IepGoalReviewStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
+import { prismaClient } from "../lib/prisma";
+import type { IepEvidenceResponse } from "../model/iep-evidence-model";
+import { emptySections, type IepProgramResponse } from "../model/iep-program-model";
+import type { IepWeekGoalsResponse } from "../model/iep-week-goal-model";
+import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
+import { currentWeekOf } from "../service/iep-week-goal-picked";
+import { wordsOfShortGoal } from "../utils/iep-short-goal-words";
+import { parseIsoDate } from "../utils/date";
+import { goal, iepWorld, MANAGER, THIS_MONDAY, WEEK_NOTES, WRITER } from "./iep-world";
+import { seedAuthorId } from "./test-utils";
+
+const world = iepWorld("pgg", { programs: false });
+const { api, call, signIn } = world;
+
+beforeAll(() => world.setup());
+afterAll(() => world.teardown());
+beforeEach(() => world.reset());
+
+const LONG = "7a000000-0000-4000-8000-000000000001";
+const ONE = "7a000000-0000-4000-8000-000000000011";
+const TWO = "7a000000-0000-4000-8000-000000000012";
+const OTHER = "7a000000-0000-4000-8000-000000000021";
+const short = (id: string, statement: string, strategies: { title: string; description: string }[] = []) => ({ id, statement, strategies });
+const PAGES = [short(ONE, "Reads a page alone", [{ title: "Read aloud", description: "Reads aloud with the teacher" }]), short(TWO, "Reads two pages alone")];
+
+const semesters = () => prismaClient.semester.findMany({ orderBy: { position: "asc" } });
+const contentOf = (shorts: ReturnType<typeof short>[]) =>
+  ({ ...emptySections(), [IepProgramSection.GOALS]: { goals: [{ id: LONG, area: "Area Membaca", statement: "Reads a text alone", short_goals: shorts }], learning: [] } }) as unknown as Prisma.InputJsonValue;
+
+// A Plan IEP that waits for the coordinator, with one long term goal.
+async function inReview(shorts = PAGES, semesterIndex = 0) {
+  const semester = (await semesters())[semesterIndex]!;
+  return prismaClient.iepProgram.create({ data: { student_id: world.id("ana"), semester_id: semester.id, status: "IN_REVIEW", content: contentOf(shorts), created_by_id: await seedAuthorId() } });
+}
+async function approve(id: string) {
+  const { version } = await prismaClient.iepProgram.findUniqueOrThrow({ where: { id }, select: { version: true } });
+  const res = await call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, await signIn(world.coordinator, MANAGER), { expected_version: version, command: IepProgramCommand.APPROVE });
+  expect(res.status).toBe(200);
+}
+const rewrite = (id: string, shorts: ReturnType<typeof short>[]) => prismaClient.iepProgram.update({ where: { id }, data: { status: "IN_REVIEW", content: contentOf(shorts) } });
+const planOf = () => prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana") }, include: { goals: { orderBy: { created_at: "asc" }, include: { versions: { orderBy: { version: "asc" }, include: { owners: true } } } } } });
+const goalsPath = (planId: string, week: string) => `/api/iep/plans/${planId}/weeks/${week}/goals`;
+
+async function approvedPlan() {
+  await IepPlanAutomationService.run(THIS_MONDAY);
+  const program = await inReview();
+  await approve(program.id);
+  const plan = await planOf();
+  return { program, plan, week: await currentWeekOf(plan), teacher: await signIn(world.teacherOne, WRITER) };
+}
+
+describe("approving the Plan IEP", () => {
+  it("makes each short term goal an approved goal of the plan of the year, in order, and the plan ready", async () => {
+    const { plan } = await approvedPlan();
+
+    expect(plan.readiness).toBe(IepReadiness.READY);
+    expect(plan.goals.map((item) => [item.review_status, item.versions[0]!.goal_text, item.versions[0]!.strategy_support, item.versions[0]!.short_goal_id])).toEqual([
+      [IepGoalReviewStatus.APPROVED, "Reads a page alone", "Read aloud: Reads aloud with the teacher", ONE],
+      [IepGoalReviewStatus.APPROVED, "Reads two pages alone", "", TWO],
+    ]);
+    for (const item of plan.goals) {
+      expect(item.versions[0]!.approved_at).not.toBeNull();
+      expect(item.versions[0]!.owners.map((owner) => owner.member_person_id)).toEqual([world.teacherOne.sub]);
+    }
+  });
+
+  it("gives a goal whose words changed a new version in force, adds a new one, and leaves the rest and an achieved one", async () => {
+    const { program, plan } = await approvedPlan();
+    await prismaClient.iepGoal.update({ where: { id: plan.goals[1]!.id }, data: { status: IepGoalStatus.ACHIEVED, achieved_at: new Date() } });
+    await rewrite(program.id, [short(ONE, "Reads three pages alone", PAGES[0]!.strategies), short(TWO, "Changed after it was achieved"), short(OTHER, "Tells the story again")]);
+
+    await approve(program.id);
+
+    const goals = (await planOf()).goals;
+    expect(goals.map((item) => item.versions.map((version) => version.goal_text))).toEqual([["Reads a page alone", "Reads three pages alone"], ["Reads two pages alone"], ["Tells the story again"]]);
+    expect(goals[0]!.lifecycle_version).toBe(2);
+    expect(goals[0]!.versions[1]!.approved_at).not.toBeNull();
+
+    // Approved again with nothing changed, nothing is written.
+    await rewrite(program.id, [short(ONE, "Reads three pages alone", PAGES[0]!.strategies), short(OTHER, "Tells the story again")]);
+    const before = (await planOf()).version;
+    await approve(program.id);
+    expect((await planOf()).version).toBe(before);
+  });
+
+  it("sends a goal written by hand, still a draft, to the coordinator instead of approving it", async () => {
+    await IepPlanAutomationService.run(THIS_MONDAY);
+    await api.addGoal((await planOf()).id, await signIn(world.teacherOne, WRITER), goal());
+
+    await approve((await inReview()).id);
+
+    expect((await planOf()).goals.map((item) => item.review_status)).toEqual([IepGoalReviewStatus.PENDING_REVIEW, IepGoalReviewStatus.APPROVED, IepGoalReviewStatus.APPROVED]);
+  });
+
+  it("is made up for by the job when the plan of the year came later, once", async () => {
+    await approve((await inReview()).id);
+    expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana") } })).toBe(0);
+
+    await IepPlanAutomationService.run(THIS_MONDAY);
+    await IepPlanAutomationService.run(THIS_MONDAY);
+
+    const plan = await planOf();
+    expect(plan.goals.map((item) => item.versions.length)).toEqual([1, 1]);
+    expect(plan.readiness).toBe(IepReadiness.READY);
+  });
+});
+
+describe("picking the goals of a week from the Plan IEP", () => {
+  it("offers the short term goals with their numbers and the long term goal above them, and picks one", async () => {
+    const { plan, week, teacher } = await approvedPlan();
+
+    const read = (await call<IepWeekGoalsResponse>("GET", goalsPath(plan.id, week), teacher)).body.data!;
+    expect(read.goals).toEqual([]);
+    expect(read.available.map((item) => item.short_goal)).toEqual([{ id: ONE, number: "1.1" }, { id: TWO, number: "1.2" }]);
+    expect(read.available[0]!.long_goal).toEqual({ id: LONG, number: "1", area: "Area Membaca", statement: "Reads a text alone" });
+
+    const picked = await call<IepWeekGoalsResponse>("POST", goalsPath(plan.id, week), teacher, { goal_ids: [plan.goals[0]!.id] });
+    expect(picked.status).toBe(200);
+    expect(picked.body.data!.goals.map((item) => item.short_goal?.number)).toEqual(["1.1"]);
+  });
+
+  it("puts no goal in a week by itself, and refuses evidence until one is picked", async () => {
+    const { plan, week, teacher } = await approvedPlan();
+    const evidence = await call<IepEvidenceResponse>("GET", `/api/iep/plans/${plan.id}/evidence?week_starting=${week}`, teacher);
+    expect(evidence.body.data!.goals).toEqual([]);
+
+    const saved = await call("PUT", `/api/iep/plans/${plan.id}/evidence`, teacher, { week_starting: week, expected_version: 0, entries: [], ...WEEK_NOTES });
+    expect(saved).toMatchObject({ status: 400, body: { errors: IepYearlyErrorMessage.WEEK_HAS_NO_GOALS } });
+  });
+
+  it("keeps the goals of a week that was written before goals were picked", async () => {
+    const { plan, week, teacher } = await approvedPlan();
+    const author_id = await seedAuthorId();
+    const written = plan.goals[1]!;
+    await prismaClient.iepWeeklyEvidence.create({
+      data: {
+        student_id: plan.student_id, plan_id: plan.id, week_starting: parseIsoDate(week), author_id,
+        entries: { create: { goal_id: written.id, goal_version_id: written.versions[0]!.id, goal_lifecycle_version: 1, score: 2, strategy_support: "Cards", response_outcome: "Read a page", author_id } },
+      },
+    });
+
+    const evidence = await call<IepEvidenceResponse>("GET", `/api/iep/plans/${plan.id}/evidence?week_starting=${week}`, teacher);
+    expect(evidence.body.data!.goals.map((item) => item.id)).toEqual([written.id]);
+  });
+
+  it("does not offer a goal taken out of the Plan IEP, or one of another semester", async () => {
+    const { program, plan, week, teacher } = await approvedPlan();
+    await rewrite(program.id, [PAGES[0]!]);
+    await approve(program.id);
+    await approve((await inReview([short(OTHER, "Writes a page alone")], 1)).id);
+
+    const other = (await planOf()).goals.find((item) => item.versions[0]!.short_goal_id === OTHER)!;
+    const read = (await call<IepWeekGoalsResponse>("GET", goalsPath(plan.id, week), teacher)).body.data!;
+    expect(read.available.map((item) => item.short_goal?.id)).toEqual([ONE]);
+    for (const id of [plan.goals[1]!.id, other.id]) {
+      expect(await call("POST", goalsPath(plan.id, week), teacher, { goal_ids: [id] })).toMatchObject({ status: 409, body: { errors: IepYearlyErrorMessage.GOAL_NOT_IN_PLAN_IEP } });
+    }
+  });
+
+  it("waits for the Plan IEP of the semester to be approved", async () => {
+    await IepPlanAutomationService.run(THIS_MONDAY);
+    const plan = await planOf();
+    const picked = await call("POST", goalsPath(plan.id, await currentWeekOf(plan)), await signIn(world.teacherOne, WRITER), { goal_ids: [ONE] });
+    expect(picked).toMatchObject({ status: 409, body: { errors: IepProgramErrorMessage.PLAN_IEP_NOT_APPROVED } });
+  });
+});
+
+describe("the words of a short term goal", () => {
+  it("keep only the titles of the strategies when their descriptions do not fit, and one line for too many", () => {
+    const strategies = [{ title: "Read aloud", description: "a".repeat(LIMITS.IEP_TEXT_MAX) }, { title: "Cards", description: "b" }];
+    expect(wordsOfShortGoal({ statement: "Reads", strategies }).strategy_support).toBe("Read aloud\nCards");
+    expect(wordsOfShortGoal({ statement: "First\nSecond", strategies: [] })).toEqual({ goal_text: "First\nSecond", strategy_support: "" });
+    expect(wordsOfShortGoal({ statement: Array(LIMITS.IEP_POINTS_MAX + 1).fill("x").join("\n"), strategies: [] }).goal_text).toBe(Array(LIMITS.IEP_POINTS_MAX + 1).fill("x").join(" "));
+  });
+
+  it("are refused beyond the limit of a goal", async () => {
+    const program = await inReview();
+    await prismaClient.iepProgram.update({ where: { id: program.id }, data: { status: "DRAFT" } });
+    const save = async (letters: number) => {
+      const { version } = await prismaClient.iepProgram.findUniqueOrThrow({ where: { id: program.id }, select: { version: true } });
+      return call("PUT", `/api/iep/programs/${program.id}/sections/${IepProgramSection.GOALS}`, await signIn(world.teacherOne, WRITER), {
+        expected_version: version,
+        data: { goals: [{ id: LONG, area: "Area Membaca", statement: "Reads", short_goals: [short(ONE, "a".repeat(letters))] }], learning: [] },
+      });
+    };
+    expect((await save(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX + 1)).status).toBe(400);
+    expect((await save(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX)).status).toBe(200);
+  });
+});

@@ -15,6 +15,7 @@ import { ageOn, teamOf } from "../utils/iep-program-profile";
 import { serializable } from "../utils/iep-transaction";
 import type { IepProgramCommandRequest, IepProgramSections } from "../validation/iep-program-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepProgramGoalService } from "./iep-program-goal-service";
 
 const programSelect = {
   id: true,
@@ -156,6 +157,8 @@ export class IepProgramService {
         },
       });
       await tx.iepProgramChange.create({ data: { program_id: id, action: step.action, reason: reason === "" ? null : reason, changed_by_id: principal.user.id } });
+      // The short term goals are what the weeks pick from, from the moment the document is approved.
+      if (request.command === IepProgramCommand.APPROVE) await IepProgramGoalService.sync(tx, id, principal.user.id, { revise: true });
     });
     return IepProgramService.get(id, principal);
   }

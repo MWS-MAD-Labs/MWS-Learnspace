@@ -3,6 +3,7 @@ import { prismaClient } from "../lib/prisma";
 import { formatIsoDate, mondayOf, parseIsoDate } from "../utils/date";
 import { weekEndOf, type PlanUnit } from "../utils/iep-plan-period";
 import { serializable } from "../utils/iep-transaction";
+import { IepProgramGoalService } from "./iep-program-goal-service";
 import { IepService } from "./iep-service";
 import { IepWeekService } from "./iep-week-service";
 
@@ -26,6 +27,7 @@ export class IepPlanAutomationService {
     for (const student of students) {
       created += await IepPlanAutomationService.prepare(student.id, periods);
       await IepPlanAutomationService.carryInto(student.id, student.supports.map((support) => support.member_person_id), today);
+      await IepProgramGoalService.fill(student.id, today);
     }
     return created;
   }
