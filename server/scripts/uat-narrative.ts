@@ -1,24 +1,26 @@
-import { ClassReportCommand } from "../src/constants/class-report";
 import { actorById } from "../src/dev-stack/actors";
+import { approveNarrative, ensureClassPhases, labelledPhoto, sendNarrative } from "../src/dev-stack/class-narrative-flow";
 import { principalOf } from "../src/dev-stack/seed-app";
 import { UNITS } from "../src/dev-stack/world";
-import { ClassReportKind, ReviewKind } from "../src/generated/prisma/client";
+import { ClassReportKind } from "../src/generated/prisma/client";
 import { prismaClient } from "../src/lib/prisma";
 import { ClassNarrativeService, type NarrativeTarget } from "../src/service/class-narrative-service";
+import { ClassReportPhotoService } from "../src/service/class-report-photo-service";
+import { ClassSubjectService } from "../src/service/class-subject-service";
 import { ClassReportService } from "../src/service/class-report-service";
 
 // Writes a complete monthly narrative for Grade 1 Alpha in the UAT: every subject with its focus, its objectives and the level of every student at each (different from
 // one objective to the next, and one student not assessed at the last), the homeroom summary, all marked as done, then approved by the coordinator. It refuses any database that is not for UAT.
-//   bun run uat:narrative                                  month 2026-12, approved
-//   bun run uat:narrative --month=2026-11                  another month
-//   bun run uat:narrative --months=2026-09,2026-10,2026-11 several months, one after the other
+//   bun run uat:narrative                                  month 2026-11, approved
+//   bun run uat:narrative --month=2026-10                  another month
+//   bun run uat:narrative --months=2026-08,2026-10,2026-11 several months, one after the other (not one of a Mid Semester or Semester report)
 //   bun run uat:narrative --reset                          takes the narrative and the report of those months away first, so an approved month is written again
 //   bun run uat:narrative --stop                           stops when it waits for the editor, to approve it by hand
 const NAME_PATTERN = /^[a-z0-9_]*uat[a-z0-9_]*$/;
 const name = new URL(process.env.DATABASE_URL ?? "postgresql://x/none").pathname.slice(1);
 if (!NAME_PATTERN.test(name)) throw new Error(`Refusing to write to database "${name}": its name must contain "uat".`);
 
-const months = (process.argv.find((arg) => arg.startsWith("--months="))?.slice("--months=".length) ?? process.argv.find((arg) => arg.startsWith("--month="))?.slice("--month=".length) ?? "2026-12").split(",");
+const months = (process.argv.find((arg) => arg.startsWith("--months="))?.slice("--months=".length) ?? process.argv.find((arg) => arg.startsWith("--month="))?.slice("--month=".length) ?? "2026-11").split(",");
 const reset = process.argv.includes("--reset");
 const stop = process.argv.includes("--stop");
 
@@ -68,13 +70,8 @@ try {
     const actor = actorById(id)!;
     return principalOf(actor, unitCentralId.get(actor.unit)!);
   };
-  const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true, grade: { select: { unit_id: true } } } });
-  // A unit with no Review Phases for the monthly report gets one, the SE coordinator, who approves below; phases set in Report Setup are kept.
-  const unitId = klass.grade.unit_id;
-  if (unitId && (await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: ReviewKind.CLASS_REPORT } })) === 0) {
-    const editor = await principal("koordinator-se");
-    await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: ReviewKind.CLASS_REPORT, position: 0, reviewers: { create: [{ user_id: editor.user.id }] } } });
-  }
+  const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true } });
+  await ensureClassPhases(klass.id, ClassReportKind.MONTHLY, principal);
   const monthStart = (value: string) => new Date(`${value}-01T00:00:00.000Z`);
   if (reset) {
     await prismaClient.classNarrative.deleteMany({ where: { class_id: klass.id, kind: ClassReportKind.MONTHLY, month: { in: months.map(monthStart) } } });
@@ -86,12 +83,18 @@ try {
     const coordinator = await principal("koordinator-se");
     await ClassReportService.get(klass.id, month, homeroom);
 
-    const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true } });
+    const students = await prismaClient.student.findMany({ where: { class_id: klass.id, is_active: true }, orderBy: { full_name: "asc" }, select: { id: true, nick_name: true } });
     const ids = students.map((row) => row.id);
     const third = Math.ceil(ids.length / 3);
     const at3 = ids.slice(0, third);
     const at1 = ids.slice(third, third + Math.max(2, Math.floor(third / 2)));
 
+    // The subjects no subject teacher holds are learning objectives the homeroom teacher adds. Religion is left out, as it is written for each religion.
+    const listed = new Set((await ClassNarrativeService.get(target, coordinator)).subjects.map((row) => row.subject_id));
+    for (const row of await ClassSubjectService.compose(klass.id)) {
+      if (listed.has(row.subject.id) || row.subject.is_religion_subject || !OBJECTIVES[row.subject.name]) continue;
+      await ClassNarrativeService.addLearningObjective(target, { mode: "SUBJECT", subject_id: row.subject.id }, homeroom);
+    }
     // The coordinator sees every subject; the homeroom teacher only the ones they write.
     const narrative = await ClassNarrativeService.get(target, coordinator);
     let done = 0;
@@ -125,8 +128,14 @@ try {
     const version = (await ClassNarrativeService.get(target, homeroom)).summary!.version;
     await ClassNarrativeService.saveSummary(target, { expected_version: version, focus_general: "This month the class explored how businesses can create positive change.", groups: [{ level: 3, is_rest: false, student_ids: at3, texts: WORDS(3) }, { level: 1, is_rest: false, student_ids: at1, texts: WORDS(1) }, { level: 2, is_rest: true, student_ids: [], texts: WORDS(2) }] }, homeroom);
     await ClassNarrativeService.markSummaryDone(target, homeroom);
-    const after = await ClassNarrativeService.get(target, coordinator);
-    if (!stop && after.status === "EDITOR_REVIEW") await ClassNarrativeService.decide(target, { command: ClassReportCommand.APPROVE, comment: "", expected_version: after.version }, coordinator);
+    // Every student has a highlight photo before the narrative goes to its reviewers.
+    const report = await prismaClient.classReport.findFirstOrThrow({ where: { class_id: klass.id, kind: ClassReportKind.MONTHLY, month: monthStart(month) }, select: { id: true } });
+    const without = new Set(await ClassReportPhotoService.studentsWithoutPhoto(report.id));
+    for (const [index, student] of students.entries()) {
+      if (without.has(student.id)) await ClassReportPhotoService.upload(klass.id, month, student.id, await labelledPhoto(`${student.nick_name} ${month}`, (index * 37) % 360), homeroom);
+    }
+    await sendNarrative(target, homeroom);
+    if (!stop) await approveNarrative(target, coordinator, principal);
     const final = await ClassNarrativeService.get(target, coordinator);
     console.log(JSON.stringify({ class: klass.id, month, subjectsDone: done, status: final.status, level3: at3.length, level1: at1.length, rest: students.length - at3.length - at1.length }, null, 2));
   }

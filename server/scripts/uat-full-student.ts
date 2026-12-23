@@ -7,14 +7,17 @@ import { UNITS } from "../src/dev-stack/world";
 import type { PeriodKind } from "../src/constants/class-report";
 import { prismaClient } from "../src/lib/prisma";
 import { redis } from "../src/lib/redis";
+import { SCHOOL_TIME_ZONE } from "../src/constants/attendance";
+import { addDays, formatIsoDate, todayIn } from "../src/utils/date";
 import { ClassReportSheetService } from "../src/service/class-report-sheet-service";
 import { MidSemesterSheetService } from "../src/service/mid-semester-sheet-service";
+import { ReportMonthService } from "../src/service/report-month-service";
 import { guardianPdfResponse } from "../src/service/guardian-report-pdf-service";
 import { IepReportPublicationService } from "../src/service/iep-report-publication-service";
 
 // One student with everything written, to see how the IEP and the reports of a school year look: Kirana Kusuma of Grade 1 Alpha (the third student of guru-se).
 //   1. the IEP of the semester, every week, every month, the mid semester report and the semester report of the IEP (uat:iep-full)
-//   2. the monthly reports of September, October and November with the highlights and the photos (uat:narrative)
+//   2. the monthly reports of the class for every month that has one (July, August, October and November) with the highlights and the photos (uat:narrative)
 //   3. the Mid Semester and the Semester report of the class, written, approved and sent to the guardians (uat:mid-report and uat:semester-report)
 //   4. the PDFs of the monthly, the mid semester and the semester report of Kirana, written to a folder to open at once
 // It refuses any database that is not for UAT, and runs the scripts above, so it needs `uat:stack` running and `uat:sync` done.
@@ -44,9 +47,19 @@ try {
   const kirana = await prismaClient.student.findFirstOrThrow({ where: { full_name: FULL_STUDENT, class: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } } }, select: { id: true } });
   if (resetIep || (await prismaClient.iepProgram.count({ where: { student_id: kirana.id } })) === 0) await run("uat-iep-full.ts", resetIep ? ["--reset"] : []);
   else console.log("\n== the IEP of the student is written already (--reset-iep writes it again)");
-  // The monthly reports are written once as well, unless they are asked again.
-  const monthly = await prismaClient.classReport.count({ where: { kind: "MONTHLY", class: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, month: { in: ["2026-09-01", "2026-10-01", "2026-11-01"].map((day) => new Date(`${day}T00:00:00.000Z`)) } } });
-  if (reset || monthly < 3) await run("uat-narrative.ts", ["--months=2026-09,2026-10,2026-11", ...(reset ? ["--reset"] : [])]);
+  // The months of the first semester that began and have a monthly report: the Mid Semester and the Semester report take the place of theirs.
+  const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true } });
+  const semester = await prismaClient.semester.findFirstOrThrow({ where: { position: 1 }, orderBy: { start_date: "asc" }, select: { id: true, start_date: true, end_date: true } });
+  const last = [formatIsoDate(semester.end_date), todayIn(SCHOOL_TIME_ZONE)].sort()[0]!.slice(0, 7);
+  const months: string[] = [];
+  for (let month = formatIsoDate(semester.start_date).slice(0, 7); month <= last; month = addDays(`${month}-01`, 31).slice(0, 7)) {
+    if (!(await ReportMonthService.periodOfClass(klass.id, month))) months.push(month);
+  }
+  // A monthly report is written once as well: a month that is approved is left as it is, unless it is asked again.
+  const written = await prismaClient.classNarrative.findMany({ where: { class_id: klass.id, kind: "MONTHLY", status: "APPROVED" }, select: { month: true } });
+  const done = new Set(written.flatMap((row) => (row.month ? [formatIsoDate(row.month).slice(0, 7)] : [])));
+  const toWrite = reset ? months : months.filter((month) => !done.has(month));
+  if (toWrite.length > 0) await run("uat-narrative.ts", [`--months=${toWrite.join(",")}`, ...(reset ? ["--reset"] : [])]);
   else console.log("\n== the monthly reports are written already (--reset writes them again)");
   // The Mid Semester and the Semester report are written once too: one that is approved is left as it is.
   const approved = async (kind: "MID_SEMESTER" | "SEMESTER") => (await prismaClient.classReport.count({ where: { kind, status: "APPROVED", class: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } } } })) > 0;
@@ -58,16 +71,14 @@ try {
   const unitCentralId = new Map(UNITS.map((unit) => [unit.key, unit.id]));
   const actor = actorById("wali-kelas")!;
   const homeroom = await principalOf(actor, unitCentralId.get(actor.unit)!);
-  const klass = await prismaClient.class.findFirstOrThrow({ where: { name: { contains: "Alpha" }, grade: { name: "Grade 1" } }, select: { id: true } });
   const student = await prismaClient.student.findFirstOrThrow({ where: { class_id: klass.id, full_name: FULL_STUDENT }, select: { id: true } });
-  const semester = await prismaClient.semester.findFirstOrThrow({ where: { position: 1 }, orderBy: { start_date: "asc" }, select: { id: true } });
   mkdirSync(outDir, { recursive: true });
-  const written: string[] = [];
+  const files: string[] = [];
   const save = (file: string, bytes: Uint8Array) => {
     writeFileSync(join(outDir, file), bytes);
-    written.push(join(outDir, file));
+    files.push(join(outDir, file));
   };
-  for (const month of ["2026-09", "2026-10", "2026-11"]) save(`monthly-${month}.pdf`, (await ClassReportSheetService.pdf(klass.id, month, student.id, homeroom)).bytes);
+  for (const month of months) save(`monthly-${month}.pdf`, (await ClassReportSheetService.pdf(klass.id, month, student.id, homeroom)).bytes);
   for (const kind of ["MID_SEMESTER", "SEMESTER"] as const satisfies readonly PeriodKind[]) {
     const sheet = await MidSemesterSheetService.forStudent(kind, klass.id, semester.id, student.id, homeroom);
     save(`${kind === "SEMESTER" ? "semester" : "mid-semester"}.pdf`, (await MidSemesterSheetService.pdfOf(sheet)).bytes);
@@ -85,9 +96,9 @@ try {
     JSON.stringify(
       {
         student: FULL_STUDENT,
-        pdfs: written,
+        pdfs: files,
         pages: {
-          monthly_report: `${app}/classes/${klass.id}/monthly-report/students/${student.id}?month=2026-11`,
+          monthly_report: `${app}/classes/${klass.id}/monthly-report/students/${student.id}?month=${months.at(-1)}`,
           mid_semester: `${app}/classes/${klass.id}/mid-semester/students/${student.id}?semester=${semester.id}`,
           semester: `${app}/classes/${klass.id}/semester/students/${student.id}?semester=${semester.id}`,
           iep: `${app}/iep/students/${student.id}`,
