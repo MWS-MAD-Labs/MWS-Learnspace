@@ -198,13 +198,19 @@ export class IepReportNarrativeService {
   static async prefillMonth(planId: string, week: string): Promise<boolean> {
     const evidence = await prismaClient.iepWeeklyEvidence.findFirst({ where: { plan_id: planId, week_starting: parseIsoDate(week) }, select: { student_id: true, author_id: true, month_observation: true, month_recommendations: true } });
     const observation = evidence?.month_observation ?? "";
-    if (!evidence || observation === "" || evidence.month_recommendations.length === 0) return false;
+    if (!evidence) return false;
+    const holdsMonth = observation !== "" && evidence.month_recommendations.length > 0;
     const found = await prismaClient.iepReport.findFirst({ where: { student_id: evidence.student_id, report_type: IepReportType.MONTHLY, period_start: { lte: parseIsoDate(week) }, period_end: { gte: parseIsoDate(week) } }, select: { id: true } });
     if (!found) return false;
     const report = await loadReport(prismaClient, found.id);
     const student = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
     const chain = await ReviewChainService.forUnit(student?.class?.grade.unit_id ?? null, IEP_REVIEW_KIND[IepReportType.MONTHLY]);
     const context: Context = { report, type: IepReportType.MONTHLY, chain, canWrite: true, userId: evidence.author_id };
+    // A week approved after the last one of its month: the cards are filled already and may have waited for it alone.
+    if (!holdsMonth) {
+      await IepReportNarrativeService.submitIfReady(found.id, context);
+      return false;
+    }
     const now = new Date();
     const wrote = await serializable(async (tx) => {
       const narrative = await IepReportNarrativeService.ensure(tx, found.id);
@@ -228,12 +234,17 @@ export class IepReportNarrativeService {
       return true;
     });
     if (!wrote) return false;
+    await IepReportNarrativeService.submitIfReady(found.id, context);
+    return true;
+  }
+
+  // The same with nobody there to read why it did not go: a report that is not ready stays as it is.
+  private static async submitIfReady(reportId: string, context: Context) {
     try {
-      await IepReportNarrativeService.submitWhenDone(found.id, context);
+      await IepReportNarrativeService.submitWhenDone(reportId, context);
     } catch (error) {
       if (!(error instanceof ResponseError)) throw error;
     }
-    return true;
   }
 
   // Opens a card again. While the narrative is with the reviewers the writer pulls it back: it is a draft again with no approvals.

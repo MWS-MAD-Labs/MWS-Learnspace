@@ -6,11 +6,13 @@ import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { IepCoverageResponse, IepCoverageWeek } from "../model/iep-report-model";
 import { formatIsoDate, parseIsoDate, schoolDaysBetween, todayIn } from "../utils/date";
+import { weekOfDay } from "../utils/iep-calendar";
 import { type PlanUnit } from "../utils/iep-plan-period";
 import { IN_FORCE_ORDER } from "../utils/iep-goal-version";
 import { planIepWeeksOf } from "./iep-plan-iep-weeks";
 import { planWeeksOf } from "./iep-plan-weeks";
 import { IepAccessService } from "./iep-access-service";
+import { IepWeekService } from "./iep-week-service";
 
 // A day the student was away for a reason the school accepts.
 const EXCUSED = [AttendanceStatus.SICK, AttendanceStatus.EXCUSED_ABSENCE];
@@ -68,34 +70,34 @@ export class IepCoverageService {
     }
   }
 
-  // The months of a student in some days that have a plan with an approved weekly report and no approved monthly report over its days yet.
+  // The months of a student in some days that have an approved weekly report and no approved monthly report over it yet.
   static async monthsWaitedFor(studentId: string, from: Date, to: Date): Promise<string[]> {
-    const plans = await prismaClient.iepPlan.findMany({
-      where: { student_id: studentId, period_start: { gte: from, lte: to }, reports: { some: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED } } },
-      select: { period_start: true, period_end: true },
-      orderBy: { period_start: "asc" },
-    });
-    const waiting: string[] = [];
-    for (const plan of plans) {
-      const approved = await prismaClient.iepReport.count({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, status: IepReportStatus.APPROVED, period_start: { lte: plan.period_end }, period_end: { gte: plan.period_start } } });
-      if (approved === 0) waiting.push(formatIsoDate(plan.period_start).slice(0, 7));
-    }
-    return waiting;
+    const ofType = (report_type: IepReportType) => ({ student_id: studentId, report_type, status: IepReportStatus.APPROVED });
+    const [weekly, monthly, calendar] = await Promise.all([
+      prismaClient.iepReport.findMany({ where: { ...ofType(IepReportType.WEEKLY), period_start: { gte: from, lte: to } }, select: { period_start: true }, orderBy: { period_start: "asc" } }),
+      prismaClient.iepReport.findMany({ where: { ...ofType(IepReportType.MONTHLY), period_start: { lte: to }, period_end: { gte: from } }, select: { period_start: true, period_end: true } }),
+      IepWeekService.calendar(prismaClient),
+    ]);
+    const waiting = weekly.filter((week) => !monthly.some((month) => month.period_start <= week.period_start && week.period_start <= month.period_end)).map((week) => formatIsoDate(week.period_start));
+    // A week belongs to the month the calendar puts it in, which may not be the month of its first day.
+    return [...new Set(waiting.map((day) => weekOfDay(calendar.weeks, day)?.month ?? day.slice(0, 7)))];
   }
 
-  // The first days of the weeks of a student in some days that a summary still waits for: a plan that asks for evidence and has no approved
-  // weekly report.
+  // The first days of the weeks of a student in some days that a summary still waits for: they ask for evidence and have no approved weekly
+  // report. A plan of a year holds weeks outside those days, which the summary does not wait for.
   static async weeksWaitedFor(studentId: string, from: Date, to: Date): Promise<string[]> {
     const plans = await prismaClient.iepPlan.findMany({
-      where: { student_id: studentId, period_start: { gte: from, lte: to } },
+      where: { student_id: studentId, period_start: { lte: to }, period_end: { gte: from } },
       select: { id: true, student_id: true, period_start: true, period_end: true, weeks: true, reports: { where: { report_type: IepReportType.WEEKLY, status: IepReportStatus.APPROVED }, select: { period_start: true } } },
       orderBy: { period_start: "asc" },
     });
+    const [first, last] = [formatIsoDate(from), formatIsoDate(to)];
     const waiting: string[] = [];
     for (const plan of plans) {
       const approved = new Set(plan.reports.map((report) => formatIsoDate(report.period_start)));
       const { weeks } = await IepCoverageService.forPlan(plan);
-      for (const week of weeks) if (ASKED.includes(week.status) && !approved.has(week.week_starting)) waiting.push(week.week_starting);
+      const inside = weeks.filter((week) => first <= week.week_starting && week.week_starting <= last);
+      for (const week of inside) if (ASKED.includes(week.status) && !approved.has(week.week_starting)) waiting.push(week.week_starting);
     }
     return waiting;
   }

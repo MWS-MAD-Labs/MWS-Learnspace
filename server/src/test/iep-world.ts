@@ -1,9 +1,11 @@
 import { setSystemTime } from "bun:test";
+import type { HubSessionClaims } from "mws-central-auth/server";
 import { web } from "../application/web";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
 import { makePlanReady, reviseHandGoal, writeHandGoals, type HandGoal } from "./iep-hand-goals";
+import type { AuthPrincipal } from "../model/auth-model";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -11,6 +13,7 @@ import { IepAction, IepGoalReviewStatus, type Prisma } from "../generated/prisma
 import { parseIsoDate } from "../utils/date";
 import type { PlanPeriod } from "../service/iep-plan-automation-service";
 import { StudentSyncService } from "../service/student-sync-service";
+import { UserService } from "../service/user-service";
 import { SupportSyncService } from "../service/support-sync-service";
 import { addDays, mondayOf } from "../utils/date";
 import { weekEndOf } from "../utils/iep-plan-period";
@@ -139,6 +142,14 @@ export function iepWorld(label: string, options: { programs?: boolean } = {}) {
     return hubCookie(who);
   }
 
+  // A person for calling a service straight: a user of Learnspace with no Hub cookie.
+  async function principal(who: TestPerson, permissions: Permission[]): Promise<AuthPrincipal> {
+    await signIn(who, permissions);
+    const user = await UserService.upsertFromHub({ personId: who.sub, email: who.email, fullName: who.email, role: "Staff", permissions, entitlementVersion: 1, unitCentralId: PRIMARY });
+    const claims = { iss: "mws-hub", aud: "mws-apps", sub: who.sub, email: who.email, source: "employee", tags: [], sid: who.sub, jti: who.sub, iat: 0, exp: 0 } satisfies HubSessionClaims;
+    return { user, claims };
+  }
+
   async function call<T>(method: string, path: string, cookie: string, body: unknown = {}): Promise<Result<T>> {
     const res = await web.request(path, {
       method,
@@ -194,6 +205,7 @@ export function iepWorld(label: string, options: { programs?: boolean } = {}) {
     people,
     api,
     signIn,
+    principal,
     call,
     ids: () => ids,
     id: (student: string) => ids[student]!,

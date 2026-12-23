@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import type { HubSessionClaims } from "mws-central-auth/server";
 import { IepProgramSection } from "../constants/iep-program";
 import { semesterOn } from "../dev-stack/iep-seed-flow";
 import { resetIepOfStudent, seedIepFull } from "../dev-stack/seed-iep-full";
@@ -8,33 +7,22 @@ import { seedIep, seedPlanIepDraft } from "../dev-stack/seed-iep";
 import { IepDeliveryState, IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepReadiness, IepReportStatus, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
-import type { Permission } from "../permissions";
-import { UserService } from "../service/user-service";
 import { addDays, formatIsoDate } from "../utils/date";
 import { DIRECTOR, iepWorld, MANAGER, PRIMARY, TEST_TODAY, WRITER } from "./iep-world";
-import type { TestPerson } from "./test-utils";
 
 const world = iepWorld("seed", { programs: false });
 let teacher: AuthPrincipal;
 let coordinator: AuthPrincipal;
 let director: AuthPrincipal;
 
-// A person as the seeds have them: a user of Learnspace with no Hub cookie.
-async function principal(person: TestPerson, permissions: Permission[]): Promise<AuthPrincipal> {
-  await world.signIn(person, permissions);
-  const user = await UserService.upsertFromHub({ personId: person.sub, email: person.email, fullName: person.email, role: "Staff", permissions, entitlementVersion: 1, unitCentralId: PRIMARY });
-  const claims = { iss: "mws-hub", aud: "mws-apps", sub: person.sub, email: person.email, source: "employee", tags: [], sid: person.sub, jti: person.sub, iat: 0, exp: 0 } satisfies HubSessionClaims;
-  return { user, claims };
-}
-
 // The seeds set the review phases of the unit when it has none.
 const clearPhases = () => prismaClient.unitReviewPhase.deleteMany({ where: { unit: { central_id: PRIMARY } } });
 
 beforeAll(async () => {
   await world.setup();
-  teacher = await principal(world.teacherOne, WRITER);
-  coordinator = await principal(world.coordinator, MANAGER);
-  director = await principal(world.director, DIRECTOR);
+  teacher = await world.principal(world.teacherOne, WRITER);
+  coordinator = await world.principal(world.coordinator, MANAGER);
+  director = await world.principal(world.director, DIRECTOR);
 });
 beforeEach(async () => {
   await clearPhases();

@@ -150,16 +150,26 @@ const picture = (index: number) =>
     .png()
     .toBuffer();
 
-// A whole week: written with a photo, sent, and approved by the coordinator, which approves its weekly report and builds the reports over it.
-export async function approvedWeek({ coordinator, photo, ...args }: WeekArgs & { coordinator: AuthPrincipal; photo: number }): Promise<void> {
+// A week written with a photo and sent to the coordinator.
+export async function sentWeek({ photo, ...args }: WeekArgs & { photo: number }): Promise<void> {
   const { planId, week, work, teacher } = args;
   const body = await draftWeek(args);
   await IepAttachmentService.upload(planId, { week_starting: week.start }, new File([new Uint8Array(await picture(photo))], `work-${week.start}.png`, { type: "image/png" }), teacher);
-  const saved = await prismaClient.iepWeeklyEvidence.findUniqueOrThrow({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week.start) } }, select: { student_id: true, version: true } });
+  const saved = await prismaClient.iepWeeklyEvidence.findUniqueOrThrow({ where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week.start) } }, select: { version: true } });
   await IepEvidenceService.submit(planId, { ...body, expected_version: saved.version }, teacher);
   // A goal is reached on the last day of its week, not on the day the seed runs.
   const reached = work.filter((item) => item.reached).map((item) => item.goalId);
   if (reached.length > 0) await prismaClient.iepGoal.updateMany({ where: { id: { in: reached } }, data: { achieved_at: new Date(`${week.end}T05:00:00Z`) } });
-  const decided = await IepWeekReviewService.decide({ week_starting: week.start, student_ids: [saved.student_id], decision: "APPROVE" }, coordinator);
+}
+
+// The coordinator approves a week, which approves its weekly report and builds the reports over it.
+export async function approveWeek(planId: string, week: SeedWeek, coordinator: AuthPrincipal): Promise<void> {
+  const plan = await prismaClient.iepPlan.findUniqueOrThrow({ where: { id: planId }, select: { student_id: true } });
+  const decided = await IepWeekReviewService.decide({ week_starting: week.start, student_ids: [plan.student_id], decision: "APPROVE" }, coordinator);
   if (decided.done.length === 0) throw new Error(`The week of ${week.start} was not approved: ${decided.skipped[0]?.reason ?? "unknown"}`);
+}
+
+export async function approvedWeek({ coordinator, ...args }: WeekArgs & { coordinator: AuthPrincipal; photo: number }): Promise<void> {
+  await sentWeek(args);
+  await approveWeek(args.planId, args.week, coordinator);
 }
