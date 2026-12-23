@@ -6,7 +6,7 @@ import type { IepPlanListResponse } from "../model/iep-model";
 import { parseIsoDate } from "../utils/date";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { addDays } from "../utils/date";
-import { goal, iepWorld, MANAGER, monday, READER, SECONDARY, THIS_MONDAY, WIDE, WRITER } from "./iep-world";
+import { goal, iepWorld, MANAGER, monday, READER, THIS_MONDAY, WIDE, WRITER } from "./iep-world";
 
 const world = iepWorld("iepd");
 const { api, signIn, call } = world;
@@ -49,7 +49,7 @@ describe("the plans the system prepares", () => {
     expect(design.plan).toMatchObject({ period_start: monday(0), period_end: addDays(monday(0), 6), weeks: 1, copied_from_id: null });
     expect(design).toMatchObject({ plan_status: IepPlanStatus.DRAFT, can_write: true, goals: [] });
     expect(await prismaClient.iepPlan.count({ where: { student_id: world.id("ana") } })).toBe(1);
-    expect((await api.addGoal(design.plan!.id, cookie)).status).toBe(201);
+    await api.addGoal(design.plan!.id, cookie);
   });
 
   it("is prepared once for the school year, from the first week of its first semester", async () => {
@@ -107,66 +107,40 @@ describe("the current plan and the plans of a student", () => {
 });
 
 describe("goals", () => {
-  it("lets only the SE teacher of the student add goals, and gives them to that teacher", async () => {
+  it("has no way to write a goal, give it new words, mark a plan ready or note a plan by hand: the Plan IEP does that", async () => {
     const { planId, design } = await api.draftPlan("ana", world.teacherOne);
-    expect(design.goals).toHaveLength(1);
-    expect(design.goals[0]!.current.owners.map((owner) => owner.email)).toEqual([world.teacherOne.email]);
-    expect((await api.addGoal(planId, await signIn(world.coordinator, MANAGER))).status).toBe(403);
-    expect((await api.addGoal(planId, await signIn(world.teacherTwo, WRITER))).status).toBe(403);
-    expect((await api.addGoal(planId, await signIn(world.teacherOne, READER))).status).toBe(403);
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const manager = await signIn(world.coordinator, MANAGER);
+
+    expect((await call("POST", `/api/iep/plans/${planId}/goals`, teacher, goal())).status).toBe(404);
+    expect((await call("POST", `/api/iep/plans/${planId}/goals/batch`, teacher, { goals: [goal()] })).status).toBe(404);
+    expect((await call("POST", `/api/iep/goals/${design.goals[0]!.id}/versions`, teacher, { ...goal(), expected_lifecycle_version: 1 })).status).toBe(404);
+    expect((await call("PUT", `/api/iep/plans/${planId}/readiness`, manager, { expected_version: design.version, readiness: "READY" })).status).toBe(404);
+    expect((await call("POST", `/api/iep/plans/${planId}/notes`, manager, { text: "x" })).status).toBe(404);
+    expect((await api.plan(planId, teacher)).body.data!).toMatchObject({ version: design.version, plan_status: IepPlanStatus.DRAFT });
   });
 
-  it("has no success criteria of its own: the condition is written into the goal, and a body that sends them is refused", async () => {
-    const { planId, design } = await api.draftPlan("ana", world.teacherOne);
-    const cookie = await signIn(world.teacherOne, WRITER);
-
-    expect(design.goals[0]!.current).not.toHaveProperty("criteria_points");
-    expect((await api.addGoal(planId, cookie, goal({ goal_points: ["Greets a classmate with 80% consistency in 2 months"], criteria_points: ["Three a day"] }))).status).toBe(400);
-    expect((await api.addGoal(planId, cookie, goal({ goal_points: ["Greets a classmate with 80% consistency in 2 months"] }))).status).toBe(201);
-  });
-
-  it("revises a goal into a new version and keeps the old one in the history", async () => {
+  it("belongs to the SE teacher, and keeps its earlier words in the history", async () => {
     const { design } = await api.draftPlan("ana", world.teacherOne);
     const cookie = await signIn(world.teacherOne, WRITER);
-    const g = design.goals[0]!;
-    const revised = await api.reviseGoal(g.id, cookie, { ...goal({ goal_points: ["Greets two classmates"] }), expected_lifecycle_version: g.lifecycle_version });
-    expect(revised.status).toBe(200);
-    expect(revised.body.data!.goals[0]!.current.goal_points).toEqual(["Greets two classmates"]);
-    expect(revised.body.data!.goals[0]!.history).toHaveLength(1);
-    const stale = await api.reviseGoal(g.id, cookie, { ...goal(), expected_lifecycle_version: 99 });
-    expect(stale).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
+    expect(design.goals[0]!.current.owners.map((owner) => owner.email)).toEqual([world.teacherOne.email]);
+
+    const revised = (await api.reviseGoal(design.goals[0]!.id, cookie, goal({ goal_points: ["Greets two classmates"] }))).body.data!.goals[0]!;
+
+    expect(revised.current.goal_points).toEqual(["Greets two classmates"]);
+    expect(revised.history).toHaveLength(1);
   });
 
-  it("deletes one goal of a draft plan and refuses once the plan is ready", async () => {
+  it("deletes a goal that was never approved, and refuses an approved one", async () => {
     const cookie = await signIn(world.teacherOne, WRITER);
     const { planId, design } = await api.draftPlan("ana", world.teacherOne);
     const second = (await api.addGoal(planId, cookie, goal({ goal_points: ["Second goal"] }))).body.data!.goals[1]!;
     expect((await api.deleteGoal(second.id, cookie, second.lifecycle_version)).body.data!.goals).toHaveLength(1);
-    const ready = await api.readiness(planId, await signIn(world.coordinator, MANAGER), { expected_version: (await api.plan(planId, cookie)).body.data!.version, readiness: "READY" });
+    const ready = await api.markReady(planId, await signIn(world.coordinator, MANAGER));
     expect(ready.status).toBe(200);
     const only = ready.body.data!.goals[0]!;
     expect(await api.deleteGoal(only.id, cookie, only.lifecycle_version)).toEqual({ status: 403, body: { errors: IepErrorMessage.GOAL_DELETE_DENIED } });
     expect(design.goals).toHaveLength(1);
-  });
-});
-
-describe("readiness", () => {
-  it("is marked by the coordinator of the unit only, and needs a goal with a teacher", async () => {
-    const cookie = await signIn(world.teacherOne, WRITER);
-    const created = (await api.createPlan("ana", cookie)).body.data!;
-    const planId = created.plan!.id;
-    const manager = await signIn(world.coordinator, MANAGER);
-    expect(await api.readiness(planId, manager, { expected_version: created.version, readiness: "READY" })).toEqual({ status: 400, body: { errors: IepErrorMessage.NOT_READY_YET } });
-    const added = (await api.addGoal(planId, cookie)).body.data!;
-    expect((await api.readiness(planId, cookie, { expected_version: added.version, readiness: "READY" })).status).toBe(403);
-    expect((await api.readiness(planId, await signIn(world.coordinatorSecondary, MANAGER, SECONDARY), { expected_version: added.version, readiness: "READY" })).status).toBe(403);
-    expect((await api.readiness(planId, manager, { expected_version: added.version, readiness: "READY" })).body.data!.plan_status).toBe(IepPlanStatus.READY);
-  });
-
-  it("refuses a stale version", async () => {
-    const { planId, design } = await api.draftPlan("ana", world.teacherOne);
-    const manager = await signIn(world.coordinator, MANAGER);
-    expect(await api.readiness(planId, manager, { expected_version: design.version + 5, readiness: "READY" })).toEqual({ status: 409, body: { errors: IepErrorMessage.VERSION_CONFLICT } });
   });
 });
 

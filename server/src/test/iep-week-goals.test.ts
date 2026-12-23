@@ -28,7 +28,7 @@ async function plan() {
   const row = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), period_start: parseIsoDate(WEEK_ONE) } });
   await prismaClient.iepPlan.update({ where: { id: row.id }, data: { weeks: 2, period_end: parseIsoDate(addDays(WEEK_ONE, 13)) } });
   for (const text of ["Greets a classmate", "Asks for help", "Waits a turn"]) {
-    expect((await api.addGoal(row.id, teacher, goal({ week_starting: WEEK_ONE, goal_points: [text] }))).status).toBe(201);
+    await api.addGoal(row.id, teacher, goal({ week_starting: WEEK_ONE, goal_points: [text] }));
   }
   const goals = await prismaClient.iepGoal.findMany({ where: { plan_id: row.id }, orderBy: { created_at: "asc" }, select: { id: true } });
   const [a, b, c] = goals.map((entry) => entry.id) as [string, string, string];
@@ -46,7 +46,7 @@ describe("the goals of a week", () => {
   it("keeps the approved words in force while a new version waits for review, and takes the new words once they are approved", async () => {
     const { planId, teacher, a } = await plan();
     const coordinator = await signIn(world.coordinator, MANAGER);
-    const revised = await api.reviseGoal(a, teacher, { ...goal({ week_starting: WEEK_ONE, goal_points: ["Greets two classmates"] }), expected_lifecycle_version: 1 });
+    const revised = await api.reviseGoal(a, teacher, { ...goal({ week_starting: WEEK_ONE, goal_points: ["Greets two classmates"] }) });
     expect(revised.status).toBe(200);
 
     // The goal waits for review with its new words, but is still there to pick, with the words that were approved.

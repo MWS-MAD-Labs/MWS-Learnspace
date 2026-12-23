@@ -113,10 +113,6 @@ export const LIMITS = {
   IEP_POINT_MAX: 240,
   // A point for the home in the week notes: a short paragraph, not a line.
   IEP_HOME_POINT_MAX: 1000,
-  // A point of a goal or of its strategy is a sentence or a short paragraph; all the points of one together stay within IEP_TEXT_MAX.
-  IEP_GOAL_POINT_MAX: 1000,
-  // Goals written at once from the short term goals of the IEP of a semester.
-  IEP_GOALS_BATCH_MAX: 6,
   // A baseline response is what the teacher saw before the plan, in the words of a weekly response.
   IEP_BASELINE_RESPONSE_MAX: 2000,
   // Goals of one student picked for one week.

@@ -20,7 +20,6 @@ export enum IepWeekGoalSource {
 }
 
 export enum IepYearlyErrorMessage {
-  INVALID_BASELINE_SCORE = "Baseline score must be a whole number from 1 to 5",
   REVISION_COMMENT_REQUIRED = "Write what to revise",
   APPROVE_NO_COMMENT = "A comment is only for a revision",
   WEEK_GOALS_REQUIRED = "Pick at least one goal",

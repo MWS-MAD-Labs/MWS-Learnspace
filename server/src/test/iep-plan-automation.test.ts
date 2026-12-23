@@ -5,7 +5,7 @@ import { IepPlanAutomationService } from "../service/iep-plan-automation-service
 import { IepService } from "../service/iep-service";
 import { serializable } from "../utils/iep-transaction";
 import { addDays, parseIsoDate } from "../utils/date";
-import { goal, iepWorld, MANAGER, monday, THIS_MONDAY, WRITER } from "./iep-world";
+import { goal, iepWorld, monday, THIS_MONDAY, WRITER } from "./iep-world";
 import { TEST_RUN_ID } from "./test-utils";
 
 const world = iepWorld("pa");
@@ -97,17 +97,6 @@ describe("the plan prepared for the school year", () => {
     expect((await startsOf("ana")).length).toBeGreaterThan(0);
     await prismaClient.student.update({ where: { id: world.id("bo") }, data: { is_active: true } });
     await prismaClient.student.update({ where: { id: world.id("dee") }, data: { special_needs: true } });
-  });
-
-  it("lets the SE teacher add the first goal to the prepared plan and the coordinator mark it ready", async () => {
-    await IepPlanAutomationService.run(THIS_MONDAY);
-    const draft = (await planOf("ana", THIS_MONDAY))!;
-
-    const added = await api.addGoal(draft.id, await signIn(world.teacherOne, WRITER));
-    const ready = await api.readiness(draft.id, await signIn(world.coordinator, MANAGER), { expected_version: added.body.data!.version, readiness: "READY" });
-
-    expect(added.status).toBe(201);
-    expect(ready.status).toBe(200);
   });
 });
 

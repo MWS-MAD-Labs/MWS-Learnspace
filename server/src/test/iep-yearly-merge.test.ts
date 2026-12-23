@@ -52,7 +52,7 @@ async function twoPlans() {
   const [first, second] = plans as [(typeof plans)[number], (typeof plans)[number]];
   const year = await prismaClient.academicYear.findFirstOrThrow();
   await prismaClient.iepPlan.updateMany({ where: { id: { in: [first.id, second.id] } }, data: { academic_year_id: year.id } });
-  expect((await api.addGoal(first.id, teacher, goal())).status).toBe(201);
+  await api.addGoal(first.id, teacher, goal());
   const root = await prismaClient.iepGoal.findFirstOrThrow({ where: { plan_id: first.id }, include: { versions: true } });
   const author = root.versions[0]!.created_by_id;
   const link = await prismaClient.iepGoal.create({

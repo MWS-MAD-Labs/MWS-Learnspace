@@ -53,8 +53,7 @@ async function readyPlan(student: string, owners: (TestPerson | null)[], start =
   const planId = created.body.data!.plan!.id;
   planOf[student] = planId;
   for (const index of owners.keys()) {
-    const res = await api.addGoal(planId, author, goalBody({ goal_points: [`Goal ${index + 1} (${++goalNumber})`] }));
-    expect(res.status).toBe(201);
+    await api.addGoal(planId, author, goalBody({ goal_points: [`Goal ${index + 1} (${++goalNumber})`] }));
   }
   // Goals are given to the SE teacher of the student when they are made; a test that needs another owner, or none, sets it here.
   const made = await prismaClient.iepGoal.findMany({ where: { plan_id: planId }, orderBy: { created_at: "asc" }, select: { versions: { select: { id: true } } } });
@@ -63,8 +62,7 @@ async function readyPlan(student: string, owners: (TestPerson | null)[], start =
     await prismaClient.iepGoalOwner.deleteMany({ where: { version_id: versionId } });
     if (owner) await prismaClient.iepGoalOwner.create({ data: { version_id: versionId, member_person_id: owner.sub, member_name: "Teacher", member_email: owner.email } });
   }
-  const design = await api.plan(planId, manager);
-  const ready = await api.readiness(planId, manager, { expected_version: design.body.data!.version, readiness: "READY" });
+  const ready = await api.markReady(planId, manager);
   expect(ready.status).toBe(200);
   return ready.body.data!.goals.map((goal) => goal.id);
 }

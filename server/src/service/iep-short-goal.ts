@@ -1,6 +1,4 @@
-import { IepErrorMessage } from "../constants/iep";
 import { IepProgramSection } from "../constants/iep-program";
-import { ResponseError } from "../error/response-error";
 import type { prismaClient } from "../lib/prisma";
 import { numberGoals } from "../model/iep-program-model";
 import { parseIsoDate } from "../utils/date";
@@ -35,12 +33,6 @@ export async function shortGoalLinksOf(db: Db, studentId: string): Promise<Map<s
     }
   }
   return links;
-}
-
-// A goal may follow only a short term goal of the student's own IEP of a semester.
-export async function assertShortGoalOf(db: Db, studentId: string, shortGoalId: string | null): Promise<void> {
-  if (shortGoalId === null) return;
-  if (!(await shortGoalNumbersOf(db, studentId)).has(shortGoalId)) throw new ResponseError(400, IepErrorMessage.SHORT_GOAL_NOT_FOUND);
 }
 
 // Whether one semester of the school holds both days; days no semester holds count as together.

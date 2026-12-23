@@ -1,7 +1,7 @@
-import { IepReadiness } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepEvidenceService } from "../service/iep-evidence-service";
+import { makePlanReady, writeHandGoals } from "./iep-hand-goals";
 import { reviewIepByNarrative } from "./iep-narrative-flow";
 import { planUnits } from "../utils/iep-plan-period";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
@@ -29,8 +29,7 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   // One plan for the month, with two goals, ready: every week of the month is written against it.
   await IepPlanAutomationService.prepare(studentId, [month]);
   const planId = (await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: studentId, period_start: parseIsoDate(month.start) }, select: { id: true } })).id;
-  await IepService.addGoal(planId, goal("Greets a classmate by name"), teacher);
-  await IepService.addGoal(planId, goal("Asks for a break with a card"), teacher);
+  await writeHandGoals(planId, [goal("Greets a classmate by name"), goal("Asks for a break with a card")], teacher.user.id);
 
   const entry = (target: { id: string; lifecycle_version: number; current: { strategy_points: string[] } }, score: number, outcome: string, achieved = false): IepEvidenceEntryRequest => ({
     goal_id: target.id,
@@ -42,8 +41,8 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   });
   const weekNotes = { strengths: "Warm and eager to join in", challenges: "A short reminder at the door", special_note: null, home_school_points: ["Practise the same routine at home"] };
   const readyPlan = async (planId: string) => {
-    const design = await IepService.getPlan(planId, teacher);
-    return IepService.setReadiness(planId, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
+    await makePlanReady(planId);
+    return IepService.getPlan(planId, teacher);
   };
   const submitWeek = async (planId: string, week: string, entries: IepEvidenceEntryRequest[]) => {
     await IepEvidenceService.save(planId, { week_starting: week, expected_version: 0, entries, ...weekNotes }, teacher);

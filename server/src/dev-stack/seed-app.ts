@@ -7,7 +7,7 @@ import { AttendanceService } from "../service/attendance-service";
 import { FedcObservationService } from "../service/fedc-observation-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { IepWeekService } from "../service/iep-week-service";
-import { IepService } from "../service/iep-service";
+import { writeHandGoals } from "./iep-hand-goals";
 import { seedIep } from "./seed-iep";
 import { HolidayService } from "../service/holiday-service";
 import { ObservationAssignmentService } from "../service/observation-assignment-service";
@@ -240,7 +240,7 @@ export async function seedApp(world: DevWorld): Promise<Seeded> {
       const month = (await IepPlanAutomationService.schoolPeriods(today)).find((period) => period.start <= today && today <= period.end) ?? { start: current.start, end: current.end, weeks: 1 };
       await IepPlanAutomationService.prepare(second.id, [month]);
       const draft = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: second.id, period_start: parseIsoDate(month.start) }, select: { id: true } });
-      await IepService.addGoal(draft.id, { goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"], short_goal_id: null }, teacher);
+      await writeHandGoals(draft.id, [{ goal_points: ["Stays seated during a short activity"], strategy_points: ["A visual timer"] }], teacher.user.id);
     }
     const guardians = await prismaClient.guardian.findMany({ where: { student_id: first.id, is_active: true }, include: { student: { select: { full_name: true } } }, orderBy: [{ is_primary: "desc" }, { full_name: "asc" }] });
     seeded.guardianLogins = guardians.map((guardian) => ({ student: guardian.student.full_name, guardian: guardian.full_name, email: guardian.email }));

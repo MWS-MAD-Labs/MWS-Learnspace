@@ -132,34 +132,10 @@ export class IepController {
     return c.json({ data: await IepOverviewService.get(query, c.get("principal")) });
   }
 
-  static async addGoals(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.GOALS_BATCH, await body(c));
-    return c.json({ data: await IepService.addGoals(params.id, request.goals, c.get("principal")) }, 201);
-  }
-
-  static async addGoal(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.GOAL, await body(c));
-    return c.json({ data: await IepService.addGoal(params.id, request, c.get("principal")) }, 201);
-  }
-
-  static async reviseGoal(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.GOAL_VERSION, await body(c));
-    return c.json({ data: await IepService.reviseGoal(params.id, request, c.get("principal")) });
-  }
-
   static async deleteGoal(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     const query = Validation.validate(IepValidation.DELETE_GOAL_QUERY, c.req.query());
     return c.json({ data: await IepService.deleteGoal(params.id, query, c.get("principal")) });
-  }
-
-  static async addNote(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.NOTE, await body(c));
-    return c.json({ data: await IepNoteService.add(params.id, request, c.get("principal")) }, 201);
   }
 
   static async resolveNote(c: Ctx) {
@@ -227,12 +203,6 @@ export class IepController {
   static async saveScores(c: Ctx) {
     const request = Validation.validate(IepEvidenceValidation.SCORES, await body(c));
     return c.json({ data: await IepScoreService.save(request, c.get("principal")) });
-  }
-
-  static async setReadiness(c: Ctx) {
-    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
-    const request = Validation.validate(IepValidation.READINESS, await body(c));
-    return c.json({ data: await IepService.setReadiness(params.id, request, c.get("principal")) });
   }
 
   static async evidenceWeeks(c: Ctx) {

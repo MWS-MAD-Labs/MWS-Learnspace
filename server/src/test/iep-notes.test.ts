@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { IepErrorMessage } from "../constants/iep";
-import { LIMITS } from "../constants/limits";
 import { prismaClient } from "../lib/prisma";
 import type { IepDesignResponse, IepQueueCountsResponse, IepStudentListResponse } from "../model/iep-model";
 import { DIRECTOR, iepWorld, MANAGER, READER, SECONDARY, WRITER } from "./iep-world";
@@ -12,7 +11,14 @@ beforeAll(() => world.setup());
 afterAll(() => world.teardown());
 beforeEach(() => world.reset());
 
-const addNote = (planId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/plans/${planId}/notes`, cookie, body);
+// An open note of the first coordinator, as sending a goal back writes one; then the plan as the person of the cookie reads it.
+const addNote = async (planId: string, cookie: string, body: { goal_id?: string; text: string }) => {
+  // Signing in is what makes the coordinator a user.
+  await api.plan(planId, await signIn(world.coordinator, MANAGER));
+  const author = await prismaClient.user.findFirstOrThrow({ where: { central_person_id: world.coordinator.sub }, select: { id: true } });
+  await prismaClient.iepPlanNote.create({ data: { plan_id: planId, goal_id: body.goal_id ?? null, text: body.text, author_id: author.id } });
+  return api.plan(planId, cookie);
+};
 const resolveNote = (id: string, cookie: string) => call<IepDesignResponse>("PUT", `/api/iep/notes/${id}/resolve`, cookie);
 const withdrawNote = (id: string, cookie: string) => call<IepDesignResponse>("DELETE", `/api/iep/notes/${id}`, cookie);
 const list = (cookie: string, query = "") => call<IepStudentListResponse>("GET", `/api/iep/students${query}`, cookie);
@@ -20,62 +26,15 @@ const counts = (cookie: string) => call<IepQueueCountsResponse>("GET", "/api/iep
 const names = (res: { body: { data?: IepStudentListResponse } }) => res.body.data!.items.map((item) => item.student.full_name);
 
 describe("notes", () => {
-  it("lets the coordinator write a note on the plan and on one goal, which everyone who reads the plan sees", async () => {
-    const { planId, design: created } = await api.draftPlan("ana", world.teacherOne);
+  it("are seen by everyone who reads the plan, with the goal, the writer and how many are open", async () => {
+    const { planId, design } = await api.draftPlan("ana", world.teacherOne);
     const cookie = await signIn(world.coordinator, MANAGER);
+    await addNote(planId, cookie, { goal_id: design.goals[0]!.id, text: "Say how many greetings a day" });
 
-    const onPlan = await addNote(planId, cookie, { goal_id: null, text: "Add a goal about turn taking" });
-    const onGoal = await addNote(planId, cookie, { goal_id: created.goals[0]!.id, text: "Say how many greetings a day" });
-
-    expect(onPlan.status).toBe(201);
-    expect(onGoal.body.data!.version).toBeGreaterThan(created.version);
     const seen = (await api.plan(planId, await signIn(world.teacherOne, WRITER))).body.data!;
-    expect(seen.open_note_count).toBe(2);
-    expect(seen.notes.map((note) => [note.goal_id, note.text, note.author, note.resolved_at])).toEqual([
-      [null, "Add a goal about turn taking", world.coordinator.email, null],
-      [created.goals[0]!.id, "Say how many greetings a day", world.coordinator.email, null],
-    ]);
-    expect(await prismaClient.iepChange.count({ where: { action: "NOTE_ADDED", plan: { student_id: world.id("ana") } } })).toBe(2);
-  });
 
-  it("is the coordinator's to write: not the teacher, not a reader, not a coordinator of another unit", async () => {
-    const { planId } = await api.draftPlan("ana", world.teacherOne);
-
-    expect((await addNote(planId, await signIn(world.teacherOne, WRITER), { text: "x" })).status).toBe(403);
-    expect((await addNote(planId, await signIn(world.teacherOne, READER), { text: "x" })).status).toBe(403);
-    expect((await addNote(planId, await signIn(world.coordinatorSecondary, MANAGER, SECONDARY), { text: "x" })).status).toBe(403);
-    expect(await prismaClient.iepPlanNote.count()).toBe(0);
-  });
-
-  it("needs a plan, a goal of that plan, and a text of one to five hundred characters", async () => {
-    const cookie = await signIn(world.coordinator, MANAGER);
-    expect((await addNote(crypto.randomUUID(), cookie, { text: "No plan" })).status).toBe(404);
-    const { planId } = await api.draftPlan("ana", world.teacherOne);
-    const other = await api.draftPlan("dee", world.teacherTwo);
-    const otherGoal = other.design.goals[0]!.id;
-
-    expect((await addNote(planId, cookie, { goal_id: otherGoal, text: "Wrong plan" })).status).toBe(404);
-    expect((await addNote(planId, cookie, { goal_id: crypto.randomUUID(), text: "No goal" })).status).toBe(404);
-    expect((await addNote(planId, cookie, { text: "  " })).status).toBe(400);
-    expect((await addNote(planId, cookie, { text: "n".repeat(LIMITS.IEP_NOTE_MAX + 1) })).status).toBe(400);
-    expect((await addNote(planId, cookie, { text: "n".repeat(LIMITS.IEP_NOTE_MAX) })).status).toBe(201);
-    expect((await addNote(planId, cookie, { text: "x", surprise: true })).status).toBe(400);
-  });
-
-  it("keeps a plan from being marked ready while a note is open, and marks it once the teacher resolved it", async () => {
-    const { planId, design: created } = await api.draftPlan("ana", world.teacherOne);
-    const cookie = await signIn(world.coordinator, MANAGER);
-    const noted = (await addNote(planId, cookie, { text: "Say it better" })).body.data!;
-
-    expect(await api.readiness(planId, cookie, { expected_version: noted.version, readiness: "READY" })).toEqual({ status: 400, body: { errors: IepErrorMessage.PLAN_HAS_OPEN_NOTES } });
-    const resolved = await resolveNote(noted.notes[0]!.id, await signIn(world.teacherOne, WRITER));
-
-    expect(resolved.status).toBe(200);
-    expect(resolved.body.data!).toMatchObject({ open_note_count: 0 });
-    expect(resolved.body.data!.notes[0]!.resolved_at).not.toBeNull();
-    expect(created.version).toBeLessThan(resolved.body.data!.version);
-    expect((await api.readiness(planId, cookie, { expected_version: resolved.body.data!.version, readiness: "READY" })).status).toBe(200);
-    expect(await prismaClient.iepChange.count({ where: { action: "NOTE_RESOLVED", plan: { student_id: world.id("ana") } } })).toBe(1);
+    expect(seen.open_note_count).toBe(1);
+    expect(seen.notes).toMatchObject([{ goal_id: design.goals[0]!.id, text: "Say how many greetings a day", author: world.coordinator.email, resolved_at: null }]);
   });
 
   it("lets only the SE teacher of the student resolve a note, and only once", async () => {
@@ -88,6 +47,7 @@ describe("notes", () => {
     expect((await resolveNote(crypto.randomUUID(), await signIn(world.teacherOne, WRITER))).status).toBe(404);
     expect((await resolveNote(id, await signIn(world.teacherOne, WRITER))).status).toBe(200);
     expect(await resolveNote(id, await signIn(world.teacherOne, WRITER))).toEqual({ status: 409, body: { errors: IepErrorMessage.NOTE_RESOLVED } });
+    expect(await prismaClient.iepChange.count({ where: { action: "NOTE_RESOLVED", plan: { student_id: world.id("ana") } } })).toBe(1);
   });
 
   it("lets the coordinator who wrote an open note take it back, and nobody else", async () => {

@@ -3,6 +3,7 @@ import { web } from "../application/web";
 import { CacheKey, cacheKey } from "../constants/cache";
 import { prismaClient } from "../lib/prisma";
 import { redis } from "../lib/redis";
+import { makePlanReady, reviseHandGoal, writeHandGoals, type HandGoal } from "../dev-stack/iep-hand-goals";
 import type { IepDesignResponse } from "../model/iep-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
@@ -53,7 +54,7 @@ export const monday = (weeksFromNow: number) => addDays(THIS_MONDAY, 7 * weeksFr
 
 export type Result<T> = { status: number; body: { data?: T; errors?: string } };
 
-export const goal = (overrides: Record<string, unknown> = {}) => ({
+export const goal = (overrides: Partial<HandGoal> = {}): HandGoal => ({
   goal_points: ["Greets a classmate by name"],
   strategy_points: ["Picture cards at the door"],
   ...overrides,
@@ -147,6 +148,8 @@ export function iepWorld(label: string, options: { programs?: boolean } = {}) {
     return { status: res.status, body: (await res.json()) as { data?: T; errors?: string } };
   }
 
+  const readPlan = (planId: string, cookie: string, week?: string) => call<IepDesignResponse>("GET", `/api/iep/plans/${planId}${week ? `?week=${week}` : ""}`, cookie);
+
   const api = {
     // Plans are prepared by the system, not made by a person: this prepares the week that starts on `period_start` for the
     // student, as the job does, and reads its design as the person of the cookie.
@@ -156,13 +159,21 @@ export function iepWorld(label: string, options: { programs?: boolean } = {}) {
       const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: ids[student], period_start: new Date(`${start}T00:00:00Z`) }, select: { id: true } });
       return call<IepDesignResponse>("GET", `/api/iep/plans/${plan.id}`, cookie);
     },
-    addGoal: (planId: string, cookie: string, body: Record<string, unknown> = goal()) => call<IepDesignResponse>("POST", `/api/iep/plans/${planId}/goals`, cookie, body),
-    reviseGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/versions`, cookie, body),
+    // A goal written by hand, as before the Plan IEP held them, then the plan as the person of the cookie reads it.
+    addGoal: async (planId: string, cookie: string, body: HandGoal = goal()) => {
+      await writeHandGoals(planId, [body], await seedAuthorId());
+      return readPlan(planId, cookie, body.week_starting);
+    },
+    reviseGoal: async (goalId: string, cookie: string, body: HandGoal) => readPlan(await reviseHandGoal(goalId, body, await seedAuthorId()), cookie, body.week_starting),
     reopenGoal: (goalId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("POST", `/api/iep/goals/${goalId}/reopen`, cookie, body),
     deleteGoal: (goalId: string, cookie: string, version: number | string = 1) => call<IepDesignResponse>("DELETE", `/api/iep/goals/${goalId}?expected_lifecycle_version=${version}`, cookie),
-    readiness: (planId: string, cookie: string, body: Record<string, unknown>) => call<IepDesignResponse>("PUT", `/api/iep/plans/${planId}/readiness`, cookie, body),
+    // The plan ready with its goals approved, as the approval of the Plan IEP leaves it.
+    markReady: async (planId: string, cookie: string) => {
+      await makePlanReady(planId);
+      return readPlan(planId, cookie);
+    },
     student: (student: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/students/${ids[student]}`, cookie),
-    plan: (planId: string, cookie: string) => call<IepDesignResponse>("GET", `/api/iep/plans/${planId}`, cookie),
+    plan: (planId: string, cookie: string) => readPlan(planId, cookie),
     // A plan with one goal for the student, written by their SE teacher. Returns the plan id and the design.
     draftPlan: async (student: string, teacher: TestPerson, over: Record<string, unknown> = {}) => {
       const cookie = await signIn(teacher, WRITER);
@@ -170,10 +181,10 @@ export function iepWorld(label: string, options: { programs?: boolean } = {}) {
       const added = await api.addGoal(created.body.data!.plan!.id, cookie);
       return { planId: created.body.data!.plan!.id, design: added.body.data! };
     },
-    // The same, marked ready by the coordinator.
+    // The same, ready.
     readyPlan: async (student: string, teacher: TestPerson, over: Record<string, unknown> = {}) => {
       const draft = await api.draftPlan(student, teacher, over);
-      const ready = await api.readiness(draft.planId, await signIn(person.coordinator, MANAGER), { expected_version: draft.design.version, readiness: "READY" });
+      const ready = await api.markReady(draft.planId, await signIn(person.coordinator, MANAGER));
       return { planId: draft.planId, design: ready.body.data! };
     },
   };

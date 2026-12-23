@@ -17,7 +17,7 @@ async function planWithGoal() {
   const teacher = await signIn(world.teacherOne, WRITER);
   await api.createPlan("ana", teacher, { period_start: WEEK });
   const plan = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), period_start: parseIsoDate(WEEK) } });
-  expect((await api.addGoal(plan.id, teacher, goal())).status).toBe(201);
+  await api.addGoal(plan.id, teacher, goal());
   const row = await prismaClient.iepGoal.findFirstOrThrow({ where: { plan_id: plan.id }, include: { versions: true } });
   return { plan, row };
 }

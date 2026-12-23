@@ -36,7 +36,7 @@ async function plan() {
   await api.createPlan("ana", teacher, { period_start: WEEK_ONE });
   const row = await prismaClient.iepPlan.findFirstOrThrow({ where: { student_id: world.id("ana"), period_start: parseIsoDate(WEEK_ONE) } });
   await prismaClient.iepPlan.update({ where: { id: row.id }, data: { weeks: 2, period_end: parseIsoDate(addDays(WEEK_ONE, 13)) } });
-  for (const text of ["Greets a classmate", "Asks for help"]) expect((await api.addGoal(row.id, teacher, goal({ week_starting: WEEK_ONE, goal_points: [text] }))).status).toBe(201);
+  for (const text of ["Greets a classmate", "Asks for help"]) await api.addGoal(row.id, teacher, goal({ week_starting: WEEK_ONE, goal_points: [text] }));
   await approveGoals({ plan_id: row.id });
   const [a, b] = (await prismaClient.iepGoal.findMany({ where: { plan_id: row.id }, orderBy: { created_at: "asc" }, select: { id: true } })).map((item) => item.id) as [string, string];
   const pick = (week: string, ids: string[]) => call<IepWeekGoalsResponse>("POST", `/api/iep/plans/${row.id}/weeks/${week}/goals`, teacher, { goal_ids: ids });

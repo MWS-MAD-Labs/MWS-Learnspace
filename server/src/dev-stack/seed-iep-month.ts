@@ -1,10 +1,11 @@
 import sharp from "sharp";
-import { IepReadiness, IepReportType } from "../generated/prisma/client";
+import { IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { IepAttachmentService } from "../service/iep-attachment-service";
 import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
+import { makePlanReady, writeHandGoals } from "./iep-hand-goals";
 import { writeIepCards } from "./iep-narrative-flow";
 import { IepService } from "../service/iep-service";
 import { IepWeekReviewService } from "../service/iep-week-review-service";
@@ -107,9 +108,10 @@ export async function seedIepMonth({ today, month, studentId, teacher, coordinat
     const have = await prismaClient.iepGoal.count({ where: { plan_id: planId } });
     if (have !== carriedCount) throw new Error(`The plan of ${month} carried ${have} goals from the month before, not ${carriedCount}.`);
   }
-  for (const goal of written.goals.filter((item) => !item.carried)) await IepService.addGoal(planId, { goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: goal.shortGoalId ?? null }, teacher);
-  const design = await IepService.getPlan(planId, teacher);
-  const ready = await IepService.setReadiness(planId, { expected_version: design.version, readiness: IepReadiness.READY }, coordinator);
+  const fresh = written.goals.filter((item) => !item.carried);
+  if (fresh.length > 0) await writeHandGoals(planId, fresh.map((goal) => ({ goal_points: [goal.text], strategy_points: goal.strategy, short_goal_id: goal.shortGoalId })), teacher.user.id);
+  await makePlanReady(planId);
+  const ready = await IepService.getPlan(planId, teacher);
   const goals = ready.goals;
 
   let photos = 0;

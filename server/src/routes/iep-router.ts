@@ -71,19 +71,6 @@ iepRouter.put("/weeks/:id", writeLimiterMiddleware, ...canManageWeeks, (c) =>
 iepRouter.get("/plans/:id", readLimiterMiddleware, ...canRead, (c) =>
   IepController.getPlan(c),
 );
-iepRouter.post(
-  "/plans/:id/goals",
-  writeLimiterMiddleware,
-  ...canWrite,
-  (c) => IepController.addGoal(c),
-);
-iepRouter.post(
-  "/plans/:id/goals/batch",
-  writeLimiterMiddleware,
-  ...canWrite,
-  (c) => IepController.addGoals(c),
-);
-// The weekly work of the SE teacher: the students whose evidence of this week is still to write.
 // The students of the SE teacher together: the charts of the overview, and the plan of a month written for many of them at once.
 iepRouter.get("/overview", readLimiterMiddleware, ...canRead, (c) => IepController.overview(c));
 iepRouter.get("/work", readLimiterMiddleware, ...canWrite, (c) =>
@@ -112,9 +99,6 @@ iepRouter.delete("/attachments/:id", writeLimiterMiddleware, ...canWrite, (c) =>
 iepRouter.get("/queue-counts", readLimiterMiddleware, ...canReview, (c) =>
   IepController.queueCounts(c),
 );
-iepRouter.post("/plans/:id/notes", writeLimiterMiddleware, ...canManage, (c) =>
-  IepController.addNote(c),
-);
 iepRouter.put("/notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.resolveNote(c),
 );
@@ -129,18 +113,6 @@ iepRouter.get("/week-scores", readLimiterMiddleware, ...canRead, (c) => IepContr
 iepRouter.put("/week-scores", writeLimiterMiddleware, ...canWrite, (c) => IepController.saveScores(c));
 iepRouter.get("/plans/:id/weeks/:week/goals", readLimiterMiddleware, ...canRead, (c) => IepController.weekGoals(c));
 iepRouter.post("/plans/:id/weeks/:week/goals", writeLimiterMiddleware, ...canWrite, (c) => IepController.pickWeekGoals(c));
-iepRouter.put(
-  "/plans/:id/readiness",
-  writeLimiterMiddleware,
-  ...canManage,
-  (c) => IepController.setReadiness(c),
-);
-iepRouter.post(
-  "/goals/:id/versions",
-  writeLimiterMiddleware,
-  ...canWrite,
-  (c) => IepController.reviseGoal(c),
-);
 iepRouter.delete("/goals/:id", writeLimiterMiddleware, ...canWrite, (c) =>
   IepController.deleteGoal(c),
 );

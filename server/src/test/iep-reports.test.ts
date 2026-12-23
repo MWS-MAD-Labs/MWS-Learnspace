@@ -46,7 +46,7 @@ async function weekPlan(student: string, who: TestPerson, start: string, written
   let goalId: string;
   if (existing) {
     const design = (await api.plan(existing.id, await signIn(coordinator, MANAGER))).body.data!;
-    const ready = await api.readiness(existing.id, await signIn(coordinator, MANAGER), { expected_version: design.version, readiness: "READY" });
+    const ready = await api.markReady(existing.id, await signIn(coordinator, MANAGER));
     expect(ready.status).toBe(200);
     planId = existing.id;
     goalId = design.goals[0]!.id;
