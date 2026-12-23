@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
+import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
 import { ClassReportKind, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { ClassNarrativeResponse } from "../model/class-narrative-model";
@@ -41,6 +42,13 @@ const preview = async (label: string, student: string) => {
   return ClassNarrativeService.previewStudent(row.id, students.get(student)!, "Semester 1", "");
 };
 
+const roster = () => [
+  centralStudent("ana", { current_class_id: centralId("1a"), full_name: "Ana", religion_code: "ISLAM" }),
+  centralStudent("budi", { current_class_id: centralId("1a"), full_name: "Budi", religion_code: "HINDU" }),
+  centralStudent("cici", { current_class_id: centralId("mixed"), full_name: "Cici" }),
+  centralStudent("dodi", { current_class_id: centralId("mixed"), full_name: "Dodi", current_grade_id: centralId("grade-2"), current_grade: "Grade 2" }),
+];
+
 beforeAll(async () => {
   await deleteAllTestData();
   await syncTestYear();
@@ -55,12 +63,7 @@ beforeAll(async () => {
   ]);
   await ClassSyncService.syncClasses();
   for (const row of await findTestClasses()) classes.set(row.name.replace("Class ", ""), row.id);
-  FakeCentral.students([
-    centralStudent("ana", { current_class_id: centralId("1a"), full_name: "Ana", religion_code: "ISLAM" }),
-    centralStudent("budi", { current_class_id: centralId("1a"), full_name: "Budi", religion_code: "HINDU" }),
-    centralStudent("cici", { current_class_id: centralId("mixed"), full_name: "Cici" }),
-    centralStudent("dodi", { current_class_id: centralId("mixed"), full_name: "Dodi", current_grade_id: centralId("grade-2"), current_grade: "Grade 2" }),
-  ]);
+  FakeCentral.students(roster());
   await StudentSyncService.syncStudents();
   for (const row of await findTestStudents()) students.set(row.full_name, row.id);
   semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
@@ -75,7 +78,7 @@ afterAll(async () => {
 });
 
 describe("students only the group of the rest reaches", () => {
-  it("have the focus and the texts of their religion, in the preview and in the approved report", async () => {
+  it("have the focus and the texts of their religion, and a religion with nothing written holds Approve", async () => {
     const subject = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Religion") } })).id;
     for (const code of ["ISLAM", "HINDU"]) {
       const { version } = (await narrative("1a")).subjects.find((row) => row.subject_id === subject)!;
@@ -90,8 +93,34 @@ describe("students only the group of the rest reaches", () => {
 
     await seedReportPhotos(classes.get("1a")!, "MID_SEMESTER");
     expect((await call("POST", `${base("1a")}/narrative/photos/done`, homeroom, WRITER)).status).toBe(200);
-    expect((await call("POST", `${base("1a")}/narrative/decision`, editor, EDITOR, { command: "APPROVE", expected_version: (await narrative("1a")).version })).status).toBe(200);
-    for (const [name, code] of [["Ana", "ISLAM"], ["Budi", "HINDU"]] as const) {
+
+    // Putu joins the class while the narrative waits, and nothing is written for their religion.
+    expect((await narrative("1a")).religion_gaps).toEqual([]);
+    FakeCentral.students([...roster(), centralStudent("putu", { current_class_id: centralId("1a"), full_name: "Putu", religion_code: "BUDDHIST" })]);
+    await StudentSyncService.syncStudents();
+    students.set("Putu", (await findTestStudents()).find((row) => row.full_name === "Putu")!.id);
+    const held = await narrative("1a");
+    expect(held.religion_gaps).toEqual([{ student_id: students.get("Putu")!, student_name: "Putu", section: testSubject("Religion"), religion: "Buddhist" }]);
+    const refused = await call("POST", `${base("1a")}/narrative/decision`, editor, EDITOR, { command: "APPROVE", expected_version: held.version });
+    expect([refused.status, refused.body.errors]).toEqual([409, ClassNarrativeErrorMessage.RELIGION_MISSING]);
+
+    // Sent back, only the new religion is written; the others stay done, and it goes to the reviewer again.
+    const target = { scope: "SUBJECT", subject_id: subject };
+    expect((await call("POST", `${base("1a")}/narrative/decision`, editor, EDITOR, { command: "REQUEST_REVISION", comment: "Write for Putu.", expected_version: held.version, targets: [target] })).status).toBe(200);
+    const review = (await call<{ id: string }[]>("GET", `${base("1a")}/narrative/reviews`, homeroom, WRITER)).body.data![0]!;
+    expect((await call("POST", `${base("1a")}/narrative/revision-items/${review.id}/0`, homeroom, WRITER, { status: "RESOLVED" })).status).toBe(200);
+    const open = (await narrative("1a")).subjects.find((row) => row.subject_id === subject)!;
+    expect(open.religions.map((row) => [row.code, row.done]).sort()).toEqual([["BUDDHIST", false], ["HINDU", true], ["ISLAM", true]]);
+    // A new student needs their photos too before it can go.
+    await prismaClient.classReportPhoto.deleteMany({ where: { student_report: { report: { class_id: classes.get("1a")! } } } });
+    await seedReportPhotos(classes.get("1a")!, "MID_SEMESTER");
+    expect((await call("PUT", `${base("1a")}/narrative/subjects/${subject}`, homeroom, WRITER, { expected_version: open.version, religion_code: "BUDDHIST", focus: "Focus BUDDHIST", groups: rest("BUDDHIST") })).status).toBe(200);
+    expect((await call("POST", `${base("1a")}/narrative/subjects/${subject}/done?religion_code=BUDDHIST`, homeroom, WRITER)).status).toBe(200);
+    const again = await narrative("1a");
+    expect([again.status, again.religion_gaps]).toEqual(["EDITOR_REVIEW", []]);
+
+    expect((await call("POST", `${base("1a")}/narrative/decision`, editor, EDITOR, { command: "APPROVE", expected_version: again.version })).status).toBe(200);
+    for (const [name, code] of [["Ana", "ISLAM"], ["Budi", "HINDU"], ["Putu", "BUDDHIST"]] as const) {
       const row = await prismaClient.studentReportSubject.findFirstOrThrow({ where: { subject_id: subject, student_report: { student_id: students.get(name)! } }, select: { focus: true, texts: true } });
       expect(row.focus).toBe(`Focus ${code}`);
       expect((row.texts as Record<string, string>).accomplishments).toBe(`${code} for ${name.toLowerCase()}.`);

@@ -158,6 +158,21 @@ describe("the review panel of a narrative", () => {
     expect(state.decisionHint).toContain("Complete their details in Central");
   });
 
+  it("names the students whose religion nobody wrote for, and holds Approve until Religion is sent back", async () => {
+    const state = stateOf("EDITOR_REVIEW", []);
+    state.narrative = { ...state.narrative!, can_decide: true, token_gaps: [], religion_gaps: [{ student_id: "a1", student_name: "Putu Wijaya", section: "Religion", religion: "Buddhist" }] } as unknown as ClassNarrative;
+    render(NarrativeReviewPanel, { state });
+
+    await userEvent.click(screen.getByRole("button", { name: "1 Student" }));
+    const dialog = screen.getByRole("dialog", { name: "Students Without Religion Text" });
+    expect(dialog).toHaveTextContent("Putu Wijaya");
+    expect(dialog).toHaveTextContent("Buddhist");
+    expect(state.decisionBlocked).toBe(true);
+    expect(state.decisionHint).toContain("Send Religion back");
+    state.revisionItems = [{ target: { scope: "SUBJECT", subject_id: "s1" }, comment: "Write for Putu." }] as unknown as typeof state.revisionItems;
+    expect(state.decisionBlocked).toBe(false);
+  });
+
   it("does not add a separate photo check to the editor review", () => {
     const state = stateOf("EDITOR_REVIEW", []);
     state.narrative = { ...state.narrative!, can_decide: true, token_gaps: [], delivery: { state: null, send_on: null, note: null, photos: null, checks: [{ key: "FORMAL", have: 1, total: 2 }] } } as unknown as ClassNarrative;

@@ -798,10 +798,15 @@ export class ClassNarrativeState {
     return this.narrative?.can_decide ? this.narrative.token_gaps : [];
   }
 
+  // The students whose religion nobody wrote for, held the same way.
+  get religionGaps() {
+    return this.narrative?.can_decide ? (this.narrative.religion_gaps ?? []) : [];
+  }
+
   get decisionBlocked() {
     return (
       this.unclearLeft > 0 ||
-      (this.tokenGaps.length > 0 && this.revisionItems.length === 0)
+      (this.tokenGaps.length + this.religionGaps.length > 0 && this.revisionItems.length === 0)
     );
   }
 
@@ -972,6 +977,7 @@ export class ClassNarrativeState {
   get decisionHint() {
     if (this.unclearLeft > 0) return unclearLeftMessage(this.unclearLeft);
     if (!this.decisionBlocked) return "";
+    if (this.religionGaps.length > 0) return ClassNarrativeText.RELIGION_MISSING_HINT;
     return this.tokenGaps.length > 0
       ? ClassNarrativeText.TOKENS_MISSING_HINT
       : ClassNarrativeText.PHOTOS_MISSING_HINT;

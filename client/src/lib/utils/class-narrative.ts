@@ -542,6 +542,11 @@ export const reviewPanelStart = (status: string | null | undefined, tabs: readon
   ((status === NarrativeStatus.REVISION_REQUESTED && yours) || unclearLeft > 0) && tabs.some((tab) => tab.value === ReviewPanelTab.REVISIONS) ? ReviewPanelTab.REVISIONS : ReviewPanelTab.NEXT;
 
 
+// The students whose religion has nothing written yet, one group per student: the subject and the religion.
+export const religionGapGroups = (gaps: readonly { student_id: string; student_name: string; section: string; religion: string }[]) => tokenGapGroups(gaps.map((gap) => ({ ...gap, token: gap.religion })));
+
+export const studentCount = (count: number) => `${count} ${count === 1 ? ClassNarrativeText.STUDENT_ONE : ClassNarrativeText.STUDENT_MANY}`;
+
 // The words some students have nothing for, one group per student: the part and the word.
 export function tokenGapGroups(gaps: readonly { student_id: string; student_name: string; section: string; token: string }[]) {
   const byStudent = new Map<string, { title: string; items: { label: string; hint: string }[] }>();

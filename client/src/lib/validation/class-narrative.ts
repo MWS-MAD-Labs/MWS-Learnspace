@@ -68,6 +68,7 @@ export const classNarrativeResponseSchema = z.object({
     photos_can_reopen: z.boolean().optional(),
     sections: z.array(z.object({ key: z.string().max(80), name: z.string().max(LIMITS.SUBJECT_NAME_MAX), writers: z.array(z.string().max(200)) })).max(LIMITS.REPORT_SUBJECTS_MAX + LIMITS.NARRATIVE_EVENTS_MAX + 1).default([]),
     token_gaps: z.array(z.object({ student_id: z.uuid(), student_name: z.string().max(LIMITS.STUDENT_NAME_MAX), section: z.string().max(LIMITS.SUBJECT_NAME_MAX), token: z.string().max(82) })).max(LIMITS.NARRATIVE_TOKEN_GAPS_MAX).default([]),
+    religion_gaps: z.array(z.object({ student_id: z.uuid(), student_name: z.string().max(LIMITS.STUDENT_NAME_MAX), section: z.string().max(LIMITS.SUBJECT_NAME_MAX), religion: z.string().max(LIMITS.RELIGION_NAME_MAX) })).max(LIMITS.NARRATIVE_TOKEN_GAPS_MAX).default([]),
     can_return: z.boolean().default(false),
     status: z.enum(NarrativeStatus).nullable(),
     version: z.number().int().min(0),

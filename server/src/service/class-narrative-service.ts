@@ -71,6 +71,19 @@ type ReligionSectionData = { focus: string; objectives: ReportObjective[]; objec
 type GradeSubjectScope = { focus: string; objectives: ReportObjective[]; objective_levels: Record<string, Record<string, number>>; version: number; done: boolean; learning_objective_status: ClassNarrativeLearningObjectiveStatus; learning_objective_reason: string | null };
 type GradeSummaryScope = { focus_general: string; version: number; done: boolean };
 const jsonObject = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+// The religions of the students a religion subject covers, each with its students.
+const religionScopes = (section: { is_religion_subject: boolean; religion_coverage_mode: "ALL" | "SELECTED"; religion_codes: string[] }, students: { id: string; religion_code: string | null; religion_other_name: string | null }[]): { code: string; name: string; student_ids: string[] }[] => {
+  if (!section.is_religion_subject) return [];
+  const codes = section.religion_coverage_mode === "ALL" ? [...new Set(students.flatMap((student) => (student.religion_code ? [student.religion_code] : [])))] : section.religion_codes;
+  return codes
+    .map((code) => {
+      const those = students.filter((student) => student.religion_code === code);
+      return { code, name: religionName(code, those[0]?.religion_other_name), student_ids: those.map((student) => student.id) };
+    })
+    .filter((scope) => scope.student_ids.length > 0);
+};
+
 const emptyLegacySubject = (row: { writer_person_id: string | null; learning_objective_source: ClassNarrativeLearningObjectiveSource | null; learning_objective_status: ClassNarrativeLearningObjectiveStatus; focus: string; objectives: unknown; objective_levels: unknown; grade_scopes: unknown; religion_sections: unknown; done_at: Date | null }) => {
   if (row.writer_person_id !== null || row.learning_objective_source === ClassNarrativeLearningObjectiveSource.CUSTOM || row.done_at !== null || row.learning_objective_status === ClassNarrativeLearningObjectiveStatus.NOT_APPLICABLE) return false;
   if (row.focus.trim() !== "" || (Array.isArray(row.objectives) && row.objectives.length > 0)) return false;
@@ -232,11 +245,6 @@ export class ClassNarrativeService {
     const permissions = principal.user.permissions;
     const homeroomOrSupporting = !isPeriod(context.kind) && (await prismaClient.teachingAssignment.count({ where: { class_id: target.classId, member_person_id: principal.claims.sub, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } } })) > 0;
     const classReligionStudents = await prismaClient.student.findMany({ where: { class_id: target.classId, is_active: true, religion_code: { not: null } }, select: { id: true, religion_code: true, religion_other_name: true }, orderBy: { full_name: "asc" } });
-    const religionScopes = (section: NarrativeContext["sections"][number]) => {
-      if (!section.is_religion_subject) return [] as { code: string; name: string; student_ids: string[] }[];
-      const codes = section.religion_coverage_mode === "ALL" ? [...new Set(classReligionStudents.flatMap((student) => student.religion_code ? [student.religion_code] : []))] : section.religion_codes;
-      return codes.map((code) => ({ code, name: religionName(code, classReligionStudents.find((student) => student.religion_code === code)?.religion_other_name), student_ids: classReligionStudents.filter((student) => student.religion_code === code).map((student) => student.id) })).filter((scope) => scope.student_ids.length > 0);
-    };
     const narrativeGradeScopes = jsonObject(narrative?.grade_scopes);
     const selectedSummaryScope = selectedGradeId && narrativeGradeScopes[selectedGradeId] !== undefined
       ? gradeSummaryScope(narrativeGradeScopes[selectedGradeId], { focus_general: narrative?.focus_general ?? "", version: narrative?.summary_version ?? 0, done: narrative?.summary_done_at !== null })
@@ -249,7 +257,7 @@ export class ClassNarrativeService {
       const selectedSubjectScope = selectedGradeId && subjectGradeScopes[selectedGradeId] !== undefined ? gradeSubjectScope(subjectGradeScopes[selectedGradeId], baseSubjectScope) : baseSubjectScope;
       const selectedSubjectGrade = selectedGradeId && subjectGradeScopes[selectedGradeId] !== undefined ? selectedGradeId : null;
       const religionSections = own?.religion_sections && typeof own.religion_sections === "object" ? own.religion_sections as Record<string, unknown> : {};
-      const religions: NarrativeReligionResponse[] = religionScopes(section).map((scope) => {
+      const religions: NarrativeReligionResponse[] = religionScopes(section, classReligionStudents).map((scope) => {
         const saved = religionSection(religionSections[scope.code]);
         const eligible = new Set(scope.student_ids);
         return { ...scope, focus: saved.focus, objectives: saved.objectives, objective_levels: saved.objective_levels, version: saved.version, done: saved.done, groups: groups.filter((group) => group.subject_id === section.subject_id && group.religion_code === scope.code && group.grade_id === selectedSubjectGrade).map((group): NarrativeGroupResponse => ({ level: group.level, is_rest: group.is_rest, student_ids: members.filter((member) => member.group_id === group.id && eligible.has(member.student_id)).map((member) => member.student_id), texts: group.texts as Texts })) };
@@ -334,6 +342,7 @@ export class ClassNarrativeService {
       progress: progressOf(subjects, summary, events, report ? { name: isPeriod(context.kind) ? NarrativeRequiredSection.PHOTOS : NarrativeRequiredSection.MONTHLY_PHOTOS, done: narrative?.photos_done_at != null && (checks ?? []).every((check) => check.have >= check.total) } : undefined),
       sections: sectionsOf(subjects, summary, events),
       token_gaps: canDecide && narrative ? (await ClassNarrativeService.tokenGaps(narrative.id, context)).slice(0, LIMITS.NARRATIVE_TOKEN_GAPS_MAX) : [],
+      religion_gaps: canDecide && narrative ? (await ClassNarrativeService.religionGaps(narrative.id, context)).slice(0, LIMITS.NARRATIVE_TOKEN_GAPS_MAX) : [],
       subjects: visibleSections(subjects, context.writers, viewer),
       learning_objective_options: learningObjectiveOptions,
       can_add_custom_learning_objective: !isPeriod(context.kind) && writable && homeroomOrSupporting,
@@ -827,6 +836,8 @@ export class ClassNarrativeService {
     // Every unclear point needs an answer first: closed, or replied to by a point of this request.
     const replying = new Set(approve ? [] : (request.revision_items ?? []).flatMap((item) => (item.reply_to ? [`${item.reply_to.review_id}:${item.reply_to.item_index}`] : [])));
     if ((await ClassNarrativeService.unclearLeft(narrative.id, replying)) > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.UNCLEAR_PENDING);
+    // A student whose religion nobody wrote for, as one who joined after it was done, would get an empty part.
+    if (approve && (await ClassNarrativeService.religionGaps(narrative.id, context)).length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.RELIGION_MISSING);
     // A word of the text a student has nothing for would reach the guardians as it is written.
     if (approve && (await ClassNarrativeService.tokenGaps(narrative.id, context)).length > 0) throw new ResponseError(409, ClassNarrativeErrorMessage.TOKENS_MISSING);
     let applied: NarrativeApplyResponse | null = null;
@@ -1210,6 +1221,21 @@ export class ClassNarrativeService {
       objectives,
       events: events.map((event) => ({ ...event, text: fillTokens(event.text, values) })),
     };
+  }
+
+  // The students a written religion subject covers whose religion is not done.
+  static async religionGaps(narrativeId: string, context: NarrativeContext): Promise<ClassNarrativeResponse["religion_gaps"]> {
+    const sections = context.sections.filter((section) => section.is_religion_subject);
+    if (sections.length === 0) return [];
+    const rows = await prismaClient.classNarrativeSubject.findMany({ where: { narrative_id: narrativeId, subject_id: { in: sections.map((section) => section.subject_id) } }, select: { subject_id: true, religion_sections: true } });
+    const students = await prismaClient.student.findMany({ where: { class_id: context.classId, is_active: true, religion_code: { not: null } }, select: { id: true, full_name: true, religion_code: true, religion_other_name: true }, orderBy: { full_name: "asc" } });
+    return sections.flatMap((section) => {
+      const written = jsonObject(rows.find((row) => row.subject_id === section.subject_id)?.religion_sections);
+      if (Object.keys(written).length === 0) return [];
+      return religionScopes(section, students)
+        .filter((scope) => !religionSection(written[scope.code]).done)
+        .flatMap((scope) => scope.student_ids.map((id) => ({ student_id: id, student_name: students.find((student) => student.id === id)!.full_name, section: section.subject_name, religion: scope.name })));
+    });
   }
 
   // The words of the narrative a student has nothing for once filled in, by part; a part written for the student on its own does not count.

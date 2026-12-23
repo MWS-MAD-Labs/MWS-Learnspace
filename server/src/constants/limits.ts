@@ -249,4 +249,5 @@ export const LIMITS = {
   // A school has more guardians than students, so their list may run longer than the others.
   GUARDIAN_PAGES_MAX: 200,
   RELIGION_CODE_MAX: 40,
+  RELIGION_NAME_MAX: 100,
 } as const;

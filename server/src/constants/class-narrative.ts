@@ -115,6 +115,7 @@ export enum ClassNarrativeErrorMessage {
   REASON_REQUIRED = "A reason is required to write a part for one student",
   UNKNOWN_TOKEN = "A text has a word between braces that is not on the Insert Word list",
   TOKENS_MISSING = "Some students have nothing for a word of the text: complete their details in Central, or send the part back for revision",
+  RELIGION_MISSING = "Some students have nothing written for their religion: send Religion back for revision",
   PHOTOS_MISSING = "Every student needs at least one highlight photo before the narrative is sent to review",
   PERIOD_PHOTOS_MISSING = "Every student needs a formal photo, a signature photo and a photo in every event of Excellence before the narrative is sent to review",
 }
