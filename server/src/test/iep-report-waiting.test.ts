@@ -35,7 +35,7 @@ async function september() {
   const plan = await yearPlanOf(studentId, semester, TEST_TODAY);
   const weeks = await weeksOf(semester, plan, TEST_TODAY);
   const inMonth = (month: string) => weeks.filter((week) => week.month === month);
-  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep("Ana"), teacher });
+  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep("Ana", undefined, studentId), teacher });
   await approvePlanIep({ program, openedOn: inMonth("2026-09")[0]!.start, parent: "Ibu Ana", teacher, coordinator });
   const [goalId] = [...(await goalsByStatement(plan.id, program.id, teacher)).values()];
   const send = (week: SeedWeek) =>

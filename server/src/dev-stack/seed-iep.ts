@@ -24,7 +24,7 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
   if (!opened) return { evidenceWeeks: 0, reports: 0 };
 
   const name = await nameOf(studentId);
-  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep(name), teacher });
+  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep(name, undefined, studentId), teacher });
   await approvePlanIep({ program, openedOn: opened.start, parent: `Ibu ${name}`, teacher, coordinator });
   const goalIds = await goalsByStatement(plan.id, program.id, teacher);
 
@@ -46,5 +46,5 @@ export async function seedIep({ today, studentId, teacher, coordinator }: Args):
 export async function seedPlanIepDraft({ today, studentId, teacher }: Pick<Args, "today" | "studentId" | "teacher">): Promise<void> {
   const semester = await semesterOn(today);
   await yearPlanOf(studentId, semester, today);
-  await writePlanIep({ studentId, semester, content: await samplePlanIep(await nameOf(studentId)), teacher, leave: [IepProgramSection.SCHEDULE, IepProgramSection.MEASURES, IepProgramSection.HOME] });
+  await writePlanIep({ studentId, semester, content: await samplePlanIep(await nameOf(studentId), undefined, studentId), teacher, leave: [IepProgramSection.SCHEDULE, IepProgramSection.MEASURES, IepProgramSection.HOME] });
 }

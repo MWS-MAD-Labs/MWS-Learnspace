@@ -89,7 +89,7 @@ async function programFor(studentId: string, semester: Awaited<ReturnType<typeof
   const approved = await prismaClient.iepProgram.findFirst({ where: { student_id: studentId, semester_id: semester.id, status: "APPROVED" }, select: { id: true } });
   if (approved) return approved.id;
   const name = await nameOf(studentId);
-  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep(name, longGoals()), teacher });
+  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep(name, longGoals(), studentId), teacher });
   await approvePlanIep({ program, openedOn, parent: `Ibu ${name}`, teacher, coordinator });
   return program.id;
 }

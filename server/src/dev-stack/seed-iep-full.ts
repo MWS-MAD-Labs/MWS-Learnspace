@@ -63,7 +63,7 @@ export async function seedIepFull({ today, studentId, teacher, coordinator, dire
   const name = await nameOf(studentId);
   const weeks = await weeksOf(semester, plan, today);
   if (weeks.length === 0) throw new Error("The semester has no school week yet.");
-  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep(name), teacher });
+  const program = await writePlanIep({ studentId, semester, content: await samplePlanIep(name, undefined, studentId), teacher });
   await approvePlanIep({ program, openedOn: weeks[0]!.start, parent: `Ibu ${name}`, teacher, coordinator });
   const goalIds = await goalsByStatement(plan.id, program.id, teacher);
 

@@ -10,6 +10,7 @@ import { IepEvidenceService } from "../service/iep-evidence-service";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
 import { planWeeksOf } from "../service/iep-plan-weeks";
 import { IepProgramService } from "../service/iep-program-service";
+import { ClassSubjectService } from "../service/class-subject-service";
 import { IepWeekGoalService } from "../service/iep-week-goal-service";
 import { IepWeekReviewService } from "../service/iep-week-review-service";
 import { IepWeekService } from "../service/iep-week-service";
@@ -62,9 +63,10 @@ export async function nameOf(studentId: string): Promise<string> {
 }
 
 // The whole sample Plan IEP in the words of the student. The subjects are those of Central, so one it does not hold is left out.
-export async function samplePlanIep(name: string, goals: PlanIepContent[IepProgramSection.GOALS]["goals"] = LONG_GOALS): Promise<PlanIepContent> {
-  const subjects = await prismaClient.subject.findMany({ where: { name: { in: PROGRAM.services.subjects.map((item) => item.subject) } }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  const ids = new Map(subjects.map((subject) => [subject.name, subject.id]));
+export async function samplePlanIep(name: string, goals: PlanIepContent[IepProgramSection.GOALS]["goals"] = LONG_GOALS, studentId?: string): Promise<PlanIepContent> {
+  const student = studentId ? await prismaClient.student.findUniqueOrThrow({ where: { id: studentId }, select: { class_id: true } }) : null;
+  const classSubjects = student?.class_id === null || student?.class_id === undefined ? [] : await ClassSubjectService.compose(student.class_id);
+  const ids = new Map(classSubjects.map((row) => [row.subject.name, row.subject.id]));
   return named(
     {
       [IepProgramSection.IDENTITY]: PROGRAM.identity,
