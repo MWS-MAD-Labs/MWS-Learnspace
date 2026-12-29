@@ -193,7 +193,7 @@ describe("who may open the tab", () => {
     session.user = validMe({ permissions: [Permission.USE] });
     render(InterventionsPage);
 
-    expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replace: true });
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });

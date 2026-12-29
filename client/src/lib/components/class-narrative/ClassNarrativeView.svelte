@@ -103,8 +103,8 @@
     return activeSubject ? state.draft(activeSubject.subject_id).focus : "";
   });
   const decisionLabel = $derived(state?.revisionItems.length ? ClassNarrativeText.SEND : state?.decisionAction ?? ClassNarrativeText.APPROVE);
-  const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section }), { replaceState: true });
-  const openPhotoStudent = (id: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section: PHOTOS_KEY, photo_student: id }), { replaceState: true });
+  const open = (section: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section }), { replace: true });
+  const openPhotoStudent = (id: string) => void goto(classNarrativeRoute(classId, { kind, ...(period ? { semester: key } : { month: key }), section: PHOTOS_KEY, photo_student: id }), { replace: true });
 
   $effect(() => {
     const current = edits;

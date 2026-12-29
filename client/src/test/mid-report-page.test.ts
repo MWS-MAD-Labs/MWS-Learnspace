@@ -121,7 +121,7 @@ describe("the Mid Semester tab of a class", () => {
 
     await screen.findByRole("link", { name: "Ana Lestari" });
     await userEvent.click(screen.getByRole("button", { name: "Next Semester" }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}&view=report`, { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/mid-semester?semester=${SECOND}&view=report`, { replace: true });
     expect(screen.getByRole("link", { name: "Guardian View" })).toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(rail.getByRole("button", { name: "Formal Photo" })).toHaveAttribute("aria-current", "true");
     expect(screen.queryByRole("heading", { name: /Dance/ })).toBeNull();
     await userEvent.click(rail.getByRole("button", { name: "Dance" }));
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}&section=mid-activity-${DANCE}`, { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}&section=mid-activity-${DANCE}`, { replace: true });
   });
 
   it("shows an activity with what is not written said so and its gallery counted against the whole student", async () => {
@@ -280,7 +280,7 @@ describe("the document of a student for the Mid Semester report", () => {
     expect(await screen.findByRole("heading", { name: /Formal Photo/ })).toBeInTheDocument();
     expect(screen.queryByText("Main Photo")).toBeNull();
     await userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("button", { name: "Signature" }));
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}&section=mid-signature-photo`, { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/mid-semester/students/${ANA}?semester=${SEMESTER}&section=mid-signature-photo`, { replace: true });
   });
 
   it("does not expose a direct text editor for any activity", async () => {

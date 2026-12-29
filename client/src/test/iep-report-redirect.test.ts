@@ -31,17 +31,17 @@ afterEach(() => {
 describe("an old address of a report", () => {
   it("goes to the page where the report is told: the week, the month, or the IEP of the semester", async () => {
     open(ok(report({ report_type: IepReportType.WEEKLY, period_start: "2026-09-14" })));
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/weekly/${IEP_STUDENT_ID}?week=2026-09-14`, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/weekly/${IEP_STUDENT_ID}?week=2026-09-14`, { replace: true }));
     cleanup();
     goto.mockClear();
 
     open(ok(report({ report_type: IepReportType.MONTHLY, period_start: "2026-11-01" })));
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/monthly/${IEP_STUDENT_ID}?week=2026-11-01`, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/monthly/${IEP_STUDENT_ID}?week=2026-11-01`, { replace: true }));
     cleanup();
     goto.mockClear();
 
     open(ok(report({ report_type: IepReportType.SEMESTER, period_start: "2026-07-13" })));
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/semester/${IEP_STUDENT_ID}#report-${REPORT_ID}`, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/iep/semester/${IEP_STUDENT_ID}#report-${REPORT_ID}`, { replace: true }));
   });
 
   it("says the report cannot be opened for one that is not there, and goes nowhere", async () => {
@@ -56,6 +56,6 @@ describe("an old address of a report", () => {
     mockApi({});
     render(Redirect);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith("/", { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith("/", { replace: true }));
   });
 });

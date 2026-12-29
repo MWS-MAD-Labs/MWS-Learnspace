@@ -23,13 +23,13 @@
 
 <section class="page">
   {#if reviewer}
-    <SegmentedControl id="iep-narrative-view" legend={IepPeriodListText.VIEW} options={NARRATIVE_VIEW_OPTIONS} value={view} onchange={(value) => void goto(value === NarrativeView.AWAITING ? `${iepNarrativeListRoute()}?${VIEW_PARAM}=${value}` : iepNarrativeListRoute(), { replaceState: true })} />
+    <SegmentedControl id="iep-narrative-view" legend={IepPeriodListText.VIEW} options={NARRATIVE_VIEW_OPTIONS} value={view} onchange={(value) => void goto(value === NarrativeView.AWAITING ? `${iepNarrativeListRoute()}?${VIEW_PARAM}=${value}` : iepNarrativeListRoute(), { replace: true })} />
   {/if}
   {#if view === NarrativeView.AWAITING}
     <IepReviewQueue />
   {:else}
     <div class="bar">
-      <SegmentedControl id="iep-narrative-kind" legend={IepNarrativeText.KIND} options={[...REPORT_TYPE_OPTIONS]} value={kind} onchange={(value) => void goto(iepNarrativeListRoute(value), { replaceState: true })} />
+      <SegmentedControl id="iep-narrative-kind" legend={IepNarrativeText.KIND} options={[...REPORT_TYPE_OPTIONS]} value={kind} onchange={(value) => void goto(iepNarrativeListRoute(value), { replace: true })} />
       {#if texts}<Button label={IepPeriodListText.NARRATIVE_TEXTS} variant={ButtonVariant.OUTLINE} onclick={() => goto(Route.NARRATIVE_TEXTS_IEP)} />{/if}
     </div>
     {#key kind}<IepPeriodReports type={kind} narrative />{/key}

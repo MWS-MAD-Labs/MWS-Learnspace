@@ -45,9 +45,7 @@
           {/each}
           {#if !readonly}
             <td class="clear">
-              {#if row.adaptation !== null}
-                <IconButton label="{IepProgramFieldText.CLEAR}: {row.name}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => onchange?.(row.name, null)} />
-              {/if}
+              <IconButton label="{IepProgramFieldText.CLEAR}: {row.name}" icon={X} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => onchange?.(row.name, null)} />
             </td>
           {/if}
         </tr>

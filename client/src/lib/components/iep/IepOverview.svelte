@@ -9,7 +9,7 @@
   import { iepStudentRoute } from "#lib/constants/routes.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
   import { IepOverviewState } from "#lib/stores/iep-overview.svelte.ts";
-  import { OVERVIEW_REASON_LABEL, REPORT_STATUS_LEGEND, overviewIsEmpty, overviewPeriod, reportRows, scorePoints, scoreTotal } from "#lib/utils/iep-overview.ts";
+  import { OVERVIEW_REASON_LABEL, REPORT_STATUS_LEGEND, overviewIsEmpty, overviewPeriod, reportRows, scorePoints, scoreTotal, workQueueRows } from "#lib/utils/iep-overview.ts";
 
   // The charts of all the students of the SE teacher together, and who needs attention.
   const overview = new IepOverviewState();
@@ -27,6 +27,7 @@
   {:else}
     {@const data = overview.data}
     {@const rows = reportRows(data)}
+    {@const queue = workQueueRows(data)}
     <p class="period"><span>{IepOverviewText.PERIOD}</span> {overviewPeriod(data)}</p>
     <OverviewGroup id="iep-summary" title={IepOverviewText.SUMMARY}><StatRow stats={overview.tiles} /></OverviewGroup>
     <OverviewGroup id="iep-charts" title={IepOverviewText.CHARTS}>
@@ -49,12 +50,12 @@
         </section>
       </div>
     </OverviewGroup>
-    <OverviewGroup id="iep-attention" title={IepOverviewText.ATTENTION_TITLE}>
-      {#if data.attention.length === 0}
-        <p class="none">{IepOverviewText.ATTENTION_NONE}</p>
+    <OverviewGroup id="iep-work-queue" title={IepOverviewText.WORK_QUEUE_TITLE}>
+      {#if queue.length === 0}
+        <p class="none">{IepOverviewText.WORK_QUEUE_NONE}</p>
       {:else}
         <AttentionList
-          items={data.attention.map((row) => ({
+          items={queue.map((row) => ({
             id: row.student.id,
             name: row.student.full_name,
             href: iepStudentRoute(row.student.id),

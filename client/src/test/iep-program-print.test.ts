@@ -75,7 +75,7 @@ describe("/iep/students/[id]/plan-iep/view", () => {
 
   it("reads the strengths, the needs and the impact as three tables of areas, and the gender and the parents from Central", async () => {
     const content = completeContent();
-    content.PERFORMANCE = { assessments: "Observation", strengths: [{ area: "Area Membaca", text: "Reads long texts" }], needs: [{ area: "Area Kognitif", text: "Loses focus", impact: "Needs prompts" }] };
+    content.PERFORMANCE = { assessments: "Observation", strengths: [{ area: "Area Membaca", text: "Reads long texts" }], needs: [{ area: "Area Kognitif", text: "Loses focus" }], impacts: [{ area: "Area Kognitif", text: "Needs prompts" }] };
     open(iepProgram({ content }));
     await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
 

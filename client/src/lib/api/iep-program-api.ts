@@ -1,9 +1,10 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { iepCatalogActivePath, iepCatalogItemPath, iepCatalogPath, iepProgramCommandPath, iepProgramNotePath, iepProgramNoteResolvePath, iepProgramNotesPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, type ApiUrl } from "#lib/constants/api.ts";
+import { classSubjectsPath, iepCatalogActivePath, iepCatalogItemPath, iepCatalogPath, iepProgramCommandPath, iepProgramNotePath, iepProgramNoteResolvePath, iepProgramNotesPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, type ApiUrl } from "#lib/constants/api.ts";
 import type { IepCatalogKind, IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { catalogItemResponseSchema, catalogResponseSchema, programListResponseSchema, programResponseSchema, type IepCatalogItem, type IepProgram, type IepProgramList } from "#lib/validation/iep-program.ts";
+import { classSubjectsResponseSchema, type ClassSubject } from "#lib/validation/roster.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
@@ -20,6 +21,7 @@ const parseItem = (body: unknown): IepCatalogItem | null => catalogItemResponseS
 
 export const fetchPrograms = (studentId: string): Promise<ApiResult<IepProgramList>> => read(iepStudentProgramsPath(studentId), programListResponseSchema);
 export const fetchProgram = (programId: string): Promise<ApiResult<IepProgram>> => read(iepProgramPath(programId), programResponseSchema);
+export const fetchClassSubjects = (classId: string): Promise<ApiResult<ClassSubject[]>> => read(classSubjectsPath(classId), classSubjectsResponseSchema);
 
 export async function createProgram(studentId: string, semesterId: string): Promise<ChangeResult<IepProgram>> {
   return change(await postJsonWithRefresh(iepStudentProgramsPath(studentId), { semester_id: semesterId }), [HttpStatus.CREATED], parseProgram);

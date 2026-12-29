@@ -16,6 +16,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepProgramCommandRequest, IepProgramSections } from "../validation/iep-program-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepProgramGoalService } from "./iep-program-goal-service";
+import { ClassSubjectService } from "./class-subject-service";
 
 const programSelect = {
   id: true,
@@ -37,7 +38,29 @@ const programSelect = {
 
 type Row = Prisma.IepProgramGetPayload<{ select: typeof programSelect }>;
 
-const sectionsOf = (row: { content: Prisma.JsonValue }) => row.content as unknown as IepProgramSections;
+type StoredPerformance = {
+  assessments: string;
+  strengths: IepProgramSections[IepProgramSection.PERFORMANCE]["strengths"];
+  needs: (IepProgramSections[IepProgramSection.PERFORMANCE]["needs"][number] & { impact?: string })[];
+  impacts?: IepProgramSections[IepProgramSection.PERFORMANCE]["impacts"];
+};
+
+// Older programs kept the impact beside each need. Expose them as their own list without requiring a data migration.
+const performanceOf = (value: unknown): IepProgramSections[IepProgramSection.PERFORMANCE] => {
+  const performance = value as StoredPerformance;
+  if (Array.isArray(performance.impacts)) return performance as IepProgramSections[IepProgramSection.PERFORMANCE];
+  return {
+    assessments: performance.assessments,
+    strengths: performance.strengths,
+    needs: performance.needs.map(({ area, text }) => ({ area, text })),
+    impacts: performance.needs.map(({ area, impact }) => ({ area, text: impact ?? "" })),
+  };
+};
+
+const sectionsOf = (row: { content: Prisma.JsonValue }) => {
+  const content = row.content as unknown as IepProgramSections;
+  return { ...content, [IepProgramSection.PERFORMANCE]: performanceOf(content[IepProgramSection.PERFORMANCE]) };
+};
 const doneOf = (row: { done_sections: string[] }) => row.done_sections as IepProgramSection[];
 
 // Every goal and short term goal keeps one id from the day it is written: the weekly goals that follow it point to it.
@@ -101,7 +124,7 @@ export class IepProgramService {
       if (row.status !== "DRAFT") throw new ResponseError(409, IepProgramErrorMessage.NOT_DRAFT);
       if (doneOf(row).includes(section)) throw new ResponseError(409, IepProgramErrorMessage.SECTION_DONE);
     }
-    const named = section === IepProgramSection.SERVICES ? await IepProgramService.nameSubjects(data as IepProgramSections[IepProgramSection.SERVICES], sectionsOf(row)[IepProgramSection.SERVICES]) : data;
+    const named = section === IepProgramSection.SERVICES ? await IepProgramService.nameSubjects(data as IepProgramSections[IepProgramSection.SERVICES], sectionsOf(row)[IepProgramSection.SERVICES], row.student.class_id) : data;
     const next = section === IepProgramSection.GOALS ? withIds(named as IepProgramSections[IepProgramSection.GOALS]) : named;
     await IepProgramService.assertChoices(section, next, sectionsOf(row));
     await serializable(async (tx) => {
@@ -223,7 +246,7 @@ export class IepProgramService {
     const { IDENTITY, PERFORMANCE, SERVICES, GOALS, SCHEDULE, MEASURES, HOME } = content;
     const filled: [IepProgramSection, boolean][] = [
       [IepProgramSection.IDENTITY, IDENTITY.need_basis !== null],
-      [IepProgramSection.PERFORMANCE, PERFORMANCE.strengths.length > 0 || PERFORMANCE.needs.length > 0 || PERFORMANCE.assessments !== ""],
+      [IepProgramSection.PERFORMANCE, PERFORMANCE.strengths.length > 0 || PERFORMANCE.needs.length > 0 || PERFORMANCE.impacts.length > 0 || PERFORMANCE.assessments !== ""],
       [IepProgramSection.SERVICES, SERVICES.subjects.length > 0 || SERVICES.non_academic.items.length > 0 || Object.values(SERVICES.accommodations).some((list) => list.length > 0)],
       [IepProgramSection.GOALS, GOALS.goals.length > 0 && GOALS.goals.every((goal) => goal.short_goals.length > 0)],
       [IepProgramSection.SCHEDULE, SCHEDULE.services.length > 0],
@@ -239,11 +262,12 @@ export class IepProgramService {
     return row;
   }
 
-  // Each subject with an id must be a subject of Central, and its name is the one Central has, or the one the document already kept for it.
-  private static async nameSubjects(next: IepProgramSections[IepProgramSection.SERVICES], stored: IepProgramSections[IepProgramSection.SERVICES]): Promise<IepProgramSections[IepProgramSection.SERVICES]> {
+  // Each newly chosen subject with an id must belong to the student's class; its name comes from Central, or stays as the document kept it.
+  private static async nameSubjects(next: IepProgramSections[IepProgramSection.SERVICES], stored: IepProgramSections[IepProgramSection.SERVICES], classId: string | null): Promise<IepProgramSections[IepProgramSection.SERVICES]> {
     const ids = next.subjects.flatMap((item) => (item.subject_id === null ? [] : [item.subject_id]));
     if (ids.length === 0) return next;
-    const found = new Map((await prismaClient.subject.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((row) => [row.id, row.name]));
+    const classSubjects = classId === null ? [] : await ClassSubjectService.compose(classId);
+    const found = new Map(classSubjects.map((row) => [row.subject.id, row.subject.name]));
     const kept = new Map(stored.subjects.flatMap((item) => (item.subject_id === null ? [] : [[item.subject_id, item.subject] as const])));
     return {
       ...next,
@@ -299,9 +323,11 @@ export class IepProgramService {
     const writer = await IepAccessService.canWrite(row.student_id, principal);
     const guide = await IepAccessService.canGuide(row.student_id, principal);
     const content = sectionsOf(row);
+    const classSubjects = row.student.class_id === null ? [] : await ClassSubjectService.compose(row.student.class_id);
     return {
       id: row.id,
-      student: { id: row.student.id, nis: row.student.nis, full_name: row.student.full_name },
+      student: { id: row.student.id, nis: row.student.nis, full_name: row.student.full_name, class_id: row.student.class_id },
+      class_subjects: classSubjects.map((row) => ({ id: row.subject.id, name: row.subject.name })),
       profile: await IepProgramService.profileOf(row),
       semester: semesterInfo(row.semester),
       status: row.status,

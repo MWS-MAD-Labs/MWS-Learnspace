@@ -27,7 +27,7 @@
   const allowed = $derived(session.user?.permissions.includes(Permission.IEP_READ) ?? false);
 
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.HOME, { replace: true });
   });
 
   const student = useIepStudent();

@@ -11,7 +11,7 @@ const SHORT = "e4d40000-0000-4000-8000-000000000001";
 export const emptyContent = (): IepProgramContent => ({
   IDENTITY: { need_basis: null, placement: null },
   TEAM: {},
-  PERFORMANCE: { assessments: "", strengths: [], needs: [] },
+  PERFORMANCE: { assessments: "", strengths: [], needs: [], impacts: [] },
   SERVICES: { subjects: [], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   GOALS: { goals: [], learning: [] },
   SCHEDULE: { services: [] },
@@ -24,7 +24,7 @@ export const emptyContent = (): IepProgramContent => ({
 export const completeContent = (): IepProgramContent => ({
   ...emptyContent(),
   IDENTITY: { need_basis: "IDENTIFIED" as IepProgramContent["IDENTITY"]["need_basis"], placement: null },
-  PERFORMANCE: { assessments: "Reading check", strengths: [], needs: [] },
+  PERFORMANCE: { assessments: "Reading check", strengths: [], needs: [], impacts: [] },
   SERVICES: { subjects: [{ subject_id: null, subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   SCHEDULE: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
   MEASURES: { methods: [], other: "Portfolio", communication: [] },
@@ -70,6 +70,7 @@ export const REQUIRED = [
 export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   id: PROGRAM_ID,
   student: { id: IEP_STUDENT_ID, nis: "2600009", full_name: "Alya Putri" },
+  class_subjects: [],
   semester: { id: SEMESTER_ID, name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" },
   status: IepProgramStatus.DRAFT,
   version: 1,

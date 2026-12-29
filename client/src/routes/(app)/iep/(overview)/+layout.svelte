@@ -13,7 +13,7 @@
 
   // Someone with no part in the IEP has no business here: every address of the tabs goes home.
   $effect(() => {
-    if (session.user && tabs.length === 0) void goto(Route.HOME, { replaceState: true });
+    if (session.user && tabs.length === 0) void goto(Route.HOME, { replace: true });
   });
 </script>
 

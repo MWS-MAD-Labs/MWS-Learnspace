@@ -1477,8 +1477,7 @@ export enum IepEvidenceFormText {
 }
 
 // The mark of a goal that follows a short term goal of the Plan IEP.
-export enum IepGoalPageText {
-}
+export enum IepGoalPageText {}
 
 export enum IepFormText {
   ADD_TITLE = "Add Goal",
@@ -2987,11 +2986,22 @@ export enum IepProgramText {
   CANCEL = "Cancel",
   SAVED = "Saved",
   NOTHING_YET = "Nothing written yet.",
+  SELECTED_COUNT = "selected",
   ADD = "Add",
   ADD_STRENGTH = "Add Strength",
   ADD_NEED = "Add Need",
+  ADD_IMPACT = "Add Impact on Learning",
+  ADD_SUBJECT = "Add Subject",
+  ADD_NON_ACADEMIC = "Add Non-academic Service",
+  ADD_ACCOMMODATION = "Add accommodation",
   REMOVE_STRENGTH = "Remove Strength",
   REMOVE_NEED = "Remove Need",
+  REMOVE_IMPACT = "Remove Impact on Learning",
+  REMOVE_NON_ACADEMIC = "Remove Non-academic Service",
+  REMOVE_ACCOMMODATION = "Remove accommodation",
+  NON_ACADEMIC_PLACEHOLDER = "e.g. Speech Therapy",
+  ACCOMMODATION_PLACEHOLDER = "e.g. Provide a visual schedule",
+  CHOOSE_ADAPTATION = "Choose adaptation",
   REMOVE = "Remove",
   CHOOSE = "Choose",
   RETIRED = "no longer in the list",
@@ -3007,8 +3017,6 @@ export enum IepProgramText {
   INCOMPLETE_HINT = "Fill in the sections with a border before sending.",
   DATE_TO = "to",
   CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
-  WAITING_HINT = "The IEP is with the coordinator. It is written again only after it is sent back.",
-  APPROVED_HINT = "The IEP is approved. The coordinator reopens it to change it.",
   APPROVED_BY = "Approved by",
   SENT = "Sent",
   NOT_ASSIGNED = "Not assigned in Central",
@@ -3048,7 +3056,6 @@ export enum IepProgramText {
   SEND_WAITS = "Resolve the open notes of every section before the last Done.",
   PREVIOUS = "Previous",
   NEXT = "Next",
-  DONE_HINT = "Mark each section Done. The last one sends the Plan IEP to the coordinator.",
   ADD_LONG_GOAL = "Add Long Term Goal",
   ADD_SHORT_GOAL = "Add Short Term Goal",
   GOAL_TABS = "Long term goals",
@@ -3400,8 +3407,8 @@ export enum IepOverviewText {
   SCORES_TITLE = "Scores Given",
   SCORES_VALUE = "scores",
   REPORTS_TITLE = "Reports by Status",
-  ATTENTION_TITLE = "Students Who Need Attention",
-  ATTENTION_NONE = "Nobody needs attention now.",
+  WORK_QUEUE_TITLE = "Work Queue",
+  WORK_QUEUE_NONE = "No actions are waiting right now.",
   PERIOD = "Period",
   SCORES_NONE = "No scores have been given yet in this period.",
   REPORTS_NONE = "No reports have been made yet in this period.",

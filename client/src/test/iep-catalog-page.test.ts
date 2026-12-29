@@ -96,7 +96,7 @@ describe("/iep/catalog", () => {
     mockApi({ [LIST]: [ok({ items: [] })] });
     render(CatalogPage);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true }));
     expect(screen.queryByRole("heading", { name: IepCatalogText.TITLE })).toBeNull();
   });
 });

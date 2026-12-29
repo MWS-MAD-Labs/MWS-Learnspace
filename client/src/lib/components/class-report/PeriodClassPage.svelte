@@ -34,7 +34,7 @@
   const askedView = $derived(page.url.searchParams.get("view"));
   const view = $derived(reportViewOf(askedView, narrative?.narrative?.status));
   const viewKnown = $derived(askedView !== null || (narrative !== null && narrative.status !== LoadStatus.LOADING));
-  const showView = (value: ReportView) => void goto(withReportView(classMidReportRoute(classId, report.semesterId, kind), value), { replaceState: true });
+  const showView = (value: ReportView) => void goto(withReportView(classMidReportRoute(classId, report.semesterId, kind), value), { replace: true });
   const sendNow = $derived(report.overview && report.report ? periodSendNowAction(review.report?.delivery?.can_send === true, report.overview, report.overview.events, () => void review.sendNow(), review.saving) : null);
 
   $effect(() => {
@@ -54,7 +54,7 @@
   });
   const step = (amount: -1 | 1) => {
     const next = report.semesters[index + amount];
-    if (next) void goto(keepView(classMidReportRoute(classId, next.id, kind), askedView, view), { replaceState: true });
+    if (next) void goto(keepView(classMidReportRoute(classId, next.id, kind), askedView, view), { replace: true });
   };
 </script>
 

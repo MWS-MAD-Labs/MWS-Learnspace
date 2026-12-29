@@ -71,7 +71,7 @@ describe("/iep", () => {
   const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
   const cells = (row: HTMLElement) => within(row).getAllByRole("cell").map((cell) => cell.textContent?.trim());
 
-  it("lists the students with one value in each cell, and the name is plain text", async () => {
+  it("lists the students with one value in each cell, and the name opens the IEP", async () => {
     mockApi({ [LIST]: [ok(iepList([iepStudent()]))] });
     as(READER);
     render(ListPage);
@@ -79,7 +79,7 @@ describe("/iep", () => {
     const table = await screen.findByRole("table", { name: IepText.CAPTION });
 
     expect(cells(bodyRows()[0]!).slice(0, 7)).toEqual(["Alya Putri", "2400001", "Grade 1 Alpha", `2 ${IepText.NEED_MANY}`, "Sari Se", IepPlanStatusLabel.DRAFT, "1"]);
-    expect(within(table).queryByRole("link", { name: "Alya Putri" })).toBeNull();
+    expect(within(table).getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${iepStudent().student.id}`);
   });
 
   const BUDI = { id: "5d2c0000-0000-4000-8000-000000000002", nis: null, full_name: "Budi" };
@@ -211,7 +211,7 @@ describe("/iep", () => {
     as([Permission.USE]);
     render(ListPage);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true }));
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: IepText.TITLE })).toBeNull();
   });
@@ -436,7 +436,7 @@ describe("/iep/students/[id], the goals under the progress", () => {
     as([Permission.USE]);
     render(DesignPage);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true }));
     expect(fetch).not.toHaveBeenCalled();
   });
 

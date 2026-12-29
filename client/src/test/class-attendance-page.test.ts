@@ -295,7 +295,7 @@ describe("attendance tab", () => {
       mockApi({ ...YEARS, [DAY_PATH]: [ok(attendanceDay())] });
       session.user = validMe({ permissions: ["learnspace.use"] });
       openDay();
-      await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true }));
+      await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replace: true }));
     });
 
     it("shows someone who only reads the recap, without the switch and without the day", async () => {
@@ -305,7 +305,7 @@ describe("attendance tab", () => {
 
       expect(await screen.findByRole("button", { name: RecapText.EXPORT })).toBeInTheDocument();
       expect(screen.queryByRole("group", { name: AttendanceText.VIEW_LEGEND })).not.toBeInTheDocument();
-      expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true });
+      expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replace: true });
     });
 
     it("does not leave for someone who records, and offers the day and the recap", async () => {
@@ -317,7 +317,7 @@ describe("attendance tab", () => {
       const views = screen.getByRole("group", { name: AttendanceText.VIEW_LEGEND });
       expect(within(views).getByRole("radio", { name: AttendanceText.VIEW_DAY })).toBeChecked();
       expect(within(views).getByRole("radio", { name: AttendanceText.VIEW_RECAP })).toBeInTheDocument();
-      expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replaceState: true });
+      expect(goto).not.toHaveBeenCalledWith(`/classes/${CLASS_ID}`, { replace: true });
     });
   });
 

@@ -44,13 +44,13 @@
 
   // Someone with no part in the IEP has no business here: this address goes home.
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.HOME, { replace: true });
   });
 
   // An old address of a page of the student (/iep/students/{id}/weekly) goes to the one under its tab.
   $effect(() => {
     const pretty = prettyAddress(page.url.pathname);
-    if (pretty) void goto(`${pretty}${page.url.search}${page.url.hash}`, { replaceState: true });
+    if (pretty) void goto(`${pretty}${page.url.search}${page.url.hash}`, { replace: true });
   });
 
   onMount(() => {
@@ -76,7 +76,7 @@
   // An address under a tab that waits for the Plan IEP goes to the Plan IEP.
   const lockedTo = $derived(lockedRedirect(page.url.pathname, studentTabs, studentId));
   $effect(() => {
-    if (lockedTo) void goto(lockedTo, { replaceState: true });
+    if (lockedTo) void goto(lockedTo, { replace: true });
   });
   const studentCurrent = $derived(activeTabHref(page.url.pathname, studentTabs, studentId, student.reportType) ?? "");
   const onOverview = $derived(page.url.pathname === iepStudentRoute(studentId));
@@ -87,12 +87,12 @@
   const months = $derived(monthRows(monthPanelRows(monthRowsOf(student.calendar, student.plans, student.recentReports), student.calendar, student.plans, schoolToday())));
   const showPicker = $derived(showPeriods || midPage);
   async function pickMid(id: string) {
-    await goto(`${iepMidSemesterRoute(studentId)}?report=${encodeURIComponent(id)}`, { replaceState: true });
+    await goto(`${iepMidSemesterRoute(studentId)}?report=${encodeURIComponent(id)}`, { replace: true });
   }
 
   async function pickMonth(month: string) {
     if (!(await student.selectMonth(month))) return;
-    await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replaceState: true });
+    await goto(withWeek(iepMonthlyRoute(studentId), student.addressWeek), { replace: true });
   }
 
   // The address is set once, from the week that is now looked at; a week whose plan is not ready stays on its page, which says so.
@@ -100,7 +100,7 @@
     await student.selectWeek(day);
     if (!student.design) return;
     // From a report the week leads to the report of that week; from any other page the page stays on the week.
-    await goto(onReport ? weekReportTarget(student.plans, studentId, student.weekLooked) : withWeek(page.url.pathname, week), { replaceState: true });
+    await goto(onReport ? weekReportTarget(student.plans, studentId, student.weekLooked) : withWeek(page.url.pathname, week), { replace: true });
   }
   // The weeks, the months and the reports are for a ready plan; for any other they say so and where the plan stands, in place of the page.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);

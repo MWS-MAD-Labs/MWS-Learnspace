@@ -56,7 +56,7 @@ describe("the review of the monthly report on the page of the class", () => {
     const views = await screen.findByRole("group", { name: "View" });
     expect(within(views).getByRole("radio", { name: "Narrative" })).toBeChecked();
     await userEvent.click(within(views).getByRole("radio", { name: "Report" }));
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=${MONTH}&view=report`, { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=${MONTH}&view=report`, { replace: true });
   });
 
   it("keeps the Report look the address asks for", async () => {

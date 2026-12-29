@@ -63,21 +63,21 @@ describe("attendance requests layout", () => {
   it("sends someone who only decides from My Requests to To Review, and shows nothing meanwhile", async () => {
     open(Route.ATTENDANCE_REQUESTS, PRINCIPAL);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.ATTENDANCE_REQUESTS_REVIEW, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.ATTENDANCE_REQUESTS_REVIEW, { replace: true }));
     expect(screen.queryByText("Section")).toBeNull();
   });
 
   it("sends someone who only asks from To Review to My Requests", async () => {
     open(Route.ATTENDANCE_REQUESTS_REVIEW, TEACHER);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.ATTENDANCE_REQUESTS, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.ATTENDANCE_REQUESTS, { replace: true }));
     expect(screen.queryByText("Section")).toBeNull();
   });
 
   it("sends someone with no part in it home", async () => {
     open(Route.ATTENDANCE_REQUESTS, [Permission.USE]);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true }));
     expect(screen.queryByText("Section")).toBeNull();
   });
 });

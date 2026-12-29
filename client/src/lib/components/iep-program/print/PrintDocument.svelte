@@ -89,8 +89,8 @@
       <tbody><tr><th scope="row">{IepProgramFieldText.ASSESSMENTS}</th><td>{content.PERFORMANCE.assessments}</td></tr></tbody>
     </table>
   {/if}
-  <!-- As the document has it: the strengths, the needs and their impact, each a table of its areas. -->
-  {#each [{ title: IepProgramFieldText.STRENGTHS, rows: content.PERFORMANCE.strengths.map((item) => [item.area, item.text]) }, { title: IepProgramFieldText.NEEDS, rows: content.PERFORMANCE.needs.map((item) => [item.area, item.text]) }, { title: IepProgramFieldText.IMPACT, rows: content.PERFORMANCE.needs.map((item) => [item.area, item.impact]) }] as part (part.title)}
+  <!-- As the document has it: strengths, needs, and the impact on learning, each a table of its areas. -->
+  {#each [{ title: IepProgramFieldText.STRENGTHS, rows: content.PERFORMANCE.strengths.map((item) => [item.area, item.text]) }, { title: IepProgramFieldText.NEEDS, rows: content.PERFORMANCE.needs.map((item) => [item.area, item.text]) }, { title: IepProgramFieldText.IMPACT, rows: content.PERFORMANCE.impacts.map((item) => [item.area, item.text]) }] as part (part.title)}
     {#if part.rows.length > 0}
       <table class="facts block">
         <thead><tr><th scope="col" colspan="2" class="title">{part.title}</th></tr></thead>

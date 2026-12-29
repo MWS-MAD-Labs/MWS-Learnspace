@@ -39,7 +39,7 @@
   const asked = $derived(page.url.searchParams.get("view"));
   const view = $derived(reportViewOf(asked, narrative.narrative?.status));
   const viewKnown = $derived(asked !== null || narrative.status !== LoadStatus.LOADING);
-  const showView = (value: ReportView) => void goto(withReportView(classMonthlyReportRoute(classId, month), value), { replaceState: true });
+  const showView = (value: ReportView) => void goto(withReportView(classMonthlyReportRoute(classId, month), value), { replace: true });
   const sendNow = $derived(overview ? sendNowAction(review.report?.delivery?.can_send === true, overview, () => void review.sendNow(), review.saving) : null);
 
   $effect(() => {
@@ -55,7 +55,7 @@
     if (!schoolYear.loaded || !month || requestedMonth === month) return;
     const params = new URLSearchParams(page.url.searchParams.toString());
     params.set("month", month);
-    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
+    void goto(`${page.url.pathname}?${params.toString()}`, { replace: true });
   });
   $effect(() => {
     void schoolYear.load();
@@ -73,7 +73,7 @@
       {month}
       canPrevious={steps.canPrevious}
       canNext={steps.canNext}
-      onmonth={(step) => goto(keepView(classMonthlyReportRoute(classId, stepMonthly(month, step, schoolYear.periodMonths)), asked, view), { replaceState: true })}
+      onmonth={(step) => goto(keepView(classMonthlyReportRoute(classId, stepMonthly(month, step, schoolYear.periodMonths)), asked, view), { replace: true })}
       {review}
       guardianHref={firstStudent ? classMonthlyReportGuardianRoute(classId, firstStudent, month) : null}
       {sendNow}

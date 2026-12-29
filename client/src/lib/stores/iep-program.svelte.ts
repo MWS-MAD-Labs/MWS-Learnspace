@@ -19,6 +19,7 @@ export class IepProgramState {
   list = $state<IepProgramList | null>(null);
   program = $state<IepProgram | null>(null);
   catalog = $state<IepCatalogItem[]>([]);
+  classSubjects = $state<IepProgram["class_subjects"]>([]);
   editing = $state<IepProgramSection | null>(null);
   draft = $state<Draft | null>(null);
   saving = $state(false);
@@ -55,6 +56,7 @@ export class IepProgramState {
   async load(programId?: string) {
     const request = ++this.#request;
     this.status = LoadStatus.LOADING;
+    this.classSubjects = [];
     const [list, catalog] = await Promise.all([fetchPrograms(this.studentId), fetchCatalog()]);
     if (request !== this.#request) return;
     if (list.status !== LoadStatus.OK) {
@@ -76,6 +78,7 @@ export class IepProgramState {
       return;
     }
     this.program = program.data;
+    this.classSubjects = program.data.class_subjects;
     this.cancel();
     this.status = LoadStatus.OK;
   }

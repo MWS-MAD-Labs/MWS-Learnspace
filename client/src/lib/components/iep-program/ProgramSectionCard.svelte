@@ -10,16 +10,15 @@
   import { SECTION_TITLE, canEditSection, canResolveNotes, doneWaits, isReviewing, isSectionDone, needsFilling, offersDone, positionLabel, sectionChoices, sectionNotes, sectionNumber } from "#lib/utils/iep-program.ts";
 
   // One numbered section of the IEP, shown alone, with the notes of the coordinator on it under what it says: Done and its actions at the top right, read as saved or edited in place, and at the
-  // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited. `more` adds actions of the section to the menu.
-  type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet; more?: readonly ActionMenuItem[] };
-  let { state: program, section, view, edit, more = [] }: Props = $props();
+  // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited.
+  type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet };
+  let { state: program, section, view, edit }: Props = $props();
 
   const editing = $derived(program.editing === section);
   const doc = $derived(program.program!);
   const mayEdit = $derived(canEditSection(doc, section) && program.editing === null);
   const done = $derived(isSectionDone(doc, section));
   const items = $derived<ActionMenuItem[]>([
-    ...(mayEdit ? [{ label: IepProgramText.EDIT, action: () => program.edit(section) }, ...more] : []),
     ...(isReviewing(doc) && !editing ? [{ label: IepNoteText.ADD, action: () => program.openNote(section) }] : []),
     ...(program.canReopenSection(section) ? [{ label: IepProgramText.REOPEN_SECTION, action: () => void program.reopenSection(section) }] : []),
   ]);
@@ -38,6 +37,7 @@
             {#if offersDone(doc, section)}
               <Button label={IepProgramText.DONE} size={ButtonSize.COMPACT} disabled={!program.canMarkDone(section)} title={doneWaits(doc, section)} loading={program.saving} onclick={() => program.markDone(section)} />
             {/if}
+            {#if mayEdit}<Button label={IepProgramText.EDIT} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} onclick={() => program.edit(section)} />{/if}
             {#if items.length > 0}<ActionsMenu id="program-actions-{section}" label="{title} {IepProgramText.SECTION_ACTIONS}" {items} />{/if}
           </div>
         {/if}

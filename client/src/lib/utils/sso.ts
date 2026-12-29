@@ -27,5 +27,5 @@ export function safeReturnPath(value: string | null): string {
 
 // Entry point the Hub opens (/auth/sso). The session gate on the next page does the sign-in.
 export function enterApp(url: { searchParams: Pick<URLSearchParams, "get"> }) {
-  return goto(safeReturnPath(url.searchParams.get(SsoQuery.RETURN_TO)), { replaceState: true });
+  return goto(safeReturnPath(url.searchParams.get(SsoQuery.RETURN_TO)), { replace: true });
 }

@@ -15,7 +15,7 @@
   const state = new IepCatalogState();
 
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.HOME, { replace: true });
   });
 
   onMount(() => {

@@ -201,7 +201,7 @@ describe("the page of the texts of the teacher", () => {
     mockApi({ [LIST]: [ok({ items: [] })] });
     render(NarrativesPage);
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true }));
     expect(screen.queryByRole("heading", { name: IepNarrativeText.TITLE })).toBeNull();
   });
 });

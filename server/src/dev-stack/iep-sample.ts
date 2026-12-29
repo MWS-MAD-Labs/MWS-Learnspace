@@ -87,9 +87,14 @@ export const PROGRAM = {
       { area: "Area Keterampilan Menulis & Bercerita", text: "Kaya ide ketika bercerita secara lisan tentang keluarganya." },
     ],
     needs: [
-      { area: "Area Membaca", text: "Merangkai suku kata menjadi kata masih sering tertukar, terutama huruf yang bentuknya mirip.", impact: "Kirana membutuhkan waktu lebih lama membaca instruksi tugas dan masih bergantung pada gambar." },
-      { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Perhatiannya mudah beralih saat suasana kelas ramai, dan ia menunggu diajak sebelum bergabung bermain.", impact: "Tugas meja sering belum selesai pada waktunya dan Kirana kurang terlibat saat kegiatan kelompok." },
-      { area: "Area Keterampilan Menulis & Bercerita", text: "Genggaman pensil belum stabil sehingga bentuk dan ukuran huruf belum konsisten.", impact: "Tulisan sulit dibaca dan Kirana cepat lelah saat harus menulis lebih dari satu baris." },
+      { area: "Area Membaca", text: "Merangkai suku kata menjadi kata masih sering tertukar, terutama huruf yang bentuknya mirip." },
+      { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Perhatiannya mudah beralih saat suasana kelas ramai, dan ia menunggu diajak sebelum bergabung bermain." },
+      { area: "Area Keterampilan Menulis & Bercerita", text: "Genggaman pensil belum stabil sehingga bentuk dan ukuran huruf belum konsisten." },
+    ],
+    impacts: [
+      { area: "Area Membaca", text: "Kirana membutuhkan waktu lebih lama membaca instruksi tugas dan masih bergantung pada gambar." },
+      { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Tugas meja sering belum selesai pada waktunya dan Kirana kurang terlibat saat kegiatan kelompok." },
+      { area: "Area Keterampilan Menulis & Bercerita", text: "Tulisan sulit dibaca dan Kirana cepat lelah saat harus menulis lebih dari satu baris." },
     ],
   },
   services: {

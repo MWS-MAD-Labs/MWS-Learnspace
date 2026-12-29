@@ -26,7 +26,7 @@ afterEach(() => { session.user = null; goto.mockClear(); vi.unstubAllGlobals(); 
 it("redirects a user without directory.read", async () => {
   session.user = validMe({ permissions: [Permission.USE] });
   render(Layout, { children: (() => "") as never });
-  await vi.waitFor(() => expect(goto).toHaveBeenCalledWith("/", { replaceState: true }));
+  await vi.waitFor(() => expect(goto).toHaveBeenCalledWith("/", { replace: true }));
 });
 
 it("lists students and searches with server-side pagination", async () => {

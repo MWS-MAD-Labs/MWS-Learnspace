@@ -18,13 +18,13 @@
   // Someone with no part in the attendance of the class has no Attendance tab, so the address goes to Students.
   $effect(() => {
     const user = session.user;
-    if (user && !canReadAttendanceTab(user.permissions)) void goto(classRoute(classId), { replaceState: true });
+    if (user && !canReadAttendanceTab(user.permissions)) void goto(classRoute(classId), { replace: true });
   });
 </script>
 
 <div class="attendance">
   {#if views.length > 1}
-    <SegmentedControl id="attendance-view" legend={AttendanceText.VIEW_LEGEND} options={views} value={view} onchange={(next) => goto(classAttendanceViewRoute(classId, next), { replaceState: true })} />
+    <SegmentedControl id="attendance-view" legend={AttendanceText.VIEW_LEGEND} options={views} value={view} onchange={(next) => goto(classAttendanceViewRoute(classId, next), { replace: true })} />
   {/if}
   {#if view === AttendanceView.DAY}
     <ClassAttendanceDay />

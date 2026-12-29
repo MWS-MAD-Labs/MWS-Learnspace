@@ -19,7 +19,7 @@
   });
 
   $effect(() => {
-    if (target) void goto(target, { replaceState: true });
+    if (target) void goto(target, { replace: true });
   });
 </script>
 

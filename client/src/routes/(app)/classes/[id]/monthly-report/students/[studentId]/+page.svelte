@@ -39,8 +39,8 @@
   const photoPoint = $derived(photoPointOf(active, studentId));
   const badge = $derived(narrativeBadge(narrative.narrative?.status));
   const neighbours = $derived(document.overview ? studentNeighbours(document.overview.students, studentId) : { previous: null, next: null });
-  const open = (section: string) => goto(classMonthlyReportStudentRoute(classId, studentId, month, section), { replaceState: true });
-  const openStudent = (id: string) => goto(classMonthlyReportStudentRoute(classId, id, month, active), { replaceState: true });
+  const open = (section: string) => goto(classMonthlyReportStudentRoute(classId, studentId, month, section), { replace: true });
+  const openStudent = (id: string) => goto(classMonthlyReportStudentRoute(classId, id, month, active), { replace: true });
 
   $effect(() => {
     if (schoolYear.loaded) void review.point(classId, month);
@@ -49,7 +49,7 @@
     if (!schoolYear.loaded || !month || requestedMonth === month) return;
     const params = new URLSearchParams(page.url.searchParams.toString());
     params.set("month", month);
-    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
+    void goto(`${page.url.pathname}?${params.toString()}`, { replace: true });
   });
   $effect(() => {
     const current = document;

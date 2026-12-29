@@ -47,11 +47,11 @@ describe("sso", () => {
 
   it("enters the app at returnTo without adding history", () => {
     enterApp(new URL(`${APP_URL}/learnspace/auth/sso?returnTo=/learnspace/journeys`));
-    expect(goto).toHaveBeenCalledWith("/learnspace/journeys", { replaceState: true });
+    expect(goto).toHaveBeenCalledWith("/learnspace/journeys", { replace: true });
   });
 
   it("enters the app at home without returnTo", () => {
     enterApp(new URL(`${APP_URL}/learnspace/auth/sso`));
-    expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true });
   });
 });

@@ -13,7 +13,20 @@ import {
   IepProgramStatusLabel,
   IepTeamRoleLabel,
 } from "#lib/constants/copy.ts";
-import { IepAdaptation, IepByTimetable, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramCommand, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday, IEP_PROGRAM_SECTIONS } from "#lib/constants/iep-program.ts";
+import {
+  IepAdaptation,
+  IepByTimetable,
+  IepConsentDecision,
+  IepDurationUnit,
+  IepFrequencyPeriod,
+  IepNeedBasis,
+  IepProgramCommand,
+  IepProgramSection,
+  IepProgramStatus,
+  IepTeamRole,
+  IepWeekday,
+  IEP_PROGRAM_SECTIONS,
+} from "#lib/constants/iep-program.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import {
@@ -33,35 +46,41 @@ import {
   type IepProgramContent,
 } from "#lib/validation/iep-program.ts";
 
-export const SECTION_TITLE: Record<IepProgramSection, IepProgramSectionTitle> = {
-  [IepProgramSection.IDENTITY]: IepProgramSectionTitle.IDENTITY,
-  [IepProgramSection.TEAM]: IepProgramSectionTitle.TEAM,
-  [IepProgramSection.PERFORMANCE]: IepProgramSectionTitle.PERFORMANCE,
-  [IepProgramSection.SERVICES]: IepProgramSectionTitle.SERVICES,
-  [IepProgramSection.GOALS]: IepProgramSectionTitle.GOALS,
-  [IepProgramSection.SCHEDULE]: IepProgramSectionTitle.SCHEDULE,
-  [IepProgramSection.MEASURES]: IepProgramSectionTitle.MEASURES,
-  [IepProgramSection.HOME]: IepProgramSectionTitle.HOME,
-  [IepProgramSection.CONSENT]: IepProgramSectionTitle.CONSENT,
-};
+export const SECTION_TITLE: Record<IepProgramSection, IepProgramSectionTitle> =
+  {
+    [IepProgramSection.IDENTITY]: IepProgramSectionTitle.IDENTITY,
+    [IepProgramSection.TEAM]: IepProgramSectionTitle.TEAM,
+    [IepProgramSection.PERFORMANCE]: IepProgramSectionTitle.PERFORMANCE,
+    [IepProgramSection.SERVICES]: IepProgramSectionTitle.SERVICES,
+    [IepProgramSection.GOALS]: IepProgramSectionTitle.GOALS,
+    [IepProgramSection.SCHEDULE]: IepProgramSectionTitle.SCHEDULE,
+    [IepProgramSection.MEASURES]: IepProgramSectionTitle.MEASURES,
+    [IepProgramSection.HOME]: IepProgramSectionTitle.HOME,
+    [IepProgramSection.CONSENT]: IepProgramSectionTitle.CONSENT,
+  };
 
 // The number of a section is counted from the order, so the document never skips one.
-export const sectionNumber = (section: IepProgramSection) => IEP_PROGRAM_SECTIONS.indexOf(section) + 1;
+export const sectionNumber = (section: IepProgramSection) =>
+  IEP_PROGRAM_SECTIONS.indexOf(section) + 1;
 
-export const SECTION_SHORT: Record<IepProgramSection, IepProgramSectionShort> = {
-  [IepProgramSection.IDENTITY]: IepProgramSectionShort.IDENTITY,
-  [IepProgramSection.TEAM]: IepProgramSectionShort.TEAM,
-  [IepProgramSection.PERFORMANCE]: IepProgramSectionShort.PERFORMANCE,
-  [IepProgramSection.SERVICES]: IepProgramSectionShort.SERVICES,
-  [IepProgramSection.GOALS]: IepProgramSectionShort.GOALS,
-  [IepProgramSection.SCHEDULE]: IepProgramSectionShort.SCHEDULE,
-  [IepProgramSection.MEASURES]: IepProgramSectionShort.MEASURES,
-  [IepProgramSection.HOME]: IepProgramSectionShort.HOME,
-  [IepProgramSection.CONSENT]: IepProgramSectionShort.CONSENT,
-};
+export const SECTION_SHORT: Record<IepProgramSection, IepProgramSectionShort> =
+  {
+    [IepProgramSection.IDENTITY]: IepProgramSectionShort.IDENTITY,
+    [IepProgramSection.TEAM]: IepProgramSectionShort.TEAM,
+    [IepProgramSection.PERFORMANCE]: IepProgramSectionShort.PERFORMANCE,
+    [IepProgramSection.SERVICES]: IepProgramSectionShort.SERVICES,
+    [IepProgramSection.GOALS]: IepProgramSectionShort.GOALS,
+    [IepProgramSection.SCHEDULE]: IepProgramSectionShort.SCHEDULE,
+    [IepProgramSection.MEASURES]: IepProgramSectionShort.MEASURES,
+    [IepProgramSection.HOME]: IepProgramSectionShort.HOME,
+    [IepProgramSection.CONSENT]: IepProgramSectionShort.CONSENT,
+  };
 
 // Whether a section holds something, for the index: a section left empty has a plain mark.
-export function sectionFilled(section: IepProgramSection, program: IepProgram): boolean {
+export function sectionFilled(
+  section: IepProgramSection,
+  program: IepProgram,
+): boolean {
   const content = program.content;
   switch (section) {
     case IepProgramSection.IDENTITY:
@@ -70,15 +89,30 @@ export function sectionFilled(section: IepProgramSection, program: IepProgram): 
     case IepProgramSection.TEAM:
       return program.profile.team.every((member) => member.name !== null);
     case IepProgramSection.PERFORMANCE:
-      return content.PERFORMANCE.strengths.length > 0 || content.PERFORMANCE.needs.length > 0 || content.PERFORMANCE.assessments !== "";
+      return (
+        content.PERFORMANCE.strengths.length > 0 ||
+        content.PERFORMANCE.needs.length > 0 ||
+        content.PERFORMANCE.impacts.length > 0 ||
+        content.PERFORMANCE.assessments !== ""
+      );
     case IepProgramSection.SERVICES:
-      return content.SERVICES.subjects.length > 0 || content.SERVICES.non_academic.items.length > 0 || Object.values(content.SERVICES.accommodations).some((list) => list.length > 0);
+      return (
+        content.SERVICES.subjects.length > 0 ||
+        content.SERVICES.non_academic.items.length > 0 ||
+        Object.values(content.SERVICES.accommodations).some(
+          (list) => list.length > 0,
+        )
+      );
     case IepProgramSection.GOALS:
       return content.GOALS.goals.length > 0;
     case IepProgramSection.SCHEDULE:
       return content.SCHEDULE.services.length > 0;
     case IepProgramSection.MEASURES:
-      return content.MEASURES.methods.length > 0 || content.MEASURES.communication.length > 0 || content.MEASURES.other !== "";
+      return (
+        content.MEASURES.methods.length > 0 ||
+        content.MEASURES.communication.length > 0 ||
+        content.MEASURES.other !== ""
+      );
     case IepProgramSection.HOME:
       return content.HOME.items.length > 0;
     case IepProgramSection.CONSENT:
@@ -87,7 +121,8 @@ export function sectionFilled(section: IepProgramSection, program: IepProgram): 
 }
 
 // "14 years 8 months".
-export const ageLabel = (age: { years: number; months: number }) => `${age.years} ${IepProgramText.YEARS} ${age.months} ${IepProgramText.MONTHS}`;
+export const ageLabel = (age: { years: number; months: number }) =>
+  `${age.years} ${IepProgramText.YEARS} ${age.months} ${IepProgramText.MONTHS}`;
 
 export const NEED_BASIS_LABEL: Record<IepNeedBasis, IepNeedBasisLabel> = {
   [IepNeedBasis.IDENTIFIED]: IepNeedBasisLabel.IDENTIFIED,
@@ -109,7 +144,10 @@ export const CONSENT_LABEL: Record<IepConsentDecision, IepConsentLabel> = {
   [IepConsentDecision.AGREE]: IepConsentLabel.AGREE,
   [IepConsentDecision.DISAGREE]: IepConsentLabel.DISAGREE,
 };
-export const PROGRAM_STATUS_LABEL: Record<IepProgramStatus, IepProgramStatusLabel> = {
+export const PROGRAM_STATUS_LABEL: Record<
+  IepProgramStatus,
+  IepProgramStatusLabel
+> = {
   [IepProgramStatus.DRAFT]: IepProgramStatusLabel.DRAFT,
   [IepProgramStatus.IN_REVIEW]: IepProgramStatusLabel.IN_REVIEW,
   [IepProgramStatus.APPROVED]: IepProgramStatusLabel.APPROVED,
@@ -121,10 +159,23 @@ export const PROGRAM_STATUS_TONE: Record<IepProgramStatus, BadgeTone> = {
 };
 
 // The semester an IEP is started for: the one that holds today, else the next that begins, else the last that ended.
-export function currentSemesterId(years: readonly AcademicYear[], today: string): string | null {
-  const semesters = years.flatMap((year) => year.semesters).sort((a, b) => a.start_date.localeCompare(b.start_date));
-  const holding = semesters.find((semester) => semester.start_date <= today && today <= semester.end_date);
-  return (holding ?? semesters.find((semester) => semester.start_date > today) ?? semesters.at(-1))?.id ?? null;
+export function currentSemesterId(
+  years: readonly AcademicYear[],
+  today: string,
+): string | null {
+  const semesters = years
+    .flatMap((year) => year.semesters)
+    .sort((a, b) => a.start_date.localeCompare(b.start_date));
+  const holding = semesters.find(
+    (semester) => semester.start_date <= today && today <= semester.end_date,
+  );
+  return (
+    (
+      holding ??
+      semesters.find((semester) => semester.start_date > today) ??
+      semesters.at(-1)
+    )?.id ?? null
+  );
 }
 
 // What the SE teacher must have written before the coordinator can read it: why the IEP, and a long term goal with a short term goal.
@@ -132,26 +183,50 @@ export function currentSemesterId(years: readonly AcademicYear[], today: string)
 // sent), and a short term goal under every long term goal. The same rule as the server.
 export function missingSections(program: IepProgram): IepProgramSection[] {
   return IEP_PROGRAM_SECTIONS.filter((section) => {
-    if (section === IepProgramSection.TEAM || section === IepProgramSection.CONSENT) return false;
-    if (section === IepProgramSection.GOALS) return !(program.content.GOALS.goals.length > 0 && program.content.GOALS.goals.every((goal) => goal.short_goals.length > 0));
+    if (
+      section === IepProgramSection.TEAM ||
+      section === IepProgramSection.CONSENT
+    )
+      return false;
+    if (section === IepProgramSection.GOALS)
+      return !(
+        program.content.GOALS.goals.length > 0 &&
+        program.content.GOALS.goals.every((goal) => goal.short_goals.length > 0)
+      );
     return !sectionFilled(section, program);
   });
 }
 
 // A section the writer still has to fill before the IEP can be sent: marked on its card while the IEP is a draft they may write.
-export const needsFilling = (program: IepProgram, section: IepProgramSection) => program.can_write && program.status === IepProgramStatus.DRAFT && missingSections(program).includes(section);
+export const needsFilling = (program: IepProgram, section: IepProgramSection) =>
+  program.can_write &&
+  program.status === IepProgramStatus.DRAFT &&
+  missingSections(program).includes(section);
 
 // `waits` says why a command cannot be used yet.
-export type ProgramCommandOffer = { command: IepProgramCommand; needsReason: boolean; waits?: IepProgramText };
+export type ProgramCommandOffer = {
+  command: IepProgramCommand;
+  needsReason: boolean;
+  waits?: IepProgramText;
+};
 
 // ---- Notes of the coordinator on a section
 
-export const openNotes = (program: IepProgram, section?: IepProgramSection) => program.notes.filter((note) => note.resolved_at === null && (section === undefined || note.section === section));
-export const openNotesLabel = (count: number) => `${count} ${count === 1 ? IepProgramText.OPEN_NOTE_ONE : IepProgramText.OPEN_NOTE_MANY}`;
-export const sectionNotes = (program: IepProgram, section: IepProgramSection) => program.notes.filter((note) => note.section === section);
+export const openNotes = (program: IepProgram, section?: IepProgramSection) =>
+  program.notes.filter(
+    (note) =>
+      note.resolved_at === null &&
+      (section === undefined || note.section === section),
+  );
+export const openNotesLabel = (count: number) =>
+  `${count} ${count === 1 ? IepProgramText.OPEN_NOTE_ONE : IepProgramText.OPEN_NOTE_MANY}`;
+export const sectionNotes = (program: IepProgram, section: IepProgramSection) =>
+  program.notes.filter((note) => note.section === section);
 // The coordinator writes a note while the IEP is with them. The one who has the IEP resolves it: the SE teacher a draft, the coordinator in review.
-export const isReviewing = (program: IepProgram) => program.can_manage && program.status === IepProgramStatus.IN_REVIEW;
-export const canResolveNotes = (program: IepProgram) => program.can_write || isReviewing(program);
+export const isReviewing = (program: IepProgram) =>
+  program.can_manage && program.status === IepProgramStatus.IN_REVIEW;
+export const canResolveNotes = (program: IepProgram) =>
+  program.can_write || isReviewing(program);
 
 // The buttons a person has for the IEP as it stands: the SE teacher sends the draft, the coordinator approves or sends back what waits and
 // reopens what was approved.
@@ -160,73 +235,150 @@ export function programCommands(program: IepProgram): ProgramCommandOffer[] {
   if (isReviewing(program)) {
     return [
       { command: IepProgramCommand.RETURN, needsReason: true },
-      { command: IepProgramCommand.APPROVE, needsReason: false, waits: openNotes(program).length > 0 ? IepProgramText.APPROVE_WAITS : undefined },
+      {
+        command: IepProgramCommand.APPROVE,
+        needsReason: false,
+        waits:
+          openNotes(program).length > 0
+            ? IepProgramText.APPROVE_WAITS
+            : undefined,
+      },
     ];
   }
-  if (program.can_manage && program.status === IepProgramStatus.APPROVED) return [{ command: IepProgramCommand.REOPEN, needsReason: true }];
+  if (program.can_manage && program.status === IepProgramStatus.APPROVED)
+    return [{ command: IepProgramCommand.REOPEN, needsReason: true }];
   return [];
 }
 
 // Whether the person may edit a section now: the draft by the SE teacher, the consent once the IEP has left the draft.
-export const canEditSection = (program: IepProgram, section: IepProgramSection) =>
-  section === IepProgramSection.TEAM ? false : section === IepProgramSection.CONSENT ? program.can_record_consent : program.can_write && !isSectionDone(program, section);
+export const canEditSection = (
+  program: IepProgram,
+  section: IepProgramSection,
+) =>
+  section === IepProgramSection.TEAM
+    ? false
+    : section === IepProgramSection.CONSENT
+      ? program.can_record_consent
+      : program.can_write && !isSectionDone(program, section);
 
 // ---- Done per section: the SE teacher marks each required section Done; the last one sends the IEP to the coordinator.
 
-export const isRequired = (program: IepProgram, section: IepProgramSection) => program.required_sections.includes(section);
-export const isSectionDone = (program: IepProgram, section: IepProgramSection) => program.done_sections.includes(section);
-const drafting = (program: IepProgram) => program.can_write && program.status === IepProgramStatus.DRAFT;
+export const isRequired = (program: IepProgram, section: IepProgramSection) =>
+  program.required_sections.includes(section);
+export const isSectionDone = (
+  program: IepProgram,
+  section: IepProgramSection,
+) => program.done_sections.includes(section);
+const drafting = (program: IepProgram) =>
+  program.can_write && program.status === IepProgramStatus.DRAFT;
 
 // Done is offered on a required section still open; it is on only once the section holds what the coordinator needs.
-export const offersDone = (program: IepProgram, section: IepProgramSection) => drafting(program) && isRequired(program, section) && !isSectionDone(program, section);
+export const offersDone = (program: IepProgram, section: IepProgramSection) =>
+  drafting(program) &&
+  isRequired(program, section) &&
+  !isSectionDone(program, section);
 // Why Done cannot be used yet: the section is not filled, or a note is open, on it or, for the Done that sends, on any section.
-export function doneWaits(program: IepProgram, section: IepProgramSection): IepProgramText | undefined {
-  if (missingSections(program).includes(section)) return IepProgramText.INCOMPLETE_HINT;
+export function doneWaits(
+  program: IepProgram,
+  section: IepProgramSection,
+): IepProgramText | undefined {
+  if (missingSections(program).includes(section))
+    return IepProgramText.INCOMPLETE_HINT;
   if (openNotes(program, section).length > 0) return IepProgramText.DONE_WAITS;
-  return isLastRequired(program, section) && openNotes(program).length > 0 ? IepProgramText.SEND_WAITS : undefined;
+  return isLastRequired(program, section) && openNotes(program).length > 0
+    ? IepProgramText.SEND_WAITS
+    : undefined;
 }
-export const canMarkDone = (program: IepProgram, section: IepProgramSection) => offersDone(program, section) && doneWaits(program, section) === undefined;
-export const canReopenSection = (program: IepProgram, section: IepProgramSection) => drafting(program) && isSectionDone(program, section);
+export const canMarkDone = (program: IepProgram, section: IepProgramSection) =>
+  offersDone(program, section) && doneWaits(program, section) === undefined;
+export const canReopenSection = (
+  program: IepProgram,
+  section: IepProgramSection,
+) => drafting(program) && isSectionDone(program, section);
 // The section is the only required one still open, so marking it Done sends the IEP.
-export const isLastRequired = (program: IepProgram, section: IepProgramSection) => {
-  const open = program.required_sections.filter((item) => !program.done_sections.includes(item));
+export const isLastRequired = (
+  program: IepProgram,
+  section: IepProgramSection,
+) => {
+  const open = program.required_sections.filter(
+    (item) => !program.done_sections.includes(item),
+  );
   return open.length === 1 && open[0] === section;
 };
-export const doneCount = (program: IepProgram) => program.required_sections.filter((item) => program.done_sections.includes(item)).length;
-export const progressLabel = (program: IepProgram) => `${doneCount(program)} ${IepProgramText.OF} ${program.required_sections.length} ${IepProgramText.REQUIRED_DONE}`;
-export const positionLabel = (section: IepProgramSection) => `${sectionNumber(section)} ${IepProgramText.OF} ${IEP_PROGRAM_SECTIONS.length} · ${SECTION_TITLE[section]}`;
+export const doneCount = (program: IepProgram) =>
+  program.required_sections.filter((item) =>
+    program.done_sections.includes(item),
+  ).length;
+export const progressLabel = (program: IepProgram) =>
+  `${doneCount(program)} ${IepProgramText.OF} ${program.required_sections.length} ${IepProgramText.REQUIRED_DONE}`;
+export const positionLabel = (section: IepProgramSection) =>
+  `${sectionNumber(section)} ${IepProgramText.OF} ${IEP_PROGRAM_SECTIONS.length} · ${SECTION_TITLE[section]}`;
 
 // What the list of sections says of one: an open note first, since it is what waits, else Done.
 function sectionMark(program: IepProgram, section: IepProgramSection) {
   const open = openNotes(program, section).length;
-  if (open > 0) return { label: openNotesLabel(open), tone: BadgeTone.WARNING as const };
-  return isSectionDone(program, section) ? { label: IepProgramText.DONE_BADGE, tone: BadgeTone.SUCCESS as const } : undefined;
+  if (open > 0)
+    return { label: openNotesLabel(open), tone: BadgeTone.WARNING as const };
+  return isSectionDone(program, section)
+    ? { label: IepProgramText.DONE_BADGE, tone: BadgeTone.SUCCESS as const }
+    : undefined;
 }
 
 // The list of sections behind the position in the footer: each with its number, the one looked at, and its mark.
-export const sectionChoices = (program: IepProgram, active: IepProgramSection) =>
-  IEP_PROGRAM_SECTIONS.map((section) => ({ section, label: `${sectionNumber(section)}. ${SECTION_TITLE[section]}`, current: section === active, mark: sectionMark(program, section) }));
+export const sectionChoices = (
+  program: IepProgram,
+  active: IepProgramSection,
+) =>
+  IEP_PROGRAM_SECTIONS.map((section) => ({
+    section,
+    label: `${sectionNumber(section)}. ${SECTION_TITLE[section]}`,
+    current: section === active,
+    mark: sectionMark(program, section),
+  }));
 
 // The choices of a list: the items that are on, and any label the IEP already holds that was taken off, so it stays a choice.
-export function catalogOptions(items: readonly IepCatalogItem[], held: readonly string[] = []): { value: string; label: string; retired: boolean }[] {
-  const active = items.filter((item) => item.is_active).map((item) => ({ value: item.label, label: item.label, retired: false }));
+export function catalogOptions(
+  items: readonly IepCatalogItem[],
+  held: readonly string[] = [],
+): { value: string; label: string; retired: boolean }[] {
+  const active = items
+    .filter((item) => item.is_active)
+    .map((item) => ({ value: item.label, label: item.label, retired: false }));
   const known = new Set(active.map((item) => item.value.toLowerCase()));
-  const retired = held.filter((label) => !known.has(label.toLowerCase())).map((label) => ({ value: label, label, retired: true }));
+  const retired = held
+    .filter((label) => !known.has(label.toLowerCase()))
+    .map((label) => ({ value: label, label, retired: true }));
   return [...active, ...retired];
 }
 
 type SectionData<S extends IepProgramSection> = IepProgramContent[S];
 
 // The copy a person edits, so Cancel throws away what was typed and the saved section stays as it was.
-export const draftOf = <S extends IepProgramSection>(content: IepProgramContent, section: S): SectionData<S> => JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
+export const draftOf = <S extends IepProgramSection>(
+  content: IepProgramContent,
+  section: S,
+): SectionData<S> =>
+  JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
 
 // What is sent: the section without the numbers the server counts.
-export function payloadOf(section: IepProgramSection, draft: IepProgramContent[IepProgramSection]): unknown {
+export function payloadOf(
+  section: IepProgramSection,
+  draft: IepProgramContent[IepProgramSection],
+): unknown {
   if (section !== IepProgramSection.GOALS) return draft;
   const goals = draft as IepProgramContent[IepProgramSection.GOALS];
   return {
     learning: goals.learning,
-    goals: goals.goals.map((goal) => ({ id: goal.id, area: goal.area, statement: goal.statement, short_goals: goal.short_goals.map((short) => ({ id: short.id, statement: short.statement, strategies: short.strategies })) })),
+    goals: goals.goals.map((goal) => ({
+      id: goal.id,
+      area: goal.area,
+      statement: goal.statement,
+      short_goals: goal.short_goals.map((short) => ({
+        id: short.id,
+        statement: short.statement,
+        strategies: short.strategies,
+      })),
+    })),
   };
 }
 
@@ -243,24 +395,68 @@ const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
 };
 
 // The same checks as the server, with the same limits.
-export const isSectionValid = (section: IepProgramSection, draft: IepProgramContent[IepProgramSection]) => PAYLOAD_SCHEMA[section].safeParse(payloadOf(section, draft)).success;
+export const isSectionValid = (
+  section: IepProgramSection,
+  draft: IepProgramContent[IepProgramSection],
+) => PAYLOAD_SCHEMA[section].safeParse(payloadOf(section, draft)).success;
 
 // The second number of a range cannot be less than the first: the words for the box when it is, else nothing.
-export const rangeError = (from: number | null | undefined, to: number | null | undefined): string | undefined => (from != null && to != null && to < from ? IepProgramFieldText.RANGE_ERROR : undefined);
+export const rangeError = (
+  from: number | null | undefined,
+  to: number | null | undefined,
+): string | undefined =>
+  from != null && to != null && to < from
+    ? IepProgramFieldText.RANGE_ERROR
+    : undefined;
 
 export const newId = () => crypto.randomUUID();
 export const emptyStrategy = () => ({ title: "", description: "" });
-export const emptyShortGoal = () => ({ id: newId(), number: "", statement: "", strategies: [] as { title: string; description: string }[] });
-export const emptyGoal = (area: string) => ({ id: newId(), number: "", area, statement: "", short_goals: [] as ReturnType<typeof emptyShortGoal>[] });
-export const RELATION_LABEL = { FATHER: "Father", MOTHER: "Mother", GUARDIAN: "Guardian" } as const;
+export const emptyShortGoal = () => ({
+  id: newId(),
+  number: "",
+  statement: "",
+  strategies: [] as { title: string; description: string }[],
+});
+export const emptyGoal = (area: string) => ({
+  id: newId(),
+  number: "",
+  area,
+  statement: "",
+  short_goals: [] as ReturnType<typeof emptyShortGoal>[],
+});
+export const RELATION_LABEL = {
+  FATHER: "Father",
+  MOTHER: "Mother",
+  GUARDIAN: "Guardian",
+} as const;
 // The parents as the identity of the document names them: "Bimo Wiratama (Father), Laras Wiratama (Mother)".
-export const parentsLabel = (parents: readonly { name: string; relationship: keyof typeof RELATION_LABEL | null }[]) =>
-  parents.map((parent) => (parent.relationship ? `${parent.name} (${RELATION_LABEL[parent.relationship]})` : parent.name)).join(", ");
+export const parentsLabel = (
+  parents: readonly {
+    name: string;
+    relationship: keyof typeof RELATION_LABEL | null;
+  }[],
+) =>
+  parents
+    .map((parent) =>
+      parent.relationship
+        ? `${parent.name} (${RELATION_LABEL[parent.relationship]})`
+        : parent.name,
+    )
+    .join(", ");
 export const emptyStrength = (area: string) => ({ area, text: "" });
-export const emptyNeed = (area: string) => ({ area, text: "", impact: "" });
+export const emptyNeed = (area: string) => ({ area, text: "" });
+export const emptyImpact = (area: string) => ({ area, text: "" });
 // The first area of the list not yet in the rows, for a new row; none when every area is taken.
-export const freeArea = (options: readonly { value: string }[], taken: readonly { area: string }[]) =>
-  options.find((option) => !taken.some((item) => item.area.toLowerCase() === option.value.toLowerCase()))?.value;
+export const freeArea = (
+  options: readonly { value: string }[],
+  taken: readonly { area: string }[],
+) =>
+  options.find(
+    (option) =>
+      !taken.some(
+        (item) => item.area.toLowerCase() === option.value.toLowerCase(),
+      ),
+  )?.value;
 export const emptyService = () => ({
   name: "",
   days: [] as IepWeekday[],
@@ -272,40 +468,57 @@ export const emptyService = () => ({
   focus: "",
 });
 export const emptyHomeItem = () => ({ title: "", text: "" });
-export const emptyExpectation = () => ({ expectation: "", strategies: [] as string[], assessments: [] as string[] });
+export const emptyExpectation = () => ({
+  expectation: "",
+  strategies: [] as string[],
+  assessments: [] as string[],
+});
 
 const UNIT_WORDS: Record<IepDurationUnit, [IepAmountWord, IepAmountWord]> = {
   [IepDurationUnit.MINUTES]: [IepAmountWord.MINUTE, IepAmountWord.MINUTES],
   [IepDurationUnit.HOURS]: [IepAmountWord.HOUR, IepAmountWord.HOURS],
   [IepDurationUnit.DAYS]: [IepAmountWord.DAY, IepAmountWord.DAYS],
 };
-const PERIOD_WORDS: Record<IepFrequencyPeriod, [IepAmountWord, IepAmountWord]> = {
-  [IepFrequencyPeriod.DAY]: [IepAmountWord.DAY, IepAmountWord.DAYS],
-  [IepFrequencyPeriod.WEEK]: [IepAmountWord.WEEK, IepAmountWord.WEEKS],
-  [IepFrequencyPeriod.MONTH]: [IepAmountWord.MONTH, IepAmountWord.MONTHS],
-};
+const PERIOD_WORDS: Record<IepFrequencyPeriod, [IepAmountWord, IepAmountWord]> =
+  {
+    [IepFrequencyPeriod.DAY]: [IepAmountWord.DAY, IepAmountWord.DAYS],
+    [IepFrequencyPeriod.WEEK]: [IepAmountWord.WEEK, IepAmountWord.WEEKS],
+    [IepFrequencyPeriod.MONTH]: [IepAmountWord.MONTH, IepAmountWord.MONTHS],
+  };
 
 // "10 to 30 minutes", "1 hour"; empty while nothing is chosen.
 export function amountLabel(amount: IepAmount | IepByTimetable | null): string {
   if (!amount) return "";
-  if (amount === IepByTimetable.TIMETABLE) return IepProgramFieldText.AS_TIMETABLE;
+  if (amount === IepByTimetable.TIMETABLE)
+    return IepProgramFieldText.AS_TIMETABLE;
   const last = amount.to ?? amount.from;
-  const range = amount.to === null ? `${amount.from}` : `${amount.from} ${IepAmountWord.TO} ${amount.to}`;
+  const range =
+    amount.to === null
+      ? `${amount.from}`
+      : `${amount.from} ${IepAmountWord.TO} ${amount.to}`;
   return `${range} ${UNIT_WORDS[amount.unit][last === 1 ? 0 : 1]}`;
 }
 
 // "2 to 3 times per week", "1 time per 2 weeks"; empty while nothing is chosen.
 export function rateLabel(rate: IepRate | IepByTimetable | null): string {
   if (!rate) return "";
-  if (rate === IepByTimetable.TIMETABLE) return IepProgramFieldText.AS_TIMETABLE;
+  if (rate === IepByTimetable.TIMETABLE)
+    return IepProgramFieldText.AS_TIMETABLE;
   const last = rate.times_to ?? rate.times_from;
-  const times = rate.times_to === null ? `${rate.times_from}` : `${rate.times_from} ${IepAmountWord.TO} ${rate.times_to}`;
-  const period = rate.every === 1 ? PERIOD_WORDS[rate.per][0] : `${rate.every} ${PERIOD_WORDS[rate.per][1]}`;
+  const times =
+    rate.times_to === null
+      ? `${rate.times_from}`
+      : `${rate.times_from} ${IepAmountWord.TO} ${rate.times_to}`;
+  const period =
+    rate.every === 1
+      ? PERIOD_WORDS[rate.per][0]
+      : `${rate.every} ${PERIOD_WORDS[rate.per][1]}`;
   return `${times} ${last === 1 ? IepAmountWord.TIME : IepAmountWord.TIMES} ${IepAmountWord.PER} ${period}`;
 }
 
 // A whole number from what was typed, or null when it is empty or not one.
-export const parseWhole = (text: string): number | null => (/^\d{1,4}$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null);
+export const parseWhole = (text: string): number | null =>
+  /^\d{1,4}$/.test(text.trim()) && Number(text) > 0 ? Number(text) : null;
 
 export const WEEKDAYS = Object.values(IepWeekday);
 
@@ -313,10 +526,14 @@ export const WEEKDAYS = Object.values(IepWeekday);
 export function daysLabel(days: readonly IepWeekday[]): string {
   const chosen = WEEKDAYS.filter((day) => days.includes(day));
   if (chosen.length === 0) return "";
-  if (chosen.length === 1) return `${IepDaysWord.EVERY} ${IepWeekdayLabel[chosen[0]!]}`;
+  if (chosen.length === 1)
+    return `${IepDaysWord.EVERY} ${IepWeekdayLabel[chosen[0]!]}`;
   const first = WEEKDAYS.indexOf(chosen[0]!);
-  const inARow = chosen.every((day, index) => WEEKDAYS.indexOf(day) === first + index);
-  if (inARow && chosen.length >= 3) return `${IepWeekdayLabel[chosen[0]!]} ${IepDaysWord.TO} ${IepWeekdayLabel[chosen.at(-1)!]}`;
+  const inARow = chosen.every(
+    (day, index) => WEEKDAYS.indexOf(day) === first + index,
+  );
+  if (inARow && chosen.length >= 3)
+    return `${IepWeekdayLabel[chosen[0]!]} ${IepDaysWord.TO} ${IepWeekdayLabel[chosen.at(-1)!]}`;
   return chosen.map((day) => IepWeekdayLabel[day]).join(", ");
 }
 
@@ -324,20 +541,31 @@ export function daysLabel(days: readonly IepWeekday[]): string {
 export function shortGoalColumns(withActions: boolean): TableColumn[] {
   return [
     { key: "number", label: IepProgramText.NO, width: "8%" },
-    { key: "statement", label: IepProgramFieldText.SHORT_GOAL, width: withActions ? "40%" : "42%" },
+    {
+      key: "statement",
+      label: IepProgramFieldText.SHORT_GOAL,
+      width: withActions ? "40%" : "42%",
+    },
     { key: "strategies", label: IepProgramText.STRATEGIES },
-    ...(withActions ? [{ key: "actions", label: "", accessibleLabel: IepProgramText.SHORT_GOAL_ACTIONS, width: "3rem" }] : []),
+    ...(withActions
+      ? [
+          {
+            key: "actions",
+            label: "",
+            accessibleLabel: IepProgramText.SHORT_GOAL_ACTIONS,
+            width: "3rem",
+          },
+        ]
+      : []),
   ];
 }
 
 // The tab of a long term goal: its number and its area.
-export const goalTabLabel = (goal: { number: string; area: string }, index: number) => `${IepProgramFieldText.GOAL} ${goal.number || index + 1} · ${goal.area}`;
+export const goalTabLabel = (
+  goal: { number: string; area: string },
+  index: number,
+) => `${IepProgramFieldText.GOAL} ${goal.number || index + 1} · ${goal.area}`;
 
 // The progress of the sections is told while the SE teacher still marks them.
-export const showsProgress = (program: IepProgram) => program.status === IepProgramStatus.DRAFT && program.can_write;
-
-// What the line under the title says of where the IEP stands.
-export function programHint(program: IepProgram): string {
-  if (program.status === IepProgramStatus.DRAFT) return program.can_write ? IepProgramText.DONE_HINT : "";
-  return program.status === IepProgramStatus.IN_REVIEW ? IepProgramText.WAITING_HINT : IepProgramText.APPROVED_HINT;
-}
+export const showsProgress = (program: IepProgram) =>
+  program.status === IepProgramStatus.DRAFT && program.can_write;

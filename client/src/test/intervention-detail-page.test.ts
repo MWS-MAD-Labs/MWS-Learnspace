@@ -339,7 +339,7 @@ describe("who may add a check-in", () => {
     session.user = validMe({ permissions: [Permission.USE] });
     render(DetailPage);
 
-    expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(classRoute(CLASS), { replace: true });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

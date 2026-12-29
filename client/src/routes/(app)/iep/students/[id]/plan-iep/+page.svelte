@@ -18,10 +18,9 @@
   import { IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, isReviewing, openNotes, openNotesLabel, programHint, showsProgress, progressLabel } from "#lib/utils/iep-program.ts";
+  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel } from "#lib/utils/iep-program.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
 
-  // The Plan IEP of the student for a semester, one section at a time: each is marked Done, and the last one sends it to the coordinator.
   const state = new IepProgramState(page.params.id!);
   const program = $derived(state.program);
   const COMMAND_LABEL: Record<IepProgramCommand, IepProgramText> = {
@@ -35,7 +34,6 @@
   // The coordinator has the IEP to review: what waits and the two decisions are in a bar of their own.
   const reviewing = $derived(program !== null && isReviewing(program));
   const open = $derived(program ? openNotes(program).length : 0);
-  const hint = $derived(program && !reviewing ? programHint(program) : "");
 
   onMount(() => state.load());
 </script>
@@ -82,7 +80,6 @@
           {#if open > 0 && !reviewing}<span class="item">{openNotesLabel(open)}</span>{/if}
           {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
         </p>
-        {#if hint}<p class="hint">{hint}</p>{/if}
       </div>
       {#if !reviewing}{@render commands()}{/if}
     </header>

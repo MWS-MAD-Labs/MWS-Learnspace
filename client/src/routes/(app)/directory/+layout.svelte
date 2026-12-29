@@ -10,7 +10,7 @@
   let { children }: { children: Snippet } = $props();
   const allowed = $derived(session.user?.permissions.includes(Permission.DIRECTORY_READ) ?? false);
   const tabs = [{ label: DirectoryText.STUDENTS, href: Route.DIRECTORY }, { label: DirectoryText.TEACHERS, href: Route.DIRECTORY_TEACHERS }];
-  $effect(() => { if (session.user && !allowed) void goto(Route.HOME, { replaceState: true }); });
+  $effect(() => { if (session.user && !allowed) void goto(Route.HOME, { replace: true }); });
 </script>
 
 {#if allowed}

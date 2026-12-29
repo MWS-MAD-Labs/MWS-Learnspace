@@ -24,10 +24,6 @@
   const firstArea = $derived(state.options(IepCatalogKind.PERFORMANCE_AREA)[0]?.value ?? "");
   const mayEdit = $derived(canEditSection(state.program!, IepProgramSection.GOALS) && state.editing === null);
   const columns = $derived(shortGoalColumns(mayEdit));
-  const more = $derived([
-    ...(goals.length < LIMITS.IEP_PROGRAM_GOALS_MAX && firstArea !== "" ? [{ label: IepProgramText.ADD_LONG_GOAL, action: () => state.addLongGoal(firstArea) }] : []),
-    ...(goals.length > 0 && (goals[picked]?.short_goals.length ?? 0) < LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX ? [{ label: IepProgramText.ADD_SHORT_GOAL, action: () => state.addShortGoal() }] : []),
-  ]);
 </script>
 
 {#snippet tabs()}
@@ -131,7 +127,13 @@
             {/if}
           </section>
         {/each}
+        {#if goal.short_goals.length < LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}
+          <AddRow label={IepProgramText.ADD_SHORT_GOAL} onclick={() => state.addShortGoal()} />
+        {/if}
       </section>
+    {/if}
+    {#if draft.goals.length < LIMITS.IEP_PROGRAM_GOALS_MAX && firstArea !== ""}
+      <AddRow label={IepProgramText.ADD_LONG_GOAL} onclick={() => state.addLongGoal(firstArea)} />
     {/if}
     <section class="long-form" aria-label={IepProgramFieldText.LEARNING}>
       <header class="level"><h3>{IepProgramFieldText.LEARNING}</h3></header>
@@ -153,7 +155,7 @@
   </div>
 {/snippet}
 
-<ProgramSectionCard {state} section={IepProgramSection.GOALS} {view} {edit} {more} />
+<ProgramSectionCard {state} section={IepProgramSection.GOALS} {view} {edit} />
 
 <style lang="scss">
   .stack {

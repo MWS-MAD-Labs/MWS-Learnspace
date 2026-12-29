@@ -13,7 +13,7 @@
 
   // Someone who reviews no report has no tracker: the address goes to the classes.
   onMount(() => {
-    if (!allowed) void goto(Route.CLASSES, { replaceState: true });
+    if (!allowed) void goto(Route.CLASSES, { replace: true });
     else {
       void markAllReportNotificationsRead();
       void tracker.load();

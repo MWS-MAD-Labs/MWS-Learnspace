@@ -499,7 +499,7 @@ describe("guardian layout", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: GuardianText.SIGN_OUT }));
 
-    await waitFor(() => expect(goto).toHaveBeenCalledWith(GuardianRoute.SIGN_IN, { replaceState: true }));
+    await waitFor(() => expect(goto).toHaveBeenCalledWith(GuardianRoute.SIGN_IN, { replace: true }));
     expect(calls(fetch, "POST")).toHaveLength(1);
   });
 });

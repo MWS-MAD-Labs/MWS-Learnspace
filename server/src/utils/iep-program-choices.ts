@@ -11,19 +11,14 @@ export function choicesOf<S extends IepProgramSection>(section: S, data: IepProg
       const identity = data as IepProgramSections[IepProgramSection.IDENTITY];
       return identity.placement === null ? [] : [{ kind: "PLACEMENT", label: identity.placement }];
     }
-    case IepProgramSection.PERFORMANCE: {
-      const performance = data as IepProgramSections[IepProgramSection.PERFORMANCE];
-      return [...performance.strengths, ...performance.needs].map((item) => ({ kind: "PERFORMANCE_AREA" as const, label: item.area }));
-    }
+    // Performance areas are written by the teacher and may differ from student to student.
+    case IepProgramSection.PERFORMANCE:
+      return [];
     case IepProgramSection.SERVICES: {
       const services = data as IepProgramSections[IepProgramSection.SERVICES];
       return [
         // A subject with an id is a subject of Central; only one written before that is checked by name.
         ...services.subjects.filter((item) => item.subject_id === null).map((item) => ({ kind: "SUBJECT" as const, label: item.subject })),
-        ...services.non_academic.items.map((item) => ({ kind: "NON_ACADEMIC_SERVICE" as const, label: item.item })),
-        ...services.accommodations.instructional.map((label) => ({ kind: "ACCOMMODATION_INSTRUCTIONAL" as const, label })),
-        ...services.accommodations.environment.map((label) => ({ kind: "ACCOMMODATION_ENVIRONMENT" as const, label })),
-        ...services.accommodations.assessment.map((label) => ({ kind: "ACCOMMODATION_ASSESSMENT" as const, label })),
       ];
     }
     case IepProgramSection.GOALS:

@@ -34,7 +34,7 @@
 
   // Someone who may not read MTSS has no such page: this address goes back to the students.
   $effect(() => {
-    if (session.user && !allowed) void goto(classRoute(classId), { replaceState: true });
+    if (session.user && !allowed) void goto(classRoute(classId), { replace: true });
   });
 
   $effect(() => {

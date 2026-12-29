@@ -22,7 +22,7 @@
   const put = (score: number, token: NarrativeToken) => state.setDraft(score, `${state.draft(score)}${token}`);
 
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.HOME, { replace: true });
   });
 
   onMount(() => {

@@ -27,6 +27,11 @@ export const overviewTiles = (data: IepOverview) => [
   { label: IepOverviewText.WEEKS_WRITTEN, value: data.weeks.expected === 0 ? "-" : `${data.weeks.submitted}/${data.weeks.expected} (${Math.round((data.weeks.submitted / data.weeks.expected) * 100)}%)` },
 ];
 
+// Draft plans belong in the Students list. The Overview queue only contains work that needs an action now.
+export const workQueueRows = (data: IepOverview) => data.attention
+  .map((row) => ({ ...row, reasons: row.reasons.filter((reason) => reason !== IepOverviewReason.PLAN_NOT_READY) }))
+  .filter((row) => row.reasons.length > 0);
+
 // One column for each score, its height how many times it was given.
 export const scorePoints = (data: IepOverview): CountPoint[] => data.distribution.map((row) => ({ key: String(row.score), label: String(row.score), value: row.count }));
 

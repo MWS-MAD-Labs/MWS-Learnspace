@@ -242,7 +242,7 @@ describe("/classes/reports", () => {
   it("sends someone who reviews no report back to the classes", async () => {
     mockApi({});
     renderAs([Permission.USE, Permission.REPORT_READ, Permission.REPORT_WRITE]);
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.CLASSES, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.CLASSES, { replace: true }));
     expect(screen.queryByRole("table")).toBeNull();
   });
 });

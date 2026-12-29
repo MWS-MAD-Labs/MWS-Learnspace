@@ -15,7 +15,7 @@
   // An address that is not theirs goes to the section that is, or home when the feature is not theirs at all.
   $effect(() => {
     if (!session.user || here) return;
-    void goto(tabs[0]?.href ?? Route.HOME, { replaceState: true });
+    void goto(tabs[0]?.href ?? Route.HOME, { replace: true });
   });
 </script>
 

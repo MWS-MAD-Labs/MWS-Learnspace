@@ -19,12 +19,12 @@
   async function go() {
     status = LoadStatus.LOADING;
     const result = await fetchReport(page.params.reportId ?? "");
-    if (result.status === LoadStatus.OK) await goto(reportHomeRoute(page.params.id ?? "", result.data), { replaceState: true });
+    if (result.status === LoadStatus.OK) await goto(reportHomeRoute(page.params.id ?? "", result.data), { replace: true });
     else status = result.status;
   }
 
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.HOME, { replace: true });
   });
 
   onMount(() => {

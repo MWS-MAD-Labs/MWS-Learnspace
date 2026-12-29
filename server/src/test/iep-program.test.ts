@@ -102,8 +102,10 @@ describe("writing a section", () => {
     const { teacher, id } = await started();
     const services = (subjects: unknown[]) => ({ subjects, non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } });
     const chosen = await prismaClient.subject.upsert({ where: { name_key: "test iep pick" }, create: { name_key: "test iep pick", name: "Test IEP Pick", synced_at: new Date() }, update: {} });
+    const student = await prismaClient.student.findUniqueOrThrow({ where: { id: world.id("ana") }, select: { class_id: true } });
+    const assignment = await prismaClient.teachingAssignment.create({ data: { class_id: student.class_id!, role: "SUBJECT_TEACHER", subject_id: chosen.id, member_type: "EMPLOYEE", member_central_id: "pg-iep-subject", member_person_id: "pg-iep-subject-person", member_email: "iep-subject@test.dev", member_name: "IEP Subject Teacher", synced_at: new Date() } });
     try {
-      // A subject Central does not have is refused, and so is a name written by hand.
+      // A subject not held by the student's class is refused, and so is a name written by hand.
       expect((await section(id, IepProgramSection.SERVICES, teacher, 1, services([{ subject_id: "00000000-0000-4000-8000-000000000000", subject: "Nope", adaptation: null }]))).status).toBe(400);
       expect((await section(id, IepProgramSection.SERVICES, teacher, 1, services([{ subject_id: null, subject: "Written By Hand", adaptation: null }]))).status).toBe(400);
       // The name is the one Central has, whatever the client sends.
@@ -115,6 +117,7 @@ describe("writing a section", () => {
       const again = await section(id, IepProgramSection.SERVICES, teacher, 2, services([{ subject_id: chosen.id, subject: "Renamed In Central", adaptation: "MODIFICATION" }]));
       expect(again.body.data!.content.SERVICES.subjects).toEqual([{ subject_id: chosen.id, subject: "Test IEP Pick", adaptation: IepAdaptation.MODIFICATION }]);
     } finally {
+      await prismaClient.teachingAssignment.delete({ where: { id: assignment.id } });
       await prismaClient.subject.deleteMany({ where: { name_key: "test iep pick" } });
     }
   });
@@ -137,42 +140,45 @@ describe("writing a section", () => {
     }
   });
 
-  it("keeps the strengths and the needs in two lists of their own areas, as the document does, with the impact on each need", async () => {
+  it("keeps strengths, needs, and impacts in three lists of their own areas, as the document does", async () => {
     const { teacher, id } = await started();
     const strength = { area: "Area Membaca", text: "Reads long texts alone" };
-    const need = { area: "Area Regulasi Fokus & Interaksi Sosial", text: "Loses focus in busy groups", impact: "Needs prompts to follow steps" };
+    const need = { area: "Area Regulasi Fokus & Interaksi Social", text: "Loses focus in busy groups" };
+    const impact = { area: "Area Regulasi Fokus & Interaksi Social", text: "Needs prompts to follow steps" };
 
     for (const body of [
       { assessments: "", strengths: [{ ...strength, text: "" }], needs: [] },
       { assessments: "", strengths: [], needs: [{ ...need, text: "  " }] },
-      { assessments: "", strengths: [], needs: [{ ...need, impact: "" }] },
+      { assessments: "", strengths: [], needs: [], impacts: [{ ...impact, text: "  " }] },
+      { assessments: "", strengths: [], needs: [{ ...need, impact: impact.text }], impacts: [] },
       // The old shape with one row for each area is refused.
       { assessments: "", areas: [{ area: "Area Membaca", strengths: "a", needs: "b", impact: "c" }] },
     ]) {
       expect([body, (await section(id, IepProgramSection.PERFORMANCE, teacher, 1, body)).status]).toEqual([body, 400]);
     }
-    const saved = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "Observation", strengths: [strength], needs: [need] });
+    const saved = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "Observation", strengths: [strength], needs: [need], impacts: [impact] });
     expect(saved.status).toBe(200);
     const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
-    expect(read.body.data!.content.PERFORMANCE).toEqual({ assessments: "Observation", strengths: [strength], needs: [need] });
+    expect(read.body.data!.content.PERFORMANCE).toEqual({ assessments: "Observation", strengths: [strength], needs: [need], impacts: [impact] });
     // An area may be both a strength and a need.
-    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 2, { assessments: "", strengths: [strength], needs: [{ ...need, area: strength.area }] })).status).toBe(200);
+    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 2, { assessments: "", strengths: [strength], needs: [{ ...need, area: strength.area }], impacts: [impact] })).status).toBe(200);
   });
 
   it("does not take the same area or subject twice", async () => {
     const { teacher, id } = await started();
 
-    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [{ area: "Area Membaca", text: "a" }, { area: "area membaca", text: "b" }], needs: [] });
-    const needTwice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [], needs: [{ area: "Area Membaca", text: "a", impact: "b" }, { area: "Area Membaca", text: "c", impact: "d" }] });
+    const twice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [{ area: "Area Membaca", text: "a" }, { area: "area membaca", text: "b" }], needs: [], impacts: [] });
+    const needTwice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [], needs: [{ area: "Area Membaca", text: "a" }, { area: "Area Membaca", text: "c" }], impacts: [] });
+    const impactTwice = await section(id, IepProgramSection.PERFORMANCE, teacher, 1, { assessments: "", strengths: [], needs: [], impacts: [{ area: "Area Membaca", text: "b" }, { area: "Area Membaca", text: "d" }] });
 
-    expect([twice.status, needTwice.status]).toEqual([400, 400]);
+    expect([twice.status, needTwice.status, impactTwice.status]).toEqual([400, 400, 400]);
   });
 });
 
 describe("the way an IEP goes", () => {
   // The sections the coordinator needs, written into the stored content (their choices come from the list of the school, which these tests do not fill).
   const rest = {
-    [IepProgramSection.PERFORMANCE]: { assessments: "Reading check", strengths: [], needs: [] },
+    [IepProgramSection.PERFORMANCE]: { assessments: "Reading check", strengths: [], needs: [], impacts: [] },
     [IepProgramSection.SERVICES]: { subjects: [{ subject_id: null, subject: "Matematika", adaptation: null }], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
     [IepProgramSection.SCHEDULE]: { services: [{ name: "One on one", days: [], modification: false, accommodation: false, duration: null, frequency: null, location: "", focus: "" }] },
     [IepProgramSection.MEASURES]: { methods: [], other: "Portfolio", communication: [] },

@@ -7,7 +7,8 @@ import { iepProgramDocument, iepProgramFileName, renderIepProgramPdf } from "../
 const sections = emptySections();
 const program: IepProgramResponse = {
   id: "p1",
-  student: { id: "s1", nis: "2600011", full_name: "Kirana Kusuma" },
+  student: { id: "s1", nis: "2600011", full_name: "Kirana Kusuma", class_id: null },
+  class_subjects: [],
   semester: { id: "m1", name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" },
   status: "APPROVED",
   version: 3,

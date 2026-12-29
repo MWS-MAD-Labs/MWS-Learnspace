@@ -27,7 +27,7 @@
 
   // Someone with no part in the IEP has no business here: this address goes home.
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.HOME, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.HOME, { replace: true });
   });
 
   onMount(() => {

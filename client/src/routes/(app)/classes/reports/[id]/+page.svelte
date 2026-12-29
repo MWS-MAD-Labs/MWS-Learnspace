@@ -49,10 +49,10 @@
   const semesterName = $derived(semesters?.semesters.find((row) => row.id === semesters?.semesterId)?.name ?? "");
   const eyebrow = $derived(`${NARRATIVE_KIND_LABEL[kind]} ${NarrativeReaderText.REPORT} · ${period ? semesterName : monthLabel(month)}`);
   const view = (target: string, section?: string) => classNarrativeReaderRoute(target, { kind, month, ...(period ? { semester: semesters?.semesterId ?? "" } : {}), section });
-  const open = (section: string) => void goto(view(classId, section), { replaceState: true });
+  const open = (section: string) => void goto(view(classId, section), { replace: true });
 
   $effect(() => {
-    if (session.user && !allowed) void goto(Route.CLASSES, { replaceState: true });
+    if (session.user && !allowed) void goto(Route.CLASSES, { replace: true });
   });
   $effect(() => {
     const current = semesters;
@@ -70,7 +70,7 @@
     if (period || !schoolYear.loaded || !month || requestedMonth === month) return;
     const params = new URLSearchParams(page.url.searchParams.toString());
     params.set("month", month);
-    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
+    void goto(`${page.url.pathname}?${params.toString()}`, { replace: true });
   });
   $effect(() => {
     const current = reader;

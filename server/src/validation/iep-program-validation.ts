@@ -59,13 +59,17 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
   [IepProgramSection.PERFORMANCE]: z
     .object({
       assessments: open(),
-      // As the school writes it: the areas the student is strong in, and apart from them the areas of need, each with how it holds back learning.
+      // As the school writes it: strengths, needs, and the impact on learning are three separate lists of areas.
       strengths: z
         .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
         .max(LIMITS.IEP_PROGRAM_AREAS_MAX)
         .refine((areas) => unique(areas.map((item) => item.area)), IepProgramErrorMessage.DUPLICATE),
       needs: z
-        .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX), impact: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
+        .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
+        .max(LIMITS.IEP_PROGRAM_AREAS_MAX)
+        .refine((areas) => unique(areas.map((item) => item.area)), IepProgramErrorMessage.DUPLICATE),
+      impacts: z
+        .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
         .max(LIMITS.IEP_PROGRAM_AREAS_MAX)
         .refine((areas) => unique(areas.map((item) => item.area)), IepProgramErrorMessage.DUPLICATE),
     })
@@ -82,7 +86,7 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
           duration: duration(),
           frequency: frequency(),
           location: open(LIMITS.IEP_PROGRAM_LINE_MAX),
-          items: z.array(z.object({ item: label(), adaptation: z.enum(IepAdaptation).nullable() }).strict()).max(LIMITS.IEP_PROGRAM_ITEMS_MAX),
+          items: z.array(z.object({ item: label(), adaptation: z.enum(IepAdaptation).nullable() }).strict()).max(LIMITS.IEP_PROGRAM_ITEMS_MAX).refine((items) => unique(items.map((item) => item.item)), IepProgramErrorMessage.DUPLICATE),
         })
         .strict(),
       accommodations: z

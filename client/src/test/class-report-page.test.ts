@@ -121,7 +121,7 @@ describe("the monthly report tab of a class", () => {
     await screen.findByRole("table", { name: "What is written for each student" });
 
     await userEvent.click(screen.getByRole("button", { name: "Previous Month" }));
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=2026-10`, { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report?month=2026-10`, { replace: true });
   });
 
   it("says where the report stands and how far it is in the row above the tables, with the way to the report as the family reads it", async () => {
@@ -230,7 +230,7 @@ describe("the document of a student for the month", () => {
     await screen.findByRole("heading", { name: "Ana Lestari" });
     expect(await screen.findByText("Ana shone this month.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Areas of Growth" }));
-    expect(goto).toHaveBeenLastCalledWith(expect.stringContaining("section=report-summary-level%3Aareas_of_growth"), { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(expect.stringContaining("section=report-summary-level%3Aareas_of_growth"), { replace: true });
     expect(screen.queryByRole("button", { name: "Edit Section: Areas of Growth" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit Section: Highlights" })).toBeNull();
   });
@@ -251,7 +251,7 @@ describe("the document of a student for the month", () => {
     expect(screen.getByRole("button", { name: "Previous Student" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next Student" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Highlights" }));
-    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-summary-level%3Ahighlights`, { replaceState: true });
+    expect(goto).toHaveBeenLastCalledWith(`/classes/${CLASS_ID}/monthly-report/students/${ANA}?month=${MONTH}&section=report-summary-level%3Ahighlights`, { replace: true });
   });
 
   it("shows the review of the narrative beside the report, the trail in its own tab, and no Revise or Approve", async () => {

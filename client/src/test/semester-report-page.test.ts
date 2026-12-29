@@ -74,7 +74,7 @@ describe("the Semester Report tab of a class", () => {
 
     await screen.findByRole("link", { name: "Ana Lestari" });
     await userEvent.click(screen.getByRole("button", { name: "Next Semester" }));
-    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/semester?semester=${SECOND}&view=report`, { replaceState: true });
+    expect(goto).toHaveBeenCalledWith(`/classes/${CLASS_ID}/semester?semester=${SECOND}&view=report`, { replace: true });
   });
 
   it("opens the document of a student by the Semester paths", async () => {

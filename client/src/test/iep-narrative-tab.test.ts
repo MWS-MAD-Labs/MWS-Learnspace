@@ -56,6 +56,6 @@ describe("the Narrative tab of the IEP page", () => {
     expect(await screen.findByText("No reports yet.")).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Awaiting My Review" })).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: "Monthly" }));
-    expect(nav.goto).toHaveBeenCalledWith("/iep/narrative?kind=MONTHLY", { replaceState: true });
+    expect(nav.goto).toHaveBeenCalledWith("/iep/narrative?kind=MONTHLY", { replace: true });
   });
 });

@@ -27,7 +27,7 @@
 
   function choose(start: string) {
     const base = narrative ? iepNarrativeListRoute(type) : iepReportsListRoute(type);
-    void goto(`${base}&${PERIOD_PARAM}=${encodeURIComponent(start)}`, { replaceState: true });
+    void goto(`${base}&${PERIOD_PARAM}=${encodeURIComponent(start)}`, { replace: true });
     void reports.setPeriod(start);
   }
 

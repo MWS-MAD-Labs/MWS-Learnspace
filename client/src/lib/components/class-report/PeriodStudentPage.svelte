@@ -45,8 +45,8 @@
   const photoPoint = $derived(photoPointOf(active, studentId));
   const badge = $derived(narrativeBadge(narrative?.narrative?.status));
   const neighbours = $derived(document?.overview ? studentNeighbours(document.overview.students, studentId) : { previous: null, next: null });
-  const open = (section: string) => goto(classMidReportStudentRoute(classId, studentId, semesterId, kind, section), { replaceState: true });
-  const openStudent = (id: string) => goto(classMidReportStudentRoute(classId, id, semesterId, kind, active), { replaceState: true });
+  const open = (section: string) => goto(classMidReportStudentRoute(classId, studentId, semesterId, kind, section), { replace: true });
+  const openStudent = (id: string) => goto(classMidReportStudentRoute(classId, id, semesterId, kind, active), { replace: true });
 
   $effect(() => {
     const current = semesters;
@@ -81,7 +81,7 @@
 </script>
 
 {#snippet side()}
-  <div class="semester-rail"><IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(semesters.semesters, semesterId, document?.report?.status ?? null, document?.overview ? midStudentsDone(document.overview) : undefined, kind, (id) => recallStand(classId, kind, id))} selected={semesterId} onselect={(next) => goto(classMidReportStudentRoute(classId, studentId, next, kind), { replaceState: true })} /></div>
+  <div class="semester-rail"><IepMonthPanel title={MidReportText.SEMESTERS} split={false} rows={midRailRows(semesters.semesters, semesterId, document?.report?.status ?? null, document?.overview ? midStudentsDone(document.overview) : undefined, kind, (id) => recallStand(classId, kind, id))} selected={semesterId} onselect={(next) => goto(classMidReportStudentRoute(classId, studentId, next, kind), { replace: true })} /></div>
 {/snippet}
 
 {#if document && document.status === LoadStatus.OK && document.student && document.report && narrative}

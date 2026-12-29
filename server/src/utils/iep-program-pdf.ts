@@ -123,7 +123,7 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     ...(content.PERFORMANCE.assessments ? [facts([[Text.ASSESSMENTS, content.PERFORMANCE.assessments]])] : []),
     ...(content.PERFORMANCE.strengths.length > 0 ? [titled(Text.STRENGTHS, content.PERFORMANCE.strengths.map((item): [string, string] => [item.area, item.text]))] : []),
     ...(content.PERFORMANCE.needs.length > 0 ? [titled(Text.NEEDS, content.PERFORMANCE.needs.map((item): [string, string] => [item.area, item.text]))] : []),
-    ...(content.PERFORMANCE.needs.length > 0 ? [titled(Text.IMPACT, content.PERFORMANCE.needs.map((item): [string, string] => [item.area, item.impact]))] : []),
+    ...(content.PERFORMANCE.impacts.length > 0 ? [titled(Text.IMPACT, content.PERFORMANCE.impacts.map((item): [string, string] => [item.area, item.text]))] : []),
     heading(IepProgramSection.SERVICES),
     adaptations(Text.SUBJECT, content.SERVICES.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation }))),
     ...(nonAcademicRows.length > 0 ? [titled(Text.NON_ACADEMIC, nonAcademicRows)] : []),

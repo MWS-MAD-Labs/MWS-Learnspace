@@ -171,7 +171,7 @@ describe("the layout of a student", () => {
     session.user = validMe({ permissions: [Permission.USE] });
     render(Layout, { children });
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.HOME, { replace: true }));
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -257,9 +257,9 @@ describe("the week in the address of a student", () => {
     await screen.findByRole("heading", { name: "Alya Putri" });
 
     await pickMonth("October 2026");
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`${pageState.url.pathname}?week=2026-10-26`, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(`${pageState.url.pathname}?week=2026-10-26`, { replace: true }));
     await userEvent.click(await screen.findByRole("button", { name: IepPlanText.THIS_WEEK }));
-    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(pageState.url.pathname, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(pageState.url.pathname, { replace: true }));
   });
 
   it("leaves a week the student has no plan in out of reach, and offers no month without a week to open", async () => {
@@ -547,7 +547,7 @@ describe("the weeks of one plan of a month", () => {
     await vi.waitFor(() => expect(picker.getByRole("button", { name: IepPeriodPickerText.NEXT_WEEK })).toBeEnabled());
     await userEvent.click(picker.getByRole("button", { name: IepPeriodPickerText.NEXT_WEEK }));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(`${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-11-09`, { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenLastCalledWith(`${iepWeeklyRoute(IEP_STUDENT_ID)}?week=2026-11-09`, { replace: true }));
     expect(reads()).toBe(before);
     expect(picker.getByRole("button", { name: IepPlanText.THIS_WEEK })).toBeInTheDocument();
   });
@@ -593,7 +593,7 @@ describe("the months above the page of a month", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent?.trim())).toEqual(["October 2026Not Started", "November 2026Not Started"]);
     await userEvent.click(screen.getByRole("menuitem", { name: /^October/ }));
 
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(expect.stringContaining(iepMonthlyRoute(IEP_STUDENT_ID)), { replaceState: true }));
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(expect.stringContaining(iepMonthlyRoute(IEP_STUDENT_ID)), { replace: true }));
     await vi.waitFor(() => expect(months.getByRole("button", { name: /^October 2026/ })).toBeInTheDocument());
   });
 });

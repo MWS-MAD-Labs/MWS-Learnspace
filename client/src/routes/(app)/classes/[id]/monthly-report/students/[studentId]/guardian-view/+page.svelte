@@ -28,7 +28,7 @@
     if (!schoolYear.loaded || !month || requestedMonth === month) return;
     const params = new URLSearchParams(page.url.searchParams.toString());
     params.set("month", month);
-    void goto(`${page.url.pathname}?${params.toString()}`, { replaceState: true });
+    void goto(`${page.url.pathname}?${params.toString()}`, { replace: true });
   });
   $effect(() => {
     void schoolYear.load();

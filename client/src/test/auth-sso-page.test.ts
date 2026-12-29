@@ -23,7 +23,7 @@ describe("/auth/sso page", () => {
     render(SsoPage);
 
     expect(screen.getByRole("status")).toHaveTextContent(AuthText.SIGNING_IN);
-    expect(goto).toHaveBeenCalledExactlyOnceWith("/journeys", { replaceState: true });
+    expect(goto).toHaveBeenCalledExactlyOnceWith("/journeys", { replace: true });
     expect(fetch).not.toHaveBeenCalled();
   });
 });

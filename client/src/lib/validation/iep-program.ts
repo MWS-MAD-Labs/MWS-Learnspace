@@ -34,11 +34,12 @@ export const profileSchema = z.object({
   phone: z.string().nullable(),
   team: z.array(z.object({ role: z.enum(IepTeamRole), name: z.string().nullable(), relationship: relationship.nullable() })),
 });
-// As the school writes it: the areas the student is strong in, and apart from them the areas of need with their impact on learning.
+// As the school writes it: strengths, needs, and the impact on learning are three separate lists of areas.
 export const performanceSchema = z.object({
   assessments: text,
   strengths: z.array(z.object({ area: label, text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
-  needs: z.array(z.object({ area: label, text, impact: text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
+  needs: z.array(z.object({ area: label, text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
+  impacts: z.array(z.object({ area: label, text })).max(LIMITS.IEP_PROGRAM_AREAS_MAX),
 });
 // What is written: every text of an area filled. A stored IEP from before may hold an empty one, so reading uses performanceSchema.
 const filledText = z.string().trim().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX);
@@ -46,7 +47,8 @@ const uniqueAreas = (items: { area: string }[]) => new Set(items.map((item) => i
 export const performancePayloadSchema = z.object({
   assessments: text,
   strengths: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
-  needs: z.array(z.object({ area: label, text: filledText, impact: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
+  needs: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
+  impacts: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
 });
 export const servicesSchema = z.object({
   subjects: z.array(z.object({ subject_id: z.uuid().nullable().default(null), subject: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_SUBJECTS_MAX),
@@ -54,7 +56,7 @@ export const servicesSchema = z.object({
     duration: amountSchema.nullable(),
     frequency: rateSchema.nullable(),
     location: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX),
-    items: z.array(z.object({ item: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_ITEMS_MAX),
+    items: z.array(z.object({ item: label, adaptation: z.enum(IepAdaptation).nullable() })).max(LIMITS.IEP_PROGRAM_ITEMS_MAX).refine((items) => new Set(items.map((item) => item.item.toLowerCase())).size === items.length),
   }),
   accommodations: z.object({ instructional: labels, environment: labels, assessment: labels }),
 });
@@ -107,7 +109,8 @@ export const consentSchema = z.object({ decision: z.enum(IepConsentDecision).nul
 
 export const programSchema = z.object({
   id: z.uuid(),
-  student: z.object({ id: z.uuid(), nis: z.string().nullable(), full_name: z.string() }),
+  student: z.object({ id: z.uuid(), nis: z.string().nullable(), full_name: z.string(), class_id: z.uuid().nullable().optional() }),
+  class_subjects: z.array(z.object({ id: z.uuid(), name: z.string() })).max(LIMITS.REPORT_SUBJECTS_MAX),
   semester: z.object({ id: z.uuid(), name: z.string(), start_date: date, end_date: date }),
   status: z.enum(IepProgramStatus),
   version: z.number().int().positive(),

@@ -33,6 +33,6 @@ describe("the Reports tab of the IEP", () => {
     open("/iep/reports");
     expect(screen.getByRole("radio", { name: IepReportTypeLabel.WEEKLY })).toBeChecked();
     await userEvent.click(screen.getByRole("radio", { name: IepReportTypeLabel.MONTHLY }));
-    expect(goto).toHaveBeenCalledWith("/iep/reports?kind=MONTHLY", { replaceState: true });
+    expect(goto).toHaveBeenCalledWith("/iep/reports?kind=MONTHLY", { replace: true });
   });
 });

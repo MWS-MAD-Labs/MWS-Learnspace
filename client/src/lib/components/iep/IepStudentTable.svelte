@@ -2,10 +2,11 @@
   import { Badge, EmptyState, ListPopover, Pagination, Table } from "#lib/components/ui/index.ts";
   import { ClassText, IepText } from "#lib/constants/copy.ts";
   import { BadgeTone } from "#lib/constants/ui.ts";
+  import { iepStudentRoute } from "#lib/constants/routes.ts";
   import type { IepListState } from "#lib/stores/iep-list.svelte.ts";
   import { IepColumn, iepColumns, PLAN_STATUS_LABEL, PLAN_STATUS_TONE, SPECIAL_NEED_LABEL, iepCell, outstandingItems } from "#lib/utils/iep.ts";
 
-  // The table of students, as the students of a class: plain names. A student is opened from the tables of the reports.
+  // The table of students, as the students of a class: names open the student's IEP.
   let { list, reviewer = false }: { list: IepListState; reviewer?: boolean } = $props();
 </script>
 
@@ -15,7 +16,7 @@
   <Table columns={iepColumns(reviewer, list.data.items)} rows={list.data.items} rowKey={(item) => item.student.id} caption={IepText.CAPTION} stackOnMobile={false} stickyFirst>
     {#snippet cell(item, column)}
       {#if column.key === IepColumn.STUDENT}
-        <span class="name">{item.student.full_name}</span>
+        <a class="name" href={iepStudentRoute(item.student.id)}>{item.student.full_name}</a>
       {:else if column.key === IepColumn.STATUS}
         <Badge label={PLAN_STATUS_LABEL[item.plan_status]} tone={PLAN_STATUS_TONE[item.plan_status]} />
       {:else if column.key === IepColumn.NEEDS}
@@ -56,8 +57,16 @@
 
 <style lang="scss">
   .name {
+    color: var(--color-primary);
     font-weight: 500;
+    text-decoration: none;
     white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
   }
 
   .nowrap {

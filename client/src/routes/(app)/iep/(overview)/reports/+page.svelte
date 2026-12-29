@@ -13,7 +13,7 @@
 </script>
 
 <section class="page">
-  <SegmentedControl id="iep-reports-kind" legend={IepPeriodListText.KIND} options={[...REPORT_TYPE_OPTIONS]} value={kind} onchange={(value) => void goto(iepReportsListRoute(value), { replaceState: true })} />
+  <SegmentedControl id="iep-reports-kind" legend={IepPeriodListText.KIND} options={[...REPORT_TYPE_OPTIONS]} value={kind} onchange={(value) => void goto(iepReportsListRoute(value), { replace: true })} />
   {#key kind}<IepPeriodReports type={kind} />{/key}
 </section>
 

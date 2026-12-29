@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepOverviewPath } from "#lib/constants/api.ts";
-import { reportRows, scorePoints, overviewTiles } from "#lib/utils/iep-overview.ts";
+import { IepOverviewText } from "#lib/constants/copy.ts";
+import { reportRows, scorePoints, overviewTiles, workQueueRows } from "#lib/utils/iep-overview.ts";
 import type { IepOverview } from "#lib/validation/iep.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 
@@ -28,16 +29,24 @@ describe("the overview of all the students", () => {
     expect(scorePoints(data()).map((point) => point.value)).toEqual([0, 0, 7, 0, 0]);
     expect(reportRows(data()).map((row) => row.label)).toEqual(["Weekly"]);
     expect(overviewTiles(data({ weeks: { submitted: 0, expected: 0 } }))[3]!.value).toBe("-");
+    expect(workQueueRows(data()).map((row) => row.reasons)).toEqual([["REPORT_WAITING"]]);
   });
 
-  it("shows the tiles and names the students who need attention with why", async () => {
+  it("shows the tiles and only actionable work in the queue", async () => {
     mockApi({ [iepOverviewPath()]: [ok(data())] });
     render(Overview);
 
     expect(await screen.findByText("Active Goals")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Alya Putri" })).toHaveAttribute("href", `/iep/students/${STUDENT}`);
-    expect(screen.getByText("The plan is still a draft")).toBeInTheDocument();
+    expect(screen.queryByText("The plan is still a draft")).toBeNull();
     expect(screen.getByText("A report waits for review")).toBeInTheDocument();
+  });
+
+  it("shows an empty queue when the only remaining item is a draft plan", async () => {
+    mockApi({ [iepOverviewPath()]: [ok(data({ attention: [{ student: { id: STUDENT, full_name: "Alya Putri" }, reasons: ["PLAN_NOT_READY" as never] }] }))] });
+    render(Overview);
+
+    expect(await screen.findByText(IepOverviewText.WORK_QUEUE_NONE)).toBeInTheDocument();
   });
 
   it("says there is nothing to chart yet instead of drawing an empty chart", async () => {

@@ -7,7 +7,7 @@ import type { Gender } from "../generated/prisma/client";
 export const emptySections = (): IepProgramSections => ({
   [IepProgramSection.IDENTITY]: { need_basis: null, placement: null },
   [IepProgramSection.TEAM]: {},
-  [IepProgramSection.PERFORMANCE]: { assessments: "", strengths: [], needs: [] },
+  [IepProgramSection.PERFORMANCE]: { assessments: "", strengths: [], needs: [], impacts: [] },
   [IepProgramSection.SERVICES]: { subjects: [], non_academic: { duration: null, frequency: null, location: "", items: [] }, accommodations: { instructional: [], environment: [], assessment: [] } },
   [IepProgramSection.GOALS]: { goals: [], learning: [] },
   [IepProgramSection.SCHEDULE]: { services: [] },
@@ -63,7 +63,9 @@ export type IepProgramNoteResponse = { id: string; section: IepProgramSection; t
 
 export type IepProgramResponse = {
   id: string;
-  student: { id: string; nis: string | null; full_name: string };
+  student: { id: string; nis: string | null; full_name: string; class_id: string | null };
+  // Subjects available to this student's class, from the subjects Central assigned to its grade.
+  class_subjects: { id: string; name: string }[];
   semester: { id: string; name: string; start_date: string; end_date: string };
   status: "DRAFT" | "IN_REVIEW" | "APPROVED";
   version: number;
