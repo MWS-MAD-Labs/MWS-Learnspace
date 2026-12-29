@@ -279,14 +279,6 @@ export class ClassNarrativeService {
     const permissions = principal.user.permissions;
     const homeroomOrSupporting = !isPeriod(context.kind) && (await prismaClient.teachingAssignment.count({ where: { class_id: target.classId, member_person_id: principal.claims.sub, role: { in: [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM] } } })) > 0;
     const classReligionStudents = await prismaClient.student.findMany({ where: { class_id: target.classId, is_active: true, religion_code: { not: null } }, select: { id: true, religion_code: true, religion_other_name: true }, orderBy: { full_name: "asc" } });
-<<<<<<< HEAD
-=======
-    const religionScopes = (section: NarrativeContext["sections"][number]) => {
-      if (!section.is_religion_subject) return [] as { code: string; name: string; student_ids: string[] }[];
-      const codes = section.religion_coverage_mode === "ALL" ? [...new Set(classReligionStudents.flatMap((student) => student.religion_code ? [student.religion_code] : []))] : section.religion_codes;
-      return codes.map((code) => ({ code, name: religionName(code, classReligionStudents.find((student) => student.religion_code === code)?.religion_other_name), student_ids: classReligionStudents.filter((student) => student.religion_code === code).map((student) => student.id) })).filter((scope) => scope.student_ids.length > 0);
-    };
->>>>>>> upstream/staging
     const selectedSummaryScope = summaryScope(narrative, selectedGradeId);
     const selectedGroupGrade = selectedGradeId && groups.some((group) => group.subject_id === null && group.grade_id === selectedGradeId) ? selectedGradeId : null;
     const selectedGradeStudents = selectedGradeId ? new Set(context.grades.find((grade) => grade.id === selectedGradeId)?.student_ids) : null;
