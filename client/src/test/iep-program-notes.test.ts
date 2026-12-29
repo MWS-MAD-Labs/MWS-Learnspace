@@ -137,8 +137,7 @@ describe("a Plan IEP sent back to the SE teacher", () => {
 
   it("keeps the note in sight while the section is edited, with its actions off", async () => {
     await open(draft({ notes: [note()] }), WRITER);
-    await userEvent.click(actions()!);
-    await userEvent.click(screen.getByRole("menuitem", { name: IepProgramText.EDIT }));
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.EDIT }));
     expect(screen.getByText("Say why he needs an IEP")).toBeInTheDocument();
     expect(button(IepNoteText.RESOLVE)).toBeDisabled();
   });
