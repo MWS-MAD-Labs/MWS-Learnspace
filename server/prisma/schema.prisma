@@ -2351,6 +2351,7 @@ enum IepProgramAction {
   NOTE_ADDED
   NOTE_RESOLVED
   NOTE_WITHDRAWN
+  PULLED_BACK
 }
 
 // The sections of the IEP of a semester; the SE teacher marks each one done, and the last one sends the IEP.

@@ -107,6 +107,7 @@ describe("writing a section", () => {
 
     expect((await section(id, IepProgramSection.HOME, teacher, 1, { items: [] })).status).toBe(409);
     expect((await section(id, IepProgramSection.HOME, teacher, 2, { items: [], extra: true })).status).toBe(400);
+    for (const title of [undefined, "", "  "]) expect((await section(id, IepProgramSection.HOME, teacher, 2, { items: [{ title, text: "Rest" }] })).status).toBe(400);
     expect((await section(id, IepProgramSection.IDENTITY, teacher, 2, { need_basis: "SOMETHING", placement: null })).status).toBe(400);
     expect((await section(id, IepProgramSection.HOME, await signIn(world.teacherTwo, WRITER), 2, { items: [] })).status).toBe(403);
     expect((await section(id, IepProgramSection.HOME, await signIn(world.coordinator, MANAGER), 2, { items: [] })).status).toBe(403);
@@ -282,6 +283,37 @@ describe("the way an IEP goes", () => {
     expect(reopened.body.data).toMatchObject({ status: "DRAFT", approved_at: null, approved_by: null });
     const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, orderBy: { created_at: "asc" }, select: { action: true } });
     expect(changes.map((change) => change.action)).toContain("REOPENED");
+  });
+
+  it("is pulled back by the SE teacher until it is approved: the sections stay done, one is opened, and the last Done sends it again", async () => {
+    const { teacher, id } = await started();
+    const coordinator = await signIn(world.coordinator, MANAGER);
+    const draft = (await fill(id, teacher)).body.data!;
+    expect(draft.can_pull_back).toBe(false);
+    expect((await command(id, teacher, draft.version, IepProgramCommand.PULL_BACK)).body.errors).toBe(IepProgramErrorMessage.NOT_IN_REVIEW);
+    const sent = (await command(id, teacher, draft.version, IepProgramCommand.SUBMIT)).body.data!;
+    expect(sent.can_pull_back).toBe(true);
+    expect((await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, coordinator)).body.data!.can_pull_back).toBe(false);
+
+    for (const other of [coordinator, await signIn(world.teacherTwo, WRITER)]) expect((await command(id, other, sent.version, IepProgramCommand.PULL_BACK)).status).toBe(403);
+    expect((await command(id, teacher, sent.version - 1, IepProgramCommand.PULL_BACK)).status).toBe(409);
+    const back = await command(id, teacher, sent.version, IepProgramCommand.PULL_BACK);
+    expect(back.body.data).toMatchObject({ status: "DRAFT", can_write: true, can_pull_back: false, submitted_at: null, done_sections: IEP_PROGRAM_REQUIRED_SECTIONS });
+    // The coordinator who had it open does not approve what was taken back.
+    expect((await command(id, coordinator, sent.version, IepProgramCommand.APPROVE)).status).toBe(409);
+
+    const opened = await reopenSection(id, teacher, back.body.data!.version, IepProgramSection.HOME);
+    const written = await section(id, IepProgramSection.HOME, teacher, opened.body.data!.version, { items: [{ title: "Focus", text: "Two targets" }] });
+    const again = await done(id, teacher, written.body.data!.version, IepProgramSection.HOME);
+    expect(again.body.data).toMatchObject({ status: "IN_REVIEW", can_pull_back: true });
+    // With nothing to change it is sent as it is.
+    const twice = await command(id, teacher, again.body.data!.version, IepProgramCommand.PULL_BACK);
+    const resent = await command(id, teacher, twice.body.data!.version, IepProgramCommand.SUBMIT);
+    const approved = await command(id, coordinator, resent.body.data!.version, IepProgramCommand.APPROVE);
+    expect(approved.body.data).toMatchObject({ status: "APPROVED", can_pull_back: false });
+    expect((await command(id, teacher, approved.body.data!.version, IepProgramCommand.PULL_BACK)).body.errors).toBe(IepProgramErrorMessage.NOT_IN_REVIEW);
+    const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id, action: "PULLED_BACK" }, select: { reason: true } });
+    expect(changes).toEqual([{ reason: null }, { reason: null }]);
   });
 
   it("is sent section by section: a done section is closed to writing, and the last one sends it to the coordinator", async () => {

@@ -25,7 +25,7 @@
     <div><dt>{IepProgramFieldText.GENDER}</dt><dd>{GENDER_LABEL[profile.gender]}</dd></div>
     <div>
       <dt>{IepProgramFieldText.BIRTH_DATE}</dt>
-      <dd>{profile.birth_date ?? IepProgramText.NOT_ASSIGNED}{#if profile.age}<span class="muted note">({ageLabel(profile.age)})</span>{/if}</dd>
+      <dd>{profile.birth_date ?? IepProgramText.NOT_ASSIGNED}{#if profile.age}{" "}<span class="muted">({ageLabel(profile.age)})</span>{/if}</dd>
     </div>
     <div><dt>{IepProgramFieldText.PARENTS}</dt><dd>{profile.parents.length > 0 ? parentsLabel(profile.parents) : IepProgramText.NOT_ASSIGNED}</dd></div>
     <div><dt>{IepProgramFieldText.ADDRESS}</dt><dd>{profile.address ?? IepProgramText.NOT_ASSIGNED}</dd></div>
@@ -50,9 +50,3 @@
 {/snippet}
 
 <ProgramSectionCard {state} section={IepProgramSection.IDENTITY} {view} {edit} />
-
-<style lang="scss">
-  .note {
-    margin-inline-start: var(--space-2);
-  }
-</style>

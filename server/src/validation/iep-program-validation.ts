@@ -158,7 +158,7 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .strict(),
   // Each item is a heading and what is asked of the family, as the school writes it: "Focus when doing a task - Set one simple target ...".
   [IepProgramSection.HOME]: z
-    .object({ items: z.array(z.object({ title: open(LIMITS.IEP_PROGRAM_LINE_MAX).refine((value) => !/[\r\n]/.test(value), IepErrorMessage.POINT_ONE_LINE), text: text() }).strict()).max(LIMITS.IEP_PROGRAM_POINTS_MAX) })
+    .object({ items: z.array(z.object({ title: line(), text: text() }).strict()).max(LIMITS.IEP_PROGRAM_POINTS_MAX) })
     .strict(),
   [IepProgramSection.CONSENT]: z
     .object({ decision: z.enum(IepConsentDecision).nullable(), name: open(LIMITS.IEP_PROGRAM_NAME_MAX), date: day().nullable() })

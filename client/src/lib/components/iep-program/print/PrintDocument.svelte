@@ -170,11 +170,11 @@
     <tbody>
       <tr>
         <th scope="row">{IepProgramFieldText.METHODS}</th>
-        <td>{#if content.MEASURES.methods.length > 0}<ul>{#each content.MEASURES.methods as method (method)}<li>{method}</li>{/each}</ul>{:else}{IepPrintText.NONE}{/if}</td>
-      </tr>
-      <tr>
-        <th scope="row">{IepProgramFieldText.OTHER}</th>
-        <td>{content.MEASURES.other || IepPrintText.NONE}</td>
+        <td>
+          {#if content.MEASURES.methods.length > 0}<ul>{#each content.MEASURES.methods as method (method)}<li>{method}</li>{/each}</ul>{/if}
+          {#if content.MEASURES.other}<strong>{IepProgramFieldText.OTHER}</strong><br />{content.MEASURES.other}{/if}
+          {#if content.MEASURES.methods.length === 0 && !content.MEASURES.other}{IepPrintText.NONE}{/if}
+        </td>
       </tr>
       <tr>
         <th scope="row">{IepProgramFieldText.COMMUNICATION}</th>

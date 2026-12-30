@@ -662,11 +662,14 @@ describe("/iep/students/[id]/plan-iep", () => {
     return { fetch, card: () => within(section(IepProgramSection.MEASURES)) };
   };
 
-  it("reads how progress is measured as three facts in the order of the document, and says which one is not written", async () => {
-    const { card } = await openMeasures({ methods: ["Portofolio", "Pengamatan"], other: "", communication: ["Telepon"] });
+  it("reads how progress is measured as the methods with the other evidence among them, and how the parents are told", async () => {
+    const { card } = await openMeasures({ methods: ["Portofolio", "Pengamatan"], other: "Reading journal", communication: [] });
 
-    expect(card().getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.OTHER, IepProgramFieldText.COMMUNICATION]);
-    expect(card().getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Portofolio", "Pengamatan", "Telepon"]);
+    expect(card().getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.COMMUNICATION]);
+    const [methods, told] = card().getAllByRole("definition");
+    expect(methods).toHaveTextContent(`${IepProgramFieldText.OTHER}Reading journal`);
+    expect(told).toHaveTextContent(IepProgramText.NOTHING_YET);
+    expect(card().getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Portofolio", "Pengamatan"]);
     expect(card().getAllByText(IepProgramText.NOTHING_YET)).toHaveLength(1);
   });
 
@@ -677,7 +680,7 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(card().getByText(IepProgramText.EMPTY_CHOICES)).toBeInTheDocument();
 
     await userEvent.click(card().getByRole("checkbox", { name: "Portofolio" }));
-    await userEvent.type(card().getByLabelText(IepProgramFieldText.OTHER), "Journal");
+    await userEvent.type(within(card().getByRole("group", { name: new RegExp(IepProgramFieldText.METHODS) })).getByLabelText(IepProgramFieldText.OTHER), "Journal");
     await userEvent.click(card().getByRole("button", { name: IepProgramText.SAVE }));
 
     await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
@@ -689,7 +692,7 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(schedule.getByRole("button", { name: IepProgramText.ADD_SERVICE })).toBeDisabled();
   });
 
-  it("writes the support at home as items with a heading and a text, reads them as bullets with the heading in bold, and takes one away with its icon", async () => {
+  it("writes the support at home as items with a heading and a text, reads them as a table of headings, and takes one away with its icon", async () => {
     const content = iepProgram().content;
     content.HOME.items = [{ title: "Focus when doing a task", text: "Set one simple target at the start." }, { title: "", text: "Rest when tired." }];
     const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.HOME)]: [ok(iepProgram({ version: 2 }))] });
@@ -697,14 +700,11 @@ describe("/iep/students/[id]/plan-iep", () => {
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     const home = () => screen.getByRole("region", { name: /Partnership and Support at Home/ });
     await show(IepProgramSection.HOME);
-    const bullets = within(home()).getAllByRole("listitem");
-    // The heading is bold on a line of its own, the text under it; an item without a heading is only its text.
-    const heading = within(bullets[0]!).getByText("Focus when doing a task");
-    expect(heading.tagName).toBe("STRONG");
-    expect(within(bullets[0]!).getByText("Set one simple target at the start.").tagName).toBe("P");
-    expect(bullets[0]).not.toHaveTextContent("\u2013");
-    expect(within(bullets[1]!).queryByRole("strong")).toBeNull();
-    expect(bullets[1]).toHaveTextContent("Rest when tired.");
+    const [, first, second] = within(home()).getAllByRole("row");
+    expect(within(first!).getByRole("rowheader")).toHaveTextContent("Focus when doing a task");
+    expect(within(first!).getByRole("cell")).toHaveTextContent("Set one simple target at the start.");
+    // One written before the heading was asked for is still read.
+    expect(within(second!).getByRole("cell")).toHaveTextContent("Rest when tired.");
 
     await edit(IepProgramSection.HOME);
     expect(within(home()).getByText("2/20")).toBeInTheDocument();
@@ -715,7 +715,7 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(sent(fetch, "PUT").data).toEqual({ items: [{ title: "Focus when doing a task", text: "Set one simple target at the start." }] });
   });
 
-  it("folds the items for home with one open at a time, an item without a heading by its text, and says which one holds Save back", async () => {
+  it("folds the items for home with one open at a time, and asks each for a heading and a text before Save", async () => {
     const content = iepProgram().content;
     content.HOME.items = [{ title: "Reading together", text: "Ten minutes a night." }, { title: "", text: "Rest when tired." }];
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
@@ -732,13 +732,57 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(home.getByLabelText(IepProgramFieldText.ITEM_TITLE)).toHaveFocus();
     // Spaces are no text, as the server says.
     await userEvent.type(home.getByLabelText(IepProgramFieldText.ITEM_TEXT), "  ");
-    expect(home.getByText(`${IepProgramText.TO_FINISH} Item 3`)).toBeInTheDocument();
+    expect(home.getByText(`${IepProgramText.TO_FINISH} Item 2, Item 3`)).toBeInTheDocument();
     expect(home.getByRole("button", { name: IepProgramText.SAVE })).toBeDisabled();
 
     await userEvent.type(home.getByLabelText(IepProgramFieldText.ITEM_TEXT), "Play outside");
+    expect(home.getByText(`${IepProgramText.TO_FINISH} Item 2, Item 3`)).toBeInTheDocument();
+    await userEvent.type(home.getByLabelText(IepProgramFieldText.ITEM_TITLE), "   ");
+    expect(home.getByText(`${IepProgramText.TO_FINISH} Item 2, Item 3`)).toBeInTheDocument();
+    await userEvent.type(home.getByLabelText(IepProgramFieldText.ITEM_TITLE), "Outdoors");
+    await userEvent.click(within(home.getByRole("group", { name: "Item 2" })).getByRole("button", { name: /Rest when tired/ }));
+    await userEvent.type(home.getByLabelText(IepProgramFieldText.ITEM_TITLE), "Rest");
     expect(home.getByRole("button", { name: IepProgramText.SAVE })).toBeEnabled();
     for (const number of [3, 2, 1]) await userEvent.click(home.getByRole("button", { name: `${IepProgramText.REMOVE_ITEM} ${number}` }));
     expect(home.getByText(IepProgramText.NO_ITEM_TITLE)).toBeInTheDocument();
+  });
+
+  it("reads the performance areas as a table for each list, and says which list is empty", async () => {
+    const content = iepProgram().content;
+    content.PERFORMANCE = { assessments: "Reading check", strengths: [{ area: "Reading", text: "Reads alone" }], needs: [{ area: "Focus", text: "Loses focus" }], impacts: [] };
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    const card = within(await show(IepProgramSection.PERFORMANCE));
+
+    const table = within(card.getByRole("table", { name: IepProgramFieldText.STRENGTHS }));
+    expect(table.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([IepProgramFieldText.AREA, IepProgramFieldText.DESCRIPTION]);
+    expect(table.getByRole("rowheader")).toHaveTextContent("Reading");
+    expect(table.getByRole("cell")).toHaveTextContent("Reads alone");
+    expect(card.getAllByRole("table")).toHaveLength(2);
+    expect(within(card.getByRole("region", { name: IepProgramFieldText.IMPACT })).getByText(IepProgramText.NOTHING_YET)).toBeInTheDocument();
+  });
+
+  it("lets the SE teacher pull it back from the header after asking, then send it again when nothing changed", async () => {
+    const waiting = iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_pull_back: true, done_sections: REQUIRED, content: completeContent() });
+    const back = iepProgram({ version: 2, done_sections: REQUIRED, content: completeContent() });
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(waiting)], [iepProgramCommandPath(PROGRAM_ID)]: [ok(back), ok({ ...waiting, version: 3 })] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.PULL_BACK }));
+    expect(confirm.request?.title).toBe(IepProgramText.PULL_BACK_TITLE);
+    confirm.answer(false);
+    await Promise.resolve();
+    expect(calls(fetch, "POST")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.PULL_BACK }));
+    confirm.answer(true);
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
+    expect(sent(fetch, "POST")).toEqual({ expected_version: 1, command: IepProgramCommand.PULL_BACK });
+
+    await userEvent.click(await screen.findByRole("button", { name: IepProgramText.SUBMIT }));
+    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(2));
+    expect(JSON.parse(String((calls(fetch, "POST")[1]![1] as RequestInit).body))).toEqual({ expected_version: 2, command: IepProgramCommand.SUBMIT });
   });
 
   const openConsent = async (consent: IepProgramContent["CONSENT"]) => {

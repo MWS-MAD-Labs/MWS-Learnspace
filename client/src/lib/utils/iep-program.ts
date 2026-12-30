@@ -229,10 +229,8 @@ export const isReviewing = (program: IepProgram) =>
 export const canResolveNotes = (program: IepProgram) =>
   program.can_write || isReviewing(program);
 
-// The buttons a person has for the IEP as it stands: the SE teacher sends the draft, the coordinator approves or sends back what waits and
-// reopens what was approved.
-// The commands of the whole IEP in the header: the coordinator's. The SE teacher sends it by marking the last section Done.
-export function programCommands(program: IepProgram): ProgramCommandOffer[] {
+// The buttons of the bar over an IEP that waits for the coordinator.
+export function reviewCommands(program: IepProgram): ProgramCommandOffer[] {
   if (isReviewing(program)) {
     return [
       { command: IepProgramCommand.RETURN, needsReason: true },
@@ -246,10 +244,35 @@ export function programCommands(program: IepProgram): ProgramCommandOffer[] {
       },
     ];
   }
+  return [];
+}
+// The buttons of the header. The SE teacher sends by marking the last section Done and pulls back what is not approved yet; pulled
+// back with every section still Done, it is sent from here. The coordinator reopens what was approved.
+export function headerCommands(program: IepProgram): ProgramCommandOffer[] {
+  if (program.can_pull_back)
+    return [{ command: IepProgramCommand.PULL_BACK, needsReason: false }];
+  if (
+    drafting(program) &&
+    program.required_sections.every((section) => isSectionDone(program, section))
+  )
+    return [
+      {
+        command: IepProgramCommand.SUBMIT,
+        needsReason: false,
+        waits:
+          openNotes(program).length > 0
+            ? IepProgramText.RESEND_WAITS
+            : undefined,
+      },
+    ];
   if (program.can_manage && program.status === IepProgramStatus.APPROVED)
     return [{ command: IepProgramCommand.REOPEN, needsReason: true }];
   return [];
 }
+export const programCommands = (program: IepProgram): ProgramCommandOffer[] => [
+  ...reviewCommands(program),
+  ...headerCommands(program),
+];
 
 // Whether the person may edit a section now: the draft by the SE teacher, the consent once the IEP has left the draft.
 export const canEditSection = (

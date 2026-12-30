@@ -75,6 +75,8 @@ export type IepProgramResponse = {
   // The coordinator sends it back, approves it, reopens it and records the consent.
   can_manage: boolean;
   can_record_consent: boolean;
+  // The SE teacher takes back what waits for the coordinator, until it is approved.
+  can_pull_back: boolean;
   profile: IepProgramProfile;
   content: IepProgramContent;
   // The sections the SE teacher marked done, and the ones to mark before the IEP goes to the coordinator.

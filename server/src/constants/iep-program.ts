@@ -85,6 +85,7 @@ export enum IepProgramCommand {
   SUBMIT = "SUBMIT",
   APPROVE = "APPROVE",
   RETURN = "RETURN",
+  PULL_BACK = "PULL_BACK",
   REOPEN = "REOPEN",
   MARK_DONE = "MARK_DONE",
   REOPEN_SECTION = "REOPEN_SECTION",
@@ -93,7 +94,7 @@ export enum IepProgramCommand {
 export enum IepProgramErrorMessage {
   INVALID_SECTION = "Section must be one of the sections of the IEP",
   INVALID_KIND = "Kind must be a kind of IEP list",
-  INVALID_COMMAND = "Command must be SUBMIT, APPROVE, RETURN, REOPEN, MARK_DONE or REOPEN_SECTION",
+  INVALID_COMMAND = "Command must be SUBMIT, APPROVE, RETURN, PULL_BACK, REOPEN, MARK_DONE or REOPEN_SECTION",
   SECTION_REQUIRED = "Say which section is marked done or opened again",
   SECTION_NOT_REQUIRED = "This section is not one the SE teacher marks done",
   SECTION_DONE = "This section is done. Open it again to change it",

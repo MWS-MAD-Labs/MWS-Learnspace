@@ -9,6 +9,7 @@
   import { emptyImpact, emptyNeed, emptyStrength, lengthError } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import AddRow from "./AddRow.svelte";
+  import AreaTable from "./AreaTable.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
   // As the document of the school has it: strengths, needs, and impacts on learning are three separate lists of areas.
@@ -16,6 +17,11 @@
 
   const saved = $derived(state.program!.content.PERFORMANCE);
   const draft = $derived(state.draft as IepProgramContent["PERFORMANCE"]);
+  const lists = $derived([
+    { title: IepProgramFieldText.STRENGTHS, items: saved.strengths },
+    { title: IepProgramFieldText.NEEDS, items: saved.needs },
+    { title: IepProgramFieldText.IMPACT, items: saved.impacts },
+  ]);
 </script>
 
 {#snippet view()}
@@ -27,42 +33,16 @@
       <p class="line">{saved.assessments}</p>
     {/if}
   </section>
-  <section class="stack" aria-label={IepProgramFieldText.STRENGTHS}>
-    <p class="sub">{IepProgramFieldText.STRENGTHS}</p>
-    {#if saved.strengths.length === 0}
-      <p class="muted">{IepProgramText.NOTHING_YET}</p>
-    {:else}
-      <ol class="areas">
-        {#each saved.strengths as item (item.area)}
-          <li><strong>{item.area}</strong><p>{item.text}</p></li>
-        {/each}
-      </ol>
-    {/if}
-  </section>
-  <section class="stack" aria-label={IepProgramFieldText.NEEDS}>
-    <p class="sub">{IepProgramFieldText.NEEDS}</p>
-    {#if saved.needs.length === 0}
-      <p class="muted">{IepProgramText.NOTHING_YET}</p>
-    {:else}
-      <ol class="areas">
-        {#each saved.needs as item (item.area)}
-          <li><strong>{item.area}</strong><p>{item.text}</p></li>
-        {/each}
-      </ol>
-    {/if}
-  </section>
-  <section class="stack" aria-label={IepProgramFieldText.IMPACT}>
-    <p class="sub">{IepProgramFieldText.IMPACT}</p>
-    {#if saved.impacts.length === 0}
-      <p class="muted">{IepProgramText.NOTHING_YET}</p>
-    {:else}
-      <ol class="areas">
-        {#each saved.impacts as item (item.area)}
-          <li><strong>{item.area}</strong><p>{item.text}</p></li>
-        {/each}
-      </ol>
-    {/if}
-  </section>
+  {#each lists as { title, items } (title)}
+    <section class="stack" aria-label={title}>
+      <p class="sub">{title}</p>
+      {#if items.length === 0}
+        <p class="muted">{IepProgramText.NOTHING_YET}</p>
+      {:else}
+        <AreaTable legend={title} column={IepProgramFieldText.AREA} textColumn={IepProgramFieldText.DESCRIPTION} rows={items.map((item) => ({ name: item.area, text: item.text }))} />
+      {/if}
+    </section>
+  {/each}
 {/snippet}
 
 {#snippet edit()}
@@ -128,21 +108,12 @@
 <style lang="scss">
   .line {
     margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
     font-size: var(--text-sm);
+    line-height: 1.6;
     white-space: pre-line;
     overflow-wrap: anywhere;
-  }
-
-  .areas {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin: 0;
-    padding-inline-start: var(--space-5);
-
-    p {
-      margin: var(--space-1) 0 0;
-      white-space: pre-line;
-    }
   }
 </style>

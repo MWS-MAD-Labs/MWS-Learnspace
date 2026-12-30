@@ -113,6 +113,11 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     [Text.ASSESSMENT, content.SERVICES.accommodations.assessment],
   ] as [string, string[]][]).filter(([, items]) => items.length > 0);
   const consent = content.CONSENT;
+  // Other evidence is one of the ways progress is measured, under the methods chosen.
+  const evidence: Content[] = [
+    ...(content.MEASURES.methods.length > 0 ? [{ ul: content.MEASURES.methods }] : []),
+    ...(content.MEASURES.other ? [{ text: [{ text: `${Text.OTHER}\n`, bold: true }, content.MEASURES.other] }] : []),
+  ];
 
   const body: Content[] = [
     facts([
@@ -175,15 +180,17 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     ),
     heading(IepProgramSection.MEASURES),
     facts([
-      [Text.METHODS, content.MEASURES.methods.length > 0 ? ({ ul: content.MEASURES.methods } as unknown as Content) : Text.NONE],
-      [Text.OTHER, content.MEASURES.other || Text.NONE],
+      [Text.METHODS, evidence.length > 0 ? ({ stack: evidence } as Content) : Text.NONE],
       [Text.COMMUNICATION, content.MEASURES.communication.length > 0 ? ({ ul: content.MEASURES.communication } as unknown as Content) : Text.NONE],
     ]),
     heading(IepProgramSection.HOME),
     ...(content.HOME.items.length > 0 ? [grid(content.HOME.items.map((item): TableCell[] => [{ text: item.title ?? "", bold: true, color: SCHOOL_COLOR }, { stack: lines(item.text).map((text): Content => ({ text })) }]), [130, "*"])] : []),
-    heading(IepProgramSection.CONSENT),
-    ...(consent.decision ? [facts([[Text.DECISION, IEP_PROGRAM_CONSENT_LABEL[consent.decision]], [Text.FULL_NAME, consent.name], [Text.DATE, consent.date ?? ""]])] : []),
+    // Short enough to stand on one page whole, the signatures with the decision they are for.
+    { unbreakable: true, stack: [
+      heading(IepProgramSection.CONSENT),
+      ...(consent.decision ? [facts([[Text.DECISION, IEP_PROGRAM_CONSENT_LABEL[consent.decision]], [Text.FULL_NAME, consent.name], [Text.DATE, consent.date ?? ""]])] : []),
     grid([[label(Text.PARENT, { alignment: "center" }), label(Text.COORDINATOR, { alignment: "center" })], [{ text: "", margin: [0, 28, 0, 28] }, ""]], ["*", "*"]),
+    ] },
   ];
 
   return {
@@ -192,8 +199,8 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     defaultStyle: { font: "Times", fontSize: 10, lineHeight: 1.2 },
     background: rainbowFrame,
     info: { title: `${Text.TITLE}, ${program.student.full_name}` },
-    // A heading is not left alone at the foot of a page.
-    pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length === 0,
+    // A heading is not left alone at the foot of a page: the first node after its table is its own title.
+    pageBreakBefore: (current, queries) => current.headlineLevel === 1 && queries.getFollowingNodesOnPage().length <= 1,
     footer: schoolFooter(`${Text.FOOTER} ${program.student.full_name}.`),
     content: [schoolBanner(Text.TITLE), rainbowStrip(), ...body],
   };

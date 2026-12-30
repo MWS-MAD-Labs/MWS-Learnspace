@@ -1,11 +1,12 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
 
-  // A framed panel with its name, how many are chosen, and the options of the school.
+  // A framed panel with its name, how many are chosen, and the options of the school. What belongs with them is under them, as `children`.
   type Option = { value: string; label: string; retired: boolean };
-  type Props = { id: string; legend: string; options: Option[]; values: readonly string[]; onchange: (values: string[]) => void };
+  type Props = { id: string; legend: string; options: Option[]; values: readonly string[]; onchange: (values: string[]) => void; children?: Snippet };
 
-  let { id, legend, options, values, onchange }: Props = $props();
+  let { id, legend, options, values, onchange, children }: Props = $props();
 
   const chosen = $derived(values.length);
   const total = $derived(Math.max(options.length, values.length));
@@ -32,6 +33,7 @@
   {:else}
     <p class="empty">{IepProgramText.EMPTY_CHOICES}</p>
   {/if}
+  {#if children}<div class="more">{@render children()}</div>{/if}
 </fieldset>
 
 <style lang="scss">
@@ -112,6 +114,12 @@
     padding: var(--space-3) var(--space-4);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
+  }
+
+  .more {
+    clear: both;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   .text {
