@@ -189,11 +189,21 @@
 
   .sentence {
     @include goal-sentence;
+    color: var(--color-text);
   }
 
   // A short term goal starts on the line of the first of its strategies.
   .panel :global(td) {
     vertical-align: top;
+  }
+
+  // On a phone the name of a column is over its words, which are too long to stand beside it.
+  @include mobile {
+    .panel :global(table.stack td) {
+      flex-direction: column;
+      gap: var(--space-1);
+      text-align: left;
+    }
   }
 
   .short-number {

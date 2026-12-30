@@ -14,6 +14,9 @@ import { toast } from "./toast.svelte.ts";
 type Draft = IepProgramContent[IepProgramSection];
 
 // State of the IEP of a semester of one student: the IEP, the lists it chooses from, the one section being edited, and what is sent.
+// What is said once a command went through, where it is more than saved.
+const COMMAND_DONE: Partial<Record<IepProgramCommand, string>> = { [IepProgramCommand.PULL_BACK]: IepProgramText.PULLED_BACK, [IepProgramCommand.SUBMIT]: IepProgramText.SENT };
+
 export class IepProgramState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   list = $state<IepProgramList | null>(null);
@@ -273,7 +276,7 @@ export class IepProgramState {
     if (await this.#settle(result, IepProgramText.SAVED)) this.cancel();
   }
 
-  // A command that needs no reason goes at once; one that does asks for it in a dialog first.
+  // A command that needs a reason asks for it in a dialog first; pulling back asks whether it is meant.
   async run(command: IepProgramCommand) {
     const offer = this.commands.find((item) => item.command === command);
     if (!offer || offer.waits) return;
@@ -284,7 +287,8 @@ export class IepProgramState {
       this.refusal = null;
       return;
     }
-    await this.#send(command);
+    if (command === IepProgramCommand.PULL_BACK && !(await confirm.ask({ title: IepProgramText.PULL_BACK_TITLE, message: IepProgramText.PULL_BACK_MESSAGE, confirmLabel: IepProgramText.PULL_BACK }))) return;
+    await this.#send(command, undefined, undefined, COMMAND_DONE[command]);
   }
 
   setReason(value: string) {

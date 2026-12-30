@@ -116,6 +116,7 @@ export const programSchema = z.object({
   can_write: z.boolean(),
   can_manage: z.boolean(),
   can_record_consent: z.boolean(),
+  can_pull_back: z.boolean(),
   profile: profileSchema,
   content: z.object({
     IDENTITY: identitySchema,
@@ -171,9 +172,9 @@ export const schedulePayloadSchema = z.object({
   services: z.array(scheduleSchema.shape.services.element.extend({ name: written(LIMITS.IEP_PROGRAM_LABEL_MAX) })).max(LIMITS.IEP_PROGRAM_SERVICES_MAX),
 });
 
-// What is sent for the support at home: every item written, its heading as wished.
+// What is sent for the support at home: every item with its heading and what is asked.
 export const homePayloadSchema = z.object({
-  items: z.array(homeSchema.shape.items.element.extend({ text: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_POINTS_MAX),
+  items: z.array(homeSchema.shape.items.element.extend({ title: written(LIMITS.IEP_PROGRAM_LINE_MAX), text: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_POINTS_MAX),
 });
 
 // What is sent for the consent: recorded whole, with who decided and when.

@@ -140,7 +140,8 @@ export class IepProgramService {
     return IepProgramService.get(id, principal);
   }
 
-  // Sending, approving, sending back and reopening. Going back or reopening needs a reason. A section is marked done or opened again
+  // Sending, approving, sending back, pulling back and reopening. Going back or reopening needs a reason. The SE teacher pulls back
+  // what is not approved yet, and its sections stay done. A section is marked done or opened again
   // by the SE teacher while the IEP is a draft.
   static async command(id: string, request: IepProgramCommandRequest, principal: AuthPrincipal): Promise<IepProgramResponse> {
     if (request.command === IepProgramCommand.MARK_DONE || request.command === IepProgramCommand.REOPEN_SECTION) return IepProgramService.sectionCommand(id, request, principal);
@@ -148,12 +149,14 @@ export class IepProgramService {
     await IepAccessService.assertCanRead(row.student_id, principal);
     const reason = request.reason?.trim() ?? "";
     const send = request.command === IepProgramCommand.SUBMIT;
-    if (send) await IepAccessService.assertCanWrite(row.student_id, principal);
+    const pull = request.command === IepProgramCommand.PULL_BACK;
+    if (send || pull) await IepAccessService.assertCanWrite(row.student_id, principal);
     else await IepAccessService.assertCanGuide(row.student_id, principal);
     const plan: Record<Exclude<IepProgramCommand, IepProgramCommand.MARK_DONE | IepProgramCommand.REOPEN_SECTION>, { from: IepProgramStatus; to: IepProgramStatus; action: IepProgramAction; wrong: IepProgramErrorMessage }> = {
       [IepProgramCommand.SUBMIT]: { from: "DRAFT", to: "IN_REVIEW", action: "SUBMITTED", wrong: IepProgramErrorMessage.NOT_DRAFT },
       [IepProgramCommand.APPROVE]: { from: "IN_REVIEW", to: "APPROVED", action: "APPROVED", wrong: IepProgramErrorMessage.NOT_IN_REVIEW },
       [IepProgramCommand.RETURN]: { from: "IN_REVIEW", to: "DRAFT", action: "RETURNED", wrong: IepProgramErrorMessage.NOT_IN_REVIEW },
+      [IepProgramCommand.PULL_BACK]: { from: "IN_REVIEW", to: "DRAFT", action: "PULLED_BACK", wrong: IepProgramErrorMessage.NOT_IN_REVIEW },
       [IepProgramCommand.REOPEN]: { from: "APPROVED", to: "DRAFT", action: "REOPENED", wrong: IepProgramErrorMessage.NOT_APPROVED },
     };
     const step = plan[request.command as keyof typeof plan];
@@ -175,6 +178,7 @@ export class IepProgramService {
           status: step.to,
           version: { increment: 1 },
           ...(send ? { submitted_at: now, done_sections: IEP_PROGRAM_REQUIRED_SECTIONS } : {}),
+          ...(pull ? { submitted_at: null } : {}),
           ...(request.command === IepProgramCommand.APPROVE ? { approved_at: now, approved_by_id: principal.user.id } : {}),
           ...(request.command === IepProgramCommand.REOPEN || request.command === IepProgramCommand.RETURN ? { approved_at: null, approved_by_id: null, done_sections: [] } : {}),
         },
@@ -335,6 +339,7 @@ export class IepProgramService {
       can_write: writer && row.status === "DRAFT",
       can_manage: guide,
       can_record_consent: (writer || guide) && row.status !== "DRAFT",
+      can_pull_back: writer && row.status === "IN_REVIEW",
       content: { ...content, [IepProgramSection.GOALS]: numberGoals(content[IepProgramSection.GOALS]) },
       done_sections: doneOf(row),
       required_sections: IEP_PROGRAM_REQUIRED_SECTIONS,

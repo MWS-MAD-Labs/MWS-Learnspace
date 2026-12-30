@@ -77,6 +77,7 @@ export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   can_write: true,
   can_manage: false,
   can_record_consent: false,
+  can_pull_back: false,
   profile: profile(),
   content: emptyContent(),
   done_sections: [],

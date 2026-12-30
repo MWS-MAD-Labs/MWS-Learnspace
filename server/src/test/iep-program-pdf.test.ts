@@ -15,6 +15,7 @@ const program: IepProgramResponse = {
   can_write: false,
   can_manage: false,
   can_record_consent: false,
+  can_pull_back: false,
   done_sections: [],
   required_sections: [],
   notes: [],
@@ -66,6 +67,20 @@ describe("the PDF of the IEP of a semester", () => {
     for (const word of ["Learning Expectations", "Learning Strategies", "Assessment Methods", "Works more and more alone", "Short written instructions"]) expect(text).toContain(word);
     expect(JSON.stringify(iepProgramDocument(program))).not.toContain("Learning Expectations");
     expect(new TextDecoder().decode((await renderIepProgramPdf(written)).slice(0, 5))).toBe("%PDF-");
+  });
+
+  it("moves a heading with nothing but its own title after it to the next page", () => {
+    const breaks = iepProgramDocument(program).pageBreakBefore as unknown as (node: { headlineLevel?: number }, queries: { getFollowingNodesOnPage: () => unknown[] }) => boolean;
+    const after = (count: number) => ({ getFollowingNodesOnPage: () => Array.from({ length: count }) });
+
+    expect([breaks({ headlineLevel: 1 }, after(1)), breaks({ headlineLevel: 1 }, after(2)), breaks({}, after(0))]).toEqual([true, false, false]);
+  });
+
+  it("has the other evidence in the row of the evaluation methods", () => {
+    const measures = (methods: string[], other: string) => JSON.stringify(iepProgramDocument({ ...program, content: { ...program.content, MEASURES: { methods, other, communication: [] } } }));
+
+    expect(measures(["Portfolio"], "Reading journal")).toMatch(/Evaluation Methods.*Portfolio.*Other Evidence.*Reading journal/);
+    expect(measures(["Portfolio"], "")).not.toContain("Other Evidence");
   });
 
   it("writes a file with the name of the student and the semester, and a real PDF", async () => {

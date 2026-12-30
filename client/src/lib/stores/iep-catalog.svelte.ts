@@ -19,8 +19,8 @@ export class IepCatalogState {
   renamed = $state("");
 
   readonly maxLabel = LIMITS.IEP_CATALOG_LABEL_MAX;
-  // The subjects are Central's, and no section chooses from the performance areas any more, so neither is kept here.
-  readonly kinds = Object.values(IepCatalogKind).filter((kind) => kind !== IepCatalogKind.SUBJECT && kind !== IepCatalogKind.PERFORMANCE_AREA);
+  // Only what a section still chooses from. The subjects are Central's; the other kinds are written by hand now, and their items stay stored.
+  readonly kinds: readonly IepCatalogKind[] = [IepCatalogKind.PLACEMENT, IepCatalogKind.EVALUATION_METHOD, IepCatalogKind.PARENT_COMMUNICATION];
 
   async load() {
     this.status = LoadStatus.LOADING;

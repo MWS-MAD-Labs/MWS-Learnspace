@@ -74,6 +74,7 @@ export enum IepProgramCommand {
   SUBMIT = "SUBMIT",
   APPROVE = "APPROVE",
   RETURN = "RETURN",
+  PULL_BACK = "PULL_BACK",
   REOPEN = "REOPEN",
   MARK_DONE = "MARK_DONE",
   REOPEN_SECTION = "REOPEN_SECTION",

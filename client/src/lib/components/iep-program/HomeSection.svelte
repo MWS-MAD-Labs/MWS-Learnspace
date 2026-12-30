@@ -9,10 +9,11 @@
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { homeToFinish, isHomeItemFinished } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
+  import AreaTable from "./AreaTable.svelte";
   import FoldRow from "./FoldRow.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
-  // What is asked of the family: read as the bullets of the document; edited, a list that folds with one open at a time.
+  // What is asked of the family: read as a table of headings; edited, a list that folds with one open at a time.
   let { state }: { state: IepProgramState } = $props();
 
   const saved = $derived(state.program!.content.HOME);
@@ -30,14 +31,7 @@
   {#if saved.items.length === 0}
     <p class="muted">{IepProgramText.NOTHING_YET}</p>
   {:else}
-    <ul class="bullets">
-      {#each saved.items as item, index (index)}
-        <li>
-          {#if item.title}<strong class="title">{item.title}</strong>{/if}
-          <p class="text">{item.text}</p>
-        </li>
-      {/each}
-    </ul>
+    <AreaTable legend={IepProgramFieldText.ITEMS} column={IepProgramFieldText.ITEM_TITLE} textColumn={IepProgramFieldText.ITEM_TEXT} rows={saved.items.map((item) => ({ name: item.title, text: item.text }))} />
   {/if}
 {/snippet}
 
@@ -76,29 +70,6 @@
 <ProgramSectionCard {state} section={IepProgramSection.HOME} {view} {edit} unfinished={editing && draft ? homeToFinish(draft) : undefined} />
 
 <style lang="scss">
-  // The items as the school writes them: a bullet, the heading in bold, then what is asked of the family.
-  .bullets {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin: 0;
-    padding-inline-start: var(--space-5, var(--space-4));
-    font-size: var(--text-sm);
-    line-height: 1.7;
-  }
-
-  .title {
-    display: block;
-    font-size: var(--text-md);
-    font-weight: 700;
-    line-height: 1.5;
-  }
-
-  .text {
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
   .list {
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);

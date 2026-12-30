@@ -18,7 +18,7 @@
   import { IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel } from "#lib/utils/iep-program.ts";
+  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, headerCommands, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel, reviewCommands, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
 
   const state = new IepProgramState(page.params.id!);
@@ -27,6 +27,7 @@
     [IepProgramCommand.SUBMIT]: IepProgramText.SUBMIT,
     [IepProgramCommand.APPROVE]: IepProgramText.APPROVE,
     [IepProgramCommand.RETURN]: IepProgramText.RETURN,
+    [IepProgramCommand.PULL_BACK]: IepProgramText.PULL_BACK,
     [IepProgramCommand.REOPEN]: IepProgramText.REOPEN,
     [IepProgramCommand.MARK_DONE]: IepProgramText.DONE,
     [IepProgramCommand.REOPEN_SECTION]: IepProgramText.REOPEN_SECTION,
@@ -38,14 +39,14 @@
   onMount(() => state.load());
 </script>
 
-{#snippet commands()}
-  {#if state.commands.length > 0}
+{#snippet commands(offers: ProgramCommandOffer[])}
+  {#if offers.length > 0}
     <div class="actions">
-      {#each state.commands as offer (offer.command)}
+      {#each offers as offer (offer.command)}
         <Button
           label={COMMAND_LABEL[offer.command]}
           size={ButtonSize.COMPACT}
-          variant={offer.command === IepProgramCommand.APPROVE ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
+          variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
           loading={state.saving && state.asking === null}
           disabled={state.editing !== null || offer.waits !== undefined}
           title={offer.waits}
@@ -81,7 +82,7 @@
           {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
         </p>
       </div>
-      {#if !reviewing}{@render commands()}{/if}
+      {@render commands(headerCommands(program))}
     </header>
     {#if reviewing}
       <section class="review" aria-label={IepProgramText.REVIEW}>
@@ -89,7 +90,7 @@
           <p class="lead">{#if program.submitted_at}<span class="item">{IepProgramText.SENT_ON} {shortDateLabel(program.submitted_at.slice(0, 10))}</span>{/if}{#if open > 0}<span class="item">{openNotesLabel(open)}</span>{/if}</p>
           <p class="hint">{IepProgramText.REVIEW_HINT}</p>
         </div>
-        {@render commands()}
+        {@render commands(reviewCommands(program))}
       </section>
     {/if}
     {#if state.active === IepProgramSection.IDENTITY}<IdentitySection {state} />

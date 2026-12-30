@@ -117,6 +117,7 @@
 
   .sentence {
     @include goal-sentence;
+    color: var(--color-text);
   }
 
   .lists {

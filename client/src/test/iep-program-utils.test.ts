@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { IepAdaptation, IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber, supportStated } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, headerCommands, programCommands, rateLabel, sectionFilled, sectionNumber, supportStated } from "#lib/utils/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
+import type { IepProgram } from "#lib/validation/iep-program.ts";
 import { CATALOG, REQUIRED, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
 
 const semester = (id: string, start: string, end: string) => ({ id, name: id, position: 1, start_date: start, end_date: end, half_end_date: null });
@@ -65,6 +66,17 @@ describe("what an IEP needs to be sent", () => {
 });
 
 describe("what a person can do with the IEP", () => {
+  it("offers the SE teacher to pull back what waits, and to send again only once every section is still done", () => {
+    const names = (program: IepProgram) => programCommands(program).map((offer) => offer.command);
+    const waiting = { status: IepProgramStatus.IN_REVIEW, can_write: false, can_pull_back: true };
+    expect(names(iepProgram(waiting))).toEqual([IepProgramCommand.PULL_BACK]);
+    expect(headerCommands(iepProgram({ ...waiting, can_manage: true })).map((offer) => offer.command)).toEqual([IepProgramCommand.PULL_BACK]);
+    expect(names(iepProgram({ ...waiting, can_manage: true }))).toEqual([IepProgramCommand.RETURN, IepProgramCommand.APPROVE, IepProgramCommand.PULL_BACK]);
+    expect(names(iepProgram({ done_sections: REQUIRED }))).toEqual([IepProgramCommand.SUBMIT]);
+    expect(names(iepProgram({ done_sections: REQUIRED.slice(1) }))).toEqual([]);
+    expect(names(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, done_sections: REQUIRED }))).toEqual([]);
+  });
+
   it("leaves the SE teacher no command in the header, since the last section marked Done sends the draft, and lets the coordinator approve or send back what waits and reopen what was approved", () => {
     expect(programCommands(iepProgram())).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([
@@ -94,6 +106,7 @@ describe("what a person can do with the IEP", () => {
 
   it("gives a reader nothing, and nothing to the coordinator while it is a draft", () => {
     expect(programCommands(iepProgram({ can_write: false }))).toEqual([]);
+    expect(programCommands(iepProgram({ can_write: false, done_sections: REQUIRED }))).toEqual([]);
     expect(programCommands(iepProgram({ can_write: false, can_manage: true }))).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false }))).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false }))).toEqual([]);
@@ -242,6 +255,7 @@ describe("what is sent for a section", () => {
     blank.GOALS.goals.push(emptyGoal());
     expect(isSectionValid(IepProgramSection.GOALS, blank.GOALS)).toBe(false);
     expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "Focus", text: "Practise" }] })).toBe(true);
-    expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "", text: "x".repeat(4001) }] })).toBe(false);
+    expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "Focus", text: "x".repeat(4001) }] })).toBe(false);
+    for (const title of ["", "  "]) expect(isSectionValid(IepProgramSection.HOME, { items: [{ title, text: "Practise" }] })).toBe(false);
   });
 });
