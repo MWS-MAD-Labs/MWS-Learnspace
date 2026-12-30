@@ -6,7 +6,7 @@
   import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
 
   // One row of a numbered list that folds. Closed it shows its own words, open its `name` over the form; a dot says it is not finished.
-  type Props = { id: string; level: 4 | 5; number: string; name: string; text: string; aside?: string; finished: boolean; open: boolean; removeLabel: string; ontoggle: () => void; onremove: () => void; children: Snippet };
+  type Props = { id: string; level: 3 | 4 | 5; number: string; name: string; text: string; aside?: string; finished: boolean; open: boolean; removeLabel: string; ontoggle: () => void; onremove: () => void; children: Snippet };
 
   let { id, level, number, name, text, aside, finished, open, removeLabel, ontoggle, onremove, children }: Props = $props();
   const Icon = $derived(open ? ChevronDown : ChevronRight);

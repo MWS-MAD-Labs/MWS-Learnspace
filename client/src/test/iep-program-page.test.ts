@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, ApiPath } from "#lib/constants/api.ts";
 import { IepNoteText, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import { IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
@@ -532,11 +533,12 @@ describe("/iep/students/[id]/plan-iep", () => {
     const schedule = within(section(IepProgramSection.SCHEDULE));
 
     await userEvent.click(schedule.getByRole("button", { name: IepProgramText.ADD_SERVICE }));
-    await userEvent.type(schedule.getByLabelText(IepProgramFieldText.SERVICE), "One on one");
+    await userEvent.type(schedule.getByLabelText(IepProgramFieldText.SERVICE_NAME), "One on one");
     // Pressed from the end of the week back, the days still come in the order of the week; pressing one again takes it off.
     for (const day of ["Friday", "Thursday", "Wednesday", "Tuesday", "Monday", "Sunday"]) await userEvent.click(schedule.getByRole("button", { name: day }));
     await userEvent.click(schedule.getByRole("button", { name: "Sunday" }));
-    expect(schedule.getByText("Monday to Friday")).toBeInTheDocument();
+    // Said under the days and in the row of the service.
+    expect(schedule.getAllByText("Monday to Friday")).toHaveLength(2);
     expect(schedule.getByRole("button", { name: "Monday" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(schedule.getByRole("switch", { name: IepProgramFieldText.MODIFICATION }));
     await userEvent.type(schedule.getByLabelText(IepProgramFieldText.FROM, { selector: "#program-schedule-duration-0-from" }), "30");
@@ -566,10 +568,63 @@ describe("/iep/students/[id]/plan-iep", () => {
     await show(IepProgramSection.SCHEDULE);
 
     const service = within(screen.getByRole("article", { name: "Weekly reflection" }));
-    expect(service.getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.DAYS, IepProgramFieldText.MODIFICATION, IepProgramFieldText.DURATION, IepProgramFieldText.FREQUENCY, IepProgramFieldText.LOCATION]);
+    expect(service.getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.DAYS, IepProgramFieldText.DURATION, IepProgramFieldText.FREQUENCY, IepProgramFieldText.LOCATION, IepProgramFieldText.SUPPORT]);
     expect(service.getByText("Every Friday")).toBeInTheDocument();
+    expect(service.getByText(IepProgramFieldText.MODIFICATION)).toBeInTheDocument();
     expect(service.getByText("5 to 10 minutes")).toBeInTheDocument();
     expect(service.getByText(IepProgramFieldText.AS_TIMETABLE)).toBeInTheDocument();
+  });
+
+  const SERVICE = { name: "One on one", days: ["MONDAY" as never], modification: true, accommodation: true, duration: null, frequency: null, location: "", focus: "" };
+  const openSchedule = async (services: IepProgramContent["SCHEDULE"]["services"]) => {
+    const content = iepProgram().content;
+    content.SCHEDULE.services = services;
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await edit(IepProgramSection.SCHEDULE);
+    return within(section(IepProgramSection.SCHEDULE));
+  };
+  const opened = (schedule: Awaited<ReturnType<typeof openSchedule>>) => schedule.getAllByRole("group", { name: /^Service \d$/ }).map((row) => within(row).getAllByRole("button")[0]!.getAttribute("aria-expanded"));
+
+  it("folds the scheduled services with one open at a time, and says which one still holds Save back", async () => {
+    const schedule = await openSchedule([SERVICE, { ...SERVICE, name: "Small group", days: ["TUESDAY" as never, "THURSDAY" as never] }]);
+    expect(opened(schedule)).toEqual(["true", "false"]);
+    const second = within(schedule.getByRole("group", { name: "Service 2" }));
+    expect(second.getByText("Small group")).toBeInTheDocument();
+    expect(second.getByText("Tuesday, Thursday")).toBeInTheDocument();
+
+    await userEvent.click(second.getAllByRole("button")[0]!);
+    expect(opened(schedule)).toEqual(["false", "true"]);
+    await userEvent.click(schedule.getByRole("button", { name: IepProgramText.ADD_SERVICE }));
+    expect(opened(schedule)).toEqual(["false", "false", "true"]);
+    expect(schedule.getByLabelText(IepProgramFieldText.SERVICE_NAME)).toHaveFocus();
+    // Spaces are no name, as the server says.
+    await userEvent.type(schedule.getByLabelText(IepProgramFieldText.SERVICE_NAME), "  ");
+    expect(schedule.getByText(`${IepProgramText.TO_FINISH} Service 3`)).toBeInTheDocument();
+    expect(schedule.getByRole("button", { name: IepProgramText.SAVE })).toBeDisabled();
+
+    // Taking out one above keeps the same service open.
+    await userEvent.click(schedule.getByRole("button", { name: `${IepProgramText.REMOVE_SERVICE} 1` }));
+    expect(opened(schedule)).toEqual(["false", "true"]);
+    await userEvent.click(schedule.getByRole("button", { name: `${IepProgramText.REMOVE_SERVICE} 2` }));
+    expect(opened(schedule)).toEqual(["false"]);
+    expect(schedule.getByRole("button", { name: IepProgramText.SAVE })).toBeEnabled();
+  });
+
+  it("puts the words of the timetable in place of the numbers, and the numbers back once it is off", async () => {
+    const schedule = await openSchedule([{ ...SERVICE, duration: "TIMETABLE" as never }]);
+    const duration = within(schedule.getByRole("group", { name: IepProgramFieldText.DURATION }));
+    expect(duration.queryByRole("spinbutton")).toBeNull();
+    expect(duration.getAllByText(IepProgramFieldText.AS_TIMETABLE)).toHaveLength(2);
+
+    await userEvent.click(duration.getByRole("switch", { name: IepProgramFieldText.AS_TIMETABLE }));
+    expect(duration.getAllByRole("spinbutton")).toHaveLength(2);
+  });
+
+  it("stops adding services at the most the server takes", async () => {
+    const schedule = await openSchedule(Array.from({ length: LIMITS.IEP_PROGRAM_SERVICES_MAX }, () => ({ ...SERVICE })));
+    expect(schedule.getByRole("button", { name: IepProgramText.ADD_SERVICE })).toBeDisabled();
   });
 
   it("writes the support at home as items with a heading and a text, reads them as bullets with the heading in bold, and takes one away with its icon", async () => {

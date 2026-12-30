@@ -5,7 +5,7 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepNoteText, IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
 import { IEP_PROGRAM_SECTIONS, IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList, IepProgramNote } from "#lib/validation/iep-program.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -39,6 +39,8 @@ export class IepProgramState {
   // In the goal being edited one short term goal is open at a time, and in it one strategy; -1 when all are closed.
   openShort = $state(0);
   openStrategy = $state(0);
+  // The service open in the schedule being edited; -1 when all are closed.
+  openService = $state(0);
 
   readonly #baseline = new Baseline<Draft | null>(() => this.draft);
   readonly maxNote = LIMITS.IEP_NOTE_MAX;
@@ -196,6 +198,17 @@ export class IepProgramState {
     this.openStrategy = openAfterRemoval(this.openStrategy, index);
   }
 
+  addService() {
+    const draft = this.draft as IepProgramContent["SCHEDULE"] | null;
+    if (draft) this.openService = draft.services.push(emptyService()) - 1;
+  }
+
+  dropService(index: number) {
+    const draft = this.draft as IepProgramContent["SCHEDULE"] | null;
+    draft?.services.splice(index, 1);
+    this.openService = openAfterRemoval(this.openService, index);
+  }
+
   // From its row in the table: the form opens on that short term goal.
   editShortGoal(index: number) {
     this.edit(IepProgramSection.GOALS);
@@ -227,6 +240,7 @@ export class IepProgramState {
     this.draft = draftOf(this.program.content, section);
     this.editing = section;
     this.openShortGoal(0);
+    this.openService = 0;
     this.#baseline.reset();
   }
 

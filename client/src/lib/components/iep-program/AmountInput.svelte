@@ -26,12 +26,17 @@
 
 <fieldset class="amount">
   <legend>{label}</legend>
-  <div class="line">
-    <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.FROM} hideLabel min={1} disabled={asTimetable} value={amount ? String(amount.from) : ""} oninput={setFrom} /></div>
-    <span class="word">{IepAmountWord.TO}</span>
-    <div class="number"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={amount?.from ?? 1} disabled={amount === null} error={rangeError(amount?.from, amount?.to)} value={amount?.to != null ? String(amount.to) : ""} oninput={(text) => amount && onchange({ ...amount, to: parseWhole(text) })} /></div>
-    <div class="unit"><Select id="{id}-unit" label={IepProgramFieldText.UNIT} hideLabel options={units} value={unit} disabled={amount === null} onchange={(next) => amount && onchange({ ...amount, unit: next })} /></div>
-  </div>
+  {#if asTimetable}
+    <!-- Said by the switch under it, so not twice to a screen reader. -->
+    <p class="line said" aria-hidden="true">{IepProgramFieldText.AS_TIMETABLE}</p>
+  {:else}
+    <div class="line">
+      <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.FROM} hideLabel min={1} value={amount ? String(amount.from) : ""} oninput={setFrom} /></div>
+      <span class="word">{IepAmountWord.TO}</span>
+      <div class="number"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={amount?.from ?? 1} disabled={amount === null} error={rangeError(amount?.from, amount?.to)} value={amount?.to != null ? String(amount.to) : ""} oninput={(text) => amount && onchange({ ...amount, to: parseWhole(text) })} /></div>
+      <div class="unit"><Select id="{id}-unit" label={IepProgramFieldText.UNIT} hideLabel options={units} value={unit} disabled={amount === null} onchange={(next) => amount && onchange({ ...amount, unit: next })} /></div>
+    </div>
+  {/if}
   {#if timetable}
     <TimetableChoice id="{id}-timetable" checked={asTimetable} onchange={(checked) => onchange(checked ? IepByTimetable.TIMETABLE : null)} />
   {/if}

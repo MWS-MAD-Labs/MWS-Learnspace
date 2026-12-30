@@ -1,102 +1,132 @@
 <script lang="ts">
-  import { Trash2 } from "@lucide/svelte";
-  import { IconButton, Switch, TextInput, Textarea } from "#lib/components/ui/index.ts";
+  import { Plus } from "@lucide/svelte";
+  import { tick } from "svelte";
+  import { AddButton, Button, EmptyState } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { amountLabel, daysLabel, emptyService, rateLabel } from "#lib/utils/iep-program.ts";
+  import { serviceFacts, servicesToFinish } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
-  import AddRow from "./AddRow.svelte";
-  import AmountInput from "./AmountInput.svelte";
-  import DaysPicker from "./DaysPicker.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
-  import RateInput from "./RateInput.svelte";
+  import ServiceForm from "./ServiceForm.svelte";
 
+  // The services on their days: read, each in a box of its own; edited, a list that folds with one open at a time.
   let { state }: { state: IepProgramState } = $props();
 
   const saved = $derived(state.program!.content.SCHEDULE);
   const draft = $derived(state.draft as IepProgramContent["SCHEDULE"]);
+  const editing = $derived(state.editing === IepProgramSection.SCHEDULE);
+
+  const addService = async () => {
+    state.addService();
+    await tick();
+    document.getElementById(`program-schedule-name-${state.openService}`)?.focus();
+  };
 </script>
 
 {#snippet view()}
   {#if saved.services.length === 0}<p class="muted">{IepProgramText.NOTHING_YET}</p>{/if}
   {#each saved.services as service, index (index)}
+    {@const facts = serviceFacts(service)}
     <article class="service" aria-label={service.name}>
-      <p class="sub">{service.name}</p>
-      <dl class="read">
-        {#if service.days.length > 0}<div><dt>{IepProgramFieldText.DAYS}</dt><dd>{daysLabel(service.days)}</dd></div>{/if}
-        {#if service.modification}<div><dt>{IepProgramFieldText.MODIFICATION}</dt><dd>{IepProgramFieldText.YES}</dd></div>{/if}
-        {#if service.accommodation}<div><dt>{IepProgramFieldText.ACCOMMODATION}</dt><dd>{IepProgramFieldText.YES}</dd></div>{/if}
-        {#if service.duration}<div><dt>{IepProgramFieldText.DURATION}</dt><dd>{amountLabel(service.duration)}</dd></div>{/if}
-        {#if service.frequency}<div><dt>{IepProgramFieldText.FREQUENCY}</dt><dd>{rateLabel(service.frequency)}</dd></div>{/if}
-        {#if service.location}<div><dt>{IepProgramFieldText.LOCATION}</dt><dd>{service.location}</dd></div>{/if}
-        {#if service.focus}<div><dt>{IepProgramFieldText.FOCUS}</dt><dd>{service.focus}</dd></div>{/if}
-      </dl>
+      <h3>{service.name}</h3>
+      {#if facts.length > 0}
+        <dl>
+          {#each facts as fact (fact.label)}<div class:wide={fact.wide}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}
+        </dl>
+      {/if}
     </article>
   {/each}
 {/snippet}
 
 {#snippet edit()}
-  <div class="stack">
-    {#each draft.services as service, index (index)}
-      <section class="service" aria-label="{IepProgramFieldText.SERVICE} {index + 1}">
-        <div class="service-head">
-          <h3>{IepProgramFieldText.SERVICE} {index + 1}</h3>
-          <IconButton label="{IepProgramText.REMOVE_SERVICE} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.services.splice(index, 1)} />
-        </div>
-        <TextInput id="program-schedule-name-{index}" label={IepProgramFieldText.SERVICE} maxlength={LIMITS.IEP_PROGRAM_LABEL_MAX} showCount bind:value={service.name} />
-        <DaysPicker id="program-schedule-days-{index}" days={service.days} onchange={(days) => (service.days = days)} />
-        <div class="switches">
-          <Switch id="program-schedule-modification-{index}" label={IepProgramFieldText.MODIFICATION} checked={service.modification} onchange={(checked) => (service.modification = checked)} />
-          <Switch id="program-schedule-accommodation-{index}" label={IepProgramFieldText.ACCOMMODATION} checked={service.accommodation} onchange={(checked) => (service.accommodation = checked)} />
-        </div>
-        <AmountInput id="program-schedule-duration-{index}" label={IepProgramFieldText.DURATION} value={service.duration} timetable onchange={(value) => (service.duration = value)} />
-        <RateInput id="program-schedule-frequency-{index}" label={IepProgramFieldText.FREQUENCY} value={service.frequency} timetable onchange={(value) => (service.frequency = value)} />
-        <TextInput id="program-schedule-location-{index}" label={IepProgramFieldText.LOCATION} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={service.location} />
-        <Textarea id="program-schedule-focus-{index}" label={IepProgramFieldText.FOCUS} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={service.focus} />
-      </section>
-    {/each}
-    {#if draft.services.length < LIMITS.IEP_PROGRAM_SERVICES_MAX}
-      <AddRow label={IepProgramText.ADD_SERVICE} onclick={() => draft.services.push(emptyService())} />
-    {/if}
-  </div>
+  {#if draft.services.length === 0}
+    <EmptyState title={IepProgramText.NO_SERVICE_TITLE} message={IepProgramText.NO_SERVICE_MESSAGE}>
+      {#snippet action()}<Button label={IepProgramText.ADD_SERVICE} size={ButtonSize.COMPACT} leading={Plus} onclick={addService} />{/snippet}
+    </EmptyState>
+  {:else}
+    <div class="head">
+      <p class="title">{IepProgramFieldText.SERVICES} <span class="count">{draft.services.length}/{LIMITS.IEP_PROGRAM_SERVICES_MAX}</span></p>
+      <AddButton label={IepProgramText.ADD_SERVICE} size={ButtonSize.COMPACT} disabled={draft.services.length >= LIMITS.IEP_PROGRAM_SERVICES_MAX} onclick={addService} />
+    </div>
+    <div class="list">
+      {#each draft.services as service, index (service)}
+        <ServiceForm {state} bind:service={draft.services[index]!} {index} />
+      {/each}
+    </div>
+  {/if}
 {/snippet}
 
-<ProgramSectionCard {state} section={IepProgramSection.SCHEDULE} {view} {edit} />
+<ProgramSectionCard {state} section={IepProgramSection.SCHEDULE} {view} {edit} unfinished={editing && draft ? servicesToFinish(draft) : undefined} />
 
 <style lang="scss">
-  // One service after another, set apart by a line, not by boxes.
-  .service {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
-
-    &:first-child {
-      padding-top: 0;
-      border-top: 0;
-    }
+  .service,
+  .list {
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
   }
 
-  .service-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
+  .service {
+    overflow: hidden;
+    font-size: var(--text-sm);
   }
 
   h3 {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface-sunken);
+    font-family: var(--font-body);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  // Three facts beside each other, the focus the whole width under them.
+  dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  dd {
+    margin: var(--space-1) 0 0;
+    line-height: 1.5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  .title {
     margin: 0;
     font-size: var(--text-sm);
     font-weight: 600;
   }
 
-  .switches {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-6, var(--space-4));
+  .count {
+    margin-inline-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
   }
 </style>

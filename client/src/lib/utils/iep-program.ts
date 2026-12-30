@@ -37,7 +37,7 @@ import {
   identitySchema,
   measuresSchema,
   performancePayloadSchema,
-  scheduleSchema,
+  schedulePayloadSchema,
   servicesSchema,
   teamSchema,
   type IepAmount,
@@ -418,6 +418,30 @@ export function goalsToFinish(draft: IepProgramContent["GOALS"]): string | undef
   return names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined;
 }
 
+type ServiceDraft = IepProgramContent["SCHEDULE"]["services"][number];
+
+export const isServiceFinished = (service: ServiceDraft) => schedulePayloadSchema.shape.services.element.safeParse(service).success;
+export function servicesToFinish(draft: IepProgramContent["SCHEDULE"]): string | undefined {
+  const names = draft.services.flatMap((service, index) => (isServiceFinished(service) ? [] : [`${IepProgramFieldText.SERVICE} ${index + 1}`]));
+  return names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined;
+}
+
+export type ServiceFact = { label: IepProgramFieldText; value: string; wide: boolean };
+
+// A scheduled service as it is read on the page: what was not set is left out, and the focus takes the whole width.
+export function serviceFacts(service: ServiceDraft): ServiceFact[] {
+  const support = [...(service.modification ? [IepProgramFieldText.MODIFICATION] : []), ...(service.accommodation ? [IepProgramFieldText.ACCOMMODATION] : [])];
+  const facts: [IepProgramFieldText, string][] = [
+    [IepProgramFieldText.DAYS, daysLabel(service.days)],
+    [IepProgramFieldText.DURATION, amountLabel(service.duration)],
+    [IepProgramFieldText.FREQUENCY, rateLabel(service.frequency)],
+    [IepProgramFieldText.LOCATION, service.location],
+    [IepProgramFieldText.SUPPORT, support.join(", ")],
+    [IepProgramFieldText.FOCUS, service.focus],
+  ];
+  return facts.filter(([, value]) => value !== "").map(([label, value]) => ({ label, value, wide: label === IepProgramFieldText.FOCUS }));
+}
+
 // What is sent: the section without the numbers the server counts.
 export function payloadOf(
   section: IepProgramSection,
@@ -437,7 +461,7 @@ const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
   [IepProgramSection.PERFORMANCE]: performancePayloadSchema,
   [IepProgramSection.SERVICES]: servicesSchema,
   [IepProgramSection.GOALS]: goalsPayloadSchema,
-  [IepProgramSection.SCHEDULE]: scheduleSchema,
+  [IepProgramSection.SCHEDULE]: schedulePayloadSchema,
   [IepProgramSection.MEASURES]: measuresSchema,
   [IepProgramSection.HOME]: homeSchema,
   [IepProgramSection.CONSENT]: consentSchema,

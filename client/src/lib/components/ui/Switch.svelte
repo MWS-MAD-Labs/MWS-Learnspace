@@ -49,6 +49,7 @@
     }
 
     .label {
+      font-size: var(--text-sm);
       font-weight: 400;
     }
   }

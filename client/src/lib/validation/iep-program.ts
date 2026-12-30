@@ -166,6 +166,11 @@ export type IepProgramProfile = IepProgram["profile"];
 // Words that are more than spaces, as the server asks.
 const written = (max: number) => z.string().trim().min(1).max(max);
 
+// What is sent for the schedule: every service named.
+export const schedulePayloadSchema = z.object({
+  services: z.array(scheduleSchema.shape.services.element.extend({ name: written(LIMITS.IEP_PROGRAM_LABEL_MAX) })).max(LIMITS.IEP_PROGRAM_SERVICES_MAX),
+});
+
 // What is sent for the goals: the same without the numbers the server counts, and with an id for a goal or a short term goal written now.
 export const goalsPayloadSchema = z.object({
   goals: z
