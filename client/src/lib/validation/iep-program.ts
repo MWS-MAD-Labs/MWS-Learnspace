@@ -176,6 +176,9 @@ export const homePayloadSchema = z.object({
   items: z.array(homeSchema.shape.items.element.extend({ text: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_POINTS_MAX),
 });
 
+// What is sent for the consent: recorded whole, with who decided and when.
+export const consentPayloadSchema = z.object({ decision: z.enum(IepConsentDecision), name: written(LIMITS.IEP_PROGRAM_NAME_MAX), date });
+
 // What is sent for the goals: the same without the numbers the server counts, and with an id for a goal or a short term goal written now.
 export const goalsPayloadSchema = z.object({
   goals: z

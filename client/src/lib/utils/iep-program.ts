@@ -31,7 +31,7 @@ import {
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import {
-  consentSchema,
+  consentPayloadSchema,
   goalsPayloadSchema,
   homePayloadSchema,
   identitySchema,
@@ -423,12 +423,19 @@ type ServiceDraft = IepProgramContent["SCHEDULE"]["services"][number];
 export const isServiceFinished = (service: ServiceDraft) => schedulePayloadSchema.shape.services.element.safeParse(service).success;
 export const isHomeItemFinished = (item: IepProgramContent["HOME"]["items"][number]) => homePayloadSchema.shape.items.element.safeParse(item).success;
 // The rows of a list that still hold Save back, by their number.
-function toFinish(name: IepProgramFieldText, finished: boolean[]): string | undefined {
-  const names = finished.flatMap((done, index) => (done ? [] : [`${name} ${index + 1}`]));
-  return names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined;
-}
+const toFinish = (name: IepProgramFieldText, finished: boolean[]) => stillToFinish(finished.flatMap((done, index) => (done ? [] : [`${name} ${index + 1}`])));
+const stillToFinish = (names: string[]): string | undefined => (names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined);
 export const servicesToFinish = (draft: IepProgramContent["SCHEDULE"]) => toFinish(IepProgramFieldText.SERVICE, draft.services.map(isServiceFinished));
 export const homeToFinish = (draft: IepProgramContent["HOME"]) => toFinish(IepProgramFieldText.ITEM, draft.items.map(isHomeItemFinished));
+// The parts of the consent not given yet: it is recorded whole.
+export function consentToFinish(draft: IepProgramContent["CONSENT"]): string | undefined {
+  const { decision, name, date } = consentPayloadSchema.shape;
+  return stillToFinish([
+    ...(decision.safeParse(draft.decision).success ? [] : [IepProgramFieldText.DECISION]),
+    ...(name.safeParse(draft.name).success ? [] : [IepProgramFieldText.FULL_NAME]),
+    ...(date.safeParse(draft.date).success ? [] : [IepProgramFieldText.DATE]),
+  ]);
+}
 
 export type SupportKind = IepAdaptation.MODIFICATION | IepAdaptation.ACCOMMODATION;
 export const SUPPORT_LABEL: Record<SupportKind, IepProgramFieldText> = {
@@ -489,7 +496,7 @@ const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
   [IepProgramSection.SCHEDULE]: schedulePayloadSchema,
   [IepProgramSection.MEASURES]: measuresSchema,
   [IepProgramSection.HOME]: homePayloadSchema,
-  [IepProgramSection.CONSENT]: consentSchema,
+  [IepProgramSection.CONSENT]: consentPayloadSchema,
 };
 
 // The same checks as the server, with the same limits.

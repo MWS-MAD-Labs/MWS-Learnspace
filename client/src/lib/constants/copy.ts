@@ -3017,6 +3017,7 @@ export enum IepProgramText {
   REOPEN_TITLE = "Reopen the IEP",
   INCOMPLETE_HINT = "Fill in the sections with a border before sending.",
   DATE_TO = "to",
+  CONSENT_NONE = "The parents' decision is not recorded yet.",
   CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
   APPROVED_BY = "Approved by",
   SENT = "Sent",

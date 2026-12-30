@@ -461,6 +461,9 @@ describe("the way an IEP goes", () => {
     const filled = await fill(id, teacher);
     const sent = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
 
+    // Whole or not at all.
+    for (const part of [{ decision: null }, { name: "  " }, { date: null }]) expect((await section(id, IepProgramSection.CONSENT, teacher, sent.body.data!.version, { ...consent, ...part })).status).toBe(400);
+
     const recorded = await section(id, IepProgramSection.CONSENT, await signIn(world.coordinator, MANAGER), sent.body.data!.version, consent);
 
     expect(recorded.status).toBe(200);

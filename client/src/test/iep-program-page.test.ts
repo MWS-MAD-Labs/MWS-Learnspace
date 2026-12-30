@@ -741,6 +741,37 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(home.getByText(IepProgramText.NO_ITEM_TITLE)).toBeInTheDocument();
   });
 
+  const openConsent = async (consent: IepProgramContent["CONSENT"]) => {
+    const program = iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_record_consent: true, content: { ...completeContent(), CONSENT: consent } });
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(program)], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.CONSENT)]: [ok({ ...program, version: 2 })] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await show(IepProgramSection.CONSENT);
+    return { fetch, card: within(section(IepProgramSection.CONSENT)) };
+  };
+
+  it("records the consent whole: Save waits for the decision, the name and the date, and the foot names what is missing", async () => {
+    const { fetch, card } = await openConsent({ decision: null, name: "", date: null });
+    expect(card.getByText(IepProgramText.CONSENT_NONE)).toBeInTheDocument();
+    await edit(IepProgramSection.CONSENT);
+    expect(card.getByText(`${IepProgramText.TO_FINISH} Decision, Full Name, Date`)).toBeInTheDocument();
+
+    await userEvent.type(card.getByLabelText(IepProgramFieldText.FULL_NAME), "Raden Soerjo");
+    await userEvent.click(card.getByRole("radio", { name: "Agrees with the IEP" }));
+    expect(card.getByText(`${IepProgramText.TO_FINISH} Date`)).toBeInTheDocument();
+    expect(card.getByRole("button", { name: IepProgramText.SAVE })).toBeDisabled();
+    await userEvent.type(card.getByLabelText(IepProgramFieldText.DATE), "2026-11-23");
+    await userEvent.click(card.getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT").data).toEqual({ decision: "AGREE", name: "Raden Soerjo", date: "2026-11-23" });
+  });
+
+  it("reads the consent as the decision, who gave it and when", async () => {
+    const { card } = await openConsent({ decision: "DISAGREE" as never, name: "Raden Soerjo", date: "2026-11-23" });
+    expect(card.getAllByRole("definition").map((item) => item.textContent)).toEqual(["Does not agree with the IEP", "Raden Soerjo", "2026-11-23"]);
+  });
+
   it("stops adding items for home at the most the server takes", async () => {
     const content = iepProgram().content;
     content.HOME.items = Array.from({ length: LIMITS.IEP_PROGRAM_POINTS_MAX }, (_, index) => ({ title: "", text: `Item text ${index}` }));

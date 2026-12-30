@@ -162,7 +162,9 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .strict(),
   [IepProgramSection.CONSENT]: z
     .object({ decision: z.enum(IepConsentDecision).nullable(), name: open(LIMITS.IEP_PROGRAM_NAME_MAX), date: day().nullable() })
-    .strict(),
+    .strict()
+    // Recorded whole: a name without a decision, or a decision without who and when, is no consent.
+    .refine((consent) => consent.decision !== null && consent.name !== "" && consent.date !== null, IepProgramErrorMessage.CONSENT_INCOMPLETE),
 } as const;
 
 export type IepProgramSections = { [K in IepProgramSection]: z.infer<(typeof IEP_PROGRAM_SECTION_SCHEMAS)[K]> };

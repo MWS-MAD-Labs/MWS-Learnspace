@@ -111,6 +111,7 @@ export enum IepProgramErrorMessage {
   RANGE = "The second number cannot be less than the first",
   NOT_IN_REVIEW = "The IEP is not waiting for the coordinator",
   NOT_APPROVED = "The IEP is not approved",
+  CONSENT_INCOMPLETE = "The consent needs the decision, the full name and the date",
   CONSENT_NOT_YET = "The consent is recorded once the IEP is with the coordinator or approved",
   REASON_REQUIRED = "Say why the IEP goes back",
   INCOMPLETE = "Fill in every section except the team and the consent before sending the IEP. Still empty:",
