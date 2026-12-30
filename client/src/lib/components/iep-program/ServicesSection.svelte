@@ -8,9 +8,9 @@
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
   import { ACCOMMODATION_KINDS, amountLabel, duplicateError, rateLabel, subjectsLeft, type AccommodationKind } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
-  import AccommodationPanel from "./AccommodationPanel.svelte";
   import AdaptationTable from "./AdaptationTable.svelte";
   import AmountInput from "./AmountInput.svelte";
+  import LinesPanel from "./LinesPanel.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
   import RateInput from "./RateInput.svelte";
 
@@ -20,6 +20,7 @@
   let kind = $state<AccommodationKind>("instructional");
 
   const TABS = "program-accommodation";
+  const WORDS = { max: LIMITS.IEP_PROGRAM_LABEL_MAX, addLabel: IepProgramText.ADD_ACCOMMODATION, removeLabel: IepProgramText.REMOVE_ACCOMMODATION, placeholder: IepProgramText.ACCOMMODATION_PLACEHOLDER };
   const saved = $derived(programState.program!.content.SERVICES);
   const draft = $derived(programState.draft as Services);
   const facts = $derived(
@@ -65,7 +66,7 @@
     {@render accommodationTabs(saved)}
     {#each ACCOMMODATION_KINDS as { key } (key)}
       <div role="tabpanel" id="{TABS}-panel-{key}" aria-labelledby="{TABS}-{key}" hidden={key !== kind}>
-        <AccommodationPanel id="{TABS}-{key}" items={saved.accommodations[key]} />
+        <LinesPanel id="{TABS}-{key}" {...WORDS} items={saved.accommodations[key]} />
       </div>
     {/each}
   </section>
@@ -110,7 +111,7 @@
     <!-- All three stay on the page, so words typed under one tab are there on the way back. -->
     {#each ACCOMMODATION_KINDS as { key } (key)}
       <div role="tabpanel" id="{TABS}-panel-{key}" aria-labelledby="{TABS}-{key}" hidden={key !== kind}>
-        <AccommodationPanel id="{TABS}-{key}" items={draft.accommodations[key]} onchange={(items) => (draft.accommodations[key] = items)} />
+        <LinesPanel id="{TABS}-{key}" {...WORDS} items={draft.accommodations[key]} onchange={(items) => (draft.accommodations[key] = items)} />
       </div>
     {/each}
   </section>

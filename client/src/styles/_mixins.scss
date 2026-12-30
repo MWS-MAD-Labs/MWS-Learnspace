@@ -152,7 +152,8 @@
 
 // The forms and read views of the sections of the IEP of a semester.
 @mixin program-form {
-  .stack {
+  // Not the table, whose own `stack` puts its rows one under the other on a phone.
+  .stack:not(table) {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);

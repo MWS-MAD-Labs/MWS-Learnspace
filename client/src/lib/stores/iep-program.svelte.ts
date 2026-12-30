@@ -5,7 +5,7 @@ import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepNoteText, IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
 import { IEP_PROGRAM_SECTIONS, IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyShortGoal, isLastRequired, isSectionValid, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList, IepProgramNote } from "#lib/validation/iep-program.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
@@ -34,6 +34,11 @@ export class IepProgramState {
   // One section is shown at a time, and in the goals one long term goal at a time.
   active = $state<IepProgramSection>(IepProgramSection.IDENTITY);
   goal = $state(0);
+  // The learning expectations are shown in place of a goal.
+  onLearning = $state(false);
+  // In the goal being edited one short term goal is open at a time, and in it one strategy; -1 when all are closed.
+  openShort = $state(0);
+  openStrategy = $state(0);
 
   readonly #baseline = new Baseline<Draft | null>(() => this.draft);
   readonly maxNote = LIMITS.IEP_NOTE_MAX;
@@ -120,6 +125,17 @@ export class IepProgramState {
 
   pickGoal(index: number) {
     this.goal = index;
+    this.onLearning = false;
+    this.openShortGoal(0);
+  }
+
+  pickLearning() {
+    this.onLearning = true;
+  }
+
+  openShortGoal(index: number) {
+    this.openShort = index;
+    this.openStrategy = 0;
   }
 
   canMarkDone(section: IepProgramSection) {
@@ -152,20 +168,45 @@ export class IepProgramState {
     const draft = this.draft as IepProgramContent["GOALS"] | null;
     if (!draft) return;
     draft.goals.push(emptyGoal(area));
-    this.goal = draft.goals.length - 1;
+    this.pickGoal(draft.goals.length - 1);
   }
 
   addShortGoal() {
     this.edit(IepProgramSection.GOALS);
     const draft = this.draft as IepProgramContent["GOALS"] | null;
-    draft?.goals[this.goal]?.short_goals.push(emptyShortGoal());
+    const goal = draft?.goals[this.goal];
+    if (goal) this.openShortGoal(goal.short_goals.push(emptyShortGoal()) - 1);
+  }
+
+  dropShortGoal(index: number) {
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    draft?.goals[this.goal]?.short_goals.splice(index, 1);
+    this.openShort = openAfterRemoval(this.openShort, index);
+  }
+
+  addStrategy(shortIndex: number) {
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    const short = draft?.goals[this.goal]?.short_goals[shortIndex];
+    if (short) this.openStrategy = short.strategies.push(emptyStrategy()) - 1;
+  }
+
+  dropStrategy(shortIndex: number, index: number) {
+    const draft = this.draft as IepProgramContent["GOALS"] | null;
+    draft?.goals[this.goal]?.short_goals[shortIndex]?.strategies.splice(index, 1);
+    this.openStrategy = openAfterRemoval(this.openStrategy, index);
+  }
+
+  // From its row in the table: the form opens on that short term goal.
+  editShortGoal(index: number) {
+    this.edit(IepProgramSection.GOALS);
+    this.openShortGoal(index);
   }
 
   removeGoal(index: number) {
     const draft = this.draft as IepProgramContent["GOALS"] | null;
     if (!draft) return;
     draft.goals.splice(index, 1);
-    this.goal = Math.max(0, Math.min(this.goal, draft.goals.length - 1));
+    this.pickGoal(Math.max(0, Math.min(this.goal, draft.goals.length - 1)));
   }
 
   // A short term goal is taken out from the table, after asking, and saved at once.
@@ -185,6 +226,7 @@ export class IepProgramState {
     this.refusal = null;
     this.draft = draftOf(this.program.content, section);
     this.editing = section;
+    this.openShortGoal(0);
     this.#baseline.reset();
   }
 

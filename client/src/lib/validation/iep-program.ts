@@ -164,6 +164,9 @@ export type IepRate = z.infer<typeof rateSchema>;
 export type IepProgramContent = IepProgram["content"];
 export type IepProgramProfile = IepProgram["profile"];
 
+// Words that are more than spaces, as the server asks.
+const written = (max: number) => z.string().trim().min(1).max(max);
+
 // What is sent for the goals: the same without the numbers the server counts, and with an id for a goal or a short term goal written now.
 export const goalsPayloadSchema = z.object({
   goals: z
@@ -171,18 +174,20 @@ export const goalsPayloadSchema = z.object({
       z.object({
         id: z.uuid(),
         area: label,
-        statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX),
+        statement: written(LIMITS.IEP_PROGRAM_TEXT_MAX),
         short_goals: z
           .array(
             z.object({
               id: z.uuid(),
-              statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX),
-              strategies: z.array(z.object({ title: z.string().min(1).max(LIMITS.IEP_PROGRAM_LINE_MAX), description: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_STRATEGIES_MAX),
+              statement: written(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX),
+              strategies: z.array(z.object({ title: written(LIMITS.IEP_PROGRAM_LINE_MAX), description: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_STRATEGIES_MAX),
             }),
           )
           .max(LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX),
       }),
     )
     .max(LIMITS.IEP_PROGRAM_GOALS_MAX),
-  learning: goalsSchema.shape.learning,
+  learning: z
+    .array(z.object({ expectation: written(LIMITS.IEP_PROGRAM_TEXT_MAX), strategies: z.array(written(LIMITS.IEP_PROGRAM_LINE_MAX)).max(LIMITS.IEP_PROGRAM_ITEMS_MAX), assessments: z.array(written(LIMITS.IEP_PROGRAM_LINE_MAX)).max(LIMITS.IEP_PROGRAM_ITEMS_MAX) }))
+    .max(LIMITS.IEP_PROGRAM_LEARNING_MAX),
 });

@@ -56,6 +56,16 @@ describe("the PDF of the IEP of a semester", () => {
     expect(new TextDecoder().decode((await renderIepProgramPdf(written)).slice(0, 5))).toBe("%PDF-");
   });
 
+  it("has the learning expectations after the goals once there are words for them", async () => {
+    const learning = [{ expectation: "Works more and more alone", strategies: ["Short written instructions"], assessments: [] }];
+    const written = { ...program, content: { ...program.content, GOALS: { ...program.content.GOALS, learning } } } as IepProgramResponse;
+    const text = JSON.stringify(iepProgramDocument(written));
+
+    for (const word of ["Learning Expectations", "Learning Strategies", "Assessment Methods", "Works more and more alone", "Short written instructions"]) expect(text).toContain(word);
+    expect(JSON.stringify(iepProgramDocument(program))).not.toContain("Learning Expectations");
+    expect(new TextDecoder().decode((await renderIepProgramPdf(written)).slice(0, 5))).toBe("%PDF-");
+  });
+
   it("writes a file with the name of the student and the semester, and a real PDF", async () => {
     expect(iepProgramFileName(program)).toBe("Kirana Kusuma - IEP Semester 1.pdf");
     const bytes = await renderIepProgramPdf(program);

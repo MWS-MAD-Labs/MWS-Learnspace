@@ -7,10 +7,11 @@ import { IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/con
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
+import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
-import { CATALOG, PROGRAM_ID, REQUIRED, SEMESTER_ID, completeContent, iepProgram, programList, startedContent } from "./iep-program-fixtures.ts";
+import { CATALOG, PROGRAM_ID, REQUIRED, SEMESTER_ID, completeContent, emptyContent, iepProgram, programList, startedContent } from "./iep-program-fixtures.ts";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
@@ -340,63 +341,186 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(screen.queryByRole("button", { name: `${TITLE.IDENTITY} ${IepProgramText.SECTION_ACTIONS}` })).toBeNull();
   });
 
-  it("adds a long term goal inside the edit form, edits one goal at a time under its tab, and takes one out with its icon", async () => {
-    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content: completeContent() }))] });
+  const sentGoals = (fetch: ReturnType<typeof vi.fn>) => sent(fetch, "PUT").data as IepProgramContent["GOALS"];
+  const openGoals = async (content = completeContent(), handlers = {}, catalog = CATALOG) => {
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: catalog })], [PROGRAM]: [ok(iepProgram({ content }))], ...handlers });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     await edit(IepProgramSection.GOALS);
-    await userEvent.click(within(section(IepProgramSection.GOALS)).getByRole("button", { name: IepProgramText.ADD_LONG_GOAL }));
-    const goals = section(IepProgramSection.GOALS);
-    expect(within(goals).getAllByRole("tab")).toHaveLength(2);
-    expect(within(goals).getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
-    expect(within(goals).getByRole("heading", { name: "Long Term Goal 2" })).toBeInTheDocument();
-    expect(within(goals).getByRole("button", { name: IepProgramText.ADD_SHORT_GOAL })).toBeInTheDocument();
+    return fetch;
+  };
+  const goalsCard = () => within(section(IepProgramSection.GOALS));
+  const press = (name: string) => userEvent.click(goalsCard().getByRole("button", { name }));
+  const pick = (name: RegExp | string) => userEvent.click(goalsCard().getByRole("tab", { name }));
+  const LEARNING = { expectation: "Works more and more alone", strategies: ["Short written instructions"], assessments: ["Portfolio"] };
+  const withStrategies = () => {
+    const content = completeContent();
+    content.GOALS.goals[0]!.short_goals[0]!.strategies = [{ title: "Read aloud", description: "Reads aloud with the teacher" }, { title: "Word cards", description: "Sorts the cards" }];
+    return content;
+  };
 
-    await userEvent.click(within(goals).getByRole("button", { name: `${IepProgramText.REMOVE} ${IepProgramFieldText.LONG_GOAL} 2` }));
-    expect(within(goals).queryAllByRole("tab")).toHaveLength(0);
-    expect(within(goals).getByRole("heading", { name: "Long Term Goal 1" })).toBeInTheDocument();
+  it("offers only a long term goal while the plan has none, and a short term goal once there is one to write it under", async () => {
+    await openGoals(emptyContent());
+    expect(goalsCard().getByText(IepProgramText.NO_GOAL_MESSAGE)).toBeInTheDocument();
+    expect(goalsCard().getAllByRole("button", { name: /^Add/ })).toHaveLength(1);
+
+    await press(IepProgramText.ADD_LONG_GOAL);
+    expect(goalsCard().getByLabelText(IepProgramFieldText.LONG_GOAL_TEXT)).toHaveFocus();
+    expect(goalsCard().getByRole("button", { name: IepProgramText.ADD_SHORT_GOAL })).toBeInTheDocument();
   });
 
-  it("reads one long term goal at a time under its tab, with a table of its short term goals and every strategy in full", async () => {
+  it("says why no goal can be added while there is no performance area to choose from", async () => {
+    await openGoals(emptyContent(), {}, []);
+    expect(goalsCard().getByText(IepProgramText.NO_AREA)).toBeInTheDocument();
+    expect(goalsCard().getByRole("button", { name: IepProgramText.ADD_LONG_GOAL })).toBeDisabled();
+  });
+
+  it("edits one long term goal at a time under its tab, and takes one out with its icon", async () => {
+    await openGoals();
+    await press(IepProgramText.ADD_LONG_GOAL);
+    expect(goalsCard().getAllByRole("tab")).toHaveLength(3);
+    expect(goalsCard().getByRole("tab", { name: /^Goal 2/ })).toHaveAttribute("aria-selected", "true");
+    expect(goalsCard().getByRole("heading", { name: "Long Term Goal 2" })).toBeInTheDocument();
+
+    await press(`${IepProgramText.REMOVE} ${IepProgramFieldText.LONG_GOAL} 2`);
+    expect(goalsCard().getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Goal 1", IepProgramFieldText.LEARNING]);
+    expect(goalsCard().getByRole("heading", { name: "Long Term Goal 1" })).toBeInTheDocument();
+  });
+
+  it("adds a short term goal to the goal under its tab and a strategy to the short term goal that is open, and sends each in its place", async () => {
+    const fetch = await openGoals(completeContent(), { [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.GOALS)]: [ok(iepProgram({ version: 2 }))] });
+    await press(IepProgramText.ADD_LONG_GOAL);
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.LONG_GOAL_TEXT), "Follows steps");
+    await press(IepProgramText.ADD_SHORT_GOAL);
+    expect(goalsCard().getByLabelText(IepProgramFieldText.SHORT_GOAL_TEXT)).toHaveFocus();
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.SHORT_GOAL_TEXT), "Follows two steps");
+    await press(IepProgramText.ADD_SHORT_GOAL);
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.SHORT_GOAL_TEXT), "Follows three steps");
+    await press(`${IepProgramText.ADD_STRATEGY} 2.2`);
+    expect(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toHaveFocus();
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TITLE), "Step cards");
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TEXT), "Shows a card for each step");
+    await press(IepProgramText.SAVE);
+
+    const sent = sentGoals(fetch);
+    expect(sent.goals[0]!.short_goals).toHaveLength(1);
+    expect(sent.goals[1]!.short_goals.map((short) => [short.statement, short.strategies])).toEqual([
+      ["Follows two steps", []],
+      ["Follows three steps", [{ title: "Step cards", description: "Shows a card for each step" }]],
+    ]);
+    // The learning expectations nobody wrote are not sent.
+    expect(sent.learning).toEqual([]);
+  });
+
+  it("keeps one strategy open at a time with the titles of the others in sight, and what was typed stays when it is closed", async () => {
+    await openGoals(withStrategies());
+    expect(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toHaveValue("Read aloud");
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TITLE), " daily");
+
+    await userEvent.click(goalsCard().getByRole("button", { name: /Word cards/ }));
+    expect(goalsCard().getAllByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toHaveLength(1);
+    expect(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toHaveValue("Word cards");
+    expect(goalsCard().getByText("Read aloud daily")).toBeInTheDocument();
+
+    // Taking out the one above leaves the open one open.
+    await press(`${IepProgramText.REMOVE} Strategy 1.1.1`);
+    expect(goalsCard().getByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toHaveValue("Word cards");
+    await press(`${IepProgramText.REMOVE} Strategy 1.1.1`);
+    expect(goalsCard().queryByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toBeNull();
+  });
+
+  it("opens the form on the short term goal whose Edit was pressed in the table", async () => {
     const content = completeContent();
-    content.GOALS.goals[0]!.short_goals[0]!.strategies = [{ title: "Read aloud", description: "Reads aloud with the teacher every morning" }];
+    const goal = content.GOALS.goals[0]!;
+    goal.short_goals.push({ ...goal.short_goals[0]!, id: "a0a00000-0000-4000-8000-0000000000ab", number: "1.2", statement: "Reads a page", strategies: [] });
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await show(IepProgramSection.GOALS);
+    await press(`${IepProgramText.SHORT_GOAL_ACTIONS} 1.2`);
+    await userEvent.click(screen.getByRole("menuitem", { name: IepProgramText.EDIT }));
+
+    expect(goalsCard().getByLabelText(IepProgramFieldText.SHORT_GOAL_TEXT)).toHaveValue("Reads a page");
+  });
+
+  it("marks the tabs that hold Save back and names them at the foot, spaces alone being no words", async () => {
+    await openGoals();
+    await press(IepProgramText.ADD_LONG_GOAL);
+    const dotOf = (name: RegExp) => within(goalsCard().getByRole("tab", { name })).queryByRole("img");
+    expect(dotOf(/^Goal 1/)).toBeNull();
+    expect(dotOf(/^Goal 2/)).not.toBeNull();
+    expect(goalsCard().getByText(`${IepProgramText.TO_FINISH} Goal 2`)).toBeInTheDocument();
+
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.LONG_GOAL_TEXT), "   ");
+    expect(goalsCard().getByRole("button", { name: IepProgramText.SAVE })).toBeDisabled();
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.LONG_GOAL_TEXT), "Follows steps");
+    expect(dotOf(/^Goal 2/)).toBeNull();
+    expect(goalsCard().getByRole("button", { name: IepProgramText.SAVE })).toBeEnabled();
+  });
+
+  it("writes the learning expectations in a form that is there from the start, and asks for the expectation once a list is filled", async () => {
+    const fetch = await openGoals(completeContent(), { [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.GOALS)]: [ok(iepProgram({ version: 2 }))] });
+    await pick(IepProgramFieldText.LEARNING);
+    expect(goalsCard().getByText(IepProgramText.LEARNING_LEAD)).toBeInTheDocument();
+    expect(goalsCard().queryByRole("button", { name: IepProgramText.ADD_LONG_GOAL })).toBeNull();
+
+    await userEvent.type(goalsCard().getByLabelText(IepProgramText.ADD_LEARNING_STRATEGY), `${LEARNING.strategies[0]}{Enter}`);
+    expect(goalsCard().getByText(`${IepProgramText.TO_FINISH} ${IepProgramFieldText.LEARNING}`)).toBeInTheDocument();
+    await userEvent.type(goalsCard().getByLabelText(IepProgramText.ADD_ASSESSMENT_METHOD), `${LEARNING.assessments[0]}{Enter}`);
+    await userEvent.type(goalsCard().getByLabelText(IepProgramFieldText.EXPECTATION), LEARNING.expectation);
+    await press(IepProgramText.SAVE);
+
+    const sent = sentGoals(fetch);
+    expect(sent.learning).toEqual([LEARNING]);
+    expect(sent.goals).toHaveLength(1);
+  });
+
+  it("keeps every learning expectation of an older plan that holds more than one", async () => {
+    const content = completeContent();
+    content.GOALS.learning = [LEARNING, { expectation: "Asks for help", strategies: [], assessments: [] }];
+    const fetch = await openGoals(content, { [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.GOALS)]: [ok(iepProgram({ version: 2 }))] });
+    await pick(IepProgramFieldText.LEARNING);
+    const second = within(goalsCard().getByRole("region", { name: `${IepProgramFieldText.LEARNING} 2` }));
+    await userEvent.type(second.getByLabelText(IepProgramFieldText.EXPECTATION), " early");
+    await press(IepProgramText.SAVE);
+
+    expect(sentGoals(fetch).learning).toEqual([LEARNING, { expectation: "Asks for help early", strategies: [], assessments: [] }]);
+  });
+
+  it("reads one long term goal at a time under its tab, with every strategy in full, and the learning expectations under the last tab", async () => {
+    const content = withStrategies();
     content.GOALS.goals.push({ ...content.GOALS.goals[0]!, id: "a0a00000-0000-4000-8000-0000000000aa", number: "2", area: "Area Kognitif", statement: "Follows steps", short_goals: [] });
+    content.GOALS.learning = [LEARNING];
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     const goals = within(await show(IepProgramSection.GOALS));
 
-    expect(goals.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([`Goal 1 · ${content.GOALS.goals[0]!.area}`, "Goal 2 · Area Kognitif"]);
+    expect(goals.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual(["Goal 1", "Goal 2", IepProgramFieldText.LEARNING]);
     const table = goals.getByRole("table");
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent?.trim()).slice(0, 3)).toEqual([IepProgramText.NO, IepProgramFieldText.SHORT_GOAL, IepProgramText.STRATEGIES]);
-    expect(within(table).getByText("Read aloud")).toBeInTheDocument();
-    expect(within(table).getByText("Reads aloud with the teacher every morning")).toBeInTheDocument();
+    for (const words of ["Read aloud", "Reads aloud with the teacher", "Word cards", "Sorts the cards"]) expect(within(table).getByText(words)).toBeInTheDocument();
 
-    await userEvent.click(goals.getByRole("tab", { name: "Goal 2 · Area Kognitif" }));
+    await pick("Goal 2");
     expect(goals.getByText("Follows steps")).toBeInTheDocument();
+    expect(goals.getByText(/Area Kognitif/)).toBeInTheDocument();
     expect(goals.queryByRole("table")).toBeNull();
+
+    await pick(IepProgramFieldText.LEARNING);
+    for (const words of [LEARNING.expectation, LEARNING.strategies[0]!, LEARNING.assessments[0]!]) expect(goals.getByText(words)).toBeInTheDocument();
+    expect(goals.queryByRole("textbox")).toBeNull();
   });
 
-  it("takes every level of the goals away with the same icon at the right of its heading, and has no box in a box", async () => {
-    const content = completeContent();
-    content.GOALS.goals[0]!.short_goals[0]!.strategies = [{ title: "Read aloud", description: "Reads aloud with the teacher" }];
-    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
-    render(ProgramPage);
-    await screen.findByRole("heading", { name: IepProgramText.TITLE });
-    await edit(IepProgramSection.GOALS);
-    const goals = within(section(IepProgramSection.GOALS));
-
-    // One icon for the long term goal, one for the short term goal and one for its strategy; each beside the heading of its level.
+  it("takes every level of the goals away with the same icon at the right of its heading", async () => {
+    await openGoals(withStrategies());
     for (const [heading, icon] of [
       ["Long Term Goal 1", `${IepProgramText.REMOVE} Long Term Goal 1`],
-      ["Short Term Goal 1.1", `${IepProgramText.REMOVE} Short Term Goal 1.1`],
-      ["Strategy 1", `${IepProgramText.REMOVE} Strategy 1.1.1`],
+      [/^1\.1 Short Term Goal/, `${IepProgramText.REMOVE} Short Term Goal 1.1`],
+      [/^1 Strategy/, `${IepProgramText.REMOVE} Strategy 1.1.1`],
     ] as const) {
-      const header = goals.getByRole("heading", { name: heading }).parentElement!;
+      const header = goalsCard().getByRole("heading", { name: heading }).parentElement!;
       expect(within(header).getByRole("button", { name: icon })).toBeInTheDocument();
     }
-    await userEvent.click(goals.getByRole("button", { name: `${IepProgramText.REMOVE} Strategy 1.1.1` }));
-    expect(goals.queryByLabelText(IepProgramFieldText.STRATEGY_TITLE)).toBeNull();
   });
 
   it("writes a scheduled service by its days, whether it follows the services, and a duration and frequency that may be the timetable's, and sends them", async () => {

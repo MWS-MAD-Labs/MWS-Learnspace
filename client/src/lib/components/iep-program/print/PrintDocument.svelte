@@ -141,6 +141,19 @@
       </tbody>
     </table>
   {/each}
+  {#if content.GOALS.learning.length > 0}
+    <table class="learning">
+      <thead><tr><th scope="col">{IepProgramFieldText.LEARNING}</th><th scope="col">{IepProgramFieldText.EXPECTATION_STRATEGIES}</th><th scope="col">{IepProgramFieldText.EXPECTATION_ASSESSMENTS}</th></tr></thead>
+      <tbody>
+        {#each content.GOALS.learning as item, index (index)}
+          <tr>
+            <td class="words">{item.expectation}</td>
+            {#each [item.strategies, item.assessments] as list, column (column)}<td>{#if list.length > 0}<ul>{#each list as line, at (at)}<li>{line}</li>{/each}</ul>{/if}</td>{/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
 
   {@render heading(IepProgramSection.SCHEDULE)}
   {#each content.SCHEDULE.services as service, index (index)}
@@ -283,6 +296,7 @@
 
   .facts thead .title,
   .plain thead th,
+  .learning thead th,
   .signatures th {
     background: var(--color-primary-soft);
     color: var(--color-primary);
@@ -304,6 +318,22 @@
 
   .facts tbody th.tag-col {
     width: 32mm;
+  }
+
+  .learning {
+    table-layout: fixed;
+
+    th:first-child {
+      width: 42%;
+    }
+
+    td {
+      overflow-wrap: anywhere;
+    }
+
+    .words {
+      white-space: pre-line;
+    }
   }
 
   .block {

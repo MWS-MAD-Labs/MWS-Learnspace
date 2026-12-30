@@ -169,6 +169,20 @@ describe("/iep/students/[id]/plan-iep/view", () => {
     expect(screen.getByRole("button", { name: IepPrintText.BACK_PROGRAM })).toBeInTheDocument();
   });
 
+  it("has the learning expectations after the goals once there are words for them", async () => {
+    const content = completeContent();
+    content.GOALS.learning = [{ expectation: "Works more and more alone", strategies: ["Short written instructions"], assessments: ["Portfolio"] }];
+    open(iepProgram({ content }));
+    const header = await screen.findByRole("columnheader", { name: IepProgramFieldText.LEARNING });
+    const table = within(header.closest("table")!);
+
+    for (const words of ["Works more and more alone", "Short written instructions", "Portfolio"]) expect(table.getByText(words)).toBeInTheDocument();
+    cleanup();
+    open();
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+    expect(screen.queryByRole("columnheader", { name: IepProgramFieldText.LEARNING })).toBeNull();
+  });
+
   it("saves the IEP as a PDF from the server", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     open();

@@ -387,8 +387,36 @@ export const draftOf = <S extends IepProgramSection>(
     const performance = draft as IepProgramContent["PERFORMANCE"];
     performance.assessments = oneLine(performance.assessments);
   }
+  // The learning expectations are one form, there to be written; left blank it is not sent.
+  if (section === IepProgramSection.GOALS) {
+    const goals = draft as IepProgramContent["GOALS"];
+    if (goals.learning.length === 0) goals.learning.push(emptyExpectation());
+  }
   return draft;
 };
+
+type GoalDraft = IepProgramContent["GOALS"]["goals"][number];
+type LearningDraft = IepProgramContent["GOALS"]["learning"][number];
+type ShortGoalDraft = GoalDraft["short_goals"][number];
+
+const shortGoalPayload = ({ id, statement, strategies }: ShortGoalDraft) => ({ id, statement, strategies });
+const goalPayload = ({ id, area, statement, short_goals }: GoalDraft) => ({ id, area, statement, short_goals: short_goals.map(shortGoalPayload) });
+const isBlank = (item: LearningDraft) => item.expectation.trim() === "" && item.strategies.length === 0 && item.assessments.length === 0;
+
+const goalShape = goalsPayloadSchema.shape.goals.element;
+const shortGoalShape = goalShape.shape.short_goals.element;
+const strategyShape = shortGoalShape.shape.strategies.element;
+// What holds Save back, level by level, so the form can point at it.
+export const isGoalFinished = (goal: GoalDraft) => goalShape.safeParse(goalPayload(goal)).success;
+export const isShortGoalFinished = (short: ShortGoalDraft) => shortGoalShape.safeParse(shortGoalPayload(short)).success;
+export const isStrategyFinished = (strategy: ShortGoalDraft["strategies"][number]) => strategyShape.safeParse(strategy).success;
+export const isLearningFinished = (learning: readonly LearningDraft[]) => goalsPayloadSchema.shape.learning.safeParse(learning.filter((item) => !isBlank(item))).success;
+// "Still to finish before Save: Goal 2, Learning Expectations", or nothing when Save has all it needs.
+export function goalsToFinish(draft: IepProgramContent["GOALS"]): string | undefined {
+  const names: string[] = draft.goals.flatMap((goal, index) => (isGoalFinished(goal) ? [] : [goalTabLabel(index)]));
+  if (!isLearningFinished(draft.learning)) names.push(IepProgramFieldText.LEARNING);
+  return names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined;
+}
 
 // What is sent: the section without the numbers the server counts.
 export function payloadOf(
@@ -398,17 +426,8 @@ export function payloadOf(
   if (section !== IepProgramSection.GOALS) return draft;
   const goals = draft as IepProgramContent[IepProgramSection.GOALS];
   return {
-    learning: goals.learning,
-    goals: goals.goals.map((goal) => ({
-      id: goal.id,
-      area: goal.area,
-      statement: goal.statement,
-      short_goals: goal.short_goals.map((short) => ({
-        id: short.id,
-        statement: short.statement,
-        strategies: short.strategies,
-      })),
-    })),
+    learning: goals.learning.filter((item) => !isBlank(item)),
+    goals: goals.goals.map(goalPayload),
   };
 }
 
@@ -590,11 +609,20 @@ export function shortGoalColumns(withActions: boolean): TableColumn[] {
   ];
 }
 
-// The tab of a long term goal: its number and its area.
-export const goalTabLabel = (
-  goal: { number: string; area: string },
-  index: number,
-) => `${IepProgramFieldText.GOAL} ${goal.number || index + 1} · ${goal.area}`;
+// The tab of a long term goal: its place in the list.
+export const goalTabLabel = (index: number) => `${IepProgramFieldText.GOAL} ${index + 1}`;
+export const LEARNING_TAB = "learning";
+// The tabs of the annual goals: one for each long term goal, or one for them all while there is none, then the learning expectations.
+// While they are edited a dot marks the ones that hold Save back.
+export const goalTabs = (content: IepProgramContent["GOALS"], editing: boolean, panelId: string) => [
+  ...(content.goals.length > 0
+    ? content.goals.map((goal, index) => ({ value: String(index), label: goalTabLabel(index), dot: editing && !isGoalFinished(goal), panelId }))
+    : [{ value: "0", label: IepProgramFieldText.LONG_GOALS as string, dot: false, panelId }]),
+  { value: LEARNING_TAB, label: IepProgramFieldText.LEARNING as string, dot: editing && !isLearningFinished(content.learning), panelId, divided: true },
+];
+export const strategyCount = (count: number) => `${count} ${count === 1 ? IepProgramText.STRATEGY_ONE : IepProgramText.STRATEGY_MANY}`;
+// The row open in a list after one is taken out: the same row still, or none when it was that one.
+export const openAfterRemoval = (open: number, removed: number) => (open === removed ? -1 : open > removed ? open - 1 : open);
 
 // The progress of the sections is told while the SE teacher still marks them.
 export const showsProgress = (program: IepProgram) =>

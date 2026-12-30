@@ -80,6 +80,17 @@ const adaptations = (column: string, rows: { name: string; adaptation: IepAdapta
     { headerRows: title ? 2 : 1 },
   );
 
+// What is expected of the student over the semester, how it is taught, and how it is assessed.
+const learningTable = (rows: Program["content"]["GOALS"]["learning"]): Content =>
+  grid(
+    [
+      [label(Text.LEARNING), label(Text.LEARNING_STRATEGIES), label(Text.ASSESSMENT_METHODS)],
+      ...rows.map((row): TableCell[] => [row.expectation, row.strategies.length > 0 ? { ul: row.strategies } : "", row.assessments.length > 0 ? { ul: row.assessments } : ""]),
+    ],
+    ["*", 150, 150],
+    { headerRows: 1, keepWithHeaderRows: 1, dontBreakRows: false },
+  );
+
 const heading = (section: IepProgramSection): Content => band(`${SECTIONS.indexOf(section) + 1}. ${IEP_PROGRAM_SECTION_TITLE[section]}`);
 
 export function iepProgramDocument(program: Program): TDocumentDefinitions {
@@ -146,6 +157,7 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
         { headerRows: 1, keepWithHeaderRows: 1 },
       ),
     ),
+    ...(content.GOALS.learning.length > 0 ? [learningTable(content.GOALS.learning)] : []),
     heading(IepProgramSection.SCHEDULE),
     ...content.SCHEDULE.services.map((service) =>
       titled(
