@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isLastRequired, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber } from "#lib/utils/iep-program.ts";
+import { IepAdaptation, IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, programCommands, rateLabel, sectionFilled, sectionNumber, supportStated } from "#lib/utils/iep-program.ts";
+import { LIMITS } from "#lib/constants/limits.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import { CATALOG, REQUIRED, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
@@ -190,6 +191,33 @@ describe("the days of a service in words", () => {
   it("writes a duration and a frequency that are the timetable's in words", () => {
     expect(amountLabel("TIMETABLE" as never)).toBe("As in the school timetable");
     expect(rateLabel("TIMETABLE" as never)).toBe("As in the school timetable");
+  });
+});
+
+describe("what a scheduled service points at in Services", () => {
+  const stated = emptyContent().SERVICES;
+  stated.subjects = [
+    { subject_id: null, subject: "Math", adaptation: IepAdaptation.MODIFICATION },
+    { subject_id: null, subject: "Science", adaptation: IepAdaptation.ACCOMMODATION },
+    { subject_id: null, subject: "Music", adaptation: IepAdaptation.OPTION },
+    { subject_id: null, subject: "Art", adaptation: null },
+  ];
+  stated.non_academic.items = [{ item: "Resting", adaptation: IepAdaptation.ACCOMMODATION }];
+  stated.accommodations.assessment = ["More time"];
+  const read = (kind: IepAdaptation.MODIFICATION | IepAdaptation.ACCOMMODATION) => supportStated(stated, kind).flatMap((group) => group.items.map((item) => item.label));
+
+  it("is what is marked with it, and for an accommodation its lists too; an option and an unmarked row are neither", () => {
+    expect(read(IepAdaptation.MODIFICATION)).toEqual(["Math"]);
+    expect(read(IepAdaptation.ACCOMMODATION)).toEqual(["Science", "Resting", "More time"]);
+  });
+});
+
+describe("the lines copied from one list to another", () => {
+  it("are those it does not have yet, as many as still fit", () => {
+    expect(linesToCopy(["Planner", "Chunking"], ["planner "])).toEqual(["Chunking"]);
+    const almost = Array.from({ length: LIMITS.IEP_PROGRAM_ITEMS_MAX - 1 }, (_, index) => `Line ${index}`);
+    expect(linesToCopy(["Planner", "Chunking"], almost)).toEqual(["Planner"]);
+    expect(linesToCopy(["Planner"], [...almost, "Last"])).toEqual([]);
   });
 });
 

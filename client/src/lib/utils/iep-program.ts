@@ -426,20 +426,41 @@ export function servicesToFinish(draft: IepProgramContent["SCHEDULE"]): string |
   return names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined;
 }
 
-export type ServiceFact = { label: IepProgramFieldText; value: string; wide: boolean };
+export type SupportKind = IepAdaptation.MODIFICATION | IepAdaptation.ACCOMMODATION;
+export const SUPPORT_LABEL: Record<SupportKind, IepProgramFieldText> = {
+  [IepAdaptation.MODIFICATION]: IepProgramFieldText.MODIFICATION,
+  [IepAdaptation.ACCOMMODATION]: IepProgramFieldText.ACCOMMODATION,
+};
+
+// What Services states for a modification or an accommodation: the subjects and the services marked with it, and for an accommodation the three lists too.
+export function supportStated(services: IepProgramContent["SERVICES"], kind: SupportKind): { title: string; items: { label: string }[] }[] {
+  const marked = (rows: { name: string; adaptation: IepAdaptation | null }[]) => rows.filter((row) => row.adaptation === kind).map((row) => row.name);
+  const groups: [string, readonly string[]][] = [
+    [IepProgramFieldText.ACADEMIC, marked(services.subjects.map((row) => ({ name: row.subject, adaptation: row.adaptation })))],
+    [IepProgramFieldText.NON_ACADEMIC, marked(services.non_academic.items.map((row) => ({ name: row.item, adaptation: row.adaptation })))],
+    ...(kind === IepAdaptation.ACCOMMODATION ? ACCOMMODATION_KINDS.map(({ key, label }): [string, readonly string[]] => [label, services.accommodations[key]]) : []),
+  ];
+  return groups.filter(([, items]) => items.length > 0).map(([title, items]) => ({ title, items: items.map((label) => ({ label })) }));
+}
+
+// The lines of one list that another does not have yet, as many as still fit in it.
+export const linesToCopy = (from: readonly string[], into: readonly string[]) => from.filter((line) => !isListed(into, line)).slice(0, Math.max(0, LIMITS.IEP_PROGRAM_ITEMS_MAX - into.length));
+
+// A `support` fact is read from Services, so it has no words of its own.
+export type ServiceFact = { label: IepProgramFieldText; value: string; wide: boolean; support?: SupportKind };
 
 // A scheduled service as it is read on the page: what was not set is left out, and the focus takes the whole width.
 export function serviceFacts(service: ServiceDraft): ServiceFact[] {
-  const support = [...(service.modification ? [IepProgramFieldText.MODIFICATION] : []), ...(service.accommodation ? [IepProgramFieldText.ACCOMMODATION] : [])];
-  const facts: [IepProgramFieldText, string][] = [
-    [IepProgramFieldText.DAYS, daysLabel(service.days)],
-    [IepProgramFieldText.DURATION, amountLabel(service.duration)],
-    [IepProgramFieldText.FREQUENCY, rateLabel(service.frequency)],
-    [IepProgramFieldText.LOCATION, service.location],
-    [IepProgramFieldText.SUPPORT, support.join(", ")],
-    [IepProgramFieldText.FOCUS, service.focus],
+  const facts: ServiceFact[] = [
+    { label: IepProgramFieldText.DAYS, value: daysLabel(service.days), wide: false },
+    { label: IepProgramFieldText.DURATION, value: amountLabel(service.duration), wide: false },
+    { label: IepProgramFieldText.FREQUENCY, value: rateLabel(service.frequency), wide: false },
+    { label: IepProgramFieldText.LOCATION, value: service.location, wide: false },
+    ...(service.modification ? [{ label: IepProgramFieldText.MODIFICATION, value: "", wide: false, support: IepAdaptation.MODIFICATION as const }] : []),
+    ...(service.accommodation ? [{ label: IepProgramFieldText.ACCOMMODATION, value: "", wide: false, support: IepAdaptation.ACCOMMODATION as const }] : []),
+    { label: IepProgramFieldText.FOCUS, value: service.focus, wide: true },
   ];
-  return facts.filter(([, value]) => value !== "").map(([label, value]) => ({ label, value, wide: label === IepProgramFieldText.FOCUS }));
+  return facts.filter((fact) => fact.support !== undefined || fact.value !== "");
 }
 
 // What is sent: the section without the numbers the server counts.

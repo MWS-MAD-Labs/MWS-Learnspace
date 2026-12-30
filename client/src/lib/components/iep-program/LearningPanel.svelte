@@ -1,17 +1,18 @@
 <script lang="ts">
-  import { Trash2 } from "@lucide/svelte";
-  import { IconButton, Textarea } from "#lib/components/ui/index.ts";
+  import { Copy, Trash2 } from "@lucide/svelte";
+  import { Button, IconButton, Textarea } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { linesToCopy } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import LinesPanel from "./LinesPanel.svelte";
 
   // What is expected of the student over the semester, with how it is taught and assessed beside each other. A plan has one; an older plan
-  // may hold more, each numbered and taken out with its icon.
-  type Props = { items: IepProgramContent["GOALS"]["learning"]; editing?: boolean };
+  // may hold more, each numbered and taken out with its icon. The strategies are often the instructional accommodations, so those can be copied.
+  type Props = { items: IepProgramContent["GOALS"]["learning"]; editing?: boolean; instructional?: readonly string[] };
 
-  let { items = $bindable(), editing = false }: Props = $props();
+  let { items = $bindable(), editing = false, instructional = [] }: Props = $props();
   const several = $derived(items.length > 1);
   const LISTS = [
     { key: "strategies", title: IepProgramFieldText.EXPECTATION_STRATEGIES, addLabel: IepProgramText.ADD_LEARNING_STRATEGY, removeLabel: IepProgramText.REMOVE_LEARNING_STRATEGY, placeholder: IepProgramText.LEARNING_STRATEGY_PLACEHOLDER },
@@ -40,7 +41,13 @@
     <div class="lists">
       {#each LISTS as { key, title, ...words } (key)}
         <div class="list">
-          <p class="title">{title}</p>
+          <div class="list-head" class:editing>
+            <p class="title">{title}</p>
+            {#if editing && key === "strategies"}
+              {@const lines = linesToCopy(instructional, item.strategies)}
+              <Button label={IepProgramText.COPY_ACCOMMODATIONS} title={IepProgramText.COPY_ACCOMMODATIONS_HINT} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} leading={Copy} disabled={lines.length === 0} onclick={() => (item.strategies = [...item.strategies, ...lines])} />
+            {/if}
+          </div>
           <LinesPanel id="program-expectation-{key}-{index}" {...words} max={LIMITS.IEP_PROGRAM_LINE_MAX} items={item[key]} onchange={editing ? (lines) => (item[key] = lines) : undefined} />
         </div>
       {/each}
@@ -84,11 +91,18 @@
     border-top: 1px solid var(--color-border-subtle);
   }
 
-  .head {
+  .head,
+  .list-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  // Both titles on one line, the one with a button and the one without.
+  .list-head.editing {
+    flex-wrap: wrap;
+    min-height: var(--control-height);
   }
 
   .words {

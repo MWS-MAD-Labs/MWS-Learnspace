@@ -11,6 +11,7 @@
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
   import ServiceForm from "./ServiceForm.svelte";
+  import SupportList from "./SupportList.svelte";
 
   // The services on their days: read, each in a box of its own; edited, a list that folds with one open at a time.
   let { state }: { state: IepProgramState } = $props();
@@ -34,7 +35,7 @@
       <h3>{service.name}</h3>
       {#if facts.length > 0}
         <dl>
-          {#each facts as fact (fact.label)}<div class:wide={fact.wide}><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}
+          {#each facts as fact (fact.label)}<div class:wide={fact.wide}><dt>{fact.label}</dt><dd>{#if fact.support}<SupportList id="program-schedule-{index}-{fact.support}" kind={fact.support} services={state.program!.content.SERVICES} />{:else}{fact.value}{/if}</dd></div>{/each}
         </dl>
       {/if}
     </article>

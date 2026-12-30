@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, ApiPath } from "#lib/constants/api.ts";
 import { IepNoteText, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
@@ -568,16 +568,16 @@ describe("/iep/students/[id]/plan-iep", () => {
     await show(IepProgramSection.SCHEDULE);
 
     const service = within(screen.getByRole("article", { name: "Weekly reflection" }));
-    expect(service.getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.DAYS, IepProgramFieldText.DURATION, IepProgramFieldText.FREQUENCY, IepProgramFieldText.LOCATION, IepProgramFieldText.SUPPORT]);
+    expect(service.getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.DAYS, IepProgramFieldText.DURATION, IepProgramFieldText.FREQUENCY, IepProgramFieldText.LOCATION, IepProgramFieldText.MODIFICATION]);
     expect(service.getByText("Every Friday")).toBeInTheDocument();
-    expect(service.getByText(IepProgramFieldText.MODIFICATION)).toBeInTheDocument();
+    expect(service.getByText("Nothing is marked Modification in Services yet.")).toBeInTheDocument();
     expect(service.getByText("5 to 10 minutes")).toBeInTheDocument();
     expect(service.getByText(IepProgramFieldText.AS_TIMETABLE)).toBeInTheDocument();
   });
 
   const SERVICE = { name: "One on one", days: ["MONDAY" as never], modification: true, accommodation: true, duration: null, frequency: null, location: "", focus: "" };
-  const openSchedule = async (services: IepProgramContent["SCHEDULE"]["services"]) => {
-    const content = iepProgram().content;
+  const openSchedule = async (services: IepProgramContent["SCHEDULE"]["services"], stated = iepProgram().content.SERVICES) => {
+    const content = { ...iepProgram().content, SERVICES: stated };
     content.SCHEDULE.services = services;
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
     render(ProgramPage);
@@ -620,6 +620,38 @@ describe("/iep/students/[id]/plan-iep", () => {
 
     await userEvent.click(duration.getByRole("switch", { name: IepProgramFieldText.AS_TIMETABLE }));
     expect(duration.getAllByRole("spinbutton")).toHaveLength(2);
+  });
+
+  it("shows what the session points at in Services, and says so without holding Save back when nothing is marked there", async () => {
+    const stated = emptyContent().SERVICES;
+    stated.subjects = [{ subject_id: null, subject: "Matematika", adaptation: IepAdaptation.ACCOMMODATION }];
+    stated.accommodations.environment = ["Quiet corner"];
+    const schedule = await openSchedule([{ ...SERVICE, accommodation: false }], stated);
+    expect(schedule.getByText("Nothing is marked Modification in Services yet.")).toBeInTheDocument();
+
+    await userEvent.click(schedule.getByRole("switch", { name: IepProgramFieldText.ACCOMMODATION }));
+    await userEvent.click(schedule.getByRole("button", { name: `2 ${IepProgramText.IN_SERVICES}` }));
+    const list = within(screen.getByRole("dialog", { name: /^Accommodation/ }));
+    expect(list.getAllByRole("listitem").map((item) => item.textContent?.trim())).toEqual(["Matematika", "Quiet corner"]);
+    expect(schedule.getByRole("button", { name: IepProgramText.SAVE })).toBeEnabled();
+
+    await userEvent.click(schedule.getByRole("switch", { name: IepProgramFieldText.MODIFICATION }));
+    expect(schedule.queryByText(/Nothing is marked/)).toBeNull();
+  });
+
+  it("copies the instructional accommodations into the learning strategies once each, then has nothing left to copy", async () => {
+    const content = completeContent();
+    content.SERVICES.accommodations.instructional = ["Daily planner", "short written instructions"];
+    content.GOALS.learning = [LEARNING];
+    const fetch = await openGoals(content, { [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.GOALS)]: [ok(iepProgram({ version: 2 }))] });
+    await pick(IepProgramFieldText.LEARNING);
+
+    await press(IepProgramText.COPY_ACCOMMODATIONS);
+    expect(goalsCard().getByRole("button", { name: IepProgramText.COPY_ACCOMMODATIONS })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sentGoals(fetch).learning[0]!.strategies).toEqual(["Short written instructions", "Daily planner"]);
   });
 
   it("stops adding services at the most the server takes", async () => {

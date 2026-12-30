@@ -101,7 +101,7 @@
   {@render tabs()}
   <div class="panel" role="tabpanel" id="{TABS}-panel" aria-labelledby="{TABS}-{tab}">
     {#if state.onLearning}
-      <LearningPanel bind:items={draft.learning} editing />
+      <LearningPanel bind:items={draft.learning} editing instructional={state.program!.content.SERVICES.accommodations.instructional} />
     {:else if draft.goals[picked]}
       {@const goal = draft.goals[picked]}
       {@const name = `${IepProgramFieldText.LONG_GOAL} ${picked + 1}`}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Switch, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+  import { IepAdaptation } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { SwitchSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
@@ -10,11 +11,14 @@
   import DaysPicker from "./DaysPicker.svelte";
   import FoldRow from "./FoldRow.svelte";
   import RateInput from "./RateInput.svelte";
+  import SupportList from "./SupportList.svelte";
 
   // One scheduled service of the list being edited; closed it shows its name and its days.
   type Props = { state: IepProgramState; service: IepProgramContent["SCHEDULE"]["services"][number]; index: number };
 
   let { state: program, service = $bindable(), index }: Props = $props();
+  // Services as saved: it cannot be edited while this section is.
+  const stated = $derived(program.program!.content.SERVICES);
   const id = (field: string) => `program-schedule-${field}-${index}`;
 </script>
 
@@ -37,8 +41,14 @@
     <fieldset class="support">
       <legend>{IepProgramFieldText.SUPPORT}</legend>
       <div class="switches">
-        <Switch id={id("modification")} label={IepProgramFieldText.MODIFICATION} checked={service.modification} size={SwitchSize.COMPACT} onchange={(checked) => (service.modification = checked)} />
-        <Switch id={id("accommodation")} label={IepProgramFieldText.ACCOMMODATION} checked={service.accommodation} size={SwitchSize.COMPACT} onchange={(checked) => (service.accommodation = checked)} />
+        <div class="choice">
+          <Switch id={id("modification")} label={IepProgramFieldText.MODIFICATION} checked={service.modification} size={SwitchSize.COMPACT} onchange={(checked) => (service.modification = checked)} />
+          {#if service.modification}<SupportList id={id("modification-list")} kind={IepAdaptation.MODIFICATION} services={stated} />{/if}
+        </div>
+        <div class="choice">
+          <Switch id={id("accommodation")} label={IepProgramFieldText.ACCOMMODATION} checked={service.accommodation} size={SwitchSize.COMPACT} onchange={(checked) => (service.accommodation = checked)} />
+          {#if service.accommodation}<SupportList id={id("accommodation-list")} kind={IepAdaptation.ACCOMMODATION} services={stated} />{/if}
+        </div>
       </div>
       <p class="hint">{IepProgramText.SUPPORT_HINT}</p>
     </fieldset>
@@ -88,6 +98,14 @@
     align-items: center;
     gap: var(--space-2) var(--space-6, var(--space-4));
     min-height: var(--control-height);
+  }
+
+  .choice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    font-size: var(--text-sm);
   }
 
   .hint {
