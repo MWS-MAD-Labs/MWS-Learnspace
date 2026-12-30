@@ -77,7 +77,7 @@ export function guardianReportDocument(copy: GuardianCopy, photos: ReadonlyMap<s
     group.sections.flatMap((section, position): Content[] => {
       const heading: Content[] =
         position === 0 && (groups.length > 1 || group.long)
-          ? [grid(group.long ? [[label(`Long Term Goal ${group.long.number}`), label(group.long.area)], [{ text: group.long.statement, colSpan: 2 }, {}]] : [[label("Other Goals", { colSpan: 2 }), {}]], [96, "*"], { headerRows: 1, keepWithHeaderRows: 1 })]
+          ? [grid(group.long ? [group.long.area ? [label(`Long Term Goal ${group.long.number}`), label(group.long.area)] : [label(`Long Term Goal ${group.long.number}`, { colSpan: 2 }), {}], [{ text: group.long.statement, colSpan: 2 }, {}]] : [[label("Other Goals", { colSpan: 2 }), {}]], [96, "*"], { headerRows: 1, keepWithHeaderRows: 1 })]
           : [];
       const mark = (score: number): TableCell => (section.latest.score === score ? checkMark(48) : "");
       const goalWords: Content[] = [...lines(section.goal.goal_text).map((text): Content => ({ text, margin: [0, 0, 0, 2] })), ...(section.goal.short_goal ? [{ text: `from ${section.goal.short_goal.number}`, italics: true, fontSize: 9 } as Content] : [])];

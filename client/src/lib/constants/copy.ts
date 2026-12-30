@@ -3069,7 +3069,6 @@ export enum IepProgramText {
   LEARNING_LEAD = "What the school hopes for the student over the whole semester, how it is taught, and how it is assessed. It covers all the goals together.",
   NO_GOAL_TITLE = "No Long Term Goal Yet",
   NO_GOAL_MESSAGE = "Start with a long term goal. Its short term goals and strategies are written under it.",
-  NO_AREA = "There is no performance area to choose from. Ask the coordinator to add one.",
   TO_FINISH = "Still to finish before Save:",
   GOAL_TABS = "Annual Goals",
   SHORT_GOAL_ACTIONS = "Short Term Goal Actions",

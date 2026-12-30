@@ -34,6 +34,18 @@ describe("guardian report PDF", () => {
     for (const word of ["Monthly IEP Progress Report", "Ana Putri", "Grade 1 Alpha", "1 Nov to 30 Nov 2026", "Bu Sari", "Greets classmates", "Waits for a turn", "Visual cards and modelling", "Greeted two classmates", "Progress by Week", "Greeted one classmate", "Scoring Guide", "3 (Developing)", "Warm and eager", "A reminder at the door", "Moves to a new seat", "Practise names at dinner", "Week 3", "Coordinator SE", "November 2026"]) expect(text).toContain(word);
   });
 
+  it("names the long term goal over its goals by its number, with the area only of a report made while a goal had one", () => {
+    const heading = (area?: string) => {
+      const long_goal = { id: "l1", number: "1", ...(area ? { area } : {}), statement: "Reads a text alone" };
+      const document = guardianReportDocument({ ...copy, snapshot: { ...copy.snapshot, goals: [{ ...copy.snapshot.goals[0]!, short_goal: { id: "s1", number: "1.1" }, long_goal }] } });
+      return (document.content as { table?: { body: { text?: string; colSpan?: number }[][] } }[]).find((node) => node.table?.body[0]?.[0]?.text === "Long Term Goal 1")!.table!.body[0]!;
+    };
+
+    expect(heading()[0]!.colSpan).toBe(2);
+    expect(heading()[1]).toEqual({});
+    expect(heading("Area Membaca").map((cell) => cell.text)).toEqual(["Long Term Goal 1", "Area Membaca"]);
+  });
+
   it("opens with the letterhead of the school, headings in a light ground of its colour with letters in it, and a footer on every page", () => {
     const document = guardianReportDocument(copy);
     const text = JSON.stringify(document);

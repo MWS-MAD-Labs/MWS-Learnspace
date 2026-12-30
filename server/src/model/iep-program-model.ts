@@ -33,10 +33,11 @@ export type IepProgramContent = Omit<IepProgramSections, IepProgramSection.GOALS
 export function numberGoals(goals: Goals): IepProgramGoalsResponse {
   return {
     learning: goals.learning,
+    // Field by field: a goal written before may still hold an area, which a goal no longer has.
     goals: goals.goals.map((goal, index) => ({
-      ...goal,
       id: goal.id as string,
       number: String(index + 1),
+      statement: goal.statement,
       short_goals: goal.short_goals.map((short, shortIndex) => ({ ...short, id: short.id as string, number: `${index + 1}.${shortIndex + 1}` })),
     })),
   };

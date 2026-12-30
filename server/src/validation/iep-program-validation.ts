@@ -106,7 +106,6 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
           z
             .object({
               id: id().optional(),
-              area: label(),
               statement: text(),
               short_goals: z
                 .array(

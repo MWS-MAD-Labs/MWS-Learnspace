@@ -163,11 +163,11 @@ export class IepProgramState {
   }
 
   // The goals are written one long term goal at a time: a new one is added and picked, a short term goal goes to the one picked.
-  addLongGoal(area: string) {
+  addLongGoal() {
     this.edit(IepProgramSection.GOALS);
     const draft = this.draft as IepProgramContent["GOALS"] | null;
     if (!draft) return;
-    draft.goals.push(emptyGoal(area));
+    draft.goals.push(emptyGoal());
     this.pickGoal(draft.goals.length - 1);
   }
 

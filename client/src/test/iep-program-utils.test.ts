@@ -211,7 +211,7 @@ describe("what is sent for a section", () => {
     expect(payload.goals[0]).not.toHaveProperty("number");
     expect(isSectionValid(IepProgramSection.GOALS, content.GOALS)).toBe(true);
     const blank = completeContent();
-    blank.GOALS.goals.push(emptyGoal("Area Membaca"));
+    blank.GOALS.goals.push(emptyGoal());
     expect(isSectionValid(IepProgramSection.GOALS, blank.GOALS)).toBe(false);
     expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "Focus", text: "Practise" }] })).toBe(true);
     expect(isSectionValid(IepProgramSection.HOME, { items: [{ title: "", text: "x".repeat(4001) }] })).toBe(false);

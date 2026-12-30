@@ -40,7 +40,9 @@ describe("the PDF of the IEP of a semester", () => {
     const document = iepProgramDocument(program);
     const text = JSON.stringify(document);
 
-    for (const word of ["MILLENNIA WORLD SCHOOL", "Individualized Education Program", "1. Student Identity", "5. Annual Goals", "Long Term Goal 1", "Area Membaca", "Read aloud", "10 to 30 minutes", "Ayah Kirana (Father)"]) expect(text).toContain(word);
+    for (const word of ["MILLENNIA WORLD SCHOOL", "Individualized Education Program", "1. Student Identity", "5. Annual Goals", "Long Term Goal 1", "Reads a text alone", "Read aloud", "10 to 30 minutes", "Ayah Kirana (Father)"]) expect(text).toContain(word);
+    // The goal above was stored with an area, which is no part of a goal any more.
+    expect(text).not.toContain("Area Membaca");
     expect(text).toContain('"type":"polyline"');
     expect(text).not.toContain('"text":"X"');
     expect(document.background).toBeTypeOf("function");

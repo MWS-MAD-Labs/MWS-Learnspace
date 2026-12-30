@@ -178,7 +178,7 @@
           <table class="notes long">
             <tbody>
               {#if group.long}
-                <tr><th scope="row" class="tag-col">{IepReportText.LONG_GOAL} {group.long.number}</th><th scope="col">{group.long.area}</th></tr>
+                <tr><th scope="row" class:tag-col={group.long.area} colspan={group.long.area ? 1 : 2}>{IepReportText.LONG_GOAL} {group.long.number}</th>{#if group.long.area}<th scope="col">{group.long.area}</th>{/if}</tr>
                 <tr><td colspan="2">{group.long.statement}</td></tr>
               {:else}
                 <tr><th scope="row" colspan="2">{IepReportText.OTHER_GOALS}</th></tr>

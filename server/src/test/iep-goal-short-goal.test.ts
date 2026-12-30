@@ -30,7 +30,7 @@ async function programOf(student: string, teacher: typeof world.teacherOne) {
   const created = await call<IepProgramResponse>("POST", `/api/iep/students/${world.id(student)}/programs`, cookie, { semester_id: semester.id });
   const saved = await call<IepProgramResponse>("PUT", `/api/iep/programs/${created.body.data!.id}/sections/${IepProgramSection.GOALS}`, cookie, {
     expected_version: 1,
-    data: { goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }, { statement: "Reads two pages alone", strategies: [] }] }], learning: [] },
+    data: { goals: [{ statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }, { statement: "Reads two pages alone", strategies: [] }] }], learning: [] },
   });
   await approveProgram(created.body.data!.id);
   return saved.body.data!.content[IepProgramSection.GOALS].goals[0]!.short_goals;

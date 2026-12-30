@@ -106,7 +106,7 @@ describe("the state of the goals of a week", () => {
   });
 });
 
-const LONG = (n: number) => ({ id: `10000000-0000-4000-8000-00000000000${n}`, number: String(n), area: n === 1 ? "Area Membaca" : "", statement: `Long goal ${n}` });
+const LONG = (n: number) => ({ id: `10000000-0000-4000-8000-00000000000${n}`, number: String(n), statement: `Long goal ${n}` });
 const short = (n: number, long: number, number: string, over: Partial<IepWeekGoalItem> = {}) => item(n, { short_goal: { id: `20000000-0000-4000-8000-00000000000${n}`, number }, long_goal: LONG(long), ...over });
 
 describe("the goals of a week under the long term goals of the Plan IEP", () => {
@@ -114,7 +114,7 @@ describe("the goals of a week under the long term goals of the Plan IEP", () => 
 
   it("puts each under its long term goal in the order of the document, held or not, and those without one last", () => {
     expect(weekGoalGroups(grouped).map((group) => [group.label, group.rows.map((row) => [row.goal.short_goal?.number ?? null, row.held])])).toEqual([
-      ["Long Term Goal 1 · Area Membaca", [["1.1", false], ["1.2", false], ["1.10", true]]],
+      ["Long Term Goal 1", [["1.1", false], ["1.2", false], ["1.10", true]]],
       ["Long Term Goal 2", [["2.1", true]]],
       [IepWeekGoalsText.OTHER_GOALS, [[null, false]]],
     ]);
@@ -130,7 +130,7 @@ describe("the goals of a week under the long term goals of the Plan IEP", () => 
 
   it("names each goal by its number, keeps the held ones ticked, and lets the others be ticked", async () => {
     const state = await show(grouped);
-    const first = within(screen.getByRole("region", { name: "Long Term Goal 1 · Area Membaca" }));
+    const first = within(screen.getByRole("region", { name: "Long Term Goal 1" }));
     expect(first.getByText("Goal 1.1")).toBeInTheDocument();
     expect(first.getByText("Long goal 1")).toBeInTheDocument();
     expect(first.getByRole("checkbox", { name: "1.10. Goal 1" })).toBeChecked();

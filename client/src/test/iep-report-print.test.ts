@@ -109,7 +109,17 @@ describe("/iep/students/[id]/reports/[reportId]/view (the sheet)", () => {
     expect(table(parts[3]!).getByText("Practise names at dinner")).toBeInTheDocument();
   });
 
-  it("puts the goals under the long term goal they follow, and the signatures at the end", async () => {
+  it("names a long term goal by its number alone across the table once a goal has no area", async () => {
+    const snapshot = reportSnapshot();
+    const goal = { ...snapshot.goals[0]!, short_goal: { id: "e4d40000-0000-4000-8000-000000000001", number: "1.1" }, long_goal: { id: "e3c30000-0000-4000-8000-000000000001", number: "1", statement: "Reads a text alone" } };
+    await open(report({ current: { ...report().current, snapshot: { ...snapshot, goals: [goal] } } }));
+
+    const heading = screen.getByRole("rowheader", { name: `${IepReportText.LONG_GOAL} 1` });
+    expect(heading).toHaveAttribute("colspan", "2");
+    expect(heading.closest("tr")!.children).toHaveLength(1);
+  });
+
+  it("puts the goals of a report from before under the long term goal they follow with its area, and the signatures at the end", async () => {
     const snapshot = reportSnapshot();
     const goal = { ...snapshot.goals[0]!, short_goal: { id: "e4d40000-0000-4000-8000-000000000001", number: "1.1" }, long_goal: { id: "e3c30000-0000-4000-8000-000000000001", number: "1", area: "Area Membaca", statement: "Reads a text alone" } };
     await open(report({ current: { ...report().current, snapshot: { ...snapshot, goals: [goal] } } }));

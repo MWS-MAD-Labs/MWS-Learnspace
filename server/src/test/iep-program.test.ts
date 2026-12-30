@@ -29,7 +29,7 @@ const reopenSection = (id: string, cookie: string, version: number, key: IepProg
 const command = (id: string, cookie: string, version: number, name: IepProgramCommand, reason?: string) => call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, cookie, { expected_version: version, command: name, ...(reason ? { reason } : {}) });
 
 const goals = (over: Record<string, unknown> = {}) => ({
-  goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }, { statement: "Reads two pages alone", strategies: [] }] }, { area: "Area Kognitif", statement: "Follows steps", short_goals: [{ statement: "Follows two steps", strategies: [] }] }],
+  goals: [{ statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }, { statement: "Reads two pages alone", strategies: [] }] }, { statement: "Follows steps", short_goals: [{ statement: "Follows two steps", strategies: [] }] }],
   learning: [],
   ...over,
 });
@@ -83,8 +83,22 @@ describe("writing a section", () => {
     expect(read[0]!.short_goals.map((short) => short.number)).toEqual(["1.1", "1.2"]);
     expect(read[0]!.id).toMatch(/^[0-9a-f-]{36}$/);
     // Writing it again keeps the ids that came back.
-    const again = await section(id, IepProgramSection.GOALS, teacher, 2, { goals: read.map((goal) => ({ id: goal.id, area: goal.area, statement: goal.statement, short_goals: goal.short_goals.map((short) => ({ id: short.id, statement: short.statement, strategies: short.strategies })) })), learning: [] });
+    const again = await section(id, IepProgramSection.GOALS, teacher, 2, { goals: read.map((goal) => ({ id: goal.id, statement: goal.statement, short_goals: goal.short_goals.map((short) => ({ id: short.id, statement: short.statement, strategies: short.strategies })) })), learning: [] });
     expect(again.body.data!.content[IepProgramSection.GOALS].goals[0]!.short_goals[0]!.id).toBe(read[0]!.short_goals[0]!.id);
+  });
+
+  it("has no area in a long term goal: one sent is refused, and one stored before is not read and is gone once the goals are saved", async () => {
+    const { teacher, id } = await started();
+    expect((await section(id, IepProgramSection.GOALS, teacher, 1, goals({ goals: [{ area: "Area Membaca", statement: "Reads", short_goals: [] }] }))).status).toBe(400);
+    const before = { id: crypto.randomUUID(), area: "Area Lama", statement: "Reads", short_goals: [] };
+    await prismaClient.iepProgram.update({ where: { id }, data: { content: { ...emptySections(), [IepProgramSection.GOALS]: { goals: [before], learning: [] } } } });
+
+    const read = await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, teacher);
+    expect(read.body.data!.content[IepProgramSection.GOALS].goals).toEqual([{ id: before.id, number: "1", statement: "Reads", short_goals: [] }]);
+
+    const saved = await section(id, IepProgramSection.GOALS, teacher, 1, goals({ goals: [{ id: before.id, statement: "Reads", short_goals: [] }] }));
+    expect(saved.status).toBe(200);
+    expect(JSON.stringify((await prismaClient.iepProgram.findUniqueOrThrow({ where: { id } })).content)).not.toContain("Area Lama");
   });
 
   it("refuses an old version, a section that does not fit, and someone who does not write this student", async () => {
@@ -223,7 +237,7 @@ describe("the way an IEP goes", () => {
   it("is not sent while a long term goal has no short term goal", async () => {
     const { teacher, id } = await started();
     const filled = await fill(id, teacher);
-    const withEmpty = await section(id, IepProgramSection.GOALS, teacher, filled.body.data!.version, goals({ goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [] }] }));
+    const withEmpty = await section(id, IepProgramSection.GOALS, teacher, filled.body.data!.version, goals({ goals: [{ statement: "Reads a text alone", short_goals: [] }] }));
 
     expect((await command(id, teacher, withEmpty.body.data!.version, IepProgramCommand.SUBMIT)).status).toBe(400);
   });

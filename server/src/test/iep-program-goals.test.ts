@@ -34,6 +34,7 @@ const PAGES = [short(ONE, "Reads a page alone", [{ title: "Read aloud", descript
 
 const semesters = () => prismaClient.semester.findMany({ orderBy: { position: "asc" } });
 const contentOf = (shorts: ReturnType<typeof short>[]) =>
+  // As a plan from before is stored: its long term goal still holds an area.
   ({ ...emptySections(), [IepProgramSection.GOALS]: { goals: [{ id: LONG, area: "Area Membaca", statement: "Reads a text alone", short_goals: shorts }], learning: [] } }) as unknown as Prisma.InputJsonValue;
 
 // A Plan IEP that waits for the coordinator, with one long term goal.
@@ -133,7 +134,7 @@ describe("picking the goals of a week from the Plan IEP", () => {
     const read = (await call<IepWeekGoalsResponse>("GET", goalsPath(plan.id, week), teacher)).body.data!;
     expect(read.goals).toEqual([]);
     expect(read.available.map((item) => item.short_goal)).toEqual([{ id: ONE, number: "1.1" }, { id: TWO, number: "1.2" }]);
-    expect(read.available[0]!.long_goal).toEqual({ id: LONG, number: "1", area: "Area Membaca", statement: "Reads a text alone" });
+    expect(read.available[0]!.long_goal).toEqual({ id: LONG, number: "1", statement: "Reads a text alone" });
 
     const picked = await call<IepWeekGoalsResponse>("POST", goalsPath(plan.id, week), teacher, { goal_ids: [plan.goals[0]!.id] });
     expect(picked.status).toBe(200);
@@ -270,7 +271,7 @@ describe("the words of a short term goal", () => {
       const { version } = await prismaClient.iepProgram.findUniqueOrThrow({ where: { id: program.id }, select: { version: true } });
       return call("PUT", `/api/iep/programs/${program.id}/sections/${IepProgramSection.GOALS}`, await signIn(world.teacherOne, WRITER), {
         expected_version: version,
-        data: { goals: [{ id: LONG, area: "Area Membaca", statement: "Reads", short_goals: [short(ONE, "a".repeat(letters))] }], learning: [] },
+        data: { goals: [{ id: LONG, statement: "Reads", short_goals: [short(ONE, "a".repeat(letters))] }], learning: [] },
       });
     };
     expect((await save(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX + 1)).status).toBe(400);

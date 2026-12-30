@@ -369,10 +369,11 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(goalsCard().getByRole("button", { name: IepProgramText.ADD_SHORT_GOAL })).toBeInTheDocument();
   });
 
-  it("says why no goal can be added while there is no performance area to choose from", async () => {
+  it("asks for no area in a long term goal, so one can be added whatever the lists of the school hold", async () => {
     await openGoals(emptyContent(), {}, []);
-    expect(goalsCard().getByText(IepProgramText.NO_AREA)).toBeInTheDocument();
-    expect(goalsCard().getByRole("button", { name: IepProgramText.ADD_LONG_GOAL })).toBeDisabled();
+    await press(IepProgramText.ADD_LONG_GOAL);
+    expect(goalsCard().getByLabelText(IepProgramFieldText.LONG_GOAL_TEXT)).toHaveFocus();
+    expect(goalsCard().queryByText(IepProgramFieldText.AREA)).toBeNull();
   });
 
   it("edits one long term goal at a time under its tab, and takes one out with its icon", async () => {
@@ -489,7 +490,7 @@ describe("/iep/students/[id]/plan-iep", () => {
 
   it("reads one long term goal at a time under its tab, with every strategy in full, and the learning expectations under the last tab", async () => {
     const content = withStrategies();
-    content.GOALS.goals.push({ ...content.GOALS.goals[0]!, id: "a0a00000-0000-4000-8000-0000000000aa", number: "2", area: "Area Kognitif", statement: "Follows steps", short_goals: [] });
+    content.GOALS.goals.push({ ...content.GOALS.goals[0]!, id: "a0a00000-0000-4000-8000-0000000000aa", number: "2", statement: "Follows steps", short_goals: [] });
     content.GOALS.learning = [LEARNING];
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ content }))] });
     render(ProgramPage);
@@ -503,7 +504,7 @@ describe("/iep/students/[id]/plan-iep", () => {
 
     await pick("Goal 2");
     expect(goals.getByText("Follows steps")).toBeInTheDocument();
-    expect(goals.getByText(/Area Kognitif/)).toBeInTheDocument();
+    expect(goals.getByText(`${IepProgramFieldText.LONG_GOAL} 2`)).toBeInTheDocument();
     expect(goals.queryByRole("table")).toBeNull();
 
     await pick(IepProgramFieldText.LEARNING);

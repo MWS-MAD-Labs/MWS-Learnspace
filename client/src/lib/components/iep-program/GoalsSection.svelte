@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Plus, Trash2 } from "@lucide/svelte";
   import { tick } from "svelte";
-  import { ActionsMenu, AddButton, Button, EmptyState, IconButton, Select, Table, TabList, Textarea } from "#lib/components/ui/index.ts";
+  import { ActionsMenu, AddButton, Button, EmptyState, IconButton, Table, TabList, Textarea } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
-  import { IepCatalogKind, IepProgramSection } from "#lib/constants/iep-program.ts";
+  import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
   import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
@@ -24,8 +24,6 @@
   const shown = $derived(editing && draft ? draft : saved);
   const picked = $derived(Math.min(state.goal, Math.max(shown.goals.length - 1, 0)));
   const tab = $derived(state.onLearning ? LEARNING_TAB : String(picked));
-  const areas = $derived(state.options(IepCatalogKind.PERFORMANCE_AREA, draft?.goals.map((goal) => goal.area) ?? []).map((option) => ({ value: option.value, label: option.label })));
-  const firstArea = $derived(state.options(IepCatalogKind.PERFORMANCE_AREA)[0]?.value ?? "");
   const mayEdit = $derived(canEditSection(state.program!, IepProgramSection.GOALS) && state.editing === null);
   const columns = $derived(shortGoalColumns(mayEdit));
 
@@ -34,7 +32,7 @@
     document.getElementById(id())?.focus();
   };
   const addLongGoal = () => {
-    state.addLongGoal(firstArea);
+    state.addLongGoal();
     void focus(() => `program-goal-${state.goal}`);
   };
   const addShortGoal = () => {
@@ -44,7 +42,7 @@
 </script>
 
 {#snippet addGoal(variant: ButtonVariant)}
-  <Button label={IepProgramText.ADD_LONG_GOAL} {variant} size={ButtonSize.COMPACT} leading={Plus} disabled={firstArea === "" || shown.goals.length >= LIMITS.IEP_PROGRAM_GOALS_MAX} title={firstArea === "" ? IepProgramText.NO_AREA : undefined} onclick={addLongGoal} />
+  <Button label={IepProgramText.ADD_LONG_GOAL} {variant} size={ButtonSize.COMPACT} leading={Plus} disabled={shown.goals.length >= LIMITS.IEP_PROGRAM_GOALS_MAX} onclick={addLongGoal} />
 {/snippet}
 
 {#snippet tabs()}
@@ -62,7 +60,7 @@
     {:else if saved.goals[picked]}
       {@const goal = saved.goals[picked]}
       <div class="long">
-        <p class="kicker">{IepProgramFieldText.LONG_GOAL} {goal.number} · {goal.area}</p>
+        <p class="kicker">{IepProgramFieldText.LONG_GOAL} {goal.number}</p>
         <p class="sentence">{goal.statement}</p>
       </div>
       {#if goal.short_goals.length > 0}
@@ -111,7 +109,6 @@
         <h3>{name}</h3>
         <IconButton label="{IepProgramText.REMOVE} {name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeGoal(picked)} />
       </div>
-      <div class="area"><Select id="program-goal-area-{picked}" label={IepProgramFieldText.AREA} options={areas} value={goal.area} onchange={(value) => (goal.area = value)} /></div>
       <Textarea id="program-goal-{picked}" label={IepProgramFieldText.LONG_GOAL_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={goal.statement} />
       <div class="level">
         <p class="title">{IepProgramFieldText.SHORT_GOALS_OF} {IepProgramFieldText.GOAL} {picked + 1} <span class="count">{goal.short_goals.length}/{LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}</span></p>
@@ -125,7 +122,7 @@
         </div>
       {/if}
     {:else}
-      <EmptyState title={IepProgramText.NO_GOAL_TITLE} message={firstArea === "" ? IepProgramText.NO_AREA : IepProgramText.NO_GOAL_MESSAGE}>
+      <EmptyState title={IepProgramText.NO_GOAL_TITLE} message={IepProgramText.NO_GOAL_MESSAGE}>
         {#snippet action()}{@render addGoal(ButtonVariant.DEFAULT)}{/snippet}
       </EmptyState>
     {/if}
@@ -257,10 +254,6 @@
     color: var(--color-text-muted);
     font-size: var(--text-xs);
     font-weight: 400;
-  }
-
-  .area {
-    max-width: 24rem;
   }
 
   .list {

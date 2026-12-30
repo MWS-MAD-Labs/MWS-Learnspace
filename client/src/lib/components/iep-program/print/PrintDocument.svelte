@@ -124,7 +124,7 @@
   {@render heading(IepProgramSection.GOALS)}
   {#each content.GOALS.goals as goal (goal.id)}
     <table class="facts block goal">
-      <thead><tr><th scope="col" class="tag-col">{IepProgramFieldText.LONG_GOAL} {goal.number}</th><th scope="col" class="title">{goal.area}</th></tr></thead>
+      <thead><tr><th scope="col" colspan="2" class="title">{IepProgramFieldText.LONG_GOAL} {goal.number}</th></tr></thead>
       <tbody>
         <tr><td colspan="2">{goal.statement}</td></tr>
         {#each goal.short_goals as short (short.id)}
@@ -292,6 +292,11 @@
     width: 42mm;
     background: var(--color-primary-soft);
     color: var(--color-primary);
+  }
+
+  // A word longer than the column breaks, so a table never runs off the paper.
+  .facts td {
+    overflow-wrap: anywhere;
   }
 
   .facts thead .title,

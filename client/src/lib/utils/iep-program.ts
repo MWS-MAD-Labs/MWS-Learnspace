@@ -400,7 +400,7 @@ type LearningDraft = IepProgramContent["GOALS"]["learning"][number];
 type ShortGoalDraft = GoalDraft["short_goals"][number];
 
 const shortGoalPayload = ({ id, statement, strategies }: ShortGoalDraft) => ({ id, statement, strategies });
-const goalPayload = ({ id, area, statement, short_goals }: GoalDraft) => ({ id, area, statement, short_goals: short_goals.map(shortGoalPayload) });
+const goalPayload = ({ id, statement, short_goals }: GoalDraft) => ({ id, statement, short_goals: short_goals.map(shortGoalPayload) });
 const isBlank = (item: LearningDraft) => item.expectation.trim() === "" && item.strategies.length === 0 && item.assessments.length === 0;
 
 const goalShape = goalsPayloadSchema.shape.goals.element;
@@ -466,10 +466,9 @@ export const emptyShortGoal = () => ({
   statement: "",
   strategies: [] as { title: string; description: string }[],
 });
-export const emptyGoal = (area: string) => ({
+export const emptyGoal = () => ({
   id: newId(),
   number: "",
-  area,
   statement: "",
   short_goals: [] as ReturnType<typeof emptyShortGoal>[],
 });

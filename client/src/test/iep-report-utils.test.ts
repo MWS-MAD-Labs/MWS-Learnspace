@@ -83,8 +83,8 @@ describe("the words of a report", () => {
 });
 
 describe("the goals of a report under the long term goal", () => {
-  const LONG_ONE = { id: "a1b10000-0000-4000-8000-000000000001", number: "1", area: "Area Membaca", statement: "Reads a text alone" };
-  const LONG_TWO = { id: "a1b10000-0000-4000-8000-000000000002", number: "2", area: "Area Kognitif", statement: "Follows steps" };
+  const LONG_ONE = { id: "a1b10000-0000-4000-8000-000000000001", number: "1", statement: "Reads a text alone" };
+  const LONG_TWO = { id: "a1b10000-0000-4000-8000-000000000002", number: "2", statement: "Follows steps" };
   const goalOf = (id: string, over: object = {}) => ({ ...reportSnapshot().goals[0]!, goal_id: id, ...over });
   const entryOf = (id: string) => ({ ...reportSnapshot().entries[0]!, entry_id: `${id}-e`, goal_id: id });
   const sectionsOf = (goals: ReturnType<typeof goalOf>[]) => reportGoalSections(reportSnapshot({ goals, entries: goals.map((goal) => entryOf(goal.goal_id)) }));

@@ -15,7 +15,6 @@ export type Skill = "read" | "focus" | "write";
 // The Plan IEP of a semester as a school writes it, for a student named Kirana (see `named`): three long term goals, each with the short term goals that the months follow.
 export const LONG_GOALS = [
   {
-    area: "Area Membaca",
     statement: "Pada akhir semester, Kirana mampu membaca kalimat sederhana (lima sampai delapan kata) dengan lancar dan menjawab pertanyaan tentang isi bacaan.",
     short_goals: [
       {
@@ -35,7 +34,6 @@ export const LONG_GOALS = [
     ],
   },
   {
-    area: "Area Regulasi Fokus & Interaksi Sosial",
     statement: "Pada akhir semester, Kirana mampu bertahan pada tugas meja dan bergabung dalam aktivitas bersama teman dengan dukungan seminimal mungkin.",
     short_goals: [
       {
@@ -55,7 +53,6 @@ export const LONG_GOALS = [
     ],
   },
   {
-    area: "Area Keterampilan Menulis & Bercerita",
     statement: "Pada akhir semester, Kirana mampu menulis dua sampai tiga kalimat tentang pengalamannya dengan tulisan yang terbaca.",
     short_goals: [
       {

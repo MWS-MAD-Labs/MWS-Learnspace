@@ -146,7 +146,7 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     ...content.GOALS.goals.map((goal) =>
       grid(
         [
-          [label(`${Text.LONG_GOAL} ${goal.number}`), label(goal.area)],
+          [label(`${Text.LONG_GOAL} ${goal.number}`, { colSpan: 2 }), {}],
           [{ text: goal.statement, colSpan: 2 }, {}],
           ...goal.short_goals.map((short): TableCell[] => [
             { text: short.number, bold: true, color: SCHOOL_COLOR },
