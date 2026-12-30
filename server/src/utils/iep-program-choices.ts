@@ -21,8 +21,6 @@ export function choicesOf<S extends IepProgramSection>(section: S, data: IepProg
         ...services.subjects.filter((item) => item.subject_id === null).map((item) => ({ kind: "SUBJECT" as const, label: item.subject })),
       ];
     }
-    case IepProgramSection.GOALS:
-      return (data as IepProgramSections[IepProgramSection.GOALS]).goals.map((goal) => ({ kind: "PERFORMANCE_AREA" as const, label: goal.area }));
     case IepProgramSection.MEASURES: {
       const measures = data as IepProgramSections[IepProgramSection.MEASURES];
       return [

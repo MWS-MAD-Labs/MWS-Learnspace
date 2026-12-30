@@ -1,199 +1,179 @@
 <script lang="ts">
-  import { Plus, Trash2 } from "@lucide/svelte";
+  import { tick } from "svelte";
+  import { ActionsMenu, AddButton, TabList, TextInput } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
-  import { IepAdaptation, IepByTimetable, IepProgramSection } from "#lib/constants/iep-program.ts";
+  import { IepByTimetable, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { Button, IconButton, Select, TextInput } from "#lib/components/ui/index.ts";
-  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import type { SelectOption } from "#lib/utils/select.ts";
-  import { ADAPTATION_LABEL, amountLabel, rateLabel } from "#lib/utils/iep-program.ts";
+  import { ACCOMMODATION_KINDS, amountLabel, duplicateError, rateLabel, subjectsLeft, type AccommodationKind } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
   import AdaptationTable from "./AdaptationTable.svelte";
   import AmountInput from "./AmountInput.svelte";
-  import ChecklistPanel from "./ChecklistPanel.svelte";
+  import LinesPanel from "./LinesPanel.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
   import RateInput from "./RateInput.svelte";
 
+  // The services as the school's form has them: A. Academic, B. Non-academic, then the three kinds of accommodation, one at a time under their tabs.
+  type Services = IepProgramContent["SERVICES"];
   let { state: programState }: { state: IepProgramState } = $props();
-  let subjectChoice = $state("");
-  let newNonAcademic = $state("");
+  let kind = $state<AccommodationKind>("instructional");
 
+  const TABS = "program-accommodation";
+  const WORDS = { max: LIMITS.IEP_PROGRAM_LABEL_MAX, addLabel: IepProgramText.ADD_ACCOMMODATION, removeLabel: IepProgramText.REMOVE_ACCOMMODATION, placeholder: IepProgramText.ACCOMMODATION_PLACEHOLDER };
   const saved = $derived(programState.program!.content.SERVICES);
-  const draft = $derived(programState.draft as IepProgramContent["SERVICES"]);
-  const lists = [
-    { key: "instructional", legend: IepProgramFieldText.INSTRUCTIONAL },
-    { key: "environment", legend: IepProgramFieldText.ENVIRONMENT },
-    { key: "assessment", legend: IepProgramFieldText.ASSESSMENT },
-  ] as const;
-
-  const subjectRows = $derived(draft?.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation })) ?? []);
-  const subjectOptions = $derived(
-    programState.classSubjects
-      .filter((row) => !draft?.subjects.some((chosen) => chosen.subject_id === row.id || chosen.subject.toLowerCase() === row.name.toLowerCase()))
-      .map((row) => ({ value: row.id, label: row.name })),
+  const draft = $derived(programState.draft as Services);
+  const facts = $derived(
+    [
+      { label: IepProgramFieldText.DURATION, value: saved.non_academic.duration ? amountLabel(saved.non_academic.duration) : "" },
+      { label: IepProgramFieldText.FREQUENCY, value: saved.non_academic.frequency ? rateLabel(saved.non_academic.frequency) : "" },
+      { label: IepProgramFieldText.LOCATION, value: saved.non_academic.location },
+    ].filter((fact) => fact.value !== ""),
   );
-  const adaptationOptions: SelectOption[] = [
-    { value: "", label: IepProgramText.CHOOSE_ADAPTATION },
-    ...Object.values(IepAdaptation).map((value) => ({ value, label: ADAPTATION_LABEL[value] })),
-  ];
+  const subjectRows = (services: Services) => services.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation }));
+  const serviceRows = (services: Services) => services.non_academic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation }));
+  const subjectMenu = $derived(
+    draft ? subjectsLeft(programState.classSubjects, draft.subjects).map((row) => ({ label: row.name, action: () => draft.subjects.push({ subject_id: row.id, subject: row.name, adaptation: null }) })) : [],
+  );
 
-  const addSubject = (id: string) => {
-    const subject = programState.classSubjects.find((row) => row.id === id);
-    if (!subject || draft.subjects.length >= LIMITS.IEP_PROGRAM_SUBJECTS_MAX || draft.subjects.some((entry) => entry.subject_id === subject.id || entry.subject.toLowerCase() === subject.name.toLowerCase())) return;
-    draft.subjects = [...draft.subjects, { subject_id: subject.id, subject: subject.name, adaptation: null }];
-    subjectChoice = "";
-  };
-  const markSubject = (name: string, adaptation: IepAdaptation | null) => {
-    const rest = draft.subjects.filter((entry) => entry.subject !== name);
-    const current = draft.subjects.find((entry) => entry.subject === name);
-    draft.subjects = adaptation === null || !current ? rest : [...rest, { ...current, adaptation }];
-  };
-  const addNonAcademic = () => {
-    const item = newNonAcademic.trim();
-    if (!item || draft.non_academic.items.length >= LIMITS.IEP_PROGRAM_ITEMS_MAX || draft.non_academic.items.some((entry) => entry.item.toLowerCase() === item.toLowerCase())) return;
-    draft.non_academic.items = [...draft.non_academic.items, { item, adaptation: null }];
-    newNonAcademic = "";
+  const addService = async () => {
+    const index = draft.non_academic.items.push({ item: "", adaptation: null }) - 1;
+    await tick();
+    document.getElementById(`program-non-academic-${index}`)?.focus();
   };
 </script>
 
+{#snippet accommodationTabs(services: Services)}
+  <TabList id={TABS} label={IepProgramFieldText.ACCOMMODATIONS} tabs={ACCOMMODATION_KINDS.map(({ key, label }) => ({ value: key, label, count: services.accommodations[key].length, panelId: `${TABS}-panel-${key}` }))} value={kind} onchange={(next) => (kind = next)} />
+{/snippet}
+
 {#snippet view()}
-  <div class="stack">
-    <p class="sub">{IepProgramFieldText.SUBJECT}</p>
-    <AdaptationTable id="program-subjects" legend={IepProgramFieldText.SUBJECT} column={IepProgramFieldText.SUBJECT} rows={saved.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation }))} readonly />
+  <section class="part" aria-label={IepProgramFieldText.ACADEMIC}>
+    <p class="sub">{IepProgramFieldText.ACADEMIC}</p>
+    <AdaptationTable id="program-subjects" legend={IepProgramFieldText.ACADEMIC} column={IepProgramFieldText.SUBJECT} rows={subjectRows(saved)} />
+  </section>
+  <section class="part" aria-label={IepProgramFieldText.NON_ACADEMIC}>
     <p class="sub">{IepProgramFieldText.NON_ACADEMIC}</p>
-    {#if saved.non_academic.duration || saved.non_academic.frequency || saved.non_academic.location}
-      <dl class="read">
-        {#if saved.non_academic.duration}<div><dt>{IepProgramFieldText.DURATION}</dt><dd>{amountLabel(saved.non_academic.duration)}</dd></div>{/if}
-        {#if saved.non_academic.frequency}<div><dt>{IepProgramFieldText.FREQUENCY}</dt><dd>{rateLabel(saved.non_academic.frequency)}</dd></div>{/if}
-        {#if saved.non_academic.location}<div><dt>{IepProgramFieldText.LOCATION}</dt><dd>{saved.non_academic.location}</dd></div>{/if}
+    {#if facts.length > 0}
+      <dl class="facts">
+        {#each facts as fact (fact.label)}<div><dt>{fact.label}</dt><dd>{fact.value}</dd></div>{/each}
       </dl>
     {/if}
-    <AdaptationTable id="program-services" legend={IepProgramFieldText.NON_ACADEMIC} column={IepProgramFieldText.ITEMS} rows={saved.non_academic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation }))} readonly />
-    <div class="columns">
-      {#each lists as list (list.key)}
-        <section class="column" aria-label={list.legend}>
-          <h3>{list.legend}</h3>
-          {#if saved.accommodations[list.key].length === 0}
-            <p class="muted">{IepProgramText.NOTHING_YET}</p>
-          {:else}
-            <ul>
-              {#each saved.accommodations[list.key] as label (label)}<li>{label}</li>{/each}
-            </ul>
-          {/if}
-        </section>
-      {/each}
-    </div>
-  </div>
+    <AdaptationTable id="program-services" legend={IepProgramFieldText.NON_ACADEMIC} column={IepProgramFieldText.SERVICE} rows={serviceRows(saved)} />
+  </section>
+  <section class="part" aria-label={IepProgramFieldText.ACCOMMODATIONS}>
+    <p class="sub">{IepProgramFieldText.ACCOMMODATIONS}</p>
+    {@render accommodationTabs(saved)}
+    {#each ACCOMMODATION_KINDS as { key } (key)}
+      <div role="tabpanel" id="{TABS}-panel-{key}" aria-labelledby="{TABS}-{key}" hidden={key !== kind}>
+        <LinesPanel id="{TABS}-{key}" {...WORDS} items={saved.accommodations[key]} />
+      </div>
+    {/each}
+  </section>
+{/snippet}
+
+{#snippet serviceName(index: number)}
+  <TextInput
+    id="program-non-academic-{index}"
+    label="{IepProgramFieldText.SERVICE} {index + 1}"
+    hideLabel
+    placeholder={IepProgramText.NON_ACADEMIC_PLACEHOLDER}
+    maxlength={LIMITS.IEP_PROGRAM_LABEL_MAX}
+    showCount
+    error={duplicateError(draft.non_academic.items.map((entry) => entry.item), index)}
+    bind:value={draft.non_academic.items[index]!.item}
+  />
 {/snippet}
 
 {#snippet edit()}
-  <div class="stack">
-    <p class="sub">{IepProgramFieldText.SUBJECT}</p>
-    <Select id="program-subject-picker" label={IepProgramText.ADD_SUBJECT} options={subjectOptions} value={subjectChoice} onchange={addSubject} />
-    <AdaptationTable id="program-subjects" legend={IepProgramFieldText.SUBJECT} column={IepProgramFieldText.SUBJECT} rows={subjectRows} onchange={markSubject} />
-    <p class="sub">{IepProgramFieldText.NON_ACADEMIC}</p>
-    <div class="custom-items">
-      {#each draft.non_academic.items as item, index (index)}
-        <div class="custom-item">
-          <TextInput id="program-non-academic-{index}" label={IepProgramFieldText.ITEMS} hideLabel maxlength={LIMITS.IEP_PROGRAM_LABEL_MAX} bind:value={item.item} />
-          <Select id="program-non-academic-adaptation-{index}" label={IepProgramFieldText.ADAPTATION} options={adaptationOptions} value={item.adaptation ?? ""} onchange={(value) => (item.adaptation = value === "" ? null : (value as IepAdaptation))} />
-          <IconButton label="{IepProgramText.REMOVE_NON_ACADEMIC} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.non_academic.items.splice(index, 1)} />
-        </div>
-      {/each}
+  <section class="part" aria-label={IepProgramFieldText.ACADEMIC}>
+    <div class="head">
+      <p class="sub">{IepProgramFieldText.ACADEMIC}</p>
+      <ActionsMenu id="program-subject-menu" label={IepProgramText.ADD_SUBJECT} items={subjectMenu} add />
     </div>
-    <div class="add-custom">
-      <TextInput id="program-add-non-academic" label={IepProgramText.ADD_NON_ACADEMIC} placeholder={IepProgramText.NON_ACADEMIC_PLACEHOLDER} maxlength={LIMITS.IEP_PROGRAM_LABEL_MAX} bind:value={newNonAcademic} />
-      <Button label={IepProgramText.ADD} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} leading={Plus} disabled={!newNonAcademic.trim() || draft.non_academic.items.length >= LIMITS.IEP_PROGRAM_ITEMS_MAX} onclick={addNonAcademic} />
+    <AdaptationTable id="program-subjects" legend={IepProgramFieldText.ACADEMIC} column={IepProgramFieldText.SUBJECT} rows={subjectRows(draft)} removeLabel={IepProgramText.REMOVE_SUBJECT} onmark={(index, adaptation) => (draft.subjects[index]!.adaptation = adaptation)} onremove={(index) => draft.subjects.splice(index, 1)} />
+  </section>
+  <section class="part" aria-label={IepProgramFieldText.NON_ACADEMIC}>
+    <div class="head">
+      <p class="sub">{IepProgramFieldText.NON_ACADEMIC}</p>
+      <AddButton label={IepProgramText.ADD_NON_ACADEMIC} size={ButtonSize.COMPACT} disabled={draft.non_academic.items.length >= LIMITS.IEP_PROGRAM_ITEMS_MAX} onclick={addService} />
     </div>
-    <AmountInput id="program-duration" label={IepProgramFieldText.DURATION} value={draft.non_academic.duration} onchange={(value) => (draft.non_academic.duration = value === IepByTimetable.TIMETABLE ? null : value)} />
-    <RateInput id="program-frequency" label={IepProgramFieldText.FREQUENCY} value={draft.non_academic.frequency} onchange={(value) => (draft.non_academic.frequency = value === IepByTimetable.TIMETABLE ? null : value)} />
-    <TextInput id="program-location" label={IepProgramFieldText.LOCATION} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={draft.non_academic.location} />
-    <div class="panels">
-      {#each lists as list (list.key)}
-        <ChecklistPanel id="program-accommodation-{list.key}" legend={list.legend} options={[]} values={draft.accommodations[list.key]} onchange={(values) => (draft.accommodations[list.key] = values)} allowCustom addLabel={IepProgramText.ADD_ACCOMMODATION} placeholder={IepProgramText.ACCOMMODATION_PLACEHOLDER} removeLabel={IepProgramText.REMOVE_ACCOMMODATION} />
-      {/each}
+    <div class="when">
+      <AmountInput id="program-duration" label={IepProgramFieldText.DURATION} value={draft.non_academic.duration} onchange={(value) => (draft.non_academic.duration = value === IepByTimetable.TIMETABLE ? null : value)} />
+      <RateInput id="program-frequency" label={IepProgramFieldText.FREQUENCY} value={draft.non_academic.frequency} onchange={(value) => (draft.non_academic.frequency = value === IepByTimetable.TIMETABLE ? null : value)} />
+      <TextInput id="program-location" label={IepProgramFieldText.LOCATION} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={draft.non_academic.location} />
     </div>
-  </div>
+    <AdaptationTable id="program-services" legend={IepProgramFieldText.NON_ACADEMIC} column={IepProgramFieldText.SERVICE} rows={serviceRows(draft)} removeLabel={IepProgramText.REMOVE_NON_ACADEMIC} nameInput={serviceName} onmark={(index, adaptation) => (draft.non_academic.items[index]!.adaptation = adaptation)} onremove={(index) => draft.non_academic.items.splice(index, 1)} />
+  </section>
+  <section class="part" aria-label={IepProgramFieldText.ACCOMMODATIONS}>
+    <p class="sub">{IepProgramFieldText.ACCOMMODATIONS}</p>
+    {@render accommodationTabs(draft)}
+    <!-- All three stay on the page, so words typed under one tab are there on the way back. -->
+    {#each ACCOMMODATION_KINDS as { key } (key)}
+      <div role="tabpanel" id="{TABS}-panel-{key}" aria-labelledby="{TABS}-{key}" hidden={key !== kind}>
+        <LinesPanel id="{TABS}-{key}" {...WORDS} items={draft.accommodations[key]} onchange={(items) => (draft.accommodations[key] = items)} />
+      </div>
+    {/each}
+  </section>
 {/snippet}
 
 <ProgramSectionCard state={programState} section={IepProgramSection.SERVICES} {view} {edit} />
 
 <style lang="scss">
-  // The three kinds of accommodation side by side as the school's form has them, one under the other on a narrow screen.
-  .columns {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: var(--space-3);
-    align-items: start;
-  }
-
-  .panels {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: var(--space-3);
-    align-items: start;
-  }
-
-  .add-custom {
-    display: flex;
-    align-items: end;
-    gap: var(--space-3);
-    max-width: 34rem;
-  }
-
-  .add-custom :global(.field) {
-    flex: 1;
-  }
-
-  .custom-items {
+  .part {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-  }
 
-  .custom-item {
-    display: grid;
-    grid-template-columns: minmax(12rem, 1fr) minmax(12rem, 0.7fr) auto;
-    align-items: end;
-    gap: var(--space-3);
-  }
-
-  @media (max-width: 40rem) {
-    .add-custom,
-    .custom-item {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
+    & + .part {
+      margin-top: var(--space-2);
+      padding-top: var(--space-5);
+      border-top: 1px solid var(--color-border-subtle);
     }
   }
 
-  .column {
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  // The three tabs with their counts fit on a phone.
+  @media (max-width: 40rem) {
+    .part :global(.tabs) {
+      gap: var(--space-3);
+    }
+
+    .part :global(.tab) {
+      gap: var(--space-1);
+    }
+  }
+
+  // Three beside each other the width of the card, one under the other on a narrow screen.
+  .when,
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .facts {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
-    overflow: hidden;
-  }
-
-  h3 {
-    margin: 0;
-    padding: var(--space-3) var(--space-4);
-    border-bottom: 1px solid var(--color-border-subtle);
-    background: var(--color-surface-sunken);
     font-size: var(--text-sm);
-    font-weight: 600;
-  }
 
-  .column ul {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: 0;
-    padding: var(--space-3) var(--space-4) var(--space-3) var(--space-6);
-    font-size: var(--text-sm);
-    line-height: 1.6;
-  }
+    dt {
+      color: var(--color-text-muted);
+      font-size: var(--text-xs);
+    }
 
-  .column .muted {
-    padding: var(--space-3) var(--space-4);
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
   }
 </style>

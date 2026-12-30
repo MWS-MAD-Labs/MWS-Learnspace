@@ -1,49 +1,66 @@
 <script lang="ts">
-  import { Trash2 } from "@lucide/svelte";
-  import { ActionsMenu, IconButton, PointsInput, Select, Table, Textarea, TextInput } from "#lib/components/ui/index.ts";
+  import { Plus, Trash2 } from "@lucide/svelte";
+  import { tick } from "svelte";
+  import { ActionsMenu, AddButton, Button, EmptyState, IconButton, Table, TabList, Textarea } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
-  import { IepCatalogKind, IepProgramSection } from "#lib/constants/iep-program.ts";
+  import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { canEditSection, emptyExpectation, emptyStrategy, goalTabLabel, shortGoalColumns } from "#lib/utils/iep-program.ts";
+  import { LEARNING_TAB, canEditSection, goalTabs, goalsToFinish, shortGoalColumns } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
-  import AddRow from "./AddRow.svelte";
+  import LearningPanel from "./LearningPanel.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
+  import ShortGoalForm from "./ShortGoalForm.svelte";
 
-  // The annual goals, one long term goal at a time under a row of tabs, each with the table of its short term goals and their strategies
-  // as the school's document has it, every word shown. The goal picked is the one edited.
+  // The annual goals, one long term goal at a time under a tab, then the learning expectations under the last one. Read, a goal has the
+  // table of its short term goals as the school's document has it; edited, each level is written inside the one it belongs to.
   let { state }: { state: IepProgramState } = $props();
 
+  const TABS = "program-goals";
   const saved = $derived(state.program!.content.GOALS);
   const draft = $derived(state.draft as IepProgramContent["GOALS"]);
   const editing = $derived(state.editing === IepProgramSection.GOALS);
-  const goals = $derived(editing && draft ? draft.goals : saved.goals);
-  const picked = $derived(Math.min(state.goal, Math.max(goals.length - 1, 0)));
-  const areas = $derived(state.options(IepCatalogKind.PERFORMANCE_AREA, draft?.goals.map((goal) => goal.area) ?? []).map((option) => ({ value: option.value, label: option.label })));
-  const firstArea = $derived(state.options(IepCatalogKind.PERFORMANCE_AREA)[0]?.value ?? "");
+  const shown = $derived(editing && draft ? draft : saved);
+  const picked = $derived(Math.min(state.goal, Math.max(shown.goals.length - 1, 0)));
+  const tab = $derived(state.onLearning ? LEARNING_TAB : String(picked));
   const mayEdit = $derived(canEditSection(state.program!, IepProgramSection.GOALS) && state.editing === null);
   const columns = $derived(shortGoalColumns(mayEdit));
+
+  const focus = async (id: () => string) => {
+    await tick();
+    document.getElementById(id())?.focus();
+  };
+  const addLongGoal = () => {
+    state.addLongGoal();
+    void focus(() => `program-goal-${state.goal}`);
+  };
+  const addShortGoal = () => {
+    state.addShortGoal();
+    void focus(() => `program-short-${state.goal}-${state.openShort}-text`);
+  };
 </script>
 
+{#snippet addGoal(variant: ButtonVariant)}
+  <Button label={IepProgramText.ADD_LONG_GOAL} {variant} size={ButtonSize.COMPACT} leading={Plus} disabled={shown.goals.length >= LIMITS.IEP_PROGRAM_GOALS_MAX} onclick={addLongGoal} />
+{/snippet}
+
 {#snippet tabs()}
-  {#if goals.length > 1}
-    <div class="goal-tabs" role="tablist" aria-label={IepProgramText.GOAL_TABS}>
-      {#each goals as goal, index (goal.id)}
-        <button type="button" role="tab" class="goal-tab" aria-selected={index === picked} onclick={() => state.pickGoal(index)}>{goalTabLabel(goal, index)}</button>
-      {/each}
-    </div>
-  {/if}
+  <div class="tab-bar">
+    <TabList id={TABS} label={IepProgramText.GOAL_TABS} tabs={goalTabs(shown, editing, `${TABS}-panel`)} value={tab} onchange={(next) => (next === LEARNING_TAB ? state.pickLearning() : state.pickGoal(Number(next)))} />
+    {#if editing && !state.onLearning && shown.goals.length > 0}<div class="add">{@render addGoal(ButtonVariant.OUTLINE)}</div>{/if}
+  </div>
 {/snippet}
 
 {#snippet view()}
-  {#if saved.goals.length === 0}<p class="muted">{IepProgramText.NOTHING_YET}</p>{/if}
   {@render tabs()}
-  {#if saved.goals[picked]}
-    {@const goal = saved.goals[picked]}
-    <article class="goal" aria-label={goalTabLabel(goal, picked)}>
+  <div class="panel" role="tabpanel" id="{TABS}-panel" aria-labelledby="{TABS}-{tab}">
+    {#if state.onLearning}
+      <LearningPanel items={saved.learning} />
+    {:else if saved.goals[picked]}
+      {@const goal = saved.goals[picked]}
       <div class="long">
-        <p class="kicker">{IepProgramFieldText.LONG_GOAL} {goal.number} · {goal.area}</p>
+        <p class="kicker">{IepProgramFieldText.LONG_GOAL} {goal.number}</p>
         <p class="sentence">{goal.statement}</p>
       </div>
       {#if goal.short_goals.length > 0}
@@ -66,7 +83,7 @@
                 id="program-short-actions-{short.id}"
                 label="{IepProgramText.SHORT_GOAL_ACTIONS} {short.number}"
                 items={[
-                  { label: IepProgramText.EDIT, action: () => state.edit(IepProgramSection.GOALS) },
+                  { label: IepProgramText.EDIT, action: () => state.editShortGoal(index) },
                   { label: IepProgramText.REMOVE, action: () => void state.removeShortGoal(picked, index) },
                 ]}
               />
@@ -74,143 +91,82 @@
           {/snippet}
         </Table>
       {/if}
-    </article>
-  {/if}
-  {#if saved.learning.length > 0}
-    <p class="sub">{IepProgramFieldText.LEARNING}</p>
-    {#each saved.learning as item (item.expectation)}
-      <dl class="read">
-        <div><dt>{IepProgramFieldText.EXPECTATION}</dt><dd>{item.expectation}</dd></div>
-        <div><dt>{IepProgramFieldText.EXPECTATION_STRATEGIES}</dt><dd>{item.strategies.join("\n")}</dd></div>
-        <div><dt>{IepProgramFieldText.EXPECTATION_ASSESSMENTS}</dt><dd>{item.assessments.join("\n")}</dd></div>
-      </dl>
-    {/each}
-  {/if}
-{/snippet}
-
-{#snippet edit()}
-  <div class="stack">
-    {@render tabs()}
-    {#if draft.goals[picked]}
-      {@const goal = draft.goals[picked]}
-      {@const index = picked}
-      <section class="long-form" aria-label="{IepProgramFieldText.LONG_GOAL} {index + 1}">
-        <header class="level">
-          <h3>{IepProgramFieldText.LONG_GOAL} {index + 1}</h3>
-          <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.LONG_GOAL} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeGoal(index)} />
-        </header>
-        <div class="block">
-          <Select id="program-goal-area-{index}" label={IepProgramFieldText.AREA} options={areas} value={goal.area} onchange={(value) => (goal.area = value)} />
-          <Textarea id="program-goal-{index}" label={IepProgramFieldText.LONG_GOAL} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={goal.statement} />
-        </div>
-        {#each goal.short_goals as short, shortIndex (short.id)}
-          <section class="short-goal" aria-label="{IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}">
-            <header class="level">
-              <h4>{IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}</h4>
-              <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.SHORT_GOAL} {index + 1}.{shortIndex + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => goal.short_goals.splice(shortIndex, 1)} />
-            </header>
-            <Textarea id="program-short-{index}-{shortIndex}" label={IepProgramFieldText.SHORT_GOAL} rows={3} maxlength={LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX} bind:value={short.statement} />
-            {#each short.strategies as strategy, strategyIndex (strategyIndex)}
-              <div class="strategy" role="group" aria-label="{IepProgramFieldText.STRATEGY} {strategyIndex + 1}">
-                <header class="level">
-                  <h5>{IepProgramFieldText.STRATEGY} {strategyIndex + 1}</h5>
-                  <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.STRATEGY} {index + 1}.{shortIndex + 1}.{strategyIndex + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => short.strategies.splice(strategyIndex, 1)} />
-                </header>
-                <div class="fields">
-                  <TextInput id="program-strategy-title-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TITLE} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={strategy.title} />
-                  <Textarea id="program-strategy-text-{index}-{shortIndex}-{strategyIndex}" label={IepProgramFieldText.STRATEGY_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={strategy.description} />
-                </div>
-              </div>
-            {/each}
-            {#if short.strategies.length < LIMITS.IEP_PROGRAM_STRATEGIES_MAX}
-              <AddRow label={`${IepProgramText.ADD} ${IepProgramFieldText.STRATEGY}`} onclick={() => short.strategies.push(emptyStrategy())} />
-            {/if}
-          </section>
-        {/each}
-        {#if goal.short_goals.length < LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}
-          <AddRow label={IepProgramText.ADD_SHORT_GOAL} onclick={() => state.addShortGoal()} />
-        {/if}
-      </section>
+    {:else}
+      <p class="muted">{IepProgramText.NOTHING_YET}</p>
     {/if}
-    {#if draft.goals.length < LIMITS.IEP_PROGRAM_GOALS_MAX && firstArea !== ""}
-      <AddRow label={IepProgramText.ADD_LONG_GOAL} onclick={() => state.addLongGoal(firstArea)} />
-    {/if}
-    <section class="long-form" aria-label={IepProgramFieldText.LEARNING}>
-      <header class="level"><h3>{IepProgramFieldText.LEARNING}</h3></header>
-      {#each draft.learning as item, index (index)}
-        <div class="strategy" role="group" aria-label="{IepProgramFieldText.EXPECTATION} {index + 1}">
-          <header class="level">
-            <h5>{IepProgramFieldText.EXPECTATION} {index + 1}</h5>
-            <IconButton label="{IepProgramText.REMOVE} {IepProgramFieldText.EXPECTATION} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.learning.splice(index, 1)} />
-          </header>
-          <Textarea id="program-expectation-{index}" label={IepProgramFieldText.EXPECTATION} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.expectation} />
-          <PointsInput id="program-expectation-strategies-{index}" label={IepProgramFieldText.EXPECTATION_STRATEGIES} points={item.strategies} max={LIMITS.IEP_PROGRAM_ITEMS_MAX} pointMax={LIMITS.IEP_PROGRAM_LINE_MAX} onchange={(points) => (item.strategies = points)} />
-          <PointsInput id="program-expectation-assessments-{index}" label={IepProgramFieldText.EXPECTATION_ASSESSMENTS} points={item.assessments} max={LIMITS.IEP_PROGRAM_ITEMS_MAX} pointMax={LIMITS.IEP_PROGRAM_LINE_MAX} onchange={(points) => (item.assessments = points)} />
-        </div>
-      {/each}
-      {#if draft.learning.length < LIMITS.IEP_PROGRAM_LEARNING_MAX}
-        <AddRow label={IepProgramText.ADD} onclick={() => draft.learning.push(emptyExpectation())} />
-      {/if}
-    </section>
   </div>
 {/snippet}
 
-<ProgramSectionCard {state} section={IepProgramSection.GOALS} {view} {edit} />
+{#snippet edit()}
+  {@render tabs()}
+  <div class="panel" role="tabpanel" id="{TABS}-panel" aria-labelledby="{TABS}-{tab}">
+    {#if state.onLearning}
+      <LearningPanel bind:items={draft.learning} editing instructional={state.program!.content.SERVICES.accommodations.instructional} />
+    {:else if draft.goals[picked]}
+      {@const goal = draft.goals[picked]}
+      {@const name = `${IepProgramFieldText.LONG_GOAL} ${picked + 1}`}
+      <div class="level">
+        <h3>{name}</h3>
+        <IconButton label="{IepProgramText.REMOVE} {name}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => state.removeGoal(picked)} />
+      </div>
+      <Textarea id="program-goal-{picked}" label={IepProgramFieldText.LONG_GOAL_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={goal.statement} />
+      <div class="level">
+        <p class="title">{IepProgramFieldText.SHORT_GOALS_OF} {IepProgramFieldText.GOAL} {picked + 1} <span class="count">{goal.short_goals.length}/{LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX}</span></p>
+        <AddButton label={IepProgramText.ADD_SHORT_GOAL} size={ButtonSize.COMPACT} disabled={goal.short_goals.length >= LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX} onclick={addShortGoal} />
+      </div>
+      {#if goal.short_goals.length > 0}
+        <div class="list">
+          {#each goal.short_goals as short, index (short.id)}
+            <ShortGoalForm {state} bind:short={goal.short_goals[index]!} {index} />
+          {/each}
+        </div>
+      {/if}
+    {:else}
+      <EmptyState title={IepProgramText.NO_GOAL_TITLE} message={IepProgramText.NO_GOAL_MESSAGE}>
+        {#snippet action()}{@render addGoal(ButtonVariant.DEFAULT)}{/snippet}
+      </EmptyState>
+    {/if}
+  </div>
+{/snippet}
+
+<ProgramSectionCard {state} section={IepProgramSection.GOALS} {view} {edit} unfinished={editing && draft ? goalsToFinish(draft) : undefined} />
 
 <style lang="scss">
-  .stack {
+  // One line under the tabs and the button beside them.
+  .tab-bar {
     display: flex;
-    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
     gap: var(--space-4);
-  }
-
-  // The long term goals as a row of tabs, the one picked underlined as the tabs of a page are.
-  .goal-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-5);
     border-bottom: 1px solid var(--color-border-subtle);
+
+    :global(.tabs) {
+      min-width: 0;
+      border-bottom: 0;
+    }
   }
 
-  .goal-tab {
-    position: relative;
-    min-height: 2.5rem;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--color-text-muted);
-    font: inherit;
-    font-size: var(--text-sm);
-    font-weight: 500;
-    cursor: pointer;
+  .add {
+    flex: none;
+    padding-bottom: var(--space-2);
+  }
 
-    &:hover {
-      color: var(--color-text);
-    }
+  @media (max-width: 40rem) {
+    .tab-bar {
+      flex-direction: column-reverse;
+      gap: var(--space-1);
 
-    &:focus-visible {
-      @include focus-ring;
-    }
-
-    &[aria-selected="true"] {
-      color: var(--color-text);
-
-      &::after {
-        position: absolute;
-        right: 0;
-        bottom: -1px;
-        left: 0;
-        height: 2px;
-        background: var(--color-primary);
-        content: "";
+      :global(.tabs) {
+        align-self: stretch;
+        gap: var(--space-4);
       }
     }
   }
 
-  .goal {
+  .panel {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
   }
 
   // The long term goal over its table, every word of it, on the soft colour of the header of the table.
@@ -233,6 +189,11 @@
 
   .sentence {
     @include goal-sentence;
+  }
+
+  // A short term goal starts on the line of the first of its strategies.
+  .panel :global(td) {
+    vertical-align: top;
   }
 
   .short-number {
@@ -270,13 +231,6 @@
     }
   }
 
-  // The edit form: one level under the other, set apart by lines and a rail on the left.
-  .long-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-  }
-
   .level {
     display: flex;
     align-items: center;
@@ -285,8 +239,7 @@
   }
 
   h3,
-  h4,
-  h5 {
+  .title {
     margin: 0;
     font-size: var(--text-sm);
     font-weight: 600;
@@ -296,38 +249,15 @@
     font-size: var(--text-md);
   }
 
-  .block {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-inline-start: 4px solid var(--color-primary);
+  .count {
+    margin-inline-start: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+    font-weight: 400;
+  }
+
+  .list {
+    border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius-md);
-    background: var(--color-primary-soft);
-  }
-
-  .short-goal {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    margin-inline-start: var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border-inline-start: 3px solid var(--color-border-strong);
-    border-radius: var(--radius-md);
-    background: var(--color-surface-sunken);
-  }
-
-  .fields {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-  }
-
-  .strategy {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border-subtle);
   }
 </style>

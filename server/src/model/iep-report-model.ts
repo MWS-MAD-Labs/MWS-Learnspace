@@ -17,7 +17,8 @@ export type IepReportSnapshotGoal = {
   // The short term goal this goal follows and the long term goal it is under, as they were when the report was built. A snapshot made
   // before the goals followed the IEP of the semester, or of a goal that follows none, does not have them.
   short_goal?: { id: string; number: string };
-  long_goal?: { id: string; number: string; area: string; statement: string };
+  // Only a snapshot made while a long term goal still had an area holds one.
+  long_goal?: { id: string; number: string; area?: string; statement: string };
   // Only a snapshot made before the criteria were written into the goal has them.
   success_criteria?: string;
   status: "ACTIVE" | "ACHIEVED";

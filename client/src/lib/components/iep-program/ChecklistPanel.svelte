@@ -1,35 +1,23 @@
 <script lang="ts">
-  import { Plus, Trash2 } from "@lucide/svelte";
-  import { Button, IconButton, TextInput } from "#lib/components/ui/index.ts";
-  import { ButtonSize, ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
-  import { LIMITS } from "#lib/constants/limits.ts";
 
-  // A framed panel with its name, how many are chosen, and either school options or teacher-written items.
+  // A framed panel with its name, how many are chosen, and the options of the school.
   type Option = { value: string; label: string; retired: boolean };
-  type Props = { id: string; legend: string; options: Option[]; values: readonly string[]; onchange: (values: string[]) => void; allowCustom?: boolean; addLabel?: string; placeholder?: string; removeLabel?: string };
+  type Props = { id: string; legend: string; options: Option[]; values: readonly string[]; onchange: (values: string[]) => void };
 
-  let { id, legend, options, values, onchange, allowCustom = false, addLabel = IepProgramText.ADD, placeholder = "", removeLabel = IepProgramText.REMOVE }: Props = $props();
-  let newValue = $state("");
+  let { id, legend, options, values, onchange }: Props = $props();
 
   const chosen = $derived(values.length);
-  const total = $derived(options.length > 0 ? Math.max(options.length, values.length) : values.length);
+  const total = $derived(Math.max(options.length, values.length));
   // The order of the list, so the choices never depend on the order of the clicks.
   const toggle = (value: string, checked: boolean) => {
     const custom = values.filter((item) => !options.some((option) => option.value === item));
     onchange([...custom, ...options.map((option) => option.value).filter((item) => (item === value ? checked : values.includes(item)))]);
   };
-  const addCustom = () => {
-    const value = newValue.trim();
-    if (!allowCustom || value === "" || values.length >= LIMITS.IEP_PROGRAM_ITEMS_MAX || values.some((item) => item.toLowerCase() === value.toLowerCase())) return;
-    onchange([...values, value]);
-    newValue = "";
-  };
-  const removeCustom = (value: string) => onchange(values.filter((item) => item !== value));
 </script>
 
 <fieldset class="panel">
-  <legend class="head"><span>{legend}</span><span class="count">{#if options.length > 0}{chosen} {IepProgramFieldText.SELECTED} {total}{:else}{chosen} {IepProgramText.SELECTED_COUNT}{/if}</span></legend>
+  <legend class="head"><span>{legend}</span><span class="count">{chosen} {IepProgramFieldText.SELECTED} {total}</span></legend>
   {#if options.length > 0}
     <ul>
       {#each options as option, index (option.value)}
@@ -41,22 +29,8 @@
         </li>
       {/each}
     </ul>
-  {/if}
-  {#if allowCustom}
-    <ul class="custom-list">
-      {#each values as value, index (value)}
-        <li>
-          <div class="custom-choice">
-            <span class="text">{value}</span>
-            <IconButton label="{removeLabel} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => removeCustom(value)} />
-          </div>
-        </li>
-      {/each}
-    </ul>
-    <div class="add-custom">
-      <TextInput id="{id}-new" label={addLabel} placeholder={placeholder} maxlength={LIMITS.IEP_PROGRAM_LABEL_MAX} bind:value={newValue} />
-      <Button label={IepProgramText.ADD} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} leading={Plus} disabled={!newValue.trim() || values.length >= LIMITS.IEP_PROGRAM_ITEMS_MAX} onclick={addCustom} />
-    </div>
+  {:else}
+    <p class="empty">{IepProgramText.EMPTY_CHOICES}</p>
   {/if}
 </fieldset>
 
@@ -132,38 +106,15 @@
     }
   }
 
+  .empty {
+    clear: both;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
   .text {
     overflow-wrap: anywhere;
-  }
-
-  .custom-list {
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .custom-choice {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-  }
-
-  .add-custom {
-    display: flex;
-    align-items: end;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
-  }
-
-  .add-custom :global(.field) {
-    flex: 1;
-  }
-
-  @media (max-width: 40rem) {
-    .add-custom {
-      flex-direction: column;
-      align-items: stretch;
-    }
   }
 </style>

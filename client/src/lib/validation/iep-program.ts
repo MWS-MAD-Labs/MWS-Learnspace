@@ -45,7 +45,7 @@ export const performanceSchema = z.object({
 const filledText = z.string().trim().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX);
 const uniqueAreas = (items: { area: string }[]) => new Set(items.map((item) => item.area.toLowerCase())).size === items.length;
 export const performancePayloadSchema = z.object({
-  assessments: text,
+  assessments: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX).refine((value) => !/[\r\n]/.test(value)),
   strengths: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
   needs: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
   impacts: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
@@ -66,7 +66,6 @@ export const goalsSchema = z.object({
       z.object({
         id: z.uuid(),
         number: z.string(),
-        area: label,
         statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX),
         short_goals: z
           .array(
@@ -164,25 +163,42 @@ export type IepRate = z.infer<typeof rateSchema>;
 export type IepProgramContent = IepProgram["content"];
 export type IepProgramProfile = IepProgram["profile"];
 
+// Words that are more than spaces, as the server asks.
+const written = (max: number) => z.string().trim().min(1).max(max);
+
+// What is sent for the schedule: every service named.
+export const schedulePayloadSchema = z.object({
+  services: z.array(scheduleSchema.shape.services.element.extend({ name: written(LIMITS.IEP_PROGRAM_LABEL_MAX) })).max(LIMITS.IEP_PROGRAM_SERVICES_MAX),
+});
+
+// What is sent for the support at home: every item written, its heading as wished.
+export const homePayloadSchema = z.object({
+  items: z.array(homeSchema.shape.items.element.extend({ text: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_POINTS_MAX),
+});
+
+// What is sent for the consent: recorded whole, with who decided and when.
+export const consentPayloadSchema = z.object({ decision: z.enum(IepConsentDecision), name: written(LIMITS.IEP_PROGRAM_NAME_MAX), date });
+
 // What is sent for the goals: the same without the numbers the server counts, and with an id for a goal or a short term goal written now.
 export const goalsPayloadSchema = z.object({
   goals: z
     .array(
       z.object({
         id: z.uuid(),
-        area: label,
-        statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX),
+        statement: written(LIMITS.IEP_PROGRAM_TEXT_MAX),
         short_goals: z
           .array(
             z.object({
               id: z.uuid(),
-              statement: z.string().min(1).max(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX),
-              strategies: z.array(z.object({ title: z.string().min(1).max(LIMITS.IEP_PROGRAM_LINE_MAX), description: z.string().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_STRATEGIES_MAX),
+              statement: written(LIMITS.IEP_PROGRAM_SHORT_GOAL_MAX),
+              strategies: z.array(z.object({ title: written(LIMITS.IEP_PROGRAM_LINE_MAX), description: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_STRATEGIES_MAX),
             }),
           )
           .max(LIMITS.IEP_PROGRAM_SHORT_GOALS_MAX),
       }),
     )
     .max(LIMITS.IEP_PROGRAM_GOALS_MAX),
-  learning: goalsSchema.shape.learning,
+  learning: z
+    .array(z.object({ expectation: written(LIMITS.IEP_PROGRAM_TEXT_MAX), strategies: z.array(written(LIMITS.IEP_PROGRAM_LINE_MAX)).max(LIMITS.IEP_PROGRAM_ITEMS_MAX), assessments: z.array(written(LIMITS.IEP_PROGRAM_LINE_MAX)).max(LIMITS.IEP_PROGRAM_ITEMS_MAX) }))
+    .max(LIMITS.IEP_PROGRAM_LEARNING_MAX),
 });

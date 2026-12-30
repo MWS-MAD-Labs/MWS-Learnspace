@@ -87,6 +87,20 @@ describe("/iep/students/[id]/plan-iep/view", () => {
     expect(screen.getByRole("rowheader", { name: IepProgramFieldText.PARENTS }).nextElementSibling?.textContent).toBe("Raden Soerjo (Father)");
   });
 
+  it("names Academic, Non-academic and Accommodations, with every kind of accommodation written out", async () => {
+    const content = completeContent();
+    content.SERVICES.subjects = [{ subject_id: null, subject: "Math", adaptation: "MODIFICATION" as never }];
+    content.SERVICES.non_academic = { duration: null, frequency: null, location: "", items: [{ item: "Resting", adaptation: null }] };
+    content.SERVICES.accommodations = { instructional: ["Chunking"], environment: ["Quiet corner"], assessment: [] };
+    open(iepProgram({ content }));
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+
+    const table = (title: string) => within(screen.getByRole("columnheader", { name: title }).closest("table")!);
+    expect(table(IepProgramFieldText.ACADEMIC).getByRole("rowheader", { name: "Math" })).toBeInTheDocument();
+    expect(table(IepProgramFieldText.NON_ACADEMIC).getByRole("rowheader", { name: "Resting" })).toBeInTheDocument();
+    expect(table(IepProgramFieldText.ACCOMMODATIONS).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual(["InstructionalChunking", "EnvironmentQuiet corner"]);
+  });
+
   it("reads each scheduled service as a table under its name, the label of each line on the left", async () => {
     const content = completeContent();
     content.SCHEDULE.services = [{ name: "One on one", days: ["FRIDAY" as never], modification: true, accommodation: true, duration: null, frequency: null, location: "Resource room", focus: "Reading" }];
@@ -153,6 +167,20 @@ describe("/iep/students/[id]/plan-iep/view", () => {
     expect(vi.mocked((await import("$app/navigation")).goto)).toHaveBeenLastCalledWith(`/iep/plan-iep/${IEP_STUDENT_ID}/view?program=99999999-9999-4999-8999-999999999999`);
     expect(screen.getByRole("button", { name: GuardianPrintText.DOWNLOAD_PDF })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: IepPrintText.BACK_PROGRAM })).toBeInTheDocument();
+  });
+
+  it("has the learning expectations after the goals once there are words for them", async () => {
+    const content = completeContent();
+    content.GOALS.learning = [{ expectation: "Works more and more alone", strategies: ["Short written instructions"], assessments: ["Portfolio"] }];
+    open(iepProgram({ content }));
+    const header = await screen.findByRole("columnheader", { name: IepProgramFieldText.LEARNING });
+    const table = within(header.closest("table")!);
+
+    for (const words of ["Works more and more alone", "Short written instructions", "Portfolio"]) expect(table.getByText(words)).toBeInTheDocument();
+    cleanup();
+    open();
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+    expect(screen.queryByRole("columnheader", { name: IepProgramFieldText.LEARNING })).toBeNull();
   });
 
   it("saves the IEP as a PDF from the server", async () => {

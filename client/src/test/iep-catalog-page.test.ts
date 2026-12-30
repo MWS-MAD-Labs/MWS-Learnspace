@@ -39,30 +39,30 @@ describe("/iep/catalog", () => {
     render(CatalogPage);
 
     await screen.findByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.PLACEMENT] });
-    // The subjects are Central's and are not listed here.
-    expect(Object.values(IepCatalogKind).filter((kind) => kind !== IepCatalogKind.SUBJECT).every((kind) => screen.queryByRole("region", { name: IepCatalogKindLabel[kind] }) !== null)).toBe(true);
-    expect(screen.queryByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.SUBJECT] })).toBeNull();
+    // The subjects are Central's, and no section chooses from the performance areas: neither is listed here.
+    const hidden = [IepCatalogKind.SUBJECT, IepCatalogKind.PERFORMANCE_AREA];
+    expect(Object.values(IepCatalogKind).filter((kind) => screen.queryByRole("region", { name: IepCatalogKindLabel[kind] }) === null)).toEqual(hidden);
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByText("Portofolio")).toBeInTheDocument();
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByText(IepCatalogText.OFF)).toBeInTheDocument();
   });
 
   it("adds an item with Add off until something is typed", async () => {
     session.user = validMe({ permissions: MANAGER });
-    const created = catalogItem(IepCatalogKind.PERFORMANCE_AREA, "Seni");
+    const created = catalogItem(IepCatalogKind.EVALUATION_METHOD, "Seni");
     const fetch = mockApi({ [LIST]: [ok({ items: CATALOG }), ok({ items: [...CATALOG, created] })] });
     fetch.mockImplementation(((original) => (input: RequestInfo | URL, init?: RequestInit) => (init?.method === "POST" ? Promise.resolve(new Response(JSON.stringify({ data: created }), { status: 201 })) : original(input)))(fetch.getMockImplementation()!));
     render(CatalogPage);
     await screen.findByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.PLACEMENT] });
 
-    await userEvent.click(within(list(IepCatalogKind.PERFORMANCE_AREA)).getByRole("button", { name: IepCatalogText.ADD }));
-    const add = within(list(IepCatalogKind.PERFORMANCE_AREA)).getAllByRole("button", { name: IepCatalogText.ADD }).at(-1)!;
+    await userEvent.click(within(list(IepCatalogKind.EVALUATION_METHOD)).getByRole("button", { name: IepCatalogText.ADD }));
+    const add = within(list(IepCatalogKind.EVALUATION_METHOD)).getAllByRole("button", { name: IepCatalogText.ADD }).at(-1)!;
     expect(add).toBeDisabled();
-    await userEvent.type(within(list(IepCatalogKind.PERFORMANCE_AREA)).getByLabelText(IepCatalogText.NEW_LABEL), "Seni");
+    await userEvent.type(within(list(IepCatalogKind.EVALUATION_METHOD)).getByLabelText(IepCatalogText.NEW_LABEL), "Seni");
     await userEvent.click(add);
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ kind: IepCatalogKind.PERFORMANCE_AREA, label: "Seni" });
-    expect(await within(list(IepCatalogKind.PERFORMANCE_AREA)).findByText("Seni")).toBeInTheDocument();
+    expect(sent(fetch, "POST")).toEqual({ kind: IepCatalogKind.EVALUATION_METHOD, label: "Seni" });
+    expect(await within(list(IepCatalogKind.EVALUATION_METHOD)).findByText("Seni")).toBeInTheDocument();
   });
 
   it("keeps a list Central holds read only: no Add, Rename or Turn Off", async () => {

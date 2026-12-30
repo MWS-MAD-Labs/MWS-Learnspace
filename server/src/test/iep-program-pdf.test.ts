@@ -40,10 +40,32 @@ describe("the PDF of the IEP of a semester", () => {
     const document = iepProgramDocument(program);
     const text = JSON.stringify(document);
 
-    for (const word of ["MILLENNIA WORLD SCHOOL", "Individualized Education Program", "1. Student Identity", "5. Annual Goals", "Long Term Goal 1", "Area Membaca", "Read aloud", "10 to 30 minutes", "Ayah Kirana (Father)"]) expect(text).toContain(word);
+    for (const word of ["MILLENNIA WORLD SCHOOL", "Individualized Education Program", "1. Student Identity", "5. Annual Goals", "Long Term Goal 1", "Reads a text alone", "Read aloud", "10 to 30 minutes", "Ayah Kirana (Father)"]) expect(text).toContain(word);
+    // The goal above was stored with an area, which is no part of a goal any more.
+    expect(text).not.toContain("Area Membaca");
     expect(text).toContain('"type":"polyline"');
     expect(text).not.toContain('"text":"X"');
     expect(document.background).toBeTypeOf("function");
+  });
+
+  it("names Academic, Non-academic and Accommodations, with every kind of accommodation that has words", async () => {
+    const services = program.content.SERVICES;
+    const written = { ...program, content: { ...program.content, SERVICES: { ...services, non_academic: { ...services.non_academic, items: [{ item: "Resting", adaptation: null }] }, accommodations: { instructional: ["Chunking"], environment: ["Quiet corner"], assessment: [] } } } } as IepProgramResponse;
+    const text = JSON.stringify(iepProgramDocument(written));
+
+    for (const word of ["A. Academic", "B. Non-academic", "Resting", '"Accommodations"', '"Instructional"', "Chunking", '"Environment"', "Quiet corner"]) expect(text).toContain(word);
+    expect(text).not.toContain('"Assessment"');
+    expect(new TextDecoder().decode((await renderIepProgramPdf(written)).slice(0, 5))).toBe("%PDF-");
+  });
+
+  it("has the learning expectations after the goals once there are words for them", async () => {
+    const learning = [{ expectation: "Works more and more alone", strategies: ["Short written instructions"], assessments: [] }];
+    const written = { ...program, content: { ...program.content, GOALS: { ...program.content.GOALS, learning } } } as IepProgramResponse;
+    const text = JSON.stringify(iepProgramDocument(written));
+
+    for (const word of ["Learning Expectations", "Learning Strategies", "Assessment Methods", "Works more and more alone", "Short written instructions"]) expect(text).toContain(word);
+    expect(JSON.stringify(iepProgramDocument(program))).not.toContain("Learning Expectations");
+    expect(new TextDecoder().decode((await renderIepProgramPdf(written)).slice(0, 5))).toBe("%PDF-");
   });
 
   it("writes a file with the name of the student and the semester, and a real PDF", async () => {

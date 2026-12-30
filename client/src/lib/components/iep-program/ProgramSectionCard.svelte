@@ -10,9 +10,9 @@
   import { SECTION_TITLE, canEditSection, canResolveNotes, doneWaits, isReviewing, isSectionDone, needsFilling, offersDone, positionLabel, sectionChoices, sectionNotes, sectionNumber } from "#lib/utils/iep-program.ts";
 
   // One numbered section of the IEP, shown alone, with the notes of the coordinator on it under what it says: Done and its actions at the top right, read as saved or edited in place, and at the
-  // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited.
-  type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet };
-  let { state: program, section, view, edit }: Props = $props();
+  // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited, with what is `unfinished` and holds Save back.
+  type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet; unfinished?: string };
+  let { state: program, section, view, edit, unfinished }: Props = $props();
 
   const editing = $derived(program.editing === section);
   const doc = $derived(program.program!);
@@ -60,7 +60,7 @@
       <IepNoteList notes={sectionNotes(doc, section)} state={program} canWrite={canResolveNotes(doc)} canManage={doc.can_manage} disabled={program.editing !== null} />
       <footer class="foot">
         {#if editing}
-          <span class="where">{IepProgramText.EDITING} {title}</span>
+          <span class="where">{unfinished ?? `${IepProgramText.EDITING} ${title}`}</span>
           <div class="buttons">
             <Button label={IepProgramText.CANCEL} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} onclick={() => program.cancel()} />
             <Button label={IepProgramText.SAVE} size={ButtonSize.COMPACT} type={ButtonType.SUBMIT} form="program-form" loading={program.saving} disabled={!program.canSave} />
@@ -140,6 +140,21 @@
     gap: var(--space-3);
     padding-top: var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
+  }
+
+  // On a phone a long title takes a second line between the two buttons, which keep their width.
+  .foot > :global(.actions-menu) {
+    min-width: 0;
+  }
+
+  .foot > :global(.actions-menu .text-trigger) {
+    height: auto;
+    white-space: normal;
+  }
+
+  .foot > :global(.actions-menu svg),
+  .foot > :global(.button) {
+    flex: none;
   }
 
   .where {

@@ -58,7 +58,8 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .strict(),
   [IepProgramSection.PERFORMANCE]: z
     .object({
-      assessments: open(),
+      // One line, as the school writes it: "Observation, learning portfolio, intervention log".
+      assessments: open(LIMITS.IEP_PROGRAM_LINE_MAX).refine((value) => !/[\r\n]/.test(value), IepErrorMessage.POINT_ONE_LINE),
       // As the school writes it: strengths, needs, and the impact on learning are three separate lists of areas.
       strengths: z
         .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())
@@ -105,7 +106,6 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
           z
             .object({
               id: id().optional(),
-              area: label(),
               statement: text(),
               short_goals: z
                 .array(
@@ -162,7 +162,9 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .strict(),
   [IepProgramSection.CONSENT]: z
     .object({ decision: z.enum(IepConsentDecision).nullable(), name: open(LIMITS.IEP_PROGRAM_NAME_MAX), date: day().nullable() })
-    .strict(),
+    .strict()
+    // Recorded whole: a name without a decision, or a decision without who and when, is no consent.
+    .refine((consent) => consent.decision !== null && consent.name !== "" && consent.date !== null, IepProgramErrorMessage.CONSENT_INCOMPLETE),
 } as const;
 
 export type IepProgramSections = { [K in IepProgramSection]: z.infer<(typeof IEP_PROGRAM_SECTION_SCHEMAS)[K]> };

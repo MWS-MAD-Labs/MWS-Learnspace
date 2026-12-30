@@ -1,3 +1,4 @@
+import { LIMITS } from "#lib/constants/limits.ts";
 import type { z } from "zod";
 import {
   IepAdaptationLabel,
@@ -30,13 +31,13 @@ import {
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
 import {
-  consentSchema,
+  consentPayloadSchema,
   goalsPayloadSchema,
-  homeSchema,
+  homePayloadSchema,
   identitySchema,
   measuresSchema,
   performancePayloadSchema,
-  scheduleSchema,
+  schedulePayloadSchema,
   servicesSchema,
   teamSchema,
   type IepAmount,
@@ -353,12 +354,125 @@ export function catalogOptions(
 
 type SectionData<S extends IepProgramSection> = IepProgramContent[S];
 
+const oneLine = (value: string) => value.replace(/\s*[\r\n]+\s*/g, " ").trim();
+// The words for a line that is longer than it may be, as one written before the limit was lowered; else nothing.
+export const lengthError = (value: string, max: number): string | undefined =>
+  value.trim().length > max ? IepProgramFieldText.LENGTH_ERROR : undefined;
+
+// The three kinds of accommodation, in the order of the school's form.
+export const ACCOMMODATION_KINDS = [
+  { key: "instructional", label: IepProgramFieldText.INSTRUCTIONAL },
+  { key: "environment", label: IepProgramFieldText.ENVIRONMENT },
+  { key: "assessment", label: IepProgramFieldText.ASSESSMENT },
+] as const;
+export type AccommodationKind = (typeof ACCOMMODATION_KINDS)[number]["key"];
+
+const sameWords = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+export const isListed = (items: readonly string[], value: string) => items.some((item) => sameWords(item, value));
+// The words for a row that says what a row above it says; else nothing.
+export const duplicateError = (items: readonly string[], index: number): string | undefined =>
+  items[index]!.trim() !== "" && isListed(items.slice(0, index), items[index]!) ? IepProgramFieldText.DUPLICATE_ERROR : undefined;
+// The subjects of the class that are not in the plan yet.
+export const subjectsLeft = (classSubjects: readonly { id: string; name: string }[], chosen: readonly { subject_id: string | null; subject: string }[]) =>
+  chosen.length >= LIMITS.IEP_PROGRAM_SUBJECTS_MAX ? [] : classSubjects.filter((row) => !chosen.some((entry) => entry.subject_id === row.id || sameWords(entry.subject, row.name)));
+
 // The copy a person edits, so Cancel throws away what was typed and the saved section stays as it was.
 export const draftOf = <S extends IepProgramSection>(
   content: IepProgramContent,
   section: S,
-): SectionData<S> =>
-  JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
+): SectionData<S> => {
+  const draft = JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
+  // The assessments were once a longer text of many lines; they are now written on one.
+  if (section === IepProgramSection.PERFORMANCE) {
+    const performance = draft as IepProgramContent["PERFORMANCE"];
+    performance.assessments = oneLine(performance.assessments);
+  }
+  // The learning expectations are one form, there to be written; left blank it is not sent.
+  if (section === IepProgramSection.GOALS) {
+    const goals = draft as IepProgramContent["GOALS"];
+    if (goals.learning.length === 0) goals.learning.push(emptyExpectation());
+  }
+  return draft;
+};
+
+type GoalDraft = IepProgramContent["GOALS"]["goals"][number];
+type LearningDraft = IepProgramContent["GOALS"]["learning"][number];
+type ShortGoalDraft = GoalDraft["short_goals"][number];
+
+const shortGoalPayload = ({ id, statement, strategies }: ShortGoalDraft) => ({ id, statement, strategies });
+const goalPayload = ({ id, statement, short_goals }: GoalDraft) => ({ id, statement, short_goals: short_goals.map(shortGoalPayload) });
+const isBlank = (item: LearningDraft) => item.expectation.trim() === "" && item.strategies.length === 0 && item.assessments.length === 0;
+
+const goalShape = goalsPayloadSchema.shape.goals.element;
+const shortGoalShape = goalShape.shape.short_goals.element;
+const strategyShape = shortGoalShape.shape.strategies.element;
+// What holds Save back, level by level, so the form can point at it.
+export const isGoalFinished = (goal: GoalDraft) => goalShape.safeParse(goalPayload(goal)).success;
+export const isShortGoalFinished = (short: ShortGoalDraft) => shortGoalShape.safeParse(shortGoalPayload(short)).success;
+export const isStrategyFinished = (strategy: ShortGoalDraft["strategies"][number]) => strategyShape.safeParse(strategy).success;
+export const isLearningFinished = (learning: readonly LearningDraft[]) => goalsPayloadSchema.shape.learning.safeParse(learning.filter((item) => !isBlank(item))).success;
+// "Still to finish before Save: Goal 2, Learning Expectations", or nothing when Save has all it needs.
+export function goalsToFinish(draft: IepProgramContent["GOALS"]): string | undefined {
+  const names: string[] = draft.goals.flatMap((goal, index) => (isGoalFinished(goal) ? [] : [goalTabLabel(index)]));
+  if (!isLearningFinished(draft.learning)) names.push(IepProgramFieldText.LEARNING);
+  return names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined;
+}
+
+type ServiceDraft = IepProgramContent["SCHEDULE"]["services"][number];
+
+export const isServiceFinished = (service: ServiceDraft) => schedulePayloadSchema.shape.services.element.safeParse(service).success;
+export const isHomeItemFinished = (item: IepProgramContent["HOME"]["items"][number]) => homePayloadSchema.shape.items.element.safeParse(item).success;
+// The rows of a list that still hold Save back, by their number.
+const toFinish = (name: IepProgramFieldText, finished: boolean[]) => stillToFinish(finished.flatMap((done, index) => (done ? [] : [`${name} ${index + 1}`])));
+const stillToFinish = (names: string[]): string | undefined => (names.length > 0 ? `${IepProgramText.TO_FINISH} ${names.join(", ")}` : undefined);
+export const servicesToFinish = (draft: IepProgramContent["SCHEDULE"]) => toFinish(IepProgramFieldText.SERVICE, draft.services.map(isServiceFinished));
+export const homeToFinish = (draft: IepProgramContent["HOME"]) => toFinish(IepProgramFieldText.ITEM, draft.items.map(isHomeItemFinished));
+// The parts of the consent not given yet: it is recorded whole.
+export function consentToFinish(draft: IepProgramContent["CONSENT"]): string | undefined {
+  const { decision, name, date } = consentPayloadSchema.shape;
+  return stillToFinish([
+    ...(decision.safeParse(draft.decision).success ? [] : [IepProgramFieldText.DECISION]),
+    ...(name.safeParse(draft.name).success ? [] : [IepProgramFieldText.FULL_NAME]),
+    ...(date.safeParse(draft.date).success ? [] : [IepProgramFieldText.DATE]),
+  ]);
+}
+
+export type SupportKind = IepAdaptation.MODIFICATION | IepAdaptation.ACCOMMODATION;
+export const SUPPORT_LABEL: Record<SupportKind, IepProgramFieldText> = {
+  [IepAdaptation.MODIFICATION]: IepProgramFieldText.MODIFICATION,
+  [IepAdaptation.ACCOMMODATION]: IepProgramFieldText.ACCOMMODATION,
+};
+
+// What Services states for a modification or an accommodation: the subjects and the services marked with it, and for an accommodation the three lists too.
+export function supportStated(services: IepProgramContent["SERVICES"], kind: SupportKind): { title: string; items: { label: string }[] }[] {
+  const marked = (rows: { name: string; adaptation: IepAdaptation | null }[]) => rows.filter((row) => row.adaptation === kind).map((row) => row.name);
+  const groups: [string, readonly string[]][] = [
+    [IepProgramFieldText.ACADEMIC, marked(services.subjects.map((row) => ({ name: row.subject, adaptation: row.adaptation })))],
+    [IepProgramFieldText.NON_ACADEMIC, marked(services.non_academic.items.map((row) => ({ name: row.item, adaptation: row.adaptation })))],
+    ...(kind === IepAdaptation.ACCOMMODATION ? ACCOMMODATION_KINDS.map(({ key, label }): [string, readonly string[]] => [label, services.accommodations[key]]) : []),
+  ];
+  return groups.filter(([, items]) => items.length > 0).map(([title, items]) => ({ title, items: items.map((label) => ({ label })) }));
+}
+
+// The lines of one list that another does not have yet, as many as still fit in it.
+export const linesToCopy = (from: readonly string[], into: readonly string[]) => from.filter((line) => !isListed(into, line)).slice(0, Math.max(0, LIMITS.IEP_PROGRAM_ITEMS_MAX - into.length));
+
+// A `support` fact is read from Services, so it has no words of its own.
+export type ServiceFact = { label: IepProgramFieldText; value: string; wide: boolean; support?: SupportKind };
+
+// A scheduled service as it is read on the page: what was not set is left out, and the focus takes the whole width.
+export function serviceFacts(service: ServiceDraft): ServiceFact[] {
+  const facts: ServiceFact[] = [
+    { label: IepProgramFieldText.DAYS, value: daysLabel(service.days), wide: false },
+    { label: IepProgramFieldText.DURATION, value: amountLabel(service.duration), wide: false },
+    { label: IepProgramFieldText.FREQUENCY, value: rateLabel(service.frequency), wide: false },
+    { label: IepProgramFieldText.LOCATION, value: service.location, wide: false },
+    ...(service.modification ? [{ label: IepProgramFieldText.MODIFICATION, value: "", wide: false, support: IepAdaptation.MODIFICATION as const }] : []),
+    ...(service.accommodation ? [{ label: IepProgramFieldText.ACCOMMODATION, value: "", wide: false, support: IepAdaptation.ACCOMMODATION as const }] : []),
+    { label: IepProgramFieldText.FOCUS, value: service.focus, wide: true },
+  ];
+  return facts.filter((fact) => fact.support !== undefined || fact.value !== "");
+}
 
 // What is sent: the section without the numbers the server counts.
 export function payloadOf(
@@ -368,17 +482,8 @@ export function payloadOf(
   if (section !== IepProgramSection.GOALS) return draft;
   const goals = draft as IepProgramContent[IepProgramSection.GOALS];
   return {
-    learning: goals.learning,
-    goals: goals.goals.map((goal) => ({
-      id: goal.id,
-      area: goal.area,
-      statement: goal.statement,
-      short_goals: goal.short_goals.map((short) => ({
-        id: short.id,
-        statement: short.statement,
-        strategies: short.strategies,
-      })),
-    })),
+    learning: goals.learning.filter((item) => !isBlank(item)),
+    goals: goals.goals.map(goalPayload),
   };
 }
 
@@ -388,10 +493,10 @@ const PAYLOAD_SCHEMA: Record<IepProgramSection, z.ZodType> = {
   [IepProgramSection.PERFORMANCE]: performancePayloadSchema,
   [IepProgramSection.SERVICES]: servicesSchema,
   [IepProgramSection.GOALS]: goalsPayloadSchema,
-  [IepProgramSection.SCHEDULE]: scheduleSchema,
+  [IepProgramSection.SCHEDULE]: schedulePayloadSchema,
   [IepProgramSection.MEASURES]: measuresSchema,
-  [IepProgramSection.HOME]: homeSchema,
-  [IepProgramSection.CONSENT]: consentSchema,
+  [IepProgramSection.HOME]: homePayloadSchema,
+  [IepProgramSection.CONSENT]: consentPayloadSchema,
 };
 
 // The same checks as the server, with the same limits.
@@ -417,10 +522,9 @@ export const emptyShortGoal = () => ({
   statement: "",
   strategies: [] as { title: string; description: string }[],
 });
-export const emptyGoal = (area: string) => ({
+export const emptyGoal = () => ({
   id: newId(),
   number: "",
-  area,
   statement: "",
   short_goals: [] as ReturnType<typeof emptyShortGoal>[],
 });
@@ -560,11 +664,20 @@ export function shortGoalColumns(withActions: boolean): TableColumn[] {
   ];
 }
 
-// The tab of a long term goal: its number and its area.
-export const goalTabLabel = (
-  goal: { number: string; area: string },
-  index: number,
-) => `${IepProgramFieldText.GOAL} ${goal.number || index + 1} · ${goal.area}`;
+// The tab of a long term goal: its place in the list.
+export const goalTabLabel = (index: number) => `${IepProgramFieldText.GOAL} ${index + 1}`;
+export const LEARNING_TAB = "learning";
+// The tabs of the annual goals: one for each long term goal, or one for them all while there is none, then the learning expectations.
+// While they are edited a dot marks the ones that hold Save back.
+export const goalTabs = (content: IepProgramContent["GOALS"], editing: boolean, panelId: string) => [
+  ...(content.goals.length > 0
+    ? content.goals.map((goal, index) => ({ value: String(index), label: goalTabLabel(index), dot: editing && !isGoalFinished(goal), panelId }))
+    : [{ value: "0", label: IepProgramFieldText.LONG_GOALS as string, dot: false, panelId }]),
+  { value: LEARNING_TAB, label: IepProgramFieldText.LEARNING as string, dot: editing && !isLearningFinished(content.learning), panelId, divided: true },
+];
+export const strategyCount = (count: number) => `${count} ${count === 1 ? IepProgramText.STRATEGY_ONE : IepProgramText.STRATEGY_MANY}`;
+// The row open in a list after one is taken out: the same row still, or none when it was that one.
+export const openAfterRemoval = (open: number, removed: number) => (open === removed ? -1 : open > removed ? open - 1 : open);
 
 // The progress of the sections is told while the SE teacher still marks them.
 export const showsProgress = (program: IepProgram) =>

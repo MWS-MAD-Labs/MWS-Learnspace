@@ -8,7 +8,7 @@
   import { IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { GENDER_LABEL } from "#lib/constants/academic.ts";
-  import { CONSENT_LABEL, NEED_BASIS_LABEL, parentsLabel, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { ACCOMMODATION_KINDS, CONSENT_LABEL, NEED_BASIS_LABEL, parentsLabel, PROGRAM_STATUS_LABEL, SECTION_TITLE, TEAM_ROLE_LABEL, ageLabel, amountLabel, rateLabel, sectionNumber } from "#lib/utils/iep-program.ts";
   import { adaptationRows, scheduleLines } from "#lib/utils/iep-program-print.ts";
   import type { IepProgram } from "#lib/validation/iep-program.ts";
   import PrintTable from "./PrintTable.svelte";
@@ -20,11 +20,7 @@
   const content = $derived(program.content);
   const profile = $derived(program.profile);
   const RELATION = { FATHER: "Father", MOTHER: "Mother", GUARDIAN: "Guardian" } as const;
-  const lists = $derived([
-    { legend: IepProgramFieldText.INSTRUCTIONAL, items: content.SERVICES.accommodations.instructional },
-    { legend: IepProgramFieldText.ENVIRONMENT, items: content.SERVICES.accommodations.environment },
-    { legend: IepProgramFieldText.ASSESSMENT, items: content.SERVICES.accommodations.assessment },
-  ]);
+  const lists = $derived(ACCOMMODATION_KINDS.map(({ key, label }) => ({ label, items: content.SERVICES.accommodations[key] })).filter((list) => list.items.length > 0));
   const nonAcademic = $derived(
     [
       [IepProgramFieldText.DURATION, content.SERVICES.non_academic.duration ? amountLabel(content.SERVICES.non_academic.duration) : ""],
@@ -104,7 +100,7 @@
   {/each}
 
   {@render heading(IepProgramSection.SERVICES)}
-  <PrintTable title={IepProgramFieldText.SUBJECT} column={IepProgramFieldText.SUBJECT} rows={adaptationRows(content.SERVICES.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation })))} />
+  <PrintTable title={IepProgramFieldText.ACADEMIC} column={IepProgramFieldText.SUBJECT} rows={adaptationRows(content.SERVICES.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation })))} />
   {#if nonAcademic.length > 0}
     <table class="facts block">
       <thead><tr><th scope="col" colspan="2" class="title">{IepProgramFieldText.NON_ACADEMIC}</th></tr></thead>
@@ -113,20 +109,22 @@
       </tbody>
     </table>
   {/if}
-  <PrintTable column={IepProgramFieldText.ITEMS} rows={adaptationRows(content.SERVICES.non_academic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation })))} />
-  {#each lists as list (list.legend)}
-    {#if list.items.length > 0}
-      <table class="facts block">
-        <thead><tr><th scope="col" class="title">{list.legend}</th></tr></thead>
-        <tbody><tr><td><ul>{#each list.items as item (item)}<li>{item}</li>{/each}</ul></td></tr></tbody>
-      </table>
-    {/if}
-  {/each}
+  {#if content.SERVICES.non_academic.items.length > 0}
+    <PrintTable title={nonAcademic.length > 0 ? undefined : IepProgramFieldText.NON_ACADEMIC} column={IepProgramFieldText.SERVICE} rows={adaptationRows(content.SERVICES.non_academic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation })))} />
+  {/if}
+  {#if lists.length > 0}
+    <table class="facts">
+      <thead><tr><th scope="col" colspan="2" class="title">{IepProgramFieldText.ACCOMMODATIONS}</th></tr></thead>
+      <tbody>
+        {#each lists as list (list.label)}<tr><th scope="row">{list.label}</th><td><ul>{#each list.items as item (item)}<li>{item}</li>{/each}</ul></td></tr>{/each}
+      </tbody>
+    </table>
+  {/if}
 
   {@render heading(IepProgramSection.GOALS)}
   {#each content.GOALS.goals as goal (goal.id)}
     <table class="facts block goal">
-      <thead><tr><th scope="col" class="tag-col">{IepProgramFieldText.LONG_GOAL} {goal.number}</th><th scope="col" class="title">{goal.area}</th></tr></thead>
+      <thead><tr><th scope="col" colspan="2" class="title">{IepProgramFieldText.LONG_GOAL} {goal.number}</th></tr></thead>
       <tbody>
         <tr><td colspan="2">{goal.statement}</td></tr>
         {#each goal.short_goals as short (short.id)}
@@ -143,6 +141,19 @@
       </tbody>
     </table>
   {/each}
+  {#if content.GOALS.learning.length > 0}
+    <table class="learning">
+      <thead><tr><th scope="col">{IepProgramFieldText.LEARNING}</th><th scope="col">{IepProgramFieldText.EXPECTATION_STRATEGIES}</th><th scope="col">{IepProgramFieldText.EXPECTATION_ASSESSMENTS}</th></tr></thead>
+      <tbody>
+        {#each content.GOALS.learning as item, index (index)}
+          <tr>
+            <td class="words">{item.expectation}</td>
+            {#each [item.strategies, item.assessments] as list, column (column)}<td>{#if list.length > 0}<ul>{#each list as line, at (at)}<li>{line}</li>{/each}</ul>{/if}</td>{/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
 
   {@render heading(IepProgramSection.SCHEDULE)}
   {#each content.SCHEDULE.services as service, index (index)}
@@ -283,8 +294,14 @@
     color: var(--color-primary);
   }
 
+  // A word longer than the column breaks, so a table never runs off the paper.
+  .facts td {
+    overflow-wrap: anywhere;
+  }
+
   .facts thead .title,
   .plain thead th,
+  .learning thead th,
   .signatures th {
     background: var(--color-primary-soft);
     color: var(--color-primary);
@@ -306,6 +323,22 @@
 
   .facts tbody th.tag-col {
     width: 32mm;
+  }
+
+  .learning {
+    table-layout: fixed;
+
+    th:first-child {
+      width: 42%;
+    }
+
+    td {
+      overflow-wrap: anywhere;
+    }
+
+    .words {
+      white-space: pre-line;
+    }
   }
 
   .block {

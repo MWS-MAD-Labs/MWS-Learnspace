@@ -19,7 +19,7 @@ export async function shortGoalNumbersOf(db: Db, studentId: string): Promise<Map
 }
 
 // Where a short term goal sits: its own number and the long term goal it is under, as the IEP of the semester holds them.
-export type ShortGoalLink = { short_goal: { id: string; number: string }; long_goal: { id: string; number: string; area: string; statement: string } };
+export type ShortGoalLink = { short_goal: { id: string; number: string }; long_goal: { id: string; number: string; statement: string } };
 
 // The long term goal of each short term goal of the IEPs of a student, by the id of the short term goal.
 export async function shortGoalLinksOf(db: Db, studentId: string): Promise<Map<string, ShortGoalLink>> {
@@ -29,7 +29,7 @@ export async function shortGoalLinksOf(db: Db, studentId: string): Promise<Map<s
     const goals = (program.content as unknown as IepProgramSections)[IepProgramSection.GOALS];
     if (!goals) continue;
     for (const goal of numberGoals(goals).goals) {
-      for (const short of goal.short_goals) links.set(short.id, { short_goal: { id: short.id, number: short.number }, long_goal: { id: goal.id, number: goal.number, area: goal.area, statement: goal.statement } });
+      for (const short of goal.short_goals) links.set(short.id, { short_goal: { id: short.id, number: short.number }, long_goal: { id: goal.id, number: goal.number, statement: goal.statement } });
     }
   }
   return links;

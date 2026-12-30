@@ -69,7 +69,7 @@ const RECOMMENDATIONS = [
   "Akan sangat baik apabila Bapak/Ibu membantu menyeimbangkan beban kerja otak Ananda dengan memantau waktu istirahat dan menata rutinitas pagi agar Ananda dapat mengikuti sesi pagi di sekolah dengan kondisi segar.",
 ];
 
-// The long term goal of each area of the goals above, for the Plan IEP they are written in.
+// The long term goal the goals above of one area come under, for the Plan IEP they are written in.
 const LONG_TERM: Record<string, string> = {
   "Area Sosial-Komunikasi": "Pada akhir semester, Ananda mampu bekerja dalam kelompok kecil dan menuntaskan bagiannya dengan pengingat seminimal mungkin.",
   "Area Keterampilan Menulis & Bercerita": "Pada akhir semester, Ananda mampu menulis teks pendek dengan pilihan kata yang tepat dan ejaan yang sudah ia periksa sendiri.",
@@ -78,7 +78,6 @@ const LONG_TERM: Record<string, string> = {
 
 const longGoals = () =>
   Object.entries(LONG_TERM).map(([area, statement]) => ({
-    area,
     statement,
     short_goals: GOALS.filter((goal) => goal.area === area).map((goal) => ({ statement: goal.text, strategies: goal.strategy.map((title) => ({ title, description: "Dipakai pada setiap sesi dan ditinjau bersama setiap akhir pekan." })) })),
   }));

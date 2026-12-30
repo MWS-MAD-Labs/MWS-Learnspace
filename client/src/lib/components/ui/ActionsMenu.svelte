@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { ChevronDown, MoreHorizontal } from "@lucide/svelte";
+  import { ChevronDown, MoreHorizontal, Plus } from "@lucide/svelte";
   import { onMount, type Component } from "svelte";
-  import { BadgeTone, ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
+  import { ButtonLabel } from "#lib/constants/copy.ts";
+  import { BadgeTone, ButtonSize, ButtonVariant, IconButtonSize, KeyboardKey } from "#lib/constants/ui.ts";
   import { FloatingAlign, floating } from "#lib/utils/floating.ts";
+  import Button from "./Button.svelte";
   import IconButton from "./IconButton.svelte";
 
   // `current` marks the item being looked at; `mark` is a dot after the label with a word for what it says.
@@ -10,8 +12,9 @@
   export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; hint?: string; title?: string; mark?: { label: string; tone: BadgeTone.SUCCESS | BadgeTone.WARNING }; action: () => void };
 
   // `icon` is what the button shows; the three dots by default. `text` shows a word with a chevron instead, such as More after a row of tabs.
-  type Props = { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component; text?: string };
-  let { id, label, items, icon = MoreHorizontal, text }: Props = $props();
+  // `add` makes it the Add button of a header, for a choice of what to add; off when there is nothing to choose.
+  type Props = { id: string; label: string; items: readonly ActionMenuItem[]; icon?: Component; text?: string; add?: boolean };
+  let { id, label, items, icon = MoreHorizontal, text, add = false }: Props = $props();
   let open = $state(false);
   let trigger = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
@@ -60,7 +63,9 @@
 </script>
 
 <div class="actions-menu">
-  {#if text}
+  {#if add}
+    <Button label={ButtonLabel.ADD} variant={ButtonVariant.OUTLINE} size={ButtonSize.COMPACT} leading={Plus} ariaLabel={label} title={label} expanded={open} controls={id} disabled={items.length === 0} onclick={toggle} />
+  {:else if text}
     <button
       bind:this={trigger}
       type="button"

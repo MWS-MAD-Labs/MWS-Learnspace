@@ -1,20 +1,29 @@
 <script lang="ts">
-  import { Trash2 } from "@lucide/svelte";
-  import { IconButton, TextInput, Textarea } from "#lib/components/ui/index.ts";
+  import { Plus } from "@lucide/svelte";
+  import { tick } from "svelte";
+  import { AddButton, Button, EmptyState, Textarea, TextInput } from "#lib/components/ui/index.ts";
   import { IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramSection } from "#lib/constants/iep-program.ts";
   import { LIMITS } from "#lib/constants/limits.ts";
-  import { ButtonVariant, IconButtonSize } from "#lib/constants/ui.ts";
+  import { ButtonSize } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { emptyHomeItem } from "#lib/utils/iep-program.ts";
+  import { homeToFinish, isHomeItemFinished } from "#lib/utils/iep-program.ts";
   import type { IepProgramContent } from "#lib/validation/iep-program.ts";
-  import AddRow from "./AddRow.svelte";
+  import FoldRow from "./FoldRow.svelte";
   import ProgramSectionCard from "./ProgramSectionCard.svelte";
 
+  // What is asked of the family: read as the bullets of the document; edited, a list that folds with one open at a time.
   let { state }: { state: IepProgramState } = $props();
 
   const saved = $derived(state.program!.content.HOME);
   const draft = $derived(state.draft as IepProgramContent["HOME"]);
+  const editing = $derived(state.editing === IepProgramSection.HOME);
+
+  const addItem = async () => {
+    state.addItem();
+    await tick();
+    document.getElementById(`program-home-title-${state.openItem}`)?.focus();
+  };
 </script>
 
 {#snippet view()}
@@ -33,25 +42,38 @@
 {/snippet}
 
 {#snippet edit()}
-  <div class="stack">
-    {#each draft.items as item, index (index)}
-      <section class="item" aria-label="{IepProgramFieldText.ITEMS} {index + 1}">
-        <div class="item-head">
-          <h3>{IepProgramFieldText.ITEMS} {index + 1}</h3>
-          <IconButton label="{IepProgramText.REMOVE_ITEM} {index + 1}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => draft.items.splice(index, 1)} />
-        </div>
-        <TextInput id="program-home-title-{index}" label={IepProgramFieldText.ITEM_TITLE} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={item.title} />
-        <Textarea id="program-home-text-{index}" label={IepProgramFieldText.ITEM_TEXT} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={item.text} />
-      </section>
-    {/each}
-    {#if draft.items.length < LIMITS.IEP_PROGRAM_POINTS_MAX}
-      <AddRow label={IepProgramText.ADD_ITEM} onclick={() => draft.items.push(emptyHomeItem())} />
-    {/if}
-    <p class="count">{draft.items.length}/{LIMITS.IEP_PROGRAM_POINTS_MAX}</p>
-  </div>
+  {#if draft.items.length === 0}
+    <EmptyState title={IepProgramText.NO_ITEM_TITLE} message={IepProgramText.NO_ITEM_MESSAGE}>
+      {#snippet action()}<Button label={IepProgramText.ADD_ITEM} size={ButtonSize.COMPACT} leading={Plus} onclick={addItem} />{/snippet}
+    </EmptyState>
+  {:else}
+    <div class="head">
+      <p class="name">{IepProgramFieldText.ITEMS} <span class="count">{draft.items.length}/{LIMITS.IEP_PROGRAM_POINTS_MAX}</span></p>
+      <AddButton label={IepProgramText.ADD_ITEM} size={ButtonSize.COMPACT} disabled={draft.items.length >= LIMITS.IEP_PROGRAM_POINTS_MAX} onclick={addItem} />
+    </div>
+    <div class="list">
+      {#each draft.items as item, index (item)}
+        <FoldRow
+          id="program-home-{index}"
+          level={3}
+          number={String(index + 1)}
+          name={IepProgramFieldText.ITEM}
+          text={item.title.trim() || item.text}
+          finished={isHomeItemFinished(item)}
+          open={state.openItem === index}
+          removeLabel="{IepProgramText.REMOVE_ITEM} {index + 1}"
+          ontoggle={() => (state.openItem = state.openItem === index ? -1 : index)}
+          onremove={() => state.dropItem(index)}
+        >
+          <TextInput id="program-home-title-{index}" label={IepProgramFieldText.ITEM_TITLE} maxlength={LIMITS.IEP_PROGRAM_LINE_MAX} showCount bind:value={draft.items[index]!.title} />
+          <Textarea id="program-home-text-{index}" label={IepProgramFieldText.ITEM_TEXT} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={draft.items[index]!.text} />
+        </FoldRow>
+      {/each}
+    </div>
+  {/if}
 {/snippet}
 
-<ProgramSectionCard {state} section={IepProgramSection.HOME} {view} {edit} />
+<ProgramSectionCard {state} section={IepProgramSection.HOME} {view} {edit} unfinished={editing && draft ? homeToFinish(draft) : undefined} />
 
 <style lang="scss">
   // The items as the school writes them: a bullet, the heading in bold, then what is asked of the family.
@@ -77,36 +99,28 @@
     overflow-wrap: anywhere;
   }
 
-  .item {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-3);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--color-border-subtle);
-
-    &:first-child {
-      padding-top: 0;
-      border-top: 0;
-    }
+  .list {
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
   }
 
-  .item-head {
+  .head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
-  h3 {
+  .name {
     margin: 0;
     font-size: var(--text-sm);
     font-weight: 600;
   }
 
   .count {
-    margin: 0;
+    margin-inline-start: var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--text-xs);
-    text-align: right;
+    font-weight: 400;
   }
 </style>

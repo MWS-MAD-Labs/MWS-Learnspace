@@ -31,7 +31,7 @@ export const completeContent = (): IepProgramContent => ({
   HOME: { items: [{ title: "Focus", text: "Set one target" }] },
   GOALS: {
     learning: [],
-    goals: [{ id: GOAL, number: "1", area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ id: SHORT, number: "1.1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }] }],
+    goals: [{ id: GOAL, number: "1", statement: "Reads a text alone", short_goals: [{ id: SHORT, number: "1.1", statement: "Reads a page alone", strategies: [{ title: "Read aloud", description: "Reads aloud with the teacher" }] }] }],
   },
 });
 

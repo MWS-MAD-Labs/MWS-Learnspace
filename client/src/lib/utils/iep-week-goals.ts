@@ -44,7 +44,7 @@ export function weekGoalGroups(week: IepWeekGoals): WeekGoalGroup[] {
     .sort(([, a], [, b]) => (a.long && b.long ? byNumber(a.long.number, b.long.number) : a.long ? -1 : 1))
     .map(([key, group]) => ({
       key,
-      label: group.long ? `${IepProgramFieldText.LONG_GOAL} ${group.long.number}${group.long.area ? ` · ${group.long.area}` : ""}` : IepWeekGoalsText.OTHER_GOALS,
+      label: group.long ? `${IepProgramFieldText.LONG_GOAL} ${group.long.number}` : IepWeekGoalsText.OTHER_GOALS,
       statement: group.long?.statement ?? null,
       rows: group.rows.sort((a, b) => byNumber(a.goal.short_goal?.number ?? String(a.goal.number), b.goal.short_goal?.number ?? String(b.goal.number))),
     }));

@@ -26,12 +26,17 @@
 
 <fieldset class="amount">
   <legend>{label}</legend>
-  <div class="line">
-    <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.FROM} hideLabel min={1} disabled={asTimetable} value={amount ? String(amount.from) : ""} oninput={setFrom} /></div>
-    <span class="word">{IepAmountWord.TO}</span>
-    <div class="number to"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={amount?.from ?? 1} disabled={amount === null} error={rangeError(amount?.from, amount?.to)} value={amount?.to != null ? String(amount.to) : ""} oninput={(text) => amount && onchange({ ...amount, to: parseWhole(text) })} /></div>
-    <div class="unit"><Select id="{id}-unit" label={IepProgramFieldText.UNIT} hideLabel options={units} value={unit} disabled={amount === null} onchange={(next) => amount && onchange({ ...amount, unit: next })} /></div>
-  </div>
+  {#if asTimetable}
+    <!-- Said by the switch under it, so not twice to a screen reader. -->
+    <p class="line said" aria-hidden="true">{IepProgramFieldText.AS_TIMETABLE}</p>
+  {:else}
+    <div class="line">
+      <div class="number"><TextInput id="{id}-from" type={InputType.NUMBER} label={IepProgramFieldText.FROM} hideLabel min={1} value={amount ? String(amount.from) : ""} oninput={setFrom} /></div>
+      <span class="word">{IepAmountWord.TO}</span>
+      <div class="number"><TextInput id="{id}-to" type={InputType.NUMBER} label={IepProgramFieldText.UP_TO} hideLabel min={amount?.from ?? 1} disabled={amount === null} error={rangeError(amount?.from, amount?.to)} value={amount?.to != null ? String(amount.to) : ""} oninput={(text) => amount && onchange({ ...amount, to: parseWhole(text) })} /></div>
+      <div class="unit"><Select id="{id}-unit" label={IepProgramFieldText.UNIT} hideLabel options={units} value={unit} disabled={amount === null} onchange={(next) => amount && onchange({ ...amount, unit: next })} /></div>
+    </div>
+  {/if}
   {#if timetable}
     <TimetableChoice id="{id}-timetable" checked={asTimetable} onchange={(checked) => onchange(checked ? IepByTimetable.TIMETABLE : null)} />
   {/if}
@@ -41,7 +46,6 @@
   .amount {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
     min-width: 0;
     margin: 0;
     padding: 0;
@@ -49,49 +53,20 @@
   }
 
   // The same label as the other fields have.
+  .line + :global(*) {
+    margin-top: var(--space-2);
+  }
+
   legend {
     padding: 0;
-    margin-bottom: var(--space-1);
+    margin-bottom: var(--space-2);
+    line-height: 1;
     color: var(--color-text);
     font-size: var(--text-sm);
     font-weight: 500;
   }
 
   .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
+    @include joined-field;
   }
-
-  // Room for the words about the range when they come.
-  .line:has(:global([aria-invalid="true"])) {
-    padding-bottom: var(--space-4);
-  }
-
-  .number {
-    width: 4.75rem;
-  }
-
-  // The words about the range lie under the box on one line, so the row does not move when they come.
-  .to {
-    position: relative;
-
-    :global([id$="-error"]) {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      white-space: nowrap;
-    }
-  }
-
-  .unit {
-    min-width: 8.5rem;
-  }
-
-  .word {
-    color: var(--color-text-muted);
-    font-size: var(--text-sm);
-  }
-
 </style>

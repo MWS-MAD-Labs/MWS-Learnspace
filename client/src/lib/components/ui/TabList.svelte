@@ -1,10 +1,20 @@
 <script lang="ts" generics="T extends string">
   import AttentionDot from "./AttentionDot.svelte";
 
-  type Tab = { value: T; label: string; count?: number; dot?: boolean; panelId?: string };
+  type Tab = { value: T; label: string; count?: number; dot?: boolean; panelId?: string; divided?: boolean };
 
-  // Sub tabs that switch what a page shows without leaving it, each with how many it holds.
+  // Sub tabs that switch what a page shows without leaving it, each with how many it holds. A `divided` tab is of another kind than the ones before it, set apart by a line.
   let { id, label, tabs, value, onchange }: { id: string; label: string; tabs: readonly Tab[]; value: T; onchange: (value: T) => void } = $props();
+
+  // The tab picked is brought into sight in a row wider than the screen.
+  let list = $state<HTMLDivElement>();
+  $effect(() => {
+    const tab = list?.querySelectorAll("button")[tabs.findIndex((item) => item.value === value)];
+    if (!list || !tab) return;
+    const start = tab.offsetLeft - list.offsetLeft;
+    if (start < list.scrollLeft) list.scrollLeft = start;
+    else if (start + tab.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = start + tab.offsetWidth - list.clientWidth;
+  });
 
   function move(event: KeyboardEvent, index: number) {
     let next: number;
@@ -24,9 +34,9 @@
   }
 </script>
 
-<div class="tabs" role="tablist" aria-label={label}>
+<div bind:this={list} class="tabs" role="tablist" aria-label={label}>
   {#each tabs as tab, index (tab.value)}
-    <button type="button" role="tab" id="{id}-{tab.value}" class="tab" aria-controls={tab.panelId} aria-selected={tab.value === value} tabindex={tab.value === value ? 0 : -1} onclick={() => onchange(tab.value)} onkeydown={(event) => move(event, index)}>
+    <button type="button" role="tab" id="{id}-{tab.value}" class="tab" class:divided={tab.divided} aria-controls={tab.panelId} aria-selected={tab.value === value} tabindex={tab.value === value ? 0 : -1} onclick={() => onchange(tab.value)} onkeydown={(event) => move(event, index)}>
       {tab.label}
       {#if tab.count !== undefined}<span class="count">{tab.count}</span>{/if}
       {#if tab.dot}<AttentionDot />{/if}
@@ -79,12 +89,24 @@
       &::after {
         position: absolute;
         right: 0;
-        bottom: -1px;
+        bottom: 0;
         left: 0;
         height: 2px;
         background: var(--color-secondary);
         content: "";
       }
+    }
+  }
+
+  .divided {
+    margin-inline-start: var(--space-5);
+
+    &::before {
+      position: absolute;
+      inset-block: 25%;
+      left: calc(var(--space-5) * -1);
+      border-inline-start: 1px solid var(--color-border);
+      content: "";
     }
   }
 

@@ -225,7 +225,7 @@ describe("the weekly report of a plan", () => {
     const program = await call<IepProgramResponse>("POST", `/api/iep/students/${world.id("ana")}/programs`, cookie, { semester_id: semester.id });
     const saved = await call<IepProgramResponse>("PUT", `/api/iep/programs/${program.body.data!.id}/sections/GOALS`, cookie, {
       expected_version: 1,
-      data: { goals: [{ area: "Area Membaca", statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }] }], learning: [] },
+      data: { goals: [{ statement: "Reads a text alone", short_goals: [{ statement: "Reads a page alone", strategies: [] }] }], learning: [] },
     });
     await approveProgram(program.body.data!.id);
     const short = saved.body.data!.content.GOALS.goals[0]!.short_goals[0]!;
@@ -236,10 +236,8 @@ describe("the weekly report of a plan", () => {
 
     const report = (await generate(planId, cookie)).body.data!;
 
-    expect(report.current.snapshot.goals[0]).toMatchObject({
-      short_goal: { id: short.id, number: "1.1" },
-      long_goal: { id: saved.body.data!.content.GOALS.goals[0]!.id, number: "1", area: "Area Membaca", statement: "Reads a text alone" },
-    });
+    expect(report.current.snapshot.goals[0]!.short_goal).toEqual({ id: short.id, number: "1.1" });
+    expect(report.current.snapshot.goals[0]!.long_goal).toEqual({ id: saved.body.data!.content.GOALS.goals[0]!.id, number: "1", statement: "Reads a text alone" });
   });
 
   it("names around the student what a text may call: the nickname, the teachers of the class, the heads of the IEP and the active guardians", async () => {
