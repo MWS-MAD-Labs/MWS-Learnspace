@@ -171,6 +171,11 @@ export const schedulePayloadSchema = z.object({
   services: z.array(scheduleSchema.shape.services.element.extend({ name: written(LIMITS.IEP_PROGRAM_LABEL_MAX) })).max(LIMITS.IEP_PROGRAM_SERVICES_MAX),
 });
 
+// What is sent for the support at home: every item written, its heading as wished.
+export const homePayloadSchema = z.object({
+  items: z.array(homeSchema.shape.items.element.extend({ text: written(LIMITS.IEP_PROGRAM_TEXT_MAX) })).max(LIMITS.IEP_PROGRAM_POINTS_MAX),
+});
+
 // What is sent for the goals: the same without the numbers the server counts, and with an id for a goal or a short term goal written now.
 export const goalsPayloadSchema = z.object({
   goals: z
