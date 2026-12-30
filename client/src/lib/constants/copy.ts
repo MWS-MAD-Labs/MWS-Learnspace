@@ -3067,6 +3067,7 @@ export enum IepProgramText {
   LEARNING_STRATEGY_PLACEHOLDER = "e.g. Short written instructions",
   ASSESSMENT_METHOD_PLACEHOLDER = "e.g. Portfolio of the student's work",
   LEARNING_LEAD = "What the school hopes for the student over the whole semester, how it is taught, and how it is assessed. It covers all the goals together.",
+  EMPTY_CHOICES = "This list is still empty. Ask the coordinator to add to it.",
   NO_SERVICE_TITLE = "No Service Yet",
   NO_SERVICE_MESSAGE = "Add each service the student receives, with its days, duration and place.",
   IN_SERVICES = "in Services",

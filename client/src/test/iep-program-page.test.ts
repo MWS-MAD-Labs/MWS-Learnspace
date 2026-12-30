@@ -654,6 +654,36 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(sentGoals(fetch).learning[0]!.strategies).toEqual(["Short written instructions", "Daily planner"]);
   });
 
+  const openMeasures = async (measures: IepProgramContent["MEASURES"], catalog = CATALOG) => {
+    const fetch = mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: catalog })], [PROGRAM]: [ok(iepProgram({ content: { ...iepProgram().content, MEASURES: measures } }))], [iepProgramSectionPath(PROGRAM_ID, IepProgramSection.MEASURES)]: [ok(iepProgram({ version: 2 }))] });
+    render(ProgramPage);
+    await screen.findByRole("heading", { name: IepProgramText.TITLE });
+    await show(IepProgramSection.MEASURES);
+    return { fetch, card: () => within(section(IepProgramSection.MEASURES)) };
+  };
+
+  it("reads how progress is measured as three facts in the order of the document, and says which one is not written", async () => {
+    const { card } = await openMeasures({ methods: ["Portofolio", "Pengamatan"], other: "", communication: ["Telepon"] });
+
+    expect(card().getAllByRole("term").map((term) => term.textContent)).toEqual([IepProgramFieldText.METHODS, IepProgramFieldText.OTHER, IepProgramFieldText.COMMUNICATION]);
+    expect(card().getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Portofolio", "Pengamatan", "Telepon"]);
+    expect(card().getAllByText(IepProgramText.NOTHING_YET)).toHaveLength(1);
+  });
+
+  it("chooses the evaluation methods, writes other evidence and sends them, and says when a list of the school is empty", async () => {
+    const { fetch, card } = await openMeasures({ methods: [], other: "", communication: [] });
+    await edit(IepProgramSection.MEASURES);
+    // The fixture list has no way to tell the parents.
+    expect(card().getByText(IepProgramText.EMPTY_CHOICES)).toBeInTheDocument();
+
+    await userEvent.click(card().getByRole("checkbox", { name: "Portofolio" }));
+    await userEvent.type(card().getByLabelText(IepProgramFieldText.OTHER), "Journal");
+    await userEvent.click(card().getByRole("button", { name: IepProgramText.SAVE }));
+
+    await vi.waitFor(() => expect(calls(fetch, "PUT")).toHaveLength(1));
+    expect(sent(fetch, "PUT").data).toEqual({ methods: ["Portofolio"], other: "Journal", communication: [] });
+  });
+
   it("stops adding services at the most the server takes", async () => {
     const schedule = await openSchedule(Array.from({ length: LIMITS.IEP_PROGRAM_SERVICES_MAX }, () => ({ ...SERVICE })));
     expect(schedule.getByRole("button", { name: IepProgramText.ADD_SERVICE })).toBeDisabled();

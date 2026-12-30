@@ -14,20 +14,87 @@
   const draft = $derived(state.draft as IepProgramContent["MEASURES"]);
 </script>
 
+{#snippet chosen(label: string, items: readonly string[])}
+  <div>
+    <dt>{label}</dt>
+    <dd>{#if items.length > 0}<ul>{#each items as item (item)}<li>{item}</li>{/each}</ul>{:else}<span class="none">{IepProgramText.NOTHING_YET}</span>{/if}</dd>
+  </div>
+{/snippet}
+
 {#snippet view()}
-  <dl class="read">
-    <div><dt>{IepProgramFieldText.METHODS}</dt><dd>{saved.methods.join("\n") || IepProgramText.NOTHING_YET}</dd></div>
-    <div><dt>{IepProgramFieldText.OTHER}</dt><dd>{saved.other}</dd></div>
-    <div><dt>{IepProgramFieldText.COMMUNICATION}</dt><dd>{saved.communication.join("\n") || IepProgramText.NOTHING_YET}</dd></div>
+  <dl class="measures">
+    {@render chosen(IepProgramFieldText.METHODS, saved.methods)}
+    <div>
+      <dt>{IepProgramFieldText.OTHER}</dt>
+      <dd>{#if saved.other}<span class="said">{saved.other}</span>{:else}<span class="none">{IepProgramText.NOTHING_YET}</span>{/if}</dd>
+    </div>
+    {@render chosen(IepProgramFieldText.COMMUNICATION, saved.communication)}
   </dl>
 {/snippet}
 
 {#snippet edit()}
-  <div class="stack">
-    <ChoiceList id="program-methods" legend={IepProgramFieldText.METHODS} options={state.options(IepCatalogKind.EVALUATION_METHOD, draft.methods)} values={draft.methods} onchange={(values) => (draft.methods = values)} />
-    <Textarea id="program-other" label={IepProgramFieldText.OTHER} rows={3} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={draft.other} />
+  <div class="sides">
+    <div class="side">
+      <ChoiceList id="program-methods" legend={IepProgramFieldText.METHODS} options={state.options(IepCatalogKind.EVALUATION_METHOD, draft.methods)} values={draft.methods} onchange={(values) => (draft.methods = values)} />
+      <Textarea id="program-other" label={IepProgramFieldText.OTHER} rows={4} maxlength={LIMITS.IEP_PROGRAM_TEXT_MAX} bind:value={draft.other} />
+    </div>
     <ChoiceList id="program-communication" legend={IepProgramFieldText.COMMUNICATION} options={state.options(IepCatalogKind.PARENT_COMMUNICATION, draft.communication)} values={draft.communication} onchange={(values) => (draft.communication = values)} />
   </div>
 {/snippet}
 
 <ProgramSectionCard {state} section={IepProgramSection.MEASURES} {view} {edit} />
+
+<style lang="scss">
+  // How progress is measured on the left, how the parents hear of it on the right; one under the other on a narrow screen, in the order of the document.
+  .sides {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+
+  .measures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: var(--space-4);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    font-size: var(--text-sm);
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: var(--text-xs);
+  }
+
+  dd {
+    margin: var(--space-1) 0 0;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  ul {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding-inline-start: var(--space-4);
+  }
+
+  .said {
+    white-space: pre-line;
+  }
+
+  .none {
+    color: var(--color-text-muted);
+  }
+</style>

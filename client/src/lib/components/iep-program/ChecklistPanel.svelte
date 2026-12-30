@@ -29,6 +29,8 @@
         </li>
       {/each}
     </ul>
+  {:else}
+    <p class="empty">{IepProgramText.EMPTY_CHOICES}</p>
   {/if}
 </fieldset>
 
@@ -102,6 +104,14 @@
       accent-color: var(--color-primary);
       cursor: pointer;
     }
+  }
+
+  .empty {
+    clear: both;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
   }
 
   .text {
