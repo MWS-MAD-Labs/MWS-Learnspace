@@ -116,3 +116,4 @@ Completed notes must be marked with `[x]` and include the completion date.
 - [x] 2026-12-30 Partnership and Support at Home: Heading wajib di client dan server. Item lama tanpa Heading tetap terbaca, dan Heading diminta saat bagian itu disimpan lagi.
 - [x] 2026-12-30 Plan IEP mode baca: Performance Areas dan Support at Home berupa tabel seperti Services, kalimat Long Term Goal berwarna teks biasa, dan Other Evidence berada di dalam Evaluation Methods (juga di cetak dan PDF).
 - [x] 2026-12-30 PDF Plan IEP: judul bagian tidak lagi tertinggal sendirian di kaki halaman, dan Parent Consent dengan tanda tangannya selalu satu halaman.
+- [x] 2026-12-30 CI: tes `iep-report-waiting` kadang gagal karena laporan September diambil tanpa batas akhir, sekarang dibatasi satu bulan. Job deploy Komodo hanya berjalan di repo organization, jadi CI repo private tidak lagi merah karena secret yang memang tidak ada.

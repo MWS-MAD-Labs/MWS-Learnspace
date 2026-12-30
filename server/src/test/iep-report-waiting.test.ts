@@ -51,7 +51,7 @@ async function september() {
   const approve = (week: SeedWeek) => approveWeek(plan.id, week, coordinator);
   const waits = (from: string, to: string) => IepCoverageService.weeksWaitedFor(studentId, parseIsoDate(from), parseIsoDate(to));
   const months = () => IepCoverageService.monthsWaitedFor(studentId, parseIsoDate(semester.start), parseIsoDate("2026-09-30"));
-  const monthly = () => prismaClient.iepReport.findFirstOrThrow({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate("2026-09-01") } }, include: { narrative: true } });
+  const monthly = () => prismaClient.iepReport.findFirstOrThrow({ where: { student_id: studentId, report_type: IepReportType.MONTHLY, period_start: { gte: parseIsoDate("2026-09-01"), lt: parseIsoDate("2026-10-01") } }, include: { narrative: true } });
   return { semester, inMonth, send, approve, waits, months, monthly };
 }
 

@@ -116,7 +116,8 @@ jobs:
   deploy-staging:
     name: Trigger Komodo Staging Deploy
     needs: [server-validation, client-validation]
-    if: success() && github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    # Only the repository of the organization deploys; the private copy has no Komodo secrets.
+    if: success() && github.repository == 'MWS-MAD-Labs/MWS-Learnspace' && github.event_name == 'push' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
