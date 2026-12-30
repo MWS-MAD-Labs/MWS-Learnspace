@@ -39,9 +39,10 @@ describe("/iep/catalog", () => {
     render(CatalogPage);
 
     await screen.findByRole("region", { name: IepCatalogKindLabel[IepCatalogKind.PLACEMENT] });
-    // The subjects are Central's, and no section chooses from the performance areas: neither is listed here.
-    const hidden = [IepCatalogKind.SUBJECT, IepCatalogKind.PERFORMANCE_AREA];
-    expect(Object.values(IepCatalogKind).filter((kind) => screen.queryByRole("region", { name: IepCatalogKindLabel[kind] }) === null)).toEqual(hidden);
+    // Only what a section still chooses from, though the server still sends the rest.
+    const shown = [IepCatalogKind.PLACEMENT, IepCatalogKind.EVALUATION_METHOD, IepCatalogKind.PARENT_COMMUNICATION];
+    expect(Object.values(IepCatalogKind).filter((kind) => screen.queryByRole("region", { name: IepCatalogKindLabel[kind] }) !== null)).toEqual(shown);
+    expect(screen.queryByText("Planner harian")).toBeNull();
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByText("Portofolio")).toBeInTheDocument();
     expect(within(list(IepCatalogKind.EVALUATION_METHOD)).getByText(IepCatalogText.OFF)).toBeInTheDocument();
   });
