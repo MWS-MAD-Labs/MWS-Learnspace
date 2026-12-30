@@ -63,19 +63,21 @@ const band = (title: string): Content => ({ ...(grid([[label(title)]], ["*"]) as
 const facts = (rows: [string, string | Content][], widths: (number | string)[] = [130, "*"]): Content => grid(rows.map(([name, value]): TableCell[] => [label(name), typeof value === "string" ? value : (value as TableCell)]), widths);
 
 // A table with a title row over its rows of labels and what they say.
-const titled = (title: string, rows: [string, string][]): Content => grid([[label(title, { colSpan: 2 }), {}], ...rows.map(([name, value]): TableCell[] => [{ text: name, bold: true, color: SCHOOL_COLOR }, value])], [130, "*"], { headerRows: 1, keepWithHeaderRows: 1 });
+const titled = (title: string, rows: [string, string | Content][]): Content => grid([[label(title, { colSpan: 2 }), {}], ...rows.map(([name, value]): TableCell[] => [{ text: name, bold: true, color: SCHOOL_COLOR }, value as TableCell])], [130, "*"], { headerRows: 1, keepWithHeaderRows: 1 });
 
 const mark = (on: boolean): TableCell => (on ? checkMark(70) : "");
 
 // The services table of the paper: a row for each choice with its mark in the column of Modification, Accommodation or Option.
-const adaptations = (column: string, rows: { name: string; adaptation: IepAdaptation | null }[]): Content =>
+// `title` is a row of its own over the heading row.
+const adaptations = (column: string, rows: { name: string; adaptation: IepAdaptation | null }[], title?: string): Content =>
   grid(
     [
+      ...(title ? [[label(title, { colSpan: 4 }), {}, {}, {}] as TableCell[]] : []),
       [label(column), label(Text.MODIFICATION, { alignment: "center" }), label(Text.ACCOMMODATION, { alignment: "center" }), label(Text.OPTION, { alignment: "center" })],
       ...rows.map((row): TableCell[] => [row.name, mark(row.adaptation === IepAdaptation.MODIFICATION), mark(row.adaptation === IepAdaptation.ACCOMMODATION), mark(row.adaptation === IepAdaptation.OPTION)]),
     ],
     ["*", 70, 70, 70],
-    { headerRows: 1 },
+    { headerRows: title ? 2 : 1 },
   );
 
 const heading = (section: IepProgramSection): Content => band(`${SECTIONS.indexOf(section) + 1}. ${IEP_PROGRAM_SECTION_TITLE[section]}`);
@@ -94,11 +96,11 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
   ];
   const nonAcademic = content.SERVICES.non_academic;
   const nonAcademicRows = ([[Text.DURATION, amountLabel(nonAcademic.duration)], [Text.FREQUENCY, rateLabel(nonAcademic.frequency)], [Text.LOCATION, nonAcademic.location ?? ""]] as [string, string][]).filter(([, value]) => value !== "");
-  const accommodations: [string, string[]][] = [
+  const accommodations = ([
     [Text.INSTRUCTIONAL, content.SERVICES.accommodations.instructional],
     [Text.ENVIRONMENT, content.SERVICES.accommodations.environment],
     [Text.ASSESSMENT, content.SERVICES.accommodations.assessment],
-  ];
+  ] as [string, string[]][]).filter(([, items]) => items.length > 0);
   const consent = content.CONSENT;
 
   const body: Content[] = [
@@ -125,10 +127,10 @@ export function iepProgramDocument(program: Program): TDocumentDefinitions {
     ...(content.PERFORMANCE.needs.length > 0 ? [titled(Text.NEEDS, content.PERFORMANCE.needs.map((item): [string, string] => [item.area, item.text]))] : []),
     ...(content.PERFORMANCE.impacts.length > 0 ? [titled(Text.IMPACT, content.PERFORMANCE.impacts.map((item): [string, string] => [item.area, item.text]))] : []),
     heading(IepProgramSection.SERVICES),
-    adaptations(Text.SUBJECT, content.SERVICES.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation }))),
+    adaptations(Text.SUBJECT, content.SERVICES.subjects.map((entry) => ({ name: entry.subject, adaptation: entry.adaptation })), Text.ACADEMIC),
     ...(nonAcademicRows.length > 0 ? [titled(Text.NON_ACADEMIC, nonAcademicRows)] : []),
-    ...(nonAcademic.items.length > 0 ? [adaptations(Text.ITEMS, nonAcademic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation })))] : []),
-    ...accommodations.flatMap(([title, items]): Content[] => (items.length > 0 ? [grid([[label(title)], [{ ul: items }]], ["*"], { headerRows: 1, keepWithHeaderRows: 1 })] : [])),
+    ...(nonAcademic.items.length > 0 ? [adaptations(Text.SERVICE, nonAcademic.items.map((entry) => ({ name: entry.item, adaptation: entry.adaptation })), nonAcademicRows.length > 0 ? undefined : Text.NON_ACADEMIC)] : []),
+    ...(accommodations.length > 0 ? [titled(Text.ACCOMMODATIONS, accommodations.map(([title, items]): [string, Content] => [title, { ul: items }]))] : []),
     heading(IepProgramSection.GOALS),
     ...content.GOALS.goals.map((goal) =>
       grid(

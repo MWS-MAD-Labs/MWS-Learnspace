@@ -1,3 +1,4 @@
+import { LIMITS } from "#lib/constants/limits.ts";
 import type { z } from "zod";
 import {
   IepAdaptationLabel,
@@ -353,12 +354,41 @@ export function catalogOptions(
 
 type SectionData<S extends IepProgramSection> = IepProgramContent[S];
 
+const oneLine = (value: string) => value.replace(/\s*[\r\n]+\s*/g, " ").trim();
+// The words for a line that is longer than it may be, as one written before the limit was lowered; else nothing.
+export const lengthError = (value: string, max: number): string | undefined =>
+  value.trim().length > max ? IepProgramFieldText.LENGTH_ERROR : undefined;
+
+// The three kinds of accommodation, in the order of the school's form.
+export const ACCOMMODATION_KINDS = [
+  { key: "instructional", label: IepProgramFieldText.INSTRUCTIONAL },
+  { key: "environment", label: IepProgramFieldText.ENVIRONMENT },
+  { key: "assessment", label: IepProgramFieldText.ASSESSMENT },
+] as const;
+export type AccommodationKind = (typeof ACCOMMODATION_KINDS)[number]["key"];
+
+const sameWords = (one: string, other: string) => one.trim().toLowerCase() === other.trim().toLowerCase();
+export const isListed = (items: readonly string[], value: string) => items.some((item) => sameWords(item, value));
+// The words for a row that says what a row above it says; else nothing.
+export const duplicateError = (items: readonly string[], index: number): string | undefined =>
+  items[index]!.trim() !== "" && isListed(items.slice(0, index), items[index]!) ? IepProgramFieldText.DUPLICATE_ERROR : undefined;
+// The subjects of the class that are not in the plan yet.
+export const subjectsLeft = (classSubjects: readonly { id: string; name: string }[], chosen: readonly { subject_id: string | null; subject: string }[]) =>
+  chosen.length >= LIMITS.IEP_PROGRAM_SUBJECTS_MAX ? [] : classSubjects.filter((row) => !chosen.some((entry) => entry.subject_id === row.id || sameWords(entry.subject, row.name)));
+
 // The copy a person edits, so Cancel throws away what was typed and the saved section stays as it was.
 export const draftOf = <S extends IepProgramSection>(
   content: IepProgramContent,
   section: S,
-): SectionData<S> =>
-  JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
+): SectionData<S> => {
+  const draft = JSON.parse(JSON.stringify(content[section])) as SectionData<S>;
+  // The assessments were once a longer text of many lines; they are now written on one.
+  if (section === IepProgramSection.PERFORMANCE) {
+    const performance = draft as IepProgramContent["PERFORMANCE"];
+    performance.assessments = oneLine(performance.assessments);
+  }
+  return draft;
+};
 
 // What is sent: the section without the numbers the server counts.
 export function payloadOf(

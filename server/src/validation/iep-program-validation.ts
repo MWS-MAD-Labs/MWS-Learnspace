@@ -58,7 +58,8 @@ export const IEP_PROGRAM_SECTION_SCHEMAS = {
     .strict(),
   [IepProgramSection.PERFORMANCE]: z
     .object({
-      assessments: open(),
+      // One line, as the school writes it: "Observation, learning portfolio, intervention log".
+      assessments: open(LIMITS.IEP_PROGRAM_LINE_MAX).refine((value) => !/[\r\n]/.test(value), IepErrorMessage.POINT_ONE_LINE),
       // As the school writes it: strengths, needs, and the impact on learning are three separate lists of areas.
       strengths: z
         .array(z.object({ area: label(), text: text(LIMITS.IEP_PROGRAM_TEXT_MAX) }).strict())

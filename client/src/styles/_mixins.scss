@@ -226,6 +226,96 @@
   }
 }
 
+// A duration or a frequency: the numbers, the words between them and the unit in one box, as one value.
+@mixin joined-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 28rem;
+  min-height: var(--control-height);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-card);
+  box-shadow: var(--shadow-xs);
+
+  &:focus-within {
+    border-color: var(--color-primary);
+  }
+
+  // Room for the words about the range, which lie under the box on one line.
+  &:has(:global([aria-invalid="true"])) {
+    margin-bottom: var(--space-5);
+    border-color: var(--color-danger);
+  }
+
+  :global([id$="-error"]) {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    white-space: nowrap;
+  }
+
+  :global(.foot) {
+    position: static;
+    height: 0;
+  }
+
+  :global(.field) {
+    gap: 0;
+  }
+
+  :global(input),
+  :global(.trigger) {
+    width: 100%;
+    min-width: 0;
+    min-height: calc(var(--control-height) - 2px);
+    border: 0;
+    box-shadow: none;
+  }
+
+  :global(input) {
+    padding: 0 var(--space-1);
+    background: transparent;
+    text-align: center;
+    appearance: textfield;
+  }
+
+  :global(input::-webkit-inner-spin-button) {
+    appearance: none;
+  }
+
+  :global(input:focus-visible),
+  :global(.trigger:focus-visible) {
+    background: var(--color-accent);
+    box-shadow: none;
+  }
+
+  .number {
+    flex: 1 1 2rem;
+    min-width: 2rem;
+  }
+
+  .word {
+    flex: none;
+    padding: 0 var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--text-sm);
+  }
+
+  .unit {
+    flex: none;
+    width: 7rem;
+    border-left: 1px solid var(--color-border-subtle);
+  }
+
+  .unit :global(.trigger) {
+    background: var(--color-surface-sunken);
+    border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  }
+}
+
 // A side card as tall as the main card beside it in a grid row: the row takes its height from the main card only, so the side follows it as it grows or
 // shrinks, and scrolls inside. `side-fits-main-at` for a page with its own width; `side-fits-main` from the desktop width.
 @mixin side-fits-main-at($min: 20rem) {

@@ -45,7 +45,7 @@ export const performanceSchema = z.object({
 const filledText = z.string().trim().min(1).max(LIMITS.IEP_PROGRAM_TEXT_MAX);
 const uniqueAreas = (items: { area: string }[]) => new Set(items.map((item) => item.area.toLowerCase())).size === items.length;
 export const performancePayloadSchema = z.object({
-  assessments: text,
+  assessments: z.string().max(LIMITS.IEP_PROGRAM_LINE_MAX).refine((value) => !/[\r\n]/.test(value)),
   strengths: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
   needs: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),
   impacts: z.array(z.object({ area: label, text: filledText })).max(LIMITS.IEP_PROGRAM_AREAS_MAX).refine(uniqueAreas),

@@ -46,6 +46,16 @@ describe("the PDF of the IEP of a semester", () => {
     expect(document.background).toBeTypeOf("function");
   });
 
+  it("names Academic, Non-academic and Accommodations, with every kind of accommodation that has words", async () => {
+    const services = program.content.SERVICES;
+    const written = { ...program, content: { ...program.content, SERVICES: { ...services, non_academic: { ...services.non_academic, items: [{ item: "Resting", adaptation: null }] }, accommodations: { instructional: ["Chunking"], environment: ["Quiet corner"], assessment: [] } } } } as IepProgramResponse;
+    const text = JSON.stringify(iepProgramDocument(written));
+
+    for (const word of ["A. Academic", "B. Non-academic", "Resting", '"Accommodations"', '"Instructional"', "Chunking", '"Environment"', "Quiet corner"]) expect(text).toContain(word);
+    expect(text).not.toContain('"Assessment"');
+    expect(new TextDecoder().decode((await renderIepProgramPdf(written)).slice(0, 5))).toBe("%PDF-");
+  });
+
   it("writes a file with the name of the student and the semester, and a real PDF", async () => {
     expect(iepProgramFileName(program)).toBe("Kirana Kusuma - IEP Semester 1.pdf");
     const bytes = await renderIepProgramPdf(program);

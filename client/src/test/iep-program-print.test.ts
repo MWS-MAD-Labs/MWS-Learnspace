@@ -87,6 +87,20 @@ describe("/iep/students/[id]/plan-iep/view", () => {
     expect(screen.getByRole("rowheader", { name: IepProgramFieldText.PARENTS }).nextElementSibling?.textContent).toBe("Raden Soerjo (Father)");
   });
 
+  it("names Academic, Non-academic and Accommodations, with every kind of accommodation written out", async () => {
+    const content = completeContent();
+    content.SERVICES.subjects = [{ subject_id: null, subject: "Math", adaptation: "MODIFICATION" as never }];
+    content.SERVICES.non_academic = { duration: null, frequency: null, location: "", items: [{ item: "Resting", adaptation: null }] };
+    content.SERVICES.accommodations = { instructional: ["Chunking"], environment: ["Quiet corner"], assessment: [] };
+    open(iepProgram({ content }));
+    await screen.findByRole("heading", { level: 1, name: IepPrintText.TITLE });
+
+    const table = (title: string) => within(screen.getByRole("columnheader", { name: title }).closest("table")!);
+    expect(table(IepProgramFieldText.ACADEMIC).getByRole("rowheader", { name: "Math" })).toBeInTheDocument();
+    expect(table(IepProgramFieldText.NON_ACADEMIC).getByRole("rowheader", { name: "Resting" })).toBeInTheDocument();
+    expect(table(IepProgramFieldText.ACCOMMODATIONS).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual(["InstructionalChunking", "EnvironmentQuiet corner"]);
+  });
+
   it("reads each scheduled service as a table under its name, the label of each line on the left", async () => {
     const content = completeContent();
     content.SCHEDULE.services = [{ name: "One on one", days: ["FRIDAY" as never], modification: true, accommodation: true, duration: null, frequency: null, location: "Resource room", focus: "Reading" }];

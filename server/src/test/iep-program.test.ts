@@ -164,6 +164,16 @@ describe("writing a section", () => {
     expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 2, { assessments: "", strengths: [strength], needs: [{ ...need, area: strength.area }], impacts: [impact] })).status).toBe(200);
   });
 
+  it("takes the assessments as one line of at most 300 characters", async () => {
+    const { teacher, id } = await started();
+    const body = (assessments: string) => ({ assessments, strengths: [], needs: [], impacts: [] });
+    const max = LIMITS.IEP_PROGRAM_LINE_MAX;
+
+    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 1, body("a".repeat(max + 1)))).status).toBe(400);
+    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 1, body("Observation\nPortfolio"))).status).toBe(400);
+    expect((await section(id, IepProgramSection.PERFORMANCE, teacher, 1, body("a".repeat(max)))).status).toBe(200);
+  });
+
   it("does not take the same area or subject twice", async () => {
     const { teacher, id } = await started();
 
