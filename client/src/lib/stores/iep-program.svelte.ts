@@ -2,7 +2,7 @@ import type { ChangeResult } from "#lib/api/change-result.ts";
 import { addProgramNote, askProgramNote, closeProgramNote, commandProgram, createProgram, editProgramNote, fetchCatalog, fetchProgram, fetchPrograms, resolveProgramNote, saveProgramSection, withdrawProgramNote } from "#lib/api/iep-program-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepPointText, IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
-import { IEP_PROGRAM_SECTIONS, IepPointStep, IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
+import { IEP_PROGRAM_SECTIONS, IepPointStep, IepProgramCommand, IepProgramSection, IepProgramStatus, type IepCatalogKind } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, defaultSemester, draftOf, emptyGoal, emptyHomeItem, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, openNotes, payloadOf, programCommands, semesterChoices } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList, IepProgramNote } from "#lib/validation/iep-program.ts";
@@ -387,7 +387,9 @@ export class IepProgramState {
     this.saving = true;
     const result = await commandProgram(this.program.id, this.program.version, command, reason, section);
     this.saving = false;
-    return this.#settle(result, success);
+    // One approval of a phase is not the approval of the IEP.
+    const waits = result.status === LoadStatus.OK && command === IepProgramCommand.APPROVE && result.data.status === IepProgramStatus.IN_REVIEW;
+    return this.#settle(result, waits ? IepProgramText.PHASE_APPROVED : success);
   }
 
   async #settle(result: ChangeResult<IepProgram>, success: string): Promise<boolean> {

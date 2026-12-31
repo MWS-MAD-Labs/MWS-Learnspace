@@ -168,6 +168,7 @@ model User {
   iep_notes_written              IepPlanNote[]                 @relation("IepNoteAuthor")
   iep_programs_written           IepProgram[]                  @relation("IepProgramWriter")
   iep_programs_approved          IepProgram[]                  @relation("IepProgramApprover")
+  iep_program_approvals          IepProgramApproval[]          @relation("IepProgramApprovedBy")
   iep_program_changes            IepProgramChange[]
   iep_program_notes_written      IepProgramNote[]              @relation("IepProgramNoteAuthor")
   iep_program_notes_resolved     IepProgramNote[]              @relation("IepProgramNoteResolver")
@@ -293,6 +294,8 @@ enum ReviewKind {
   CLASS_MID_SEMESTER
   // The Semester report of a class.
   CLASS_SEMESTER
+  // The Plan IEP of a semester.
+  IEP_PROGRAM
   IEP_WEEKLY
   IEP_MONTHLY
   IEP_MID_SEMESTER
@@ -2355,6 +2358,8 @@ enum IepProgramAction {
   NOTE_RESOLVED
   NOTE_WITHDRAWN
   PULLED_BACK
+  // One approval of a phase; APPROVED is the last one, that approves the IEP.
+  PHASE_APPROVED
 }
 
 // The sections of the IEP of a semester; the SE teacher marks each one done, and the last one sends the IEP.
@@ -2373,30 +2378,47 @@ enum IepProgramSection {
 // The IEP of a student for a semester: the program the weekly plans follow. The sections live together in one document that is
 // checked section by section (docs/server/api-iep-program.md); the status and who wrote and approved it are columns.
 model IepProgram {
-  id                    String              @id @default(uuid()) @db.Uuid
-  student_id            String              @db.Uuid
-  student               Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  semester_id           String              @db.Uuid
-  semester              Semester            @relation(fields: [semester_id], references: [id], onDelete: Restrict)
-  status                IepProgramStatus    @default(DRAFT)
-  version               Int                 @default(1)
+  id                    String               @id @default(uuid()) @db.Uuid
+  student_id            String               @db.Uuid
+  student               Student              @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  semester_id           String               @db.Uuid
+  semester              Semester             @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status                IepProgramStatus     @default(DRAFT)
+  version               Int                  @default(1)
   content               Json
-  done_sections         IepProgramSection[] @default([])
-  created_by_id         String              @db.Uuid
-  created_by            User                @relation("IepProgramWriter", fields: [created_by_id], references: [id], onDelete: Restrict)
+  done_sections         IepProgramSection[]  @default([])
+  created_by_id         String               @db.Uuid
+  created_by            User                 @relation("IepProgramWriter", fields: [created_by_id], references: [id], onDelete: Restrict)
   submitted_at          DateTime?
   // Set while the IEP is back with the SE teacher for the points of the coordinator; empty again once it is sent.
   revision_requested_at DateTime?
+  // The phase of the review that holds the IEP, 0 is the first.
+  review_phase          Int                  @default(0)
+  approvals             IepProgramApproval[]
   approved_at           DateTime?
-  approved_by_id        String?             @db.Uuid
-  approved_by           User?               @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
+  approved_by_id        String?              @db.Uuid
+  approved_by           User?                @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
   changes               IepProgramChange[]
   notes                 IepProgramNote[]
-  created_at            DateTime            @default(now())
-  updated_at            DateTime            @updatedAt
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
 
   @@index([student_id, semester_id, status])
   @@map("iep_programs")
+}
+
+// A reviewer approved the phase the IEP is in; cleared when it goes back to the SE teacher.
+model IepProgramApproval {
+  id         String     @id @default(uuid()) @db.Uuid
+  program_id String     @db.Uuid
+  program    IepProgram @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  phase      Int
+  user_id    String     @db.Uuid
+  user       User       @relation("IepProgramApprovedBy", fields: [user_id], references: [id], onDelete: Restrict)
+  created_at DateTime   @default(now())
+
+  @@unique([program_id, phase, user_id])
+  @@map("iep_program_approvals")
 }
 
 model IepProgramChange {

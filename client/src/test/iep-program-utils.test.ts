@@ -1,6 +1,7 @@
+import { ReviewBlock } from "#lib/constants/class-narrative.ts";
 import { describe, expect, it } from "vitest";
 import { IepAdaptation, IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, defaultSemester, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, headerCommands, programCommands, rateLabel, sectionFilled, sectionNumber, semesterChoices, semesterOptions, supportStated } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, defaultSemester, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, headerCommands, programBlockNote, programCommands, programWaitsFor, rateLabel, sectionFilled, sectionNumber, semesterChoices, semesterOptions, supportStated } from "#lib/utils/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import type { IepProgram } from "#lib/validation/iep-program.ts";
@@ -90,6 +91,22 @@ describe("what a person can do with the IEP", () => {
       [IepProgramCommand.REQUEST_REVISION, false],
     ]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([[IepProgramCommand.REOPEN, true]]);
+  });
+
+  it("gives the two decisions to whoever holds the phase, and to no other coordinator or reviewer", () => {
+    const person = (id: number, name: string, approved = false) => ({ id: `6c000000-0000-4000-8000-00000000000${id}`, name, approved });
+    const phases = [{ position: 0, name: "Editor Review", reviewers: [person(1, "Rahma", true), person(2, "Tio")] }, { position: 1, name: "Principal Sign-off", reviewers: [person(3, "Bima")] }];
+    const waiting = (over: Partial<IepProgram> = {}) => iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, review: { phases, phase: 0, blocked: null }, ...over });
+
+    // The coordinator who already approved, or reviews in another phase.
+    expect(programCommands(waiting({ can_manage: true, can_review: false }))).toEqual([]);
+    // The principal at the sign-off, without managing the IEP.
+    expect(programCommands(waiting({ can_review: true, review: { phases, phase: 1, blocked: null } })).map((offer) => offer.command)).toEqual([IepProgramCommand.APPROVE, IepProgramCommand.REQUEST_REVISION]);
+
+    expect(programWaitsFor(waiting())).toBe("Waiting for Editor Review (1 of 2 approved)");
+    expect(programWaitsFor(waiting({ review: { phases, phase: 1, blocked: null } }))).toBe("Waiting for Principal Sign-off");
+    expect([programWaitsFor(iepProgram()), programBlockNote(waiting())]).toEqual([null, null]);
+    expect(programBlockNote(waiting({ review: { phases, phase: 1, blocked: ReviewBlock.NO_SIGN_OFF } }))).toMatch(/^Nobody is set to sign off the Plan IEP yet/);
   });
 
   it("offers Done on a required section still open, on only once it is filled, and tells the last one apart", () => {

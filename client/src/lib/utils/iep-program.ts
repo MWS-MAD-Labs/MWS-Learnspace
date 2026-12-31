@@ -1,4 +1,6 @@
+import { ReviewBlock } from "#lib/constants/class-narrative.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { waitingFor } from "#lib/utils/class-narrative.ts";
 import type { z } from "zod";
 import {
   IepAdaptationLabel,
@@ -226,9 +228,24 @@ export type ProgramCommandOffer = {
 
 export type ProgramNote = IepProgram["notes"][number];
 
-// The coordinator writes the points while the IEP is with them, and sends them together when the revision is requested.
+// A reviewer of the phase that holds the IEP (the coordinator, where the unit has no phases set) writes the points while it is with them, and sends
+// them together when the revision is requested.
 export const isReviewing = (program: IepProgram) =>
-  program.can_manage && program.status === IepProgramStatus.IN_REVIEW;
+  program.can_review && program.status === IepProgramStatus.IN_REVIEW;
+
+// Who a Plan IEP in review waits for, by its phase.
+export const programWaitsFor = (program: IepProgram) =>
+  program.status === IepProgramStatus.IN_REVIEW ? waitingFor(program.review) : null;
+
+const REVIEW_BLOCK_NOTE: Record<ReviewBlock, IepProgramText> = {
+  [ReviewBlock.NO_PHASES]: IepProgramText.NO_SIGN_OFF,
+  [ReviewBlock.NO_SIGN_OFF]: IepProgramText.NO_SIGN_OFF,
+  [ReviewBlock.NO_REVIEWER_LEFT]: IepProgramText.NO_REVIEWER_LEFT,
+};
+// Why nobody can decide on it, if so.
+export const programBlockNote = (program: IepProgram) =>
+  program.review.blocked ? REVIEW_BLOCK_NOTE[program.review.blocked] : null;
+
 export const unsentNotes = (program: IepProgram) => program.notes.filter((note) => note.sent_at === null);
 const unclearNotes = (program: IepProgram) => program.notes.filter((note) => note.status === IepProgramNoteStatus.UNCLEAR);
 // What waits for whoever has the IEP: for the SE teacher the points to answer, for the coordinator those to send and those to reply to.

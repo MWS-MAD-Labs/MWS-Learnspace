@@ -9,18 +9,19 @@ import type { IepProgramResponse } from "../model/iep-program-model";
 import { serializable } from "../utils/iep-transaction";
 import type { IepProgramNoteRequest } from "../validation/iep-program-validation";
 import { IepAccessService } from "./iep-access-service";
+import { IepProgramReviewService } from "./iep-program-review-service";
 import { IepProgramService } from "./iep-program-service";
 
-const noteSelect = { id: true, program_id: true, section: true, text: true, status: true, sent_at: true, reply_to_id: true, author_id: true, program: { select: { status: true, student_id: true } } } as const satisfies Prisma.IepProgramNoteSelect;
+const noteSelect = { id: true, program_id: true, section: true, text: true, status: true, sent_at: true, reply_to_id: true, author_id: true, program: { select: { id: true, status: true, student_id: true, review_phase: true } } } as const satisfies Prisma.IepProgramNoteSelect;
 
-// The points the coordinator asks to revise in a section of a Plan IEP, sent together when the revision is requested. A point does not raise
+// The points a reviewer (the coordinator, where the unit has no phases set) asks to revise in a section of a Plan IEP, sent together when the revision is requested. A point does not raise
 // the version of the IEP: it changes no section, and the SE teacher who is writing one keeps what they typed.
 export class IepProgramNoteService {
   // A point, or the reply to one the SE teacher found unclear, which is about the same section.
   static async add(programId: string, request: IepProgramNoteRequest, principal: AuthPrincipal): Promise<IepProgramResponse> {
-    const program = await prismaClient.iepProgram.findUnique({ where: { id: programId }, select: { student_id: true } });
+    const program = await prismaClient.iepProgram.findUnique({ where: { id: programId }, select: { id: true, status: true, student_id: true, review_phase: true } });
     if (!program) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
-    await IepAccessService.assertCanGuide(program.student_id, principal);
+    await IepProgramReviewService.assertReviewer(program, principal);
     await serializable(async (tx) => {
       const current = await tx.iepProgram.findUnique({ where: { id: programId }, select: { status: true } });
       if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
@@ -48,10 +49,10 @@ export class IepProgramNoteService {
     return IepProgramService.get(found.program_id, principal);
   }
 
-  // Any coordinator of the student takes out a point that is not sent yet, so none is left holding back the approval. The point it replied to is unclear again.
+  // Any reviewer of the phase takes out a point that is not sent yet, so none is left holding back the approval. The point it replied to is unclear again.
   static async withdraw(noteId: string, principal: AuthPrincipal): Promise<IepProgramResponse> {
     const found = await IepProgramNoteService.find(noteId);
-    await IepAccessService.assertCanGuide(found.program.student_id, principal);
+    await IepProgramReviewService.assertReviewer(found.program, principal);
     await serializable(async (tx) => {
       const note = await IepProgramNoteService.unsent(tx, noteId);
       if (note.reply_to_id) await tx.iepProgramNote.update({ where: { id: note.reply_to_id }, data: { status: IepProgramNoteStatus.UNCLEAR } });
@@ -74,7 +75,7 @@ export class IepProgramNoteService {
   // The coordinator keeps the section as it is and closes an unclear point.
   static async close(noteId: string, principal: AuthPrincipal): Promise<IepProgramResponse> {
     const found = await IepProgramNoteService.find(noteId);
-    await IepAccessService.assertCanGuide(found.program.student_id, principal);
+    await IepProgramReviewService.assertReviewer(found.program, principal);
     await serializable(async (tx) => {
       const note = await IepProgramNoteService.read(tx, noteId);
       if (note.program.status !== IepProgramStatus.IN_REVIEW) throw new ResponseError(409, IepProgramErrorMessage.NOT_IN_REVIEW);
@@ -102,7 +103,7 @@ export class IepProgramNoteService {
 
   private static async mine(noteId: string, principal: AuthPrincipal) {
     const note = await IepProgramNoteService.find(noteId);
-    await IepAccessService.assertCanGuide(note.program.student_id, principal);
+    await IepProgramReviewService.assertReviewer(note.program, principal);
     if (note.author_id !== principal.user.id) throw new ResponseError(403, IepErrorMessage.NOTE_NOT_YOURS);
     return note;
   }

@@ -129,6 +129,7 @@ export const subjectsMessage = (count: number, where: string, effect: string) =>
 export const chainMessage = (phases: number, kind: string, unit: string, from: string | null = null) =>
   `${from ? `${ReportSetupConfirmText.CHAIN_FROM} ${from}, ` : ""}${kind} ${ReportSetupConfirmText.CHAIN_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${phases === 1 ? ReportSetupConfirmText.CHAIN_PHASE : ReportSetupConfirmText.CHAIN_PHASES} ${from ? ReportSetupConfirmText.CHAIN_PERIOD_EFFECT : ReportSetupConfirmText.CHAIN_EFFECT}`;
 
+export const programChainMessage = (phases: number, unit: string) => `${REVIEW_KIND_LABEL[ReviewKind.IEP_PROGRAM]} ${ReportSetupConfirmText.PROGRAM_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${ReportSetupConfirmText.CHAIN_PHASES} ${ReportSetupConfirmText.PROGRAM_EFFECT}`;
 export const weeklyChainMessage = (unit: string) => `${REVIEW_KIND_LABEL[ReviewKind.IEP_WEEKLY]} ${ReportSetupConfirmText.WEEKLY_OF} ${unit} ${ReportSetupConfirmText.WEEKLY_REVIEWED}`;
 
 // The parts of the report setup: the subjects of each grade, then what each unit sets for itself.

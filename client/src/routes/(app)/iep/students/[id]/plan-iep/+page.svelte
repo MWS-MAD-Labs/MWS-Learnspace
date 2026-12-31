@@ -19,7 +19,7 @@
   import { IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { emptyTitle, headerCommands, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel, programStatus, reviewCommands, revisionNotice, semesterDates, semesterOptions, semesterStatus, startLabel, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
+  import { emptyTitle, headerCommands, isReviewing, openNotes, openNotesLabel, programBlockNote, programWaitsFor, showsProgress, progressLabel, programStatus, reviewCommands, revisionNotice, semesterDates, semesterOptions, semesterStatus, startLabel, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
 
   const state = new IepProgramState(page.params.id!);
@@ -38,7 +38,8 @@
   // The coordinator has the IEP to review: what waits and the two decisions are in a bar of their own.
   const reviewing = $derived(program !== null && isReviewing(program));
   const open = $derived(program ? openNotes(program).length : 0);
-  const notice = $derived(program ? revisionNotice(program) : null);
+  const notice = $derived(program ? (revisionNotice(program) ?? programBlockNote(program)) : null);
+  const waits = $derived(program ? programWaitsFor(program) : null);
   // The one that can be used now stands out: Approve, or Request Revision once there is something to revise.
   const LEADING: IepProgramCommand[] = [IepProgramCommand.APPROVE, IepProgramCommand.SUBMIT, IepProgramCommand.REQUEST_REVISION];
 
@@ -80,6 +81,7 @@
           <span class="item">{semesterDates(semester)}</span>
           {#if program}
             {#if showsProgress(program)}<span class="item">{progressLabel(program)}</span>{/if}
+            {#if waits}<span class="item">{waits}</span>{/if}
             {#if open > 0 && !reviewing && !notice}<span class="item">{openNotesLabel(open)}</span>{/if}
             {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
           {/if}

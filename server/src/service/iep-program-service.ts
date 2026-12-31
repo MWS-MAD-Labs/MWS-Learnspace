@@ -16,6 +16,7 @@ import { serializable } from "../utils/iep-transaction";
 import type { IepProgramCommandRequest, IepProgramSections } from "../validation/iep-program-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepProgramGoalService } from "./iep-program-goal-service";
+import { IepProgramReviewService } from "./iep-program-review-service";
 import { ClassSubjectService } from "./class-subject-service";
 
 const programSelect = {
@@ -27,6 +28,7 @@ const programSelect = {
   done_sections: true,
   submitted_at: true,
   revision_requested_at: true,
+  review_phase: true,
   approved_at: true,
   created_at: true,
   updated_at: true,
@@ -168,7 +170,9 @@ export class IepProgramService {
     const send = request.command === IepProgramCommand.SUBMIT;
     const pull = request.command === IepProgramCommand.PULL_BACK;
     if (send || pull) await IepAccessService.assertCanWrite(row.student_id, principal);
-    else await IepAccessService.assertCanGuide(row.student_id, principal);
+    else if (request.command === IepProgramCommand.REOPEN) await IepAccessService.assertCanGuide(row.student_id, principal);
+    const review = send || pull || request.command === IepProgramCommand.REOPEN ? null : await IepProgramReviewService.assertReviewer(row, principal);
+    const approval = request.command === IepProgramCommand.APPROVE ? IepProgramReviewService.after(review!, principal.user.id) : null;
     const plan: Record<Exclude<IepProgramCommand, IepProgramCommand.MARK_DONE | IepProgramCommand.REOPEN_SECTION>, { from: IepProgramStatus; to: IepProgramStatus; action: IepProgramAction; wrong: IepProgramErrorMessage }> = {
       [IepProgramCommand.SUBMIT]: { from: "DRAFT", to: "IN_REVIEW", action: "SUBMITTED", wrong: IepProgramErrorMessage.NOT_DRAFT },
       [IepProgramCommand.APPROVE]: { from: "IN_REVIEW", to: "APPROVED", action: "APPROVED", wrong: IepProgramErrorMessage.NOT_IN_REVIEW },
@@ -188,24 +192,34 @@ export class IepProgramService {
       if (!current) throw new ResponseError(404, IepProgramErrorMessage.NOT_FOUND);
       if (current.version !== request.expected_version || current.status !== step.from) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (send) await IepProgramService.assertNoOpenNotes(tx, id);
-      if (request.command === IepProgramCommand.APPROVE) await IepProgramService.assertReviewed(tx, id);
+      if (approval) await IepProgramService.assertReviewed(tx, id);
+      if (approval && review!.phase !== null) await tx.iepProgramApproval.create({ data: { program_id: id, phase: review!.phase, user_id: principal.user.id } });
+      // One approval of a phase: the IEP stays in review, here or in the next phase.
+      if (approval && !approval.final) {
+        await tx.iepProgram.update({ where: { id }, data: { review_phase: approval.phase, version: { increment: 1 } } });
+        await tx.iepProgramChange.create({ data: { program_id: id, action: "PHASE_APPROVED", changed_by_id: principal.user.id } });
+        return;
+      }
+      // Back with the SE teacher, the review starts over from its first phase.
+      if (step.to === "DRAFT") await tx.iepProgramApproval.deleteMany({ where: { program_id: id } });
       const now = new Date();
       const asked = request.command === IepProgramCommand.REQUEST_REVISION ? await IepProgramService.sendPoints(tx, id, now) : null;
       await tx.iepProgram.update({
         where: { id },
         data: {
           status: step.to,
+          review_phase: 0,
           version: { increment: 1 },
           ...(send ? { submitted_at: now, revision_requested_at: null, done_sections: IEP_PROGRAM_REQUIRED_SECTIONS } : {}),
           ...(pull ? { submitted_at: null } : {}),
-          ...(request.command === IepProgramCommand.APPROVE ? { approved_at: now, approved_by_id: principal.user.id } : {}),
+          ...(approval ? { approved_at: now, approved_by_id: principal.user.id } : {}),
           ...(asked ? { revision_requested_at: now, done_sections: doneOf(current).filter((section) => !asked.has(section)) } : {}),
           ...(request.command === IepProgramCommand.REOPEN ? { approved_at: null, approved_by_id: null, done_sections: [] } : {}),
         },
       });
       await tx.iepProgramChange.create({ data: { program_id: id, action: step.action, reason: reason === "" ? null : reason, changed_by_id: principal.user.id } });
       // The short term goals are what the weeks pick from, from the moment the document is approved.
-      if (request.command === IepProgramCommand.APPROVE) await IepProgramGoalService.sync(tx, id, principal.user.id, { revise: true });
+      if (approval) await IepProgramGoalService.sync(tx, id, principal.user.id, { revise: true });
     });
     return IepProgramService.get(id, principal);
   }
@@ -235,7 +249,7 @@ export class IepProgramService {
       if (send) await IepProgramService.assertNoOpenNotes(tx, id);
       await tx.iepProgram.update({
         where: { id },
-        data: { done_sections: next, version: { increment: 1 }, ...(send ? { status: "IN_REVIEW", submitted_at: new Date(), revision_requested_at: null } : {}) },
+        data: { done_sections: next, version: { increment: 1 }, ...(send ? { status: "IN_REVIEW", review_phase: 0, submitted_at: new Date(), revision_requested_at: null } : {}) },
       });
       await tx.iepProgramChange.create({ data: { program_id: id, action: marking ? "SECTION_DONE" : "SECTION_REOPENED", section, changed_by_id: principal.user.id } });
       if (send) await tx.iepProgramChange.create({ data: { program_id: id, action: "SUBMITTED", changed_by_id: principal.user.id } });
@@ -387,6 +401,7 @@ export class IepProgramService {
   private static async toResponse(row: Row, principal: AuthPrincipal): Promise<IepProgramResponse> {
     const writer = await IepAccessService.canWrite(row.student_id, principal);
     const guide = await IepAccessService.canGuide(row.student_id, principal);
+    const review = await IepProgramReviewService.of(row, principal);
     const content = sectionsOf(row);
     const classSubjects = row.student.class_id === null ? [] : await ClassSubjectService.compose(row.student.class_id);
     return {
@@ -399,21 +414,23 @@ export class IepProgramService {
       version: row.version,
       can_write: writer && row.status === "DRAFT",
       can_manage: guide,
+      can_review: review.may,
+      review: IepProgramReviewService.response(review),
       can_record_consent: (writer || guide) && row.status !== "DRAFT",
       can_pull_back: writer && row.status === "IN_REVIEW",
       content: { ...content, [IepProgramSection.GOALS]: numberGoals(content[IepProgramSection.GOALS]) },
       done_sections: doneOf(row),
       required_sections: IEP_PROGRAM_REQUIRED_SECTIONS,
       revision_requested: row.revision_requested_at !== null,
-      // Until the revision is requested, its points and replies are for the coordinators alone.
+      // Until the revision is requested, its points and replies are for the reviewers alone.
       notes: row.notes
         .toReversed()
-        .filter((note) => guide || note.sent_at !== null)
+        .filter((note) => review.seesPoints || note.sent_at !== null)
         .map((note) => ({
           id: note.id,
           section: note.section as IepProgramSection,
           text: note.text,
-          status: !guide && note.status === "REPLIED" && note.reply?.sent_at === null ? "UNCLEAR" : note.status,
+          status: !review.seesPoints && note.status === "REPLIED" && note.reply?.sent_at === null ? "UNCLEAR" : note.status,
           question: note.question,
           author: note.author.email,
           created_at: note.created_at.toISOString(),

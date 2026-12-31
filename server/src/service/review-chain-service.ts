@@ -1,10 +1,10 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
-import { classReviewKind, endsWithSignOff, holdsRole, IEP_REVIEW_KIND, iepTypeOfReview, isClassReviewKind, isNarrativeReport, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, ReviewPhaseName, reviewPhaseName, reviewPhaseRole, rolePermissions } from "../constants/iep-narrative";
+import { classReviewKind, endsWithSignOff, holdsRole, IEP_REVIEW_KIND, iepTypeOfReview, isClassReviewKind, isNarrativeReport, keepsCoordinators, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, ReviewPhaseName, reviewPhaseName, reviewPhaseRole, rolePermissions } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { ClassNarrativeStatus, ClassReportKind, IepNarrativeStatus, type Prisma, ReviewKind, UserNotificationKind } from "../generated/prisma/client";
+import { ClassNarrativeStatus, ClassReportKind, IepNarrativeStatus, IepProgramStatus, type Prisma, ReviewKind, UserNotificationKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReviewCandidateResponse, ReviewChainResponse } from "../model/class-narrative-model";
@@ -93,9 +93,8 @@ export class ReviewChainService {
 
   // What the chain still lacks, whoever teaches the class.
   static unset(chain: ReviewChain): ReviewBlock | null {
-    // The weeks of the IEP keep the coordinators of the unit until reviewers are set.
+    if (chain.fallback) return keepsCoordinators(chain.kind) ? null : ReviewBlock.NO_PHASES;
     if (!endsWithSignOff(chain.kind)) return chain.unsigned ? ReviewBlock.NO_REVIEWER_LEFT : null;
-    if (chain.fallback) return ReviewBlock.NO_PHASES;
     return chain.unsigned ? ReviewBlock.NO_SIGN_OFF : null;
   }
 
@@ -141,6 +140,14 @@ export class ReviewChainService {
       const kind = IEP_REVIEW_KIND[report.report_type];
       const chain = ReviewChainService.read(at(unitRows.get(unitId) ?? [], kind, ReviewChainService.today()), kind);
       if (waits(chain, review_phase)) count(unitId, kind, report.period_start);
+    }
+    // A Plan IEP waits only where phases are set: the coordinators decide on the others.
+    const programs = await prismaClient.iepProgram.findMany({ where: { status: IepProgramStatus.IN_REVIEW, student: { class: inUnits } }, select: { review_phase: true, semester: { select: { start_date: true } }, student: { select: { class: { select: { grade: { select: { unit_id: true } } } } } } }, orderBy: { semester: { start_date: "asc" } } });
+    for (const { review_phase, semester, student } of programs) {
+      const unitId = student.class?.grade.unit_id;
+      if (!unitId) continue;
+      const chain = ReviewChainService.read(at(unitRows.get(unitId) ?? [], ReviewKind.IEP_PROGRAM, ReviewChainService.today()), ReviewKind.IEP_PROGRAM);
+      if (!chain.fallback && waits(chain, review_phase)) count(unitId, ReviewKind.IEP_PROGRAM, semester.start_date);
     }
     return gaps;
   }
@@ -350,6 +357,13 @@ export class ReviewChainService {
 
   // The same for the IEP reports of the unit with the reviewers. They are not told one by one: what waits for a person is read from the reports.
   private static async restartIep(tx: Prisma.TransactionClient, unitId: string, kind: ReviewKind, kept: number) {
+    if (kind === ReviewKind.IEP_PROGRAM) {
+      const waiting = { status: IepProgramStatus.IN_REVIEW, student: { class: { grade: { unit_id: unitId } } } };
+      await tx.iepProgramApproval.deleteMany({ where: { phase: { gte: kept }, program: waiting } });
+      await tx.iepProgram.updateMany({ where: { ...waiting, review_phase: { gt: kept } }, data: { review_phase: kept } });
+      await tx.iepProgram.updateMany({ where: waiting, data: { version: { increment: 1 } } });
+      return;
+    }
     const type = iepTypeOfReview(kind);
     // A week has no phase to go back to: it waits for whoever is set now.
     if (!type) return;

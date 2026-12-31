@@ -221,7 +221,7 @@ describe("the report subjects page", () => {
     // The IEP is its own group, of the whole unit only.
     expect(screen.getByRole("button", { name: /^For/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "IEP" }));
-    expect(screen.getByRole("button", { name: /^Report\b/ })).toHaveTextContent("IEP Weekly");
+    expect(screen.getByRole("button", { name: /^Report\b/ })).toHaveTextContent("Plan IEP");
     await userEvent.click(screen.getByRole("button", { name: /^Report\b/ }));
     await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     expect(screen.queryByRole("button", { name: /^For/ })).toBeNull();
@@ -250,6 +250,8 @@ describe("the report subjects page", () => {
     });
     render(PhasesPage);
     await userEvent.click(await screen.findByRole("radio", { name: "IEP" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Report\b/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "IEP Weekly" }));
 
     expect(screen.getByText(/One of the reviewers is enough to approve a week/)).toBeInTheDocument();
     expect(screen.getByText(/the IEP coordinators of the unit review the weeks/)).toBeInTheDocument();

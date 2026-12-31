@@ -76,6 +76,9 @@ export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   version: 1,
   can_write: true,
   can_manage: false,
+  // Where the unit has no phases set, whoever coordinates it reviews.
+  can_review: over.can_manage === true && over.status === IepProgramStatus.IN_REVIEW,
+  review: { phases: [], phase: null, blocked: null },
   can_record_consent: false,
   can_pull_back: false,
   profile: profile(),

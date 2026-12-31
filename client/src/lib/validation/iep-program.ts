@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramNoteStatus, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { reviewStandSchema } from "./iep-report-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 
 // Shapes from docs/server/api-iep-program.md.
@@ -115,6 +116,9 @@ export const programSchema = z.object({
   version: z.number().int().positive(),
   can_write: z.boolean(),
   can_manage: z.boolean(),
+  // The reader decides on it now, and the phases Report Setup holds; none where the coordinators decide.
+  can_review: z.boolean(),
+  review: reviewStandSchema,
   can_record_consent: z.boolean(),
   can_pull_back: z.boolean(),
   profile: profileSchema,

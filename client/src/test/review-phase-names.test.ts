@@ -67,6 +67,21 @@ describe("the review phases of the class reports", () => {
     expect([admin.phases, admin.phaseNameOf(0), admin.canAddPhase, admin.canPaste]).toEqual([[[]], "Reviewer", false, false]);
   });
 
+  it("sets the Plan IEP as the reports are, and says who approves it while no phases are set", async () => {
+    const admin = adminWith();
+    admin.showGroup(ReviewGroup.IEP);
+    expect([admin.kind, admin.phaseNameOf(0), admin.phaseNameOf(1), admin.canAddPhase, admin.hasPeriods]).toEqual([ReviewKind.IEP_PROGRAM, "Editor Review", "Principal Sign-off", true, false]);
+    expect(admin.unsetNote).toBe("No phases are set yet: the IEP coordinators of the unit approve the Plan IEP.");
+    admin.setReviewers(0, [EDITOR]);
+    admin.setReviewers(1, [PRINCIPAL]);
+    const ask = vi.spyOn(confirm, "ask").mockResolvedValue(false);
+    await admin.saveChain();
+    expect(ask.mock.calls.at(-1)![0].message).toMatch(/^Plan IEP documents of Kindergarten are reviewed in 2 phases\. Those under review now go on from the first phase that changed/);
+    admin.copyPhases();
+    admin.setReviewers(0, []);
+    expect(admin.canPaste).toBe(true);
+  });
+
   it("warns when none of the reviewers of the weeks can review any more, and not while none is set", () => {
     const unit = (missing: ReviewBlock | null) => ({ id: UNIT, name: "Kindergarten", phases: [], chains: [{ kind: ReviewKind.IEP_WEEKLY, phases: [], versions: [], missing, waiting: [], classes: [] }] }) as unknown as GradeSetup["units"][number];
     expect(chainWarnings(unit(null), ReviewGroup.IEP, ReviewKind.IEP_WEEKLY)).toEqual([]);
@@ -172,7 +187,7 @@ describe("the review phases of the class reports", () => {
     admin.showKind(ReviewKind.CLASS_REPORT);
     admin.classScope = ReviewScope.CLASS;
     admin.showGroup(ReviewGroup.IEP);
-    expect([admin.group, admin.kindOptions.map((row) => row.label), admin.hasClassScope, admin.classScope]).toEqual([ReviewGroup.IEP, ["IEP Weekly", "IEP Monthly", "IEP Mid Semester", "IEP Semester"], false, ReviewScope.UNIT]);
+    expect([admin.group, admin.kindOptions.map((row) => row.label), admin.hasClassScope, admin.classScope]).toEqual([ReviewGroup.IEP, ["Plan IEP", "IEP Weekly", "IEP Monthly", "IEP Mid Semester", "IEP Semester"], false, ReviewScope.UNIT]);
   });
 
   it("marks a unit per group, and warns what waits, for which months, and what is still to set", () => {

@@ -1675,7 +1675,7 @@ export enum IepTimelineText {
 export enum IepJourneyText {
   TITLE = "How This IEP Goes",
   PLAN_IEP_TITLE = "Plan IEP",
-  PLAN_IEP_DETAIL = "The SE Teacher writes the Plan IEP of the semester and the coordinator approves it.",
+  PLAN_IEP_DETAIL = "The SE Teacher writes the Plan IEP of the semester and its reviewers approve it.",
   PLAN_IEP_APPROVED = "The Plan IEP of the semester is approved.",
   WEEKLY_TITLE = "IEP Weekly",
   WEEKLY_DETAIL = "The SE Teacher picks the goals of each week from the Plan IEP and writes their evidence, and the week makes its weekly report.",
@@ -1695,7 +1695,7 @@ export enum IepJourneyText {
 }
 
 export enum IepStepText {
-  PLAN_IEP_FIRST = "The Plan IEP of the semester comes first. The weeks open once the coordinator approves it.",
+  PLAN_IEP_FIRST = "The Plan IEP of the semester comes first. The weeks open once it is approved.",
   PREPARING = "The goals of the Plan IEP are being prepared. They appear within the hour.",
   REPORTS_NEED_EVIDENCE = "Reports are built from submitted weekly evidence. Submit a week first.",
   NO_PERIOD_WITH_EVIDENCE = "No submitted evidence yet. Submit a week of weekly evidence first.",
@@ -3026,7 +3026,7 @@ export enum IepProgramText {
   INCOMPLETE_HINT = "Fill in the sections with a border before sending.",
   DATE_TO = "to",
   CONSENT_NONE = "The parents' decision is not recorded yet.",
-  CONSENT_LATER = "The consent is recorded once the IEP is with the coordinator.",
+  CONSENT_LATER = "The consent is recorded once the IEP is sent for review.",
   APPROVED_BY = "Approved by",
   SENT = "Sent",
   NOT_ASSIGNED = "Not assigned in Central",
@@ -3050,14 +3050,17 @@ export enum IepProgramText {
   REOPEN_SECTION_MESSAGE = "The section can be written again and has to be marked Done again before the Plan IEP is sent.",
   REOPEN_SECTION_CONFIRM = "Reopen",
   REOPENED = "Reopened",
-  LAST_DONE_TITLE = "Complete and Send to Coordinator?",
-  LAST_DONE_MESSAGE = "This is the last section. Marking it Done sends the Plan IEP to the coordinator, and it cannot be written while it is reviewed.",
+  LAST_DONE_TITLE = "Complete and Send for Review?",
+  LAST_DONE_MESSAGE = "This is the last section. Marking it Done sends the Plan IEP for review, and it cannot be written while it is reviewed.",
   LAST_DONE_CONFIRM = "Complete and Send",
   REQUIRED_DONE = "Required Sections Done",
   OF = "of",
   GO_TO_SECTION = "Go to Section",
-  SENT_ON = "Sent to you on",
+  SENT_ON = "Sent on",
   REVIEW = "Review",
+  NO_SIGN_OFF = "Nobody is set to sign off the Plan IEP yet. It waits here, and goes on by itself once whoever manages reports sets the Principal Sign-off in Report Setup.",
+  NO_REVIEWER_LEFT = "Every reviewer of this phase supports this student, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup.",
+  PHASE_APPROVED = "Approved. The Plan IEP waits for the rest of the review.",
   REVIEW_HINT = "Read each section, add a revision where something must change. The SE Teacher sees them once you request the revision.",
   REVISION_ONE = "Revision",
   REVISION_MANY = "Revisions",
@@ -3283,7 +3286,7 @@ export enum IepConsentLabel {
 
 export enum IepProgramStatusLabel {
   DRAFT = "Draft",
-  IN_REVIEW = "With Coordinator",
+  IN_REVIEW = "In Review",
   APPROVED = "Approved",
   NOT_STARTED = "Not Started",
   REVISION_REQUESTED = "Revision Requested",

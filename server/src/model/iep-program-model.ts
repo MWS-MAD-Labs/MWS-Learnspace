@@ -1,3 +1,5 @@
+import type { ReviewBlock } from "../constants/iep-narrative";
+import type { ReviewPhaseResponse } from "./class-narrative-model";
 import type { IepProgramSections } from "../validation/iep-program-validation";
 import { IepProgramSection, type IepTeamRole } from "../constants/iep-program";
 import { formatIsoDate } from "../utils/date";
@@ -82,8 +84,11 @@ export type IepProgramResponse = {
   version: number;
   // The SE teacher of the student writes the draft.
   can_write: boolean;
-  // The coordinator sends it back, approves it, reopens it and records the consent.
+  // The coordinator reopens it and records the consent.
   can_manage: boolean;
+  // The caller decides on it now: a reviewer of the phase that holds it, or a coordinator where the unit has no phases set.
+  can_review: boolean;
+  review: { phases: ReviewPhaseResponse[]; phase: number | null; blocked: ReviewBlock | null };
   can_record_consent: boolean;
   // The SE teacher takes back what waits for the coordinator, until it is approved.
   can_pull_back: boolean;

@@ -14,6 +14,8 @@ const program: IepProgramResponse = {
   version: 3,
   can_write: false,
   can_manage: false,
+  can_review: false,
+  review: { phases: [], phase: null, blocked: null },
   can_record_consent: false,
   can_pull_back: false,
   done_sections: [],

@@ -57,7 +57,7 @@
               </div>
             {/if}
             <p class="muted">{admin.hint}</p>
-            {#if admin.weeklyNote}<p class="muted" role="note">{admin.weeklyNote}</p>{/if}
+            {#if admin.unsetNote}<p class="muted" role="note">{admin.unsetNote}</p>{/if}
             {#if admin.classScope === ReviewScope.CLASS && admin.classChain?.inherited}<p class="muted" role="note">{ReviewChainText.INHERITED}</p>{/if}
             {#if admin.periodNote}<p class="muted" role="note">{admin.periodNote}</p>{/if}
             <ol class="phases">

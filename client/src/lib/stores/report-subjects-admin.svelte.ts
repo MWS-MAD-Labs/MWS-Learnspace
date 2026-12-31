@@ -10,7 +10,7 @@ import { TableViewState } from "#lib/stores/table-view.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { fitsRole, reviewPhaseName, reviewPhaseRole } from "#lib/utils/class-narrative.ts";
-import { chainMessage, chainWarnings, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, weeklyChainMessage, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
+import { chainMessage, chainWarnings, changedScales, changedSubjectCount, levelsMessage, programChainMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, weeklyChainMessage, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
 import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -165,12 +165,15 @@ export class ReportSubjectsAdminState {
   }
 
   get hint() {
+    if (this.kind === ReviewKind.IEP_PROGRAM) return ReviewChainText.HINT_PROGRAM;
     return this.signs ? ReviewChainText.HINT : ReviewChainText.HINT_WEEKLY;
   }
 
-  // Said while the weeks have no reviewers of their own.
-  get weeklyNote() {
-    return this.signs || this.savedPhases.length > 0 ? null : ReviewChainText.WEEKLY_UNSET;
+  // Said while the weeks or the Plan IEP have no reviewers of their own: the coordinators decide.
+  get unsetNote() {
+    if (this.savedPhases.length > 0) return null;
+    if (this.kind === ReviewKind.IEP_PROGRAM) return ReviewChainText.PROGRAM_UNSET;
+    return this.signs ? null : ReviewChainText.WEEKLY_UNSET;
   }
 
   // Only a class report has phases for one class; those of the IEP are of the whole unit.
@@ -399,11 +402,18 @@ export class ReportSubjectsAdminState {
     this.phases = this.phases.map((row, at) => (at === index ? ids.slice(0, LIMITS.REVIEWERS_PER_PHASE_MAX) : row));
   }
 
+  // What saving does, said before it: each kind of document in its own words.
+  #chainMessage(unit: string, from: string | null) {
+    if (this.kind === ReviewKind.IEP_PROGRAM) return programChainMessage(this.phases.length, unit);
+    if (!this.signs) return weeklyChainMessage(unit);
+    return chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit, from ? periodName(this.periodOptions, from) : null);
+  }
+
   async saveChain() {
     const unit = this.unit;
     if (!unit || !this.canSaveChain) return;
     const from = this.hasPeriods && this.period !== FROM_START ? this.period : null;
-    const message = this.signs ? chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name, from ? periodName(this.periodOptions, from) : null) : weeklyChainMessage(unit.name);
+    const message = this.#chainMessage(unit.name, from);
     const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingChain = true;
