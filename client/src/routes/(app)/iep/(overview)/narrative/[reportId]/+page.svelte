@@ -11,7 +11,7 @@
 </script>
 
 <section class="page">
-  <IconLink href={iepNarrativeListRoute()} label={IepPeriodListText.BACK} icon={ArrowLeft} />
+  <div><IconLink href={iepNarrativeListRoute()} label={IepPeriodListText.BACK} icon={ArrowLeft} /></div>
   {#key reportId}<IepNarrativeCards {reportId} />{/key}
 </section>
 

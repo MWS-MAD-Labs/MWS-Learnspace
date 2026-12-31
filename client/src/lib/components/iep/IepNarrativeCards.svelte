@@ -10,10 +10,11 @@
   import IepNarrativeInsert from "#lib/components/iep/IepNarrativeInsert.svelte";
   import { trackSteps } from "#lib/utils/delivery-track.ts";
   import { narrativeValues } from "#lib/utils/iep-narrative-tokens.ts";
+  import { waitingFor } from "#lib/utils/class-narrative.ts";
   import { reportPeriodLabel } from "#lib/utils/iep-report.ts";
   import { IepReportState } from "#lib/stores/iep-report.svelte.ts";
   import { IepNarrativeState } from "#lib/stores/iep-report-narrative.svelte.ts";
-  import { iepNarrativeTrack, iepNarrativeTrail, isPointsPart, partMax, waitingFor } from "#lib/utils/iep-report-narrative.ts";
+  import { iepNarrativeTrack, iepNarrativeTrail, isPointsPart, narrativeNote, partMax } from "#lib/utils/iep-report-narrative.ts";
 
   // The cards of the narrative of one IEP report: a card for each part, written by the SE teacher and marked as done one by one, then reviewed by the phases of
   // the unit. The report itself is read only except its photos.
@@ -55,7 +56,7 @@
       {/if}
     </div>
 
-    {#if narrative.blocked}<p class="blocked" role="status">{IepNarrativeText.BLOCKED}</p>{/if}
+    {#if narrativeNote(narrative)}<p class="blocked" role="status">{narrativeNote(narrative)}</p>{/if}
 
     {#each narrative.sections as row (row.part)}
       {@const part = row.part as IepNarrativePart}
@@ -101,7 +102,7 @@
     <Card>
       <section aria-labelledby="iep-narrative-trail">
         <h2 id="iep-narrative-trail">{IepNarrativeText.TRAIL}</h2>
-        <ReviewTrail steps={iepNarrativeTrail(state.reviews)} empty={IepNarrativeText.TRAIL_NONE} />
+        <ReviewTrail steps={iepNarrativeTrail(state.reviews, narrative.review.phases)} empty={IepNarrativeText.TRAIL_NONE} />
       </section>
     </Card>
 
@@ -146,7 +147,14 @@
   .head,
   .helpers {
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: var(--space-3);
+  }
+
+  .head {
+    justify-content: space-between;
   }
 
   .actions {

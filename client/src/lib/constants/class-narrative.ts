@@ -612,8 +612,7 @@ export enum ReviewChainText {
   CLASS = "Class",
   INHERITED = "Uses the phases of the whole unit",
   TITLE = "Review Phases",
-  HINT = "Everyone in a phase approves before the next one.",
-  HINT_SIGN_OFF = "The report goes to families after the sign-off.",
+  HINT = "Everyone in a phase approves before the next one. The report goes to families after the sign-off.",
   NOT_COMPLETE = "Not Complete",
   STILL_TO_SET = "Still to set in this unit:",
   REPORT = "report",
@@ -643,6 +642,8 @@ export enum ReviewChainText {
   PASTE_DROPPED = "Phases pasted. Some reviewers were left out: they cannot review this report type here",
   ROLE_REVIEW_ONLY = "Only people who manage or review reports can review",
   ROLE_SIGN_OFF_ONLY = "Only the principal (report.approve) can sign off",
+  ROLE_REVIEW_ONLY_IEP = "Only people who manage IEPs (iep.manage) can review",
+  ROLE_SIGN_OFF_ONLY_IEP = "Only the principal (iep.approve) can sign off",
   EFFECTIVE_FROM = "Effective From",
   FROM_START = "From the Start",
   THE_START = "the start",
@@ -654,21 +655,21 @@ export enum ReviewChainText {
   VERSION_REMOVED = "Phases removed",
 }
 
-// What a phase of a class report chain asks of its reviewers: to review (report.manage, report.review) or to sign off (report.approve).
+// What a phase asks of its reviewers: to review (report.manage or report.review, iep.manage for the IEP) or to sign off (report.approve, iep.approve).
 export enum ReviewPhaseRole {
   REVIEW = "REVIEW",
   SIGN_OFF = "SIGN_OFF",
 }
 
 // Why nobody can decide on a narrative with the editor: the unit has no phases for the report, nobody is set to sign off, or every reviewer of the phase
-// teaches the class.
+// teaches the class or supports the student.
 export enum ReviewBlock {
   NO_PHASES = "NO_PHASES",
   NO_SIGN_OFF = "NO_SIGN_OFF",
   NO_REVIEWER_LEFT = "NO_REVIEWER_LEFT",
 }
 
-// What a phase of a class report chain is called: it is named by its place, not by hand.
+// What a phase is called: it is named by its place, not by hand.
 export enum ReviewPhaseName {
   EDITOR = "Editor Review",
   REVIEW = "Review",

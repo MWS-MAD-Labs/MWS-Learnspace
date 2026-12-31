@@ -63,6 +63,7 @@ export enum ClassNarrativeErrorMessage {
   NO_SIGN_OFF = "Nobody is set to sign off this report type yet. Ask whoever manages reports to set the Principal Sign-off in Report Setup",
   SIGN_OFF_REQUIRED = "Set at least one review phase, and the Principal Sign-off as the last phase",
   REVIEWER_ROLE = "A reviewer of this phase does not have the permission it needs: report.manage or report.review to review, report.approve to sign off",
+  REVIEWER_ROLE_IEP = "A reviewer of this phase does not have the permission it needs: iep.manage to review, iep.approve to sign off",
   NOT_YOUR_PHASE = "This narrative waits for the reviewers of another phase",
   ALREADY_APPROVED = "You already approved this phase",
   INVALID_REVIEWER_ID = "Invalid reviewer id",

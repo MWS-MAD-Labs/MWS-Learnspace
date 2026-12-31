@@ -167,10 +167,6 @@ export class ReportSubjectsAdminState {
     this.showKind(REVIEW_GROUP_KINDS[group][0]!);
   }
 
-  get hint() {
-    return this.signs ? `${ReviewChainText.HINT} ${ReviewChainText.HINT_SIGN_OFF}` : ReviewChainText.HINT;
-  }
-
   // What the unit still needs, said while its whole phases are shown.
   get warnings() {
     return this.unit && this.classScope === ReviewScope.UNIT ? chainWarnings(this.unit, this.group, this.kind) : [];
@@ -230,8 +226,8 @@ export class ReportSubjectsAdminState {
 
   #showPhases() {
     const saved = this.savedPhases.map((phase) => phase.reviewers.map((row) => row.id));
-    // A class report has a review and a sign-off at least: what is not set yet is shown empty.
-    this.phases = this.signs ? [...saved, [], []].slice(0, Math.max(saved.length, REVIEW_PHASES_MIN)) : saved;
+    // A report has a review and a sign-off at least: what is not set yet is shown empty.
+    this.phases = [...saved, [], []].slice(0, Math.max(saved.length, REVIEW_PHASES_MIN));
     this.#chainBaseline.reset();
   }
 
@@ -266,18 +262,13 @@ export class ReportSubjectsAdminState {
     if (result.status === LoadStatus.OK) this.years = result.data;
   }
 
-  // Whether the chain ends with the sign-off, which stays last.
-  get signs() {
-    return this.group === ReviewGroup.GENERAL;
-  }
-
   get canAddPhase() {
     return this.phases.length < LIMITS.REVIEW_PHASES_MAX;
   }
 
-  // Every phase has a reviewer, and there is a phase: what the server needs.
+  // Every phase has a reviewer, and there is a review and a sign-off: what the server needs.
   get canSaveChain() {
-    return this.chainDirty && !this.savingChain && this.phases.length >= (this.signs ? REVIEW_PHASES_MIN : 1) && this.phases.every((ids, index) => ids.length > 0 && this.roleProblem(index) === null);
+    return this.chainDirty && !this.savingChain && this.phases.length >= REVIEW_PHASES_MIN && this.phases.every((ids, index) => ids.length > 0 && this.roleProblem(index) === null);
   }
 
   // Whether a phase is left without a reviewer, so the page says so.
@@ -294,7 +285,7 @@ export class ReportSubjectsAdminState {
 
   // The role of a phase by its place in the chain being set.
   roleOf(index: number) {
-    return reviewPhaseRole(this.kind, index, this.phases.length);
+    return reviewPhaseRole(index, this.phases.length);
   }
 
   // The people a phase can pick: those with the permission of its role, and nobody who is already in another phase.
@@ -315,23 +306,26 @@ export class ReportSubjectsAdminState {
       return candidate !== undefined && !fitsRole(candidate, role);
     });
     if (!misfit) return null;
-    return role === ReviewPhaseRole.SIGN_OFF ? ReviewChainText.ROLE_SIGN_OFF_ONLY : ReviewChainText.ROLE_REVIEW_ONLY;
+    const iep = this.group === ReviewGroup.IEP;
+    if (role === ReviewPhaseRole.SIGN_OFF) return iep ? ReviewChainText.ROLE_SIGN_OFF_ONLY_IEP : ReviewChainText.ROLE_SIGN_OFF_ONLY;
+    return iep ? ReviewChainText.ROLE_REVIEW_ONLY_IEP : ReviewChainText.ROLE_REVIEW_ONLY;
   }
 
+  // A new phase is a review: it goes before the sign-off, which stays last.
   addPhase() {
     if (!this.canAddPhase) return;
-    const at = this.signs ? this.phases.length - 1 : this.phases.length;
+    const at = this.phases.length - 1;
     this.phases = [...this.phases.slice(0, at), [], ...this.phases.slice(at)];
   }
 
   // The sign-off stays, and so does the last review before it.
   canRemovePhase(index: number) {
-    return !this.signs || (index < this.phases.length - 1 && this.phases.length > REVIEW_PHASES_MIN);
+    return index < this.phases.length - 1 && this.phases.length > REVIEW_PHASES_MIN;
   }
 
   // A review moves among the reviews, never past the sign-off.
   canMovePhase(index: number, step: -1 | 1) {
-    const last = this.phases.length - (this.signs ? 2 : 1);
+    const last = this.phases.length - 2;
     return index <= last && index + step >= 0 && index + step <= last;
   }
 
@@ -350,7 +344,7 @@ export class ReportSubjectsAdminState {
 
   // What a phase is called, by its place in the chain being set.
   phaseNameOf(index: number) {
-    return reviewPhaseName(this.kind, index, this.phases.length) ?? `${ReviewChainText.PHASE} ${index + 1}`;
+    return reviewPhaseName(index, this.phases.length);
   }
 
   get canCopy() {
@@ -375,7 +369,7 @@ export class ReportSubjectsAdminState {
     const copied = this.copied.phases.slice(0, LIMITS.REVIEW_PHASES_MAX);
     const phases = copied.map((ids, at) => ids.filter((id) => {
       const candidate = known.get(id);
-      return candidate !== undefined && fitsRole(candidate, reviewPhaseRole(this.kind, at, copied.length));
+      return candidate !== undefined && fitsRole(candidate, reviewPhaseRole(at, copied.length));
     }));
     const dropped = this.copied.phases.flat().length !== phases.flat().length;
     this.phases = phases;

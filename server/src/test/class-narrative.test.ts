@@ -1,4 +1,4 @@
-import { ReviewBlock, ReviewKind, ReviewPhaseRole, reviewPhaseName } from "../constants/iep-narrative";
+import { ReviewBlock, ReviewKind, ReviewPhaseRole, holdsRole, reviewPhaseName } from "../constants/iep-narrative";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { LIMITS } from "../constants/limits";
@@ -64,14 +64,17 @@ const decide = async (command: string, comment = "") => call<NarrativeApplyRespo
 const student = (id: string) => call<StudentReportResponse>("GET", `${root()}/students/${id}`, homeroom).then((res) => res.body.data!);
 
 describe("the names of the review phases", () => {
-  it("names a phase by its place: the editor alone, the reviews counted, the last of a class chain the sign-off, none for the IEP", () => {
-    const names = (kind: ReviewKind, count: number) => Array.from({ length: count }, (_, at) => reviewPhaseName(kind, at, count));
-    expect(names(ReviewKind.CLASS_REPORT, 1)).toEqual(["Editor Review"]);
-    expect(names(ReviewKind.CLASS_REPORT, 2)).toEqual(["Editor Review", "Principal Sign-off"]);
-    expect(names(ReviewKind.CLASS_MID_SEMESTER, 1)).toEqual(["Editor Review"]);
-    expect(names(ReviewKind.CLASS_MID_SEMESTER, 2)).toEqual(["Editor Review", "Principal Sign-off"]);
-    expect(names(ReviewKind.CLASS_SEMESTER, 3)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
-    expect(names(ReviewKind.IEP_MONTHLY, 2)).toEqual([null, null]);
+  it("names a phase by its place: the editor alone, the reviews counted, the last one the sign-off", () => {
+    const names = (count: number) => Array.from({ length: count }, (_, at) => reviewPhaseName(at, count));
+    expect(names(1)).toEqual(["Editor Review"]);
+    expect(names(2)).toEqual(["Editor Review", "Principal Sign-off"]);
+    expect(names(3)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
+  });
+
+  it("asks the permissions of the document: those of the class reports never stand for those of the IEP", () => {
+    const holds = (kind: ReviewKind, permission: Permission) => [ReviewPhaseRole.REVIEW, ReviewPhaseRole.SIGN_OFF].map((role) => holdsRole(kind, role, [permission]));
+    expect([Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.IEP_MANAGE, Permission.IEP_APPROVE].map((permission) => holds(ReviewKind.CLASS_REPORT, permission))).toEqual([[true, false], [true, false], [false, true], [false, false], [false, false]]);
+    expect([Permission.REPORT_MANAGE, Permission.REPORT_APPROVE, Permission.IEP_WRITE, Permission.IEP_MANAGE, Permission.IEP_APPROVE].map((permission) => holds(ReviewKind.IEP_SEMESTER, permission))).toEqual([[false, false], [false, false], [false, false], [true, false], [false, true]]);
   });
 });
 
@@ -491,17 +494,25 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(await approvals()).toBe(0);
     expect((await read()).review.phase).toBe(0);
     // Phases are kept per kind of document: those of the IEP do not touch those of the class report, and a reviewer of the IEP must read the IEP.
-    const iepChain = (ids: string[]) => call<{ kind: string }>("PUT", chain, editor, { kind: "IEP_MONTHLY", ...phases(ids) }, EDITOR);
+    const iepChain = (...ids: string[][]) => call<{ kind: string; phases: { name: string }[] }>("PUT", chain, editor, { kind: "IEP_MONTHLY", ...phases(...ids) }, EDITOR);
+    const allow = (id: string, ...permissions: Permission[]) => prismaClient.user.updateMany({ where: { id }, data: { permissions: { push: permissions } } });
+    // The permissions of the class reports are not enough, nor is reading the IEP.
+    await allow(viceId, Permission.IEP_READ);
+    await allow(principalId, Permission.IEP_READ);
+    expect((await iepChain([viceId], [principalId])).status).toBe(400);
+    await allow(viceId, Permission.IEP_MANAGE);
+    await allow(principalId, Permission.IEP_APPROVE);
     expect((await iepChain([viceId])).status).toBe(400);
-    await prismaClient.user.updateMany({ where: { id: viceId }, data: { permissions: { push: Permission.IEP_READ } } });
-    const saved = await iepChain([viceId]);
-    expect([saved.status, saved.body.data?.kind]).toEqual([200, "IEP_MONTHLY"]);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
+    const swapped = await iepChain([principalId], [viceId]);
+    expect([swapped.status, (swapped.body as { errors?: string }).errors]).toEqual([400, "A reviewer of this phase does not have the permission it needs: iep.manage to review, iep.approve to sign off"]);
+    const saved = await iepChain([viceId], [principalId]);
+    expect([saved.status, saved.body.data?.kind, saved.body.data?.phases.map((phase) => phase.name)]).toEqual([200, "IEP_MONTHLY", ["Editor Review", "Principal Sign-off"]]);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(2);
     expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "CLASS_REPORT" } })).toBe(2);
     // The same person may review a class report and an IEP report: one phase list per kind.
     const both = await call<{ kind: string }>("PUT", chain, editor, phases([editorId, viceId], [principalId]), EDITOR);
     expect(both.status).toBe(200);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(2);
     // The Mid Semester and the Semester reports each have their own chain, its phases named by their place: the last one is the sign-off of the
     // principal. Setting them leaves the monthly narrative with the editor where it is.
     const before = await read();
@@ -518,8 +529,9 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call("PUT", chain, editor, { kind: "CLASS_SEMESTER", phases: [{ name: "Sign", reviewer_ids: [viceId] }] }, EDITOR)).status).toBe(400);
     expect(await read()).toMatchObject({ status: before.status, version: before.version, review: { phase: before.review.phase } });
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
-    const iepCandidates = await call<{ id: string }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_MONTHLY`, editor, undefined, EDITOR);
-    expect(iepCandidates.body.data!.map((row) => row.id)).toContain(viceId);
+    const iepCandidates = await call<{ id: string; can_review: boolean; can_sign_off: boolean }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_MONTHLY`, editor, undefined, EDITOR);
+    // Only who holds iep.manage or iep.approve, and each for its own phase.
+    expect(iepCandidates.body.data!.filter((row) => [viceId, principalId, editorId].includes(row.id)).map((row) => [row.id, row.can_review, row.can_sign_off]).sort()).toEqual([[viceId, true, false], [principalId, false, true]].sort());
     expect(iepCandidates.body.data!.map((row) => row.id)).not.toContain(homeroomId);
     expect((await call("GET", `/api/units/${unitId}/review-candidates?kind=NOPE`, editor, undefined, EDITOR)).status).toBe(400);
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } });
@@ -756,7 +768,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
 });
 
 describe("the phases of a narrative without the teachers of its class", () => {
-  const chain = { fallback: false, phases: [{ position: 0, name: "Review 1", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Review 2", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "c", name: "C" }] }] };
+  const chain = { kind: ReviewKind.CLASS_REPORT, fallback: false, phases: [{ position: 0, name: "Review 1", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Review 2", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "c", name: "C" }] }] };
 
   it("leaves a teacher out of the phase it reviews in, so the phase waits only for the others", () => {
     const without = ReviewChainService.excluding(chain, new Set(["a"]));
@@ -765,7 +777,7 @@ describe("the phases of a narrative without the teachers of its class", () => {
   });
 
   it("lets nobody decide while the unit has no phases for the report", () => {
-    expect(ReviewChainService.may({ fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
+    expect(ReviewChainService.may({ kind: ReviewKind.CLASS_REPORT, fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
   });
 
   it("uses for a period the latest version that starts on or before it", () => {
@@ -784,13 +796,13 @@ describe("the phases of a narrative without the teachers of its class", () => {
     expect(ReviewChainService.may(without, 1, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
     expect(ReviewChainService.blocked(without, 1)).toBe(ReviewBlock.NO_REVIEWER_LEFT);
     expect(ReviewChainService.blocked(without, 0)).toBeNull();
-    expect(ReviewChainService.blocked({ fallback: true, phases: [] }, 0)).toBe(ReviewBlock.NO_PHASES);
+    expect(ReviewChainService.blocked({ kind: ReviewKind.CLASS_REPORT, fallback: true, phases: [] }, 0)).toBe(ReviewBlock.NO_PHASES);
   });
 
   it("lets a reviewer decide only while holding the permission of the phase, and leaves an empty sign-off to nobody", () => {
     expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_READ])).toBe(false);
     expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_REVIEW])).toBe(true);
-    const signing = { fallback: false, phases: [chain.phases[0]!, { position: 1, name: "Principal Sign-off", role: ReviewPhaseRole.SIGN_OFF, reviewers: [{ id: "c", name: "C" }] }] };
+    const signing = { kind: ReviewKind.CLASS_REPORT, fallback: false, phases: [chain.phases[0]!, { position: 1, name: "Principal Sign-off", role: ReviewPhaseRole.SIGN_OFF, reviewers: [{ id: "c", name: "C" }] }] };
     expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_MANAGE])).toBe(false);
     expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_APPROVE])).toBe(true);
     const empty = ReviewChainService.excluding(signing, new Set(["c"]));

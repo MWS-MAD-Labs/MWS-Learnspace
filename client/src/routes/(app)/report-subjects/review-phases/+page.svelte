@@ -56,7 +56,7 @@
                 {#each admin.warnings as warning (warning)}<p>{warning}</p>{/each}
               </div>
             {/if}
-            <p class="muted">{admin.hint}</p>
+            <p class="muted">{ReviewChainText.HINT}</p>
             {#if admin.classScope === ReviewScope.CLASS && admin.classChain?.inherited}<p class="muted" role="note">{ReviewChainText.INHERITED}</p>{/if}
             {#if admin.periodNote}<p class="muted" role="note">{admin.periodNote}</p>{/if}
             <ol class="phases">

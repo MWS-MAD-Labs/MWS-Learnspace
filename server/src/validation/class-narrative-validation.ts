@@ -150,7 +150,7 @@ export class ClassNarrativeValidation {
     })
     .strict()
     .refine((value) => value.phases.length > 0 || value.effective_from !== null, { message: ClassNarrativeErrorMessage.PHASES_REQUIRED, path: ["phases"] })
-    .refine((value) => !isClassReviewKind(value.kind) || value.phases.length !== 1, { message: ClassNarrativeErrorMessage.SIGN_OFF_REQUIRED, path: ["phases"] })
+    .refine((value) => value.phases.length !== 1, { message: ClassNarrativeErrorMessage.SIGN_OFF_REQUIRED, path: ["phases"] })
     .refine((value) => value.effective_from === null || isClassReviewKind(value.kind), { message: ClassNarrativeErrorMessage.EFFECTIVE_FROM_IEP, path: ["effective_from"] })
     .refine((value) => {
       const ids = value.phases.flatMap((phase) => phase.reviewer_ids);

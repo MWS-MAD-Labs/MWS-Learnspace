@@ -212,7 +212,7 @@ describe("the report subjects page", () => {
     const fetchMock = mockApi({
       [ApiPath.GRADES]: [ok(withIep)],
       [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer" }])],
-      [unitReviewCandidatesPath(UNIT, "IEP_MONTHLY")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
+      [unitReviewCandidatesPath(UNIT, "IEP_MONTHLY")]: [ok([{ id: ANA, name: "Ana Reviewer", can_review: false, can_sign_off: true }, { id: BUDI, name: "Budi Reviewer", can_review: true, can_sign_off: false }])],
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
     render(PhasesPage);
@@ -223,18 +223,18 @@ describe("the report subjects page", () => {
     await userEvent.click(screen.getByRole("radio", { name: "IEP" }));
     expect(screen.getByRole("button", { name: /^Report\b/ })).toHaveTextContent("IEP Monthly");
     expect(screen.queryByRole("button", { name: /^For/ })).toBeNull();
-    // The saved phase of that type is shown, and nothing is saved yet.
-    expect(await screen.findByText("Phase 1")).toBeInTheDocument();
+    // The saved review of that type is shown with the sign-off still to set, and nothing is saved yet.
+    expect(await screen.findByText("Editor Review")).toBeInTheDocument();
+    expect(screen.getByText("Principal Sign-off")).toBeInTheDocument();
     // An IEP chain is one for every period.
     expect(screen.queryByRole("button", { name: /^Effective From/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Principal Sign-off/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
+    await userEvent.keyboard("{Escape}");
     // With something unsaved neither the report nor the group can be changed.
     expect(screen.getByRole("button", { name: /^Report\b/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "General" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 2/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
-    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_MONTHLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
   });

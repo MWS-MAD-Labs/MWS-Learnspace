@@ -103,7 +103,7 @@ export class UserNotificationService {
     }
     const people = new Set(assignments.map((assignment) => assignment.member_person_id));
     const held = rows.find((row) => row.position === phase);
-    const role = reviewPhaseRole(reviewKind, phase, rows.length);
+    const role = reviewPhaseRole(phase, rows.length);
     const recipients = held?.reviewers.map((seat) => seat.user).filter((user) => {
       if (people.has(user.central_person_id)) return false;
       return role === ReviewPhaseRole.SIGN_OFF ? user.permissions.includes(Permission.REPORT_APPROVE) : user.permissions.includes(Permission.REPORT_REVIEW) || user.permissions.includes(Permission.REPORT_MANAGE);

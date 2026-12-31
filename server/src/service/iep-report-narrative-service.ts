@@ -1,6 +1,6 @@
 import { AuthErrorMessage } from "../constants/auth";
 import { IepErrorMessage, IepReviewCommand, isDeliveredBySchedule } from "../constants/iep";
-import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND, IepNarrativeErrorMessage, isNarrativeReport, type NarrativeReportType } from "../constants/iep-narrative";
+import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND, IepNarrativeErrorMessage, isNarrativeReport, ReviewBlock, type NarrativeReportType } from "../constants/iep-narrative";
 import { ResponseError } from "../error/response-error";
 import { IepNarrativeDecision, IepNarrativePart, IepNarrativeStatus, IepReportStatus, IepReportType, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
@@ -25,6 +25,8 @@ type Context = {
   report: Awaited<ReturnType<typeof loadReport>>;
   type: NarrativeReportType;
   chain: ReviewChain;
+  // Who supports the student: they are not in `chain`.
+  supporters: ReadonlySet<string>;
   canWrite: boolean;
   userId: string;
 };
@@ -38,11 +40,10 @@ export class IepReportNarrativeService {
     // A weekly report is approved with the plan of its week: it has no narrative to write or review.
     if (!isNarrativeReport(report.report_type)) throw new ResponseError(409, IepNarrativeErrorMessage.WEEKLY_NOT_REVIEWED);
     const type = report.report_type;
-    const student = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
-    const chain = await ReviewChainService.forUnit(student?.class?.grade.unit_id ?? null, IEP_REVIEW_KIND[type]);
+    const { chain, supporters } = await ReviewChainService.forStudent(report.student_id, IEP_REVIEW_KIND[type]);
     const reviewer = chain.phases.some((phase) => phase.reviewers.some((row) => row.id === principal.user.id));
     if (!reviewer) await IepAccessService.assertCanRead(report.student_id, principal);
-    return { report, type, chain, canWrite: await IepAccessService.canWrite(report.student_id, principal), userId: principal.user.id };
+    return { report, type, chain, supporters, canWrite: await IepAccessService.canWrite(report.student_id, principal), userId: principal.user.id };
   }
 
   private static latest(report: Context["report"]): IepReportSnapshot {
@@ -72,10 +73,10 @@ export class IepReportNarrativeService {
       const row = stored.find((item) => item.part === part);
       return { part, value: values.get(part), version: row?.version ?? 1, done: row?.done_at != null, can_write: writing && row?.done_at == null };
     });
-    const holding = status === IepNarrativeStatus.EDITOR_REVIEW && !chain.fallback ? ReviewChainService.current(chain, narrative!.review_phase) : null;
+    const holding = status === IepNarrativeStatus.EDITOR_REVIEW ? ReviewChainService.current(chain, narrative!.review_phase) : null;
     const approvals = narrative && holding !== null ? await prismaClient.iepNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase: holding }, select: { user_id: true } }) : [];
     const approved = new Set(approvals.map((row) => row.user_id));
-    const mayDecide = holding !== null && !approved.has(context.userId) && (chain.phases[holding]?.reviewers.some((row) => row.id === context.userId) ?? false);
+    const mayDecide = holding !== null && !approved.has(context.userId) && ReviewChainService.may(chain, holding, context.userId, principal.user.permissions);
     return {
       report_id: reportId,
       report_type: report.report_type,
@@ -83,10 +84,9 @@ export class IepReportNarrativeService {
       kind: IEP_REVIEW_KIND[context.type],
       status,
       version: narrative?.version ?? 0,
-      blocked: status === IepNarrativeStatus.DRAFT && chain.fallback && sections.every((section) => section.done),
       sections,
       can_decide: mayDecide,
-      review: { phases: IepReportNarrativeService.phases(chain, holding, approved), phase: holding },
+      review: { phases: IepReportNarrativeService.phases(chain, holding, approved), phase: holding, blocked: holding === null ? null : ReviewChainService.blocked(chain, holding) },
     };
   }
 
@@ -158,7 +158,7 @@ export class IepReportNarrativeService {
       if (!WRITABLE.includes(narrative.status)) throw new ResponseError(409, IepNarrativeErrorMessage.NOT_WAITING);
       const section = await tx.iepNarrativeSection.findUnique({ where: { narrative_id_part: { narrative_id: narrative.id, part } }, select: { id: true, version: true, done_at: true } });
       if ((section?.version ?? 1) !== expectedVersion) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
-      // Marking a card that is done again sends the narrative once more, for when the reviewers were set meanwhile.
+      // Marking a card that is done again sends the narrative once more, for when it could not be sent then.
       if (section?.done_at) return;
       const stored = values.get(part) as Prisma.InputJsonValue;
       if (section) await tx.iepNarrativeSection.update({ where: { id: section.id }, data: { done_at: new Date() } });
@@ -168,14 +168,13 @@ export class IepReportNarrativeService {
     return IepReportNarrativeService.get(reportId, principal);
   }
 
-  // Once every card is done the narrative goes to the first phase. It does not when the report is not ready, and not when the unit has no reviewers for it.
+  // Once every card is done the narrative goes to the first phase. It does not when the report is not ready. With no phases set it waits there for them.
   private static async submitWhenDone(reportId: string, context: Context) {
     const type = context.type;
     const narrative = await prismaClient.iepNarrative.findUnique({ where: { report_id: reportId }, select: { id: true, status: true, version: true, sections: { select: { part: true, done_at: true } } } });
     if (!narrative || !WRITABLE.includes(narrative.status)) return;
     const done = new Set(narrative.sections.filter((row) => row.done_at !== null).map((row) => row.part));
     if (IEP_NARRATIVE_PARTS[type].some((part) => !done.has(part))) return;
-    if (context.chain.fallback) throw new ResponseError(409, IepNarrativeErrorMessage.NO_REVIEWERS);
     if (context.report.status !== IepReportStatus.GENERATED && context.report.status !== IepReportStatus.REVISION_REQUESTED) throw new ResponseError(409, IepNarrativeErrorMessage.NOT_SENDABLE);
     await IepCoverageService.assertReportReady(context.report);
     await serializable(async (tx) => {
@@ -194,7 +193,7 @@ export class IepReportNarrativeService {
 
   // The last week of a month holds its observation and its recommendations. Once the results of that week are approved and the monthly report is built, they fill the
   // cards of its narrative, and the narrative goes to the reviewers of the unit as when the cards were written there. A card already done is left as it is, and a narrative
-  // that cannot be sent yet (no reviewers) stays a draft with its cards done.
+  // that cannot be sent yet (a week is missing) stays a draft with its cards done.
   static async prefillMonth(planId: string, week: string): Promise<boolean> {
     const evidence = await prismaClient.iepWeeklyEvidence.findFirst({ where: { plan_id: planId, week_starting: parseIsoDate(week) }, select: { student_id: true, author_id: true, month_observation: true, month_recommendations: true } });
     const observation = evidence?.month_observation ?? "";
@@ -203,9 +202,8 @@ export class IepReportNarrativeService {
     const found = await prismaClient.iepReport.findFirst({ where: { student_id: evidence.student_id, report_type: IepReportType.MONTHLY, period_start: { lte: parseIsoDate(week) }, period_end: { gte: parseIsoDate(week) } }, select: { id: true } });
     if (!found) return false;
     const report = await loadReport(prismaClient, found.id);
-    const student = await prismaClient.student.findUnique({ where: { id: report.student_id }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
-    const chain = await ReviewChainService.forUnit(student?.class?.grade.unit_id ?? null, IEP_REVIEW_KIND[IepReportType.MONTHLY]);
-    const context: Context = { report, type: IepReportType.MONTHLY, chain, canWrite: true, userId: evidence.author_id };
+    const { chain, supporters } = await ReviewChainService.forStudent(report.student_id, IEP_REVIEW_KIND[IepReportType.MONTHLY]);
+    const context: Context = { report, type: IepReportType.MONTHLY, chain, supporters, canWrite: true, userId: evidence.author_id };
     // A week approved after the last one of its month: the cards are filled already and may have waited for it alone.
     if (!holdsMonth) {
       await IepReportNarrativeService.submitIfReady(found.id, context);
@@ -275,8 +273,11 @@ export class IepReportNarrativeService {
     if (narrative.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
     if (narrative.status !== IepNarrativeStatus.EDITOR_REVIEW) throw new ResponseError(409, IepNarrativeErrorMessage.NOT_WAITING);
     if (chain.fallback) throw new ResponseError(409, IepNarrativeErrorMessage.NO_REVIEWERS);
+    if (context.supporters.has(principal.user.id)) throw new ResponseError(403, IepNarrativeErrorMessage.WRITER_CANNOT_REVIEW);
     const phase = ReviewChainService.current(chain, narrative.review_phase);
-    if (!chain.phases[phase]?.reviewers.some((row) => row.id === principal.user.id)) throw new ResponseError(403, phase === 0 ? AuthErrorMessage.ACCESS_DENIED : IepNarrativeErrorMessage.NOT_YOUR_PHASE);
+    const blocked = ReviewChainService.blocked(chain, phase);
+    if (blocked) throw new ResponseError(409, blocked === ReviewBlock.NO_SIGN_OFF ? IepNarrativeErrorMessage.NO_SIGN_OFF : IepNarrativeErrorMessage.NO_REVIEWER_LEFT);
+    if (!ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) throw new ResponseError(403, phase === 0 ? AuthErrorMessage.ACCESS_DENIED : IepNarrativeErrorMessage.NOT_YOUR_PHASE);
     const approve = request.command === IepReviewCommand.APPROVE;
     const before = new Set((await prismaClient.iepNarrativeApproval.findMany({ where: { narrative_id: narrative.id, phase }, select: { user_id: true } })).map((row) => row.user_id));
     if (approve && before.has(principal.user.id)) throw new ResponseError(409, IepNarrativeErrorMessage.ALREADY_APPROVED);

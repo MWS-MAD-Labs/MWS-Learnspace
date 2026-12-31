@@ -51,7 +51,10 @@ export enum IepNarrativeText {
   SAVE = "Save",
   SAVED = "Saved.",
   POINTS_HINT = "One point per line.",
-  BLOCKED = "Every card is done, but this unit has no reviewers for this report type yet. Ask an administrator to set the phases in Report Setup.",
+  NOT_SENT = "Every card is done, but the report was not sent for review. Reopen a card and mark it as done again to send it.",
+  NO_PHASES = "No review phases are set for this report yet. It waits here, and goes on by itself once whoever manages reports sets them in Report Setup.",
+  NO_SIGN_OFF = "Nobody is set to sign off this report yet. It waits here, and goes on by itself once whoever manages reports sets the Principal Sign-off in Report Setup.",
+  NO_REVIEWER_LEFT = "Every reviewer of this phase supports this student, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup.",
   APPROVE = "Approve",
   REQUEST_REVISION = "Request Revision",
   REVISION_TITLE = "Request Revision",
@@ -69,6 +72,4 @@ export enum IepNarrativeText {
   KIND = "Report Type",
   PERIOD = "Period",
   NO_REPORTS = "No report of this type yet. It is made once the weeks it sums up are approved.",
-  WAITING_FOR = "Waiting for",
-  PHASE = "Phase",
 }

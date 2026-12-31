@@ -21,27 +21,32 @@ export const classReviewKind = (kind: ClassReportKind) => CLASS_REVIEW_KIND[kind
 export const reportKindOfReview = (kind: ReviewKind) => (Object.keys(CLASS_REVIEW_KIND) as ClassReportKind[]).find((report) => CLASS_REVIEW_KIND[report] === kind) ?? null;
 export const isClassReviewKind = (kind: ReviewKind) => reportKindOfReview(kind) !== null;
 
-// What a phase of a class report chain asks of its reviewers: to review, with report.manage or report.review, or to sign off, with report.approve.
+// What a phase asks of its reviewers: to review or to sign off. The permissions are those of the document: report.manage or report.review and
+// report.approve for a class report, iep.manage and iep.approve for an IEP report.
 export enum ReviewPhaseRole {
   REVIEW = "REVIEW",
   SIGN_OFF = "SIGN_OFF",
 }
 // Why nobody can decide on a narrative with the editor: the unit has no phases for the report, nobody who may sign off is set, or every reviewer of
-// the phase teaches the class.
+// the phase teaches the class or supports the student.
 export enum ReviewBlock {
   NO_PHASES = "NO_PHASES",
   NO_SIGN_OFF = "NO_SIGN_OFF",
   NO_REVIEWER_LEFT = "NO_REVIEWER_LEFT",
 }
-export const ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
+const CLASS_ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
   [ReviewPhaseRole.REVIEW]: [Permission.REPORT_MANAGE, Permission.REPORT_REVIEW],
   [ReviewPhaseRole.SIGN_OFF]: [Permission.REPORT_APPROVE],
 };
-export const holdsRole = (role: ReviewPhaseRole, permissions: readonly string[]) => ROLE_PERMISSIONS[role].some((permission) => permissions.includes(permission));
+const IEP_ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
+  [ReviewPhaseRole.REVIEW]: [Permission.IEP_MANAGE],
+  [ReviewPhaseRole.SIGN_OFF]: [Permission.IEP_APPROVE],
+};
+export const rolePermissions = (kind: ReviewKind, role: ReviewPhaseRole) => (isClassReviewKind(kind) ? CLASS_ROLE_PERMISSIONS : IEP_ROLE_PERMISSIONS)[role];
+export const holdsRole = (kind: ReviewKind, role: ReviewPhaseRole, permissions: readonly string[]) => rolePermissions(kind, role).some((permission) => permissions.includes(permission));
 
-// The last phase of a class chain is the sign-off, every other phase reviews. A lone phase only reviews: its sign-off is still to be set.
-export function reviewPhaseRole(kind: ReviewKind, position: number, count: number): ReviewPhaseRole | null {
-  if (!isClassReviewKind(kind)) return null;
+// The last phase is the sign-off, every other phase reviews. A lone phase only reviews: its sign-off is still to be set.
+export function reviewPhaseRole(position: number, count: number): ReviewPhaseRole {
   return count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
 }
 
@@ -51,10 +56,8 @@ export enum ReviewPhaseName {
   SIGN_OFF = "Principal Sign-off",
 }
 
-// What a phase of a class report chain is called, by its place: the last phase is the sign-off of the principal, a lone review is the editor, the
-// others are counted. The phases of the IEP stay unnamed.
-export function reviewPhaseName(kind: ReviewKind, position: number, count: number): string | null {
-  if (!isClassReviewKind(kind)) return null;
+// What a phase is called, by its place: the last phase is the sign-off of the principal, a lone review is the editor, the others are counted.
+export function reviewPhaseName(position: number, count: number): string {
   const signs = count > 1;
   if (signs && position === count - 1) return ReviewPhaseName.SIGN_OFF;
   const reviews = signs ? count - 1 : count;
@@ -66,6 +69,8 @@ export const IEP_REVIEW_KIND: Record<NarrativeReportType, ReviewKind> = {
   [IepReportType.MID_SEMESTER]: ReviewKind.IEP_MID_SEMESTER,
   [IepReportType.SEMESTER]: ReviewKind.IEP_SEMESTER,
 };
+
+export const iepTypeOfReview = (kind: ReviewKind) => (Object.keys(IEP_REVIEW_KIND) as NarrativeReportType[]).find((type) => IEP_REVIEW_KIND[type] === kind) ?? null;
 
 // The cards of each kind of report, in the order they are shown.
 export const IEP_NARRATIVE_PARTS: Record<NarrativeReportType, readonly IepNarrativePart[]> = {
@@ -82,7 +87,10 @@ export enum IepNarrativeErrorMessage {
   WEEKLY_NOT_REVIEWED = "A weekly report is approved with the plan of its week, it has no narrative to review",
   BY_NARRATIVE = "This report is reviewed through its narrative",
   NOT_SENDABLE = "Only a generated report, or one that needs a revision, can be sent for review",
-  NO_REVIEWERS = "This unit has no reviewers for this report yet",
+  NO_REVIEWERS = "No review phases are set for this report type in this unit yet. Ask whoever manages reports to set them in Report Setup",
+  NO_SIGN_OFF = "Nobody is set to sign off this report type yet. Ask whoever manages reports to set the Principal Sign-off in Report Setup",
+  NO_REVIEWER_LEFT = "Every reviewer of this phase supports this student, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup",
+  WRITER_CANNOT_REVIEW = "You support this student, so another reviewer decides on this report",
   NOT_READY = "Some parts of the narrative are not done yet",
   NOT_WAITING = "The narrative is not waiting for a review",
   ALREADY_APPROVED = "You already approved this phase",
