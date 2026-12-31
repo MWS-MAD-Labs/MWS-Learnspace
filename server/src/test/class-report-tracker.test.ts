@@ -21,6 +21,7 @@ const coordinator = people.create("tracker-coordinator");
 const principal = people.create("tracker-principal");
 const outsider = people.create("tracker-outsider");
 const writer = people.create("tracker-writer");
+const nobody = people.create("tracker-nobody");
 const reviewer = people.create("tracker-reviewer");
 const COORDINATOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.SCOPE_ORGANIZATION];
 const PRINCIPAL = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.SCOPE_ORGANIZATION];
@@ -132,6 +133,49 @@ describe("the tracker of the reports of every class", () => {
     expect(forPrincipal).toMatchObject({ phase: 1, phases: 2, waiting_for_me: true, version: expect.any(Number) });
     expect(forPrincipal.reviewers.map((reviewer) => reviewer.id)).toEqual([await userId(principal)]);
     expect(byName(await ownItems((await tracker(coordinator, COORDINATOR)).body.data), "Class 1a").report.review!.waiting_for_me).toBe(false);
+  });
+
+  it("counts for the menu what waits for the person, until they act and not until they look", async () => {
+    const waits = async (person: TestPerson, permissions: Permission[]) => {
+      const res = await web.request("/api/notifications/report-attention", { headers: { cookie: await signIn(person, permissions) } });
+      return [res.status, ((await res.json()) as { data?: { reports: number } }).data?.reports];
+    };
+    const tabs = async (person: TestPerson, permissions: Permission[], classId: string) => ((await (await web.request(`/api/notifications/classes/${classId}/attention`, { headers: { cookie: await signIn(person, permissions) } })).json()) as { data: unknown }).data;
+    const WRITES = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+    const classes = await findTestClasses();
+    const [a, b] = ["Class 1a", "Class 1b"].map((name) => classes.find((row) => row.name === name)!.id);
+
+    // The report stands at the sign-off: it waits for the principal, however often they open it.
+    await tracker(principal, PRINCIPAL);
+    expect(await waits(principal, PRINCIPAL)).toEqual([200, 1]);
+    expect(await waits(principal, PRINCIPAL)).toEqual([200, 1]);
+    expect(await tabs(principal, PRINCIPAL, a!)).toEqual({ MONTHLY: true, MID_SEMESTER: false, SEMESTER: false });
+    // Not in their phase, or not allowed to read reports.
+    expect(await waits(coordinator, COORDINATOR)).toEqual([200, 0]);
+    expect((await waits(nobody, []))[0]).toBe(403);
+    await prismaClient.classNarrativeApproval.create({ data: { narrative_id: monthlyA, phase: 1, user_id: await userId(principal) } });
+    expect(await waits(principal, PRINCIPAL)).toEqual([200, 0]);
+    await prismaClient.classNarrativeApproval.deleteMany({ where: { narrative_id: monthlyA } });
+
+    // A report sent back waits for the writer of the point; a draft nobody sent back waits for no one.
+    expect([await waits(homeroomB, WRITES), await waits(artTeacher, WRITES)]).toEqual([[200, 0], [200, 0]]);
+    const art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") }, select: { id: true } })).id;
+    const mid = await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: b!, kind: ClassReportKind.MID_SEMESTER }, select: { id: true, created_by_id: true } });
+    const words = (status: string) => `__TARGETED_REVISION__${JSON.stringify({ comment: "", items: [{ target: { scope: "SUBJECT", subject_id: art }, comment: "Say more", status }] })}`;
+    await prismaClient.classNarrative.update({ where: { id: mid.id }, data: { photos_done_at: new Date() } });
+    const asked = await prismaClient.classNarrativeReview.create({ data: { narrative_id: mid.id, decision: "REVISION_REQUESTED", comment: words("OPEN"), narrative_version: 2, actor_id: mid.created_by_id } });
+    expect([await waits(artTeacher, WRITES), await waits(homeroomB, WRITES), await waits(mentor, WRITES)]).toEqual([[200, 1], [200, 0], [200, 0]]);
+    expect(await tabs(artTeacher, WRITES, b!)).toEqual({ MONTHLY: false, MID_SEMESTER: true, SEMESTER: false });
+    // Answered, what is left to send it is for the homeroom teacher.
+    await prismaClient.classNarrativeReview.update({ where: { id: asked.id }, data: { comment: words("RESOLVED") } });
+    expect([await waits(artTeacher, WRITES), await waits(homeroomB, WRITES)]).toEqual([[200, 0], [200, 1]]);
+    // An approved report put back to a draft waits for its writers as well.
+    await prismaClient.classNarrative.update({ where: { id: mid.id }, data: { status: ClassNarrativeStatus.DRAFT } });
+    expect(await waits(homeroomB, WRITES)).toEqual([200, 0]);
+    const back = await prismaClient.classNarrativeReview.create({ data: { narrative_id: mid.id, decision: "RETURNED_TO_DRAFT", comment: "Again", narrative_version: 3, actor_id: mid.created_by_id } });
+    expect(await waits(homeroomB, WRITES)).toEqual([200, 1]);
+    await prismaClient.classNarrativeReview.deleteMany({ where: { id: { in: [asked.id, back.id] } } });
+    await prismaClient.classNarrative.update({ where: { id: mid.id }, data: { status: ClassNarrativeStatus.REVISION_REQUESTED, photos_done_at: null } });
   });
 
   it("no longer waits for a reviewer who approved, and with no phases set waits for nobody", async () => {

@@ -66,6 +66,7 @@ export enum ShellText {
   NAVIGATION = "Main navigation",
   CLOSE_MENU = "Close menu",
   NEEDS_ATTENTION = "Needs attention",
+  WAITING = "waiting for you",
   COLLAPSE_MENU = "Collapse Menu",
   EXPAND_MENU = "Expand Menu",
   BREADCRUMB = "Breadcrumb",

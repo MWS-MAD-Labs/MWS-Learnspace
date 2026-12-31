@@ -9,7 +9,7 @@ type C = Context<{ Variables: AuthVariables }>;
 export class UserNotificationController {
   static list = async (c: C) => c.json({ data: await UserNotificationService.list(c.get("principal").user.id) });
 
-  static attention = async (c: C) => c.json({ data: await UserNotificationService.attention(c.get("principal").user.id) });
+  static attention = async (c: C) => c.json({ data: await UserNotificationService.attention(c.get("principal")) });
 
   static classAttention = async (c: C) => {
     const params = Validation.validate(UserNotificationValidation.CLASS_PARAMS, c.req.param());

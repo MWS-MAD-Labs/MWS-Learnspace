@@ -162,11 +162,13 @@ export const iepWorkSchema = z.object({
     )
     .max(LIMITS.IEP_WORK_MAX),
   total: z.number().int().min(0),
+  // The Plan IEPs, weeks and reports sent back to them.
+  revisions: z.number().int().min(0).default(0),
   attention: z.boolean(),
 });
 export const iepWorkResponseSchema = z.object({ data: iepWorkSchema });
 
-export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), reports_to_review: z.number().int().min(0), attention: z.boolean() });
+export const iepQueueCountsSchema = z.object({ all: z.number().int().min(0), reports_to_review: z.number().int().min(0), waiting: z.number().int().min(0), attention: z.boolean() });
 export const iepQueueCountsResponseSchema = z.object({ data: iepQueueCountsSchema });
 
 export type IepVersion = z.infer<typeof iepVersionSchema>;

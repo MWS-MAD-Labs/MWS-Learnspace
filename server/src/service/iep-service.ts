@@ -146,11 +146,12 @@ export class IepService {
   static async queueCounts(principal: AuthPrincipal): Promise<IepQueueCountsResponse> {
     const reach = await IepAccessService.reach(principal);
     const others = [...(await IepWeekReviewerService.awaiting(principal)), ...(await IepProgramReviewService.awaiting(principal))];
+    const waitingReports = await awaitingReportIds(principal);
     const [all, reports] = await Promise.all([
       prismaClient.student.count({ where: reach }),
-      prismaClient.student.count({ where: { AND: [reach, { OR: [{ iep_reports: { some: { id: { in: await awaitingReportIds(principal) } } } }, { id: { in: others } }] }] } }),
+      prismaClient.student.count({ where: { AND: [reach, { OR: [{ iep_reports: { some: { id: { in: waitingReports } } } }, { id: { in: others } }] }] } }),
     ]);
-    return { all, reports_to_review: reports, attention: reports > 0 };
+    return { all, reports_to_review: reports, waiting: waitingReports.length + others.length, attention: reports > 0 };
   }
 
   // For each student, the weeks still empty among the days of every period whose deadline for the notes has passed and

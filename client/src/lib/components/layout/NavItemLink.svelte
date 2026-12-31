@@ -1,17 +1,22 @@
 <script lang="ts">
   import { AttentionDot } from "#lib/components/ui/index.ts";
   import type { NavItem } from "#lib/constants/navigation.ts";
+  import { ShellText } from "#lib/constants/copy.ts";
   import { attention } from "#lib/stores/attention.svelte.ts";
-  import { showsDot } from "#lib/utils/attention.ts";
+  import { countLabel, showsDot, waitingCount } from "#lib/utils/attention.ts";
 
   // Folded to its icon, the item keeps its name for screen readers and as its tooltip.
   let { item, active, collapsed = false }: { item: NavItem; active: boolean; collapsed?: boolean } = $props();
+  const waiting = $derived(waitingCount(item, attention.flags));
+  // Folded there is no room for the number: it is in the name, and a dot marks the icon.
+  const name = $derived(waiting > 0 ? `${item.label}, ${waiting} ${ShellText.WAITING}` : item.label);
 </script>
 
-<a href={item.href} class="nav-item" class:collapsed aria-current={active ? "page" : undefined} aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined}>
+<a href={item.href} class="nav-item" class:collapsed aria-current={active ? "page" : undefined} aria-label={collapsed || waiting > 0 ? name : undefined} title={collapsed ? name : undefined}>
   <span class="icon"><item.icon size={16} strokeWidth={1.5} aria-hidden="true" /></span>
   {#if !collapsed}<span class="text">{item.label}</span>{/if}
-  {#if showsDot(item, attention.flags)}<span class="end"><AttentionDot /></span>{/if}
+  {#if waiting > 0 && !collapsed}<span class="count" aria-hidden="true">{countLabel(waiting)}</span>
+  {:else if waiting > 0 || showsDot(item, attention.flags)}<span class="end"><AttentionDot /></span>{/if}
 </a>
 
 <style lang="scss">
@@ -61,6 +66,20 @@
 
   .end {
     display: inline-flex;
+  }
+
+  .count {
+    flex: none;
+    min-width: 1.25rem;
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-md);
+    background: var(--color-danger-strong);
+    color: var(--color-text-inverse);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25rem;
+    text-align: center;
   }
 
   .collapsed {

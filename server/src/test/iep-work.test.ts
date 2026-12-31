@@ -50,7 +50,7 @@ describe("the weekly work of an SE teacher", () => {
     await signIn(world.teacherOne, WRITER);
     await seedPhoto(ready.planId, body.week_starting);
     expect((await call("POST", `/api/iep/plans/${ready.planId}/evidence/submit`, cookie, { ...body, expected_version: 1 })).status).toBe(200);
-    expect((await work()).body.data).toEqual({ items: [], total: 0, attention: false });
+    expect((await work()).body.data).toEqual({ items: [], total: 0, revisions: 0, attention: false });
   });
 
   it("leaves out a plan that is not ready, one of another week, and a week with no school", async () => {

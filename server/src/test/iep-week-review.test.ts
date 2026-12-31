@@ -58,10 +58,10 @@ describe("who reviews the weeks of the IEP", () => {
   it("keeps the coordinators of the unit while no reviewers are set", async () => {
     expect(await stands(coordinator)).toEqual({ review_status: "IN_REVIEW", can_review: true, review_blocked: false });
     expect(await stands(teacher, WRITER)).toEqual({ review_status: "IN_REVIEW", can_review: false, review_blocked: false });
-    expect([await listed(coordinator), (await counts(coordinator)).attention]).toEqual([1, true]);
+    expect([await listed(coordinator), await counts(coordinator)]).toMatchObject([1, { waiting: 1, attention: true }]);
     expect((await decide(coordinatorTwo)).body.data).toEqual({ done: [world.id("ana")], skipped: [] });
     expect(await stands(coordinator)).toEqual({ review_status: "APPROVED", can_review: false, review_blocked: false });
-    expect((await counts(coordinator)).attention).toBe(false);
+    expect(await counts(coordinator)).toMatchObject({ waiting: 0, attention: false });
   });
 
   it("is only for the reviewers set, and one of them is enough", async () => {

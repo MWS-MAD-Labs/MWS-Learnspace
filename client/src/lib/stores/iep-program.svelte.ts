@@ -10,6 +10,7 @@ import { schoolToday } from "./attendance-day.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { attention } from "./attention.svelte.ts";
 
 type Draft = IepProgramContent[IepProgramSection];
 
@@ -399,6 +400,7 @@ export class IepProgramState {
         // The list of semesters says the same state as the IEP.
         for (const item of this.list?.items ?? []) if (item.id === result.data.id) Object.assign(item, { status: result.data.status, revision_requested: result.data.revision_requested });
         toast.success(success);
+        attention.again();
         return true;
       case LoadStatus.INVALID:
         this.refusal = result.message;

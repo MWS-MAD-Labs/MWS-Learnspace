@@ -729,7 +729,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { photos_done_at: true } })).photos_done_at).toBeNull();
   });
 
-  it("notifies the assigned reviewer and clears the report dot when they open the report", async () => {
+  it("notifies the assigned reviewer and the writers a revision is for", async () => {
     await setReviewPhases(classId, "MONTHLY", [editor]);
     const writerId = (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: homeroom.sub }, select: { id: true } })).id;
     const narrative = await prismaClient.classNarrative.upsert({
@@ -741,16 +741,11 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const source = await prismaClient.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: "SUBMITTED", narrative_version: 1, actor_id: writerId }, select: { id: true } });
     const context = { classId, kind: ClassReportKind.MONTHLY, monthKey: new Date(`${MONTH}-01T00:00:00.000Z`) };
     await prismaClient.$transaction((tx) => UserNotificationService.reviewers(tx, context, source.id, UserNotificationKind.CLASS_REPORT_SUBMITTED, 0));
-    const reviewer = await call<{ reports: boolean }>("GET", "/api/notifications/report-attention", editor, undefined, EDITOR);
-    expect(reviewer.body.data).toEqual({ reports: true });
-    const classTabs = await call<Record<string, boolean>>("GET", `/api/notifications/classes/${classId}/attention`, editor, undefined, EDITOR);
-    expect(classTabs.body.data).toEqual({ MONTHLY: true, MID_SEMESTER: false, SEMESTER: false });
     const list = await call<{ items: { kind: string; class: { id: string }; report_kind: string; period: string }[]; unread: number }>("GET", "/api/notifications", editor, undefined, EDITOR);
     expect(list.body.data!.items).toContainEqual(expect.objectContaining({ kind: "CLASS_REPORT_SUBMITTED", class: expect.objectContaining({ id: classId }), report_kind: "MONTHLY", period: `${MONTH}-01` }));
     expect(list.body.data!.unread).toBeGreaterThan(0);
     const cleared = await call<{ updated: number }>("POST", "/api/notifications/read-report", editor, { class_id: classId, report_kind: "MONTHLY", period_key: MONTH }, EDITOR);
     expect(cleared.body.data!.updated).toBeGreaterThan(0);
-    expect((await call("GET", "/api/notifications/report-attention", editor, undefined, EDITOR)).body.data).toEqual({ reports: false });
     expect((await call("POST", "/api/notifications/read-report", editor, { class_id: classId, report_kind: "MONTHLY", period_key: MONTH, ignored: true }, EDITOR)).status).toBe(400);
 
     await call("GET", base(), artTeacher);

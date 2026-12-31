@@ -8,7 +8,7 @@ import type { ApiUrl } from "#lib/constants/api.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { change, otherStatus, type ChangeResult } from "./change-result.ts";
 import { deleteJsonWithRefresh, getJsonWithRefresh, postJsonWithRefresh, putJsonWithRefresh } from "./http.ts";
-import { markReportNotificationsRead } from "./user-notification-api.ts";
+import { refreshReportAttention } from "./user-notification-api.ts";
 
 const parse = (body: unknown): ClassNarrative | null => classNarrativeResponseSchema.safeParse(body).data?.data ?? null;
 const withGrade = (path: ApiUrl, gradeId?: string | null): ApiUrl => gradeId ? `${path}?grade_id=${encodeURIComponent(gradeId)}` as ApiUrl : path;
@@ -17,7 +17,7 @@ export async function fetchNarrative(classId: string, key: string, kind: Narrati
   const response = await getJsonWithRefresh(withGrade(classNarrativePath(classId, key, kind), gradeId));
   if (response.status !== HttpStatus.OK) return otherStatus(response);
   const data = parse(response.body);
-  if (data) void markReportNotificationsRead(classId, key, kind);
+  if (data) refreshReportAttention(classId);
   return data ? { status: LoadStatus.OK, data } : { status: LoadStatus.UNAVAILABLE };
 }
 

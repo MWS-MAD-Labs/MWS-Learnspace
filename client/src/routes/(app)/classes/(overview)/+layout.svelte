@@ -12,7 +12,7 @@
   let { children }: { children: Snippet } = $props();
 
   // The switch between the classes and the tracker of their reports, only for those who have both.
-  const views = $derived(classesViews(session.user?.permissions ?? [], attention.flags[AttentionKey.CLASS_REPORTS] === true));
+  const views = $derived(classesViews(session.user?.permissions ?? [], Boolean(attention.flags[AttentionKey.CLASS_REPORTS])));
 </script>
 
 {#snippet viewSwitch()}

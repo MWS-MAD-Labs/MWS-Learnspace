@@ -1,6 +1,6 @@
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { IepEvidenceState } from "../constants/iep";
-import { IepEvidenceStatus, IepGoalStatus, IepReadiness } from "../generated/prisma/client";
+import { IepEvidenceReview, IepEvidenceStatus, IepGoalStatus, IepNarrativeStatus, IepProgramStatus, IepReadiness, IepReportType } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import { evidenceStateOf } from "../model/iep-evidence-model";
@@ -24,6 +24,8 @@ export type IepWorkItem = {
 export type IepWorkResponse = {
   items: IepWorkItem[];
   total: number;
+  // The Plan IEPs, weeks and reports sent back to them, still to answer.
+  revisions: number;
   // Something waits for the person: the menu shows a dot.
   attention: boolean;
 };
@@ -64,6 +66,14 @@ export class IepWorkService {
       return [{ student: plan.student, plan: toPlanInfo(plan, calendar), state: evidenceStateOf(evidence) as IepWorkItem["state"], goal_count: mine }];
     });
     items.sort((a, b) => a.student.full_name.localeCompare(b.student.full_name) || a.student.id.localeCompare(b.student.id));
-    return { items: items.slice(0, WORK_MAX), total: items.length, attention: items.length > 0 };
+    return { items: items.slice(0, WORK_MAX), total: items.length, revisions: await IepWorkService.revisions(me), attention: items.length > 0 };
+  }
+
+  private static async revisions(me: string): Promise<number> {
+    const student = { is_active: true, special_needs: true, supports: { some: { member_person_id: me } } };
+    const programs = await prismaClient.iepProgram.count({ where: { student, status: IepProgramStatus.DRAFT, revision_requested_at: { not: null } } });
+    const weeks = await prismaClient.iepWeeklyEvidence.count({ where: { student, status: IepEvidenceStatus.DRAFT, review_status: IepEvidenceReview.REVISION_REQUESTED } });
+    const reports = await prismaClient.iepReport.count({ where: { student, report_type: { not: IepReportType.WEEKLY }, narrative: { is: { status: IepNarrativeStatus.REVISION_REQUESTED } } } });
+    return programs + weeks + reports;
   }
 }

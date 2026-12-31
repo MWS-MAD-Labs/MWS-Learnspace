@@ -4,6 +4,7 @@ import { IepWeekSendText } from "#lib/constants/copy.ts";
 import type { Evidence } from "#lib/validation/iep-evidence.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { attention } from "./attention.svelte.ts";
 
 // The decision of a reviewer on one week of one student: approved, or sent back with the reason. `ondecided` reads the week again.
 export class IepWeekDecisionState {
@@ -50,6 +51,7 @@ export class IepWeekDecisionState {
     // Another reviewer was first: the week read again shows what they decided.
     if (result.data.done.length > 0) toast.success(done);
     else toast.info(IepWeekSendText.ALREADY_DECIDED);
+    attention.again();
     await this.ondecided();
   }
 }

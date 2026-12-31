@@ -4,6 +4,7 @@ import { IepNarrativeErrorMessage, ReviewBlock, ReviewKind } from "../constants/
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramResponse } from "../model/iep-program-model";
 import type { IepQueueCountsResponse } from "../model/iep-model";
+import type { IepWorkResponse } from "../service/iep-work-service";
 import { emptySections } from "../model/iep-program-model";
 import { Permission } from "../permissions";
 import { phaseSelect, ReviewChainService } from "../service/review-chain-service";
@@ -103,6 +104,9 @@ describe("the review of a Plan IEP", () => {
     expect((await approve(director, DIRECTOR)).body.errors).toBe(IepProgramErrorMessage.POINTS_NOT_SENT);
 
     expect((await command(director, IepProgramCommand.REQUEST_REVISION, DIRECTOR)).body.data).toMatchObject({ status: "DRAFT", revision_requested: true, review: { phase: null } });
+    // Sent back, it waits for the SE teacher until it is sent again.
+    const revisions = async () => (await call<IepWorkResponse>("GET", "/api/iep/work", await signIn(teacher, WRITER))).body.data!.revisions;
+    expect(await revisions()).toBe(1);
     expect(await prismaClient.iepProgramApproval.count({ where: { program_id: id } })).toBe(0);
     const [point] = (await read(teacher, WRITER)).notes;
     await call("PUT", `/api/iep/program-notes/${point!.id}/resolve`, await signIn(teacher, WRITER), {});
@@ -113,6 +117,7 @@ describe("the review of a Plan IEP", () => {
     await prismaClient.iepProgram.update({ where: { id }, data: { content: { ...(row.content as object), HOME: { items: [{ title: "Focus", text: "Every evening" }] } } } });
     const sent = await call<IepProgramResponse>("POST", `/api/iep/programs/${id}/commands`, await signIn(teacher, WRITER), { expected_version: await version(), command: IepProgramCommand.MARK_DONE, section: IepProgramSection.HOME });
     expect(sent.body.data).toMatchObject({ status: "IN_REVIEW", review: { phase: 0 } });
+    expect(await revisions()).toBe(0);
   });
 
   it("starts over when the SE teacher pulls it back after an approval", async () => {

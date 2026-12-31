@@ -13,6 +13,7 @@ import { monthLabel } from "#lib/utils/class-report.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
 import { schoolToday } from "./attendance-day.svelte.ts";
 import { TableViewState } from "./table-view.svelte.ts";
+import { attention } from "./attention.svelte.ts";
 
 // The tracker of the reports of every class for one month, the current one first; a month ahead has nothing yet.
 export class ReportTrackerState {
@@ -94,6 +95,7 @@ export class ReportTrackerState {
     if (done > 0) toast.success(`${done} ${done === 1 ? ReportTrackerText.APPROVED_ONE : ReportTrackerText.APPROVED_MANY}`);
     if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? ReportTrackerText.NOT_APPROVED_ONE : ReportTrackerText.NOT_APPROVED_MANY}`);
     this.selected.clear();
+    attention.again();
     await this.load();
   }
 

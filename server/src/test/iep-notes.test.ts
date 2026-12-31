@@ -101,13 +101,13 @@ describe("the queues", () => {
     const rows = (await list(cookie, "?queue=ALL")).body.data!.items;
 
     expect(rows.map((row) => [row.student.full_name, row.plan_status, row.open_note_count])).toEqual([["Ana", "DRAFT", 1], ["Cy", "NOT_STARTED", 0], ["Dee", "READY", 0]]);
-    expect((await counts(cookie)).body.data).toEqual({ all: 3, reports_to_review: 0, attention: false });
+    expect((await counts(cookie)).body.data).toEqual({ all: 3, reports_to_review: 0, waiting: 0, attention: false });
   });
 
   it("keeps the counts to those who review, each for the students they reach", async () => {
-    expect((await counts(await signIn(world.director, DIRECTOR))).body.data).toEqual({ all: 3, reports_to_review: 0, attention: false });
+    expect((await counts(await signIn(world.director, DIRECTOR))).body.data).toEqual({ all: 3, reports_to_review: 0, waiting: 0, attention: false });
     expect((await counts(await signIn(world.teacherOne, WRITER))).status).toBe(403);
-    expect((await counts(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).body.data).toEqual({ all: 1, reports_to_review: 0, attention: false });
+    expect((await counts(await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).body.data).toEqual({ all: 1, reports_to_review: 0, waiting: 0, attention: false });
   });
 
   it("refuses a queue it does not know, and the old awaiting_review", async () => {

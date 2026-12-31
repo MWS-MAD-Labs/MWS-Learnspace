@@ -7,6 +7,7 @@ import { toast } from "#lib/stores/toast.svelte.ts";
 import { isEmptyValue, problemOf, textOf, valueOf } from "#lib/utils/iep-report-narrative.ts";
 import type { ChangeResult } from "#lib/api/change-result.ts";
 import type { IepNarrative, IepNarrativeReview } from "#lib/validation/iep-report-narrative.ts";
+import { attention } from "./attention.svelte.ts";
 
 export type GoalRow = { id: string; label: string };
 
@@ -100,6 +101,7 @@ export class IepNarrativeState {
     if (result.status === LoadStatus.OK) {
       this.take(result.data);
       toast.success(said);
+      attention.again();
       return true;
     }
     toast.error("message" in result ? result.message : IepNarrativeText.FAILED);

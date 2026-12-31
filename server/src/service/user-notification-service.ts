@@ -10,6 +10,7 @@ import type { NarrativeReviewTarget } from "../model/class-narrative-model";
 import type { MarkNotificationReportReadRequest } from "../validation/user-notification-validation";
 import { formatIsoDate } from "../utils/date";
 import { ClassAccessService } from "./class-access-service";
+import { ReportWaitingService } from "./report-waiting-service";
 
 type Tx = Prisma.TransactionClient;
 type NarrativeContext = { classId: string; kind: ClassReportKindType; monthKey: Date };
@@ -40,22 +41,18 @@ export class UserNotificationService {
     return { items: rows.map((row): UserNotificationItem => ({ ...row, period: formatIsoDate(row.period), created_at: row.created_at.toISOString() })), unread };
   }
 
-  static async attention(userId: string): Promise<{ reports: boolean }> {
-    return { reports: (await prismaClient.userNotification.count({ where: { recipient_id: userId, read_at: null } })) > 0 };
+  // How many class reports wait for the person, whatever they opened.
+  static async attention(principal: AuthPrincipal): Promise<{ reports: number }> {
+    return { reports: (await ReportWaitingService.forPerson(principal)).length };
   }
 
   static async classAttention(classId: string, principal: AuthPrincipal): Promise<Record<ClassReportKindType, boolean>> {
     await ClassAccessService.assertCanSee(classId, principal);
-    const rows = await prismaClient.userNotification.groupBy({
-      by: ["report_kind"],
-      where: { recipient_id: principal.user.id, class_id: classId, read_at: null },
-      _count: { _all: true },
-    });
-    const unread = new Set(rows.filter((row) => row._count._all > 0).map((row) => row.report_kind));
+    const kinds = new Set((await ReportWaitingService.forPerson(principal, classId)).map((report) => report.kind));
     return {
-      [ClassReportKind.MONTHLY]: unread.has(ClassReportKind.MONTHLY),
-      [ClassReportKind.MID_SEMESTER]: unread.has(ClassReportKind.MID_SEMESTER),
-      [ClassReportKind.SEMESTER]: unread.has(ClassReportKind.SEMESTER),
+      [ClassReportKind.MONTHLY]: kinds.has(ClassReportKind.MONTHLY),
+      [ClassReportKind.MID_SEMESTER]: kinds.has(ClassReportKind.MID_SEMESTER),
+      [ClassReportKind.SEMESTER]: kinds.has(ClassReportKind.SEMESTER),
     };
   }
 

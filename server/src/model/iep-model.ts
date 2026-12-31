@@ -101,7 +101,8 @@ export type IepStudentItem = {
 };
 
 // `attention`: something waits for the caller, so the menu shows a dot.
-export type IepQueueCountsResponse = { all: number; reports_to_review: number; attention: boolean };
+// `reports_to_review` counts students, `waiting` every report, week and Plan IEP of theirs.
+export type IepQueueCountsResponse = { all: number; reports_to_review: number; waiting: number; attention: boolean };
 
 export type IepStudentListResponse = {
   items: IepStudentItem[];
