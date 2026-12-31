@@ -2,7 +2,7 @@ import { fetchClassReviewCandidates, fetchClassReviewChain, fetchGradeSetup, fet
 import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { SCHOOL_TIME_ZONE } from "#lib/constants/attendance.ts";
-import { NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, REVIEW_GROUP_KINDS, REVIEW_GROUP_LABEL, ReportScaleText, ReviewChainText, ReviewGroup, ReviewKind, ReviewPhaseRole, ReviewScope } from "#lib/constants/class-narrative.ts";
+import { endsWithSignOff, NARRATIVE_KIND_LABEL, NarrativeKind, REVIEW_KIND_LABEL, REVIEW_GROUP_KINDS, REVIEW_GROUP_LABEL, ReportScaleText, ReviewChainText, ReviewGroup, ReviewKind, ReviewPhaseName, ReviewPhaseRole, ReviewScope } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Baseline } from "#lib/stores/baseline.svelte.ts";
@@ -10,7 +10,7 @@ import { TableViewState } from "#lib/stores/table-view.svelte.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { fitsRole, reviewPhaseName, reviewPhaseRole } from "#lib/utils/class-narrative.ts";
-import { chainMessage, chainWarnings, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
+import { chainMessage, chainWarnings, changedScales, changedSubjectCount, levelsMessage, savedScale, savedSubjectScale, scaleOptionsOf, scaleValid, subjectsMessage, unitItem, unitOfItem, unitRows, weeklyChainMessage, type UnitSubjectRow } from "#lib/utils/report-subjects.ts";
 import { FROM_START, hasPeriods, periodName, periodOptions, removeVersionMessage, sinceName, startOf, versionAt, versionBefore, versionInForce } from "#lib/utils/review-periods.ts";
 import { todayIn } from "#lib/utils/school-date.ts";
 import type { AcademicYear } from "#lib/validation/academic.ts";
@@ -45,7 +45,7 @@ export class ReportSubjectsAdminState {
   years = $state<AcademicYear[]>([]);
   phases = $state<string[][]>([]);
   // The phases copied, to paste into another report of the same group or another unit.
-  copied = $state<{ group: ReviewGroup; phases: string[][] } | null>(null);
+  copied = $state<{ group: ReviewGroup; signs: boolean; phases: string[][] } | null>(null);
   candidates = $state<ReviewCandidate[]>([]);
   savingChain = $state(false);
   // The names of the levels of the unit for one kind of report, lowest first.
@@ -155,6 +155,24 @@ export class ReportSubjectsAdminState {
     return REVIEW_GROUP_KINDS[this.group].map((value) => ({ value, label: REVIEW_KIND_LABEL[value] }));
   }
 
+  // The weeks of the IEP have one phase of reviewers, with no sign-off.
+  get signs() {
+    return endsWithSignOff(this.kind);
+  }
+
+  get minPhases() {
+    return this.signs ? REVIEW_PHASES_MIN : 1;
+  }
+
+  get hint() {
+    return this.signs ? ReviewChainText.HINT : ReviewChainText.HINT_WEEKLY;
+  }
+
+  // Said while the weeks have no reviewers of their own.
+  get weeklyNote() {
+    return this.signs || this.savedPhases.length > 0 ? null : ReviewChainText.WEEKLY_UNSET;
+  }
+
   // Only a class report has phases for one class; those of the IEP are of the whole unit.
   get hasClassScope() {
     return this.group === ReviewGroup.GENERAL;
@@ -226,8 +244,8 @@ export class ReportSubjectsAdminState {
 
   #showPhases() {
     const saved = this.savedPhases.map((phase) => phase.reviewers.map((row) => row.id));
-    // A report has a review and a sign-off at least: what is not set yet is shown empty.
-    this.phases = [...saved, [], []].slice(0, Math.max(saved.length, REVIEW_PHASES_MIN));
+    // What is not set yet is shown empty: a review and a sign-off, or the one phase of the weeks.
+    this.phases = [...saved, [], []].slice(0, Math.max(saved.length, this.minPhases));
     this.#chainBaseline.reset();
   }
 
@@ -263,12 +281,12 @@ export class ReportSubjectsAdminState {
   }
 
   get canAddPhase() {
-    return this.phases.length < LIMITS.REVIEW_PHASES_MAX;
+    return this.signs && this.phases.length < LIMITS.REVIEW_PHASES_MAX;
   }
 
   // Every phase has a reviewer, and there is a review and a sign-off: what the server needs.
   get canSaveChain() {
-    return this.chainDirty && !this.savingChain && this.phases.length >= REVIEW_PHASES_MIN && this.phases.every((ids, index) => ids.length > 0 && this.roleProblem(index) === null);
+    return this.chainDirty && !this.savingChain && this.phases.length >= this.minPhases && this.phases.every((ids, index) => ids.length > 0 && this.roleProblem(index) === null);
   }
 
   // Whether a phase is left without a reviewer, so the page says so.
@@ -344,7 +362,7 @@ export class ReportSubjectsAdminState {
 
   // What a phase is called, by its place in the chain being set.
   phaseNameOf(index: number) {
-    return reviewPhaseName(index, this.phases.length);
+    return this.signs ? reviewPhaseName(index, this.phases.length) : ReviewPhaseName.REVIEWER;
   }
 
   get canCopy() {
@@ -353,13 +371,13 @@ export class ReportSubjectsAdminState {
 
   copyPhases() {
     if (!this.canCopy) return;
-    this.copied = { group: this.group, phases: this.phases.map((ids) => [...ids]) };
+    this.copied = { group: this.group, signs: this.signs, phases: this.phases.map((ids) => [...ids]) };
     toast.success(ReviewChainText.COPIED);
   }
 
-  // Pasting gives something only within the group it was copied from, and when it differs from what is shown.
+  // Pasting gives something only within the group it was copied from, between reports with the same kind of phases, and when it differs from what is shown.
   get canPaste() {
-    return this.copied?.group === this.group && !this.savingChain && JSON.stringify(this.copied.phases) !== JSON.stringify(this.phases);
+    return this.copied?.group === this.group && this.copied.signs === this.signs && !this.savingChain && JSON.stringify(this.copied.phases) !== JSON.stringify(this.phases);
   }
 
   // The copied phases here, keeping only the people who can review this report type in this unit; a phase left with nobody asks for a reviewer.
@@ -385,7 +403,7 @@ export class ReportSubjectsAdminState {
     const unit = this.unit;
     if (!unit || !this.canSaveChain) return;
     const from = this.hasPeriods && this.period !== FROM_START ? this.period : null;
-    const message = chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name, from ? periodName(this.periodOptions, from) : null);
+    const message = this.signs ? chainMessage(this.phases.length, REVIEW_KIND_LABEL[this.kind], unit.name, from ? periodName(this.periodOptions, from) : null) : weeklyChainMessage(unit.name);
     const sure = await confirm.ask({ title: ReportSetupConfirmText.CHAIN_TITLE, message, confirmLabel: ReportSetupConfirmText.SAVE });
     if (!sure) return;
     this.savingChain = true;

@@ -87,6 +87,9 @@ export type IepEvidenceResponse = {
   // Where the coordinator's review of the week stands, null before it is sent; the words asked to put right while it waits for the teacher.
   review_status: "IN_REVIEW" | "APPROVED" | "REVISION_REQUESTED" | null;
   review_note: string | null;
+  // While the week is in review: whether the caller decides on it, and whether nobody set as a reviewer can.
+  can_review: boolean;
+  review_blocked: boolean;
 };
 
 export type IepEvidenceWeekItem = {

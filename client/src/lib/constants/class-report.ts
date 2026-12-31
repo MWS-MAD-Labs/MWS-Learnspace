@@ -195,6 +195,8 @@ export enum ReportSetupConfirmText {
   CHAIN_REVIEWED = "are reviewed in",
   CHAIN_PHASES = "phases.",
   CHAIN_PHASE = "phase.",
+  WEEKLY_OF = "of",
+  WEEKLY_REVIEWED = "is reviewed by the reviewers you picked. One of them is enough to approve a week, and the weeks waiting now go to them.",
   CHAIN_EFFECT = "Reports under review now go on from the first phase that changed, and the approvals from there on are cleared.",
   CHAIN_FROM = "From",
   CHAIN_PERIOD_EFFECT = "Reports of these periods under review now go on from the first phase that changed, and the approvals from there on are cleared. Earlier periods keep their phases.",

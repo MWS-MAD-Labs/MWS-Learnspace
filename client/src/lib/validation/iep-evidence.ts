@@ -67,7 +67,9 @@ export const evidenceSchema = z.object({
   can_manage: z.boolean(),
   review_status: z.enum(["IN_REVIEW", "APPROVED", "REVISION_REQUESTED"]).nullable().default(null),
   review_note: z.string().max(LIMITS.IEP_EVIDENCE_TEXT_MAX).nullable().default(null),
-  // What the coordinator asked to be put right in the week, while its report waits for the teacher.
+  // While the week is in review: whether the reader decides on it, and whether nobody set as a reviewer can.
+  can_review: z.boolean().default(false),
+  review_blocked: z.boolean().default(false),
 });
 
 export const evidenceWeeksSchema = z.object({

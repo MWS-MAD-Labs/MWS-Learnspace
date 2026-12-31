@@ -27,7 +27,7 @@
         {#if admin.unit}
           <IconButton label={ReviewChainText.COPY} icon={Copy} variant={ButtonVariant.GHOST} disabled={!admin.canCopy} onclick={() => admin.copyPhases()} />
           <IconButton label={ReviewChainText.PASTE} icon={ClipboardPaste} variant={ButtonVariant.GHOST} disabled={!admin.canPaste} onclick={() => admin.pastePhases()} />
-          <AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />
+          {#if admin.signs}<AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />{/if}
           <Button label={ReportSubjectsText.SAVE} ariaLabel={ReviewChainText.SAVE} title={ReviewChainText.SAVE} disabled={!admin.canSaveChain} loading={admin.savingChain} onclick={() => void admin.saveChain()} />
         {/if}
       {/snippet}
@@ -56,7 +56,8 @@
                 {#each admin.warnings as warning (warning)}<p>{warning}</p>{/each}
               </div>
             {/if}
-            <p class="muted">{ReviewChainText.HINT}</p>
+            <p class="muted">{admin.hint}</p>
+            {#if admin.weeklyNote}<p class="muted" role="note">{admin.weeklyNote}</p>{/if}
             {#if admin.classScope === ReviewScope.CLASS && admin.classChain?.inherited}<p class="muted" role="note">{ReviewChainText.INHERITED}</p>{/if}
             {#if admin.periodNote}<p class="muted" role="note">{admin.periodNote}</p>{/if}
             <ol class="phases">
@@ -78,11 +79,13 @@
                       onchange={(values) => admin.setReviewers(index, values)}
                     />
                   </div>
-                  <div class="phase-actions">
-                    <IconButton label="{ReviewChainText.MOVE_UP}: {admin.phaseNameOf(index)}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canMovePhase(index, -1)} onclick={() => admin.movePhase(index, -1)} />
-                    <IconButton label="{ReviewChainText.MOVE_DOWN}: {admin.phaseNameOf(index)}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canMovePhase(index, 1)} onclick={() => admin.movePhase(index, 1)} />
-                    <IconButton label="{ReviewChainText.REMOVE_PHASE}: {admin.phaseNameOf(index)}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemovePhase(index)} onclick={() => admin.removePhase(index)} />
-                  </div>
+                  {#if admin.signs}
+                    <div class="phase-actions">
+                      <IconButton label="{ReviewChainText.MOVE_UP}: {admin.phaseNameOf(index)}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canMovePhase(index, -1)} onclick={() => admin.movePhase(index, -1)} />
+                      <IconButton label="{ReviewChainText.MOVE_DOWN}: {admin.phaseNameOf(index)}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canMovePhase(index, 1)} onclick={() => admin.movePhase(index, 1)} />
+                      <IconButton label="{ReviewChainText.REMOVE_PHASE}: {admin.phaseNameOf(index)}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemovePhase(index)} onclick={() => admin.removePhase(index)} />
+                    </div>
+                  {/if}
                 </li>
               {/each}
             </ol>

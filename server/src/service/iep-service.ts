@@ -41,6 +41,7 @@ import type {
 import { IepAccessService } from "./iep-access-service";
 import { IepProgramService } from "./iep-program-service";
 import { IepCoverageService } from "./iep-coverage-service";
+import { IepWeekReviewerService } from "./iep-week-reviewer-service";
 import { awaitingReportIds } from "./iep-report-review-service";
 
 const has = (principal: AuthPrincipal, permission: Permission) => principal.user.permissions.includes(permission);
@@ -87,11 +88,12 @@ export function currentPlanOf<T extends { period_start: Date; period_end: Date }
 export class IepService {
   static async list(query: IepListQuery, principal: AuthPrincipal): Promise<IepStudentListResponse> {
     const waiting = await awaitingReportIds(principal);
+    const waitingWeeks = await IepWeekReviewerService.awaiting(principal);
     const queue = query.queue ?? IepQueue.ALL;
     const today = todayIn(SCHOOL_TIME_ZONE);
     const reach = await IepAccessService.reach(principal);
     const candidates = await prismaClient.student.findMany({
-      where: { AND: [reach, ...(query.search ? [{ OR: [{ full_name: { contains: query.search, mode: "insensitive" as const } }, { nis: { contains: query.search, mode: "insensitive" as const } }] }] : []), ...(queue === IepQueue.REPORTS_TO_REVIEW ? [{ iep_reports: { some: { id: { in: waiting } } } }] : [])] },
+      where: { AND: [reach, ...(query.search ? [{ OR: [{ full_name: { contains: query.search, mode: "insensitive" as const } }, { nis: { contains: query.search, mode: "insensitive" as const } }] }] : []), ...(queue === IepQueue.REPORTS_TO_REVIEW ? [{ OR: [{ iep_reports: { some: { id: { in: waiting } } } }, { id: { in: waitingWeeks } }] }] : [])] },
       orderBy: [{ full_name: "asc" }, { id: "asc" }],
       select: { id: true, iep_plans: { select: { id: true, period_start: true, period_end: true, readiness: true, closed_at: true } } },
     });
@@ -106,6 +108,7 @@ export class IepService {
     const calendar = await IepWeekService.calendar(prismaClient);
     const counts = await prismaClient.iepReport.groupBy({ by: ["student_id"], where: { student_id: { in: pageIds }, id: { in: waiting } }, _count: { _all: true } });
     const awaiting = new Map(counts.map((row) => [row.student_id, row._count._all]));
+    for (const id of waitingWeeks) awaiting.set(id, (awaiting.get(id) ?? 0) + 1);
     const openNotes = new Map(
       (await prismaClient.iepPlanNote.groupBy({ by: ["plan_id"], where: { plan_id: { in: planIds }, resolved_at: null }, _count: { _all: true } })).map((row) => [row.plan_id, row._count._all]),
     );
@@ -137,12 +140,13 @@ export class IepService {
     };
   }
 
-  // How many students each list of the coordinator or the director holds.
+  // How many students each list of the coordinator or the director holds: a report or a week waits for them.
   static async queueCounts(principal: AuthPrincipal): Promise<IepQueueCountsResponse> {
     const reach = await IepAccessService.reach(principal);
+    const weeks = await IepWeekReviewerService.awaiting(principal);
     const [all, reports] = await Promise.all([
       prismaClient.student.count({ where: reach }),
-      prismaClient.student.count({ where: { AND: [reach, { iep_reports: { some: { id: { in: await awaitingReportIds(principal) } } } }] } }),
+      prismaClient.student.count({ where: { AND: [reach, { OR: [{ iep_reports: { some: { id: { in: await awaitingReportIds(principal) } } } }, { id: { in: weeks } }] }] } }),
     ]);
     return { all, reports_to_review: reports, attention: reports > 0 };
   }

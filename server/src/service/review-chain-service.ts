@@ -1,7 +1,7 @@
 import { ResponseError } from "../error/response-error";
 import { AuthErrorMessage } from "../constants/auth";
 import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
-import { classReviewKind, holdsRole, IEP_REVIEW_KIND, iepTypeOfReview, isClassReviewKind, isNarrativeReport, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, reviewPhaseName, reviewPhaseRole, rolePermissions } from "../constants/iep-narrative";
+import { classReviewKind, endsWithSignOff, holdsRole, IEP_REVIEW_KIND, iepTypeOfReview, isClassReviewKind, isNarrativeReport, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, ReviewPhaseName, reviewPhaseName, reviewPhaseRole, rolePermissions } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
 import { ClassNarrativeStatus, ClassReportKind, IepNarrativeStatus, type Prisma, ReviewKind, UserNotificationKind } from "../generated/prisma/client";
@@ -17,7 +17,7 @@ import { UserNotificationService } from "./user-notification-service";
 type Phases = ReviewChainResponse["phases"];
 
 // The phases of a unit; a unit without any for a class report (fallback) has nobody who may decide until they are set.
-// `unsigned`: nobody who may sign off is set, so the last phase waits. `kind`: whose permissions its phases ask for.
+// `unsigned`: nobody who may sign off (or review, for the weeks of the IEP) is set, so the last phase waits. `kind`: whose permissions its phases ask for.
 export type ReviewChain = { kind: ReviewKind; fallback: boolean; phases: Phases; unsigned?: boolean };
 
 type ReviewGaps = { waiting: { month: string; count: number }[]; classes: string[] };
@@ -41,10 +41,18 @@ const monthAfter = (from: Date, months: number) => new Date(Date.UTC(from.getUTC
 export class ReviewChainService {
   static read(rows: PhaseRow[], kind: ReviewKind): ReviewChain {
     if (rows.length === 0) return noPhases(kind);
+    if (!endsWithSignOff(kind)) return ReviewChainService.reviewersOnly(rows, kind);
     // A chain ends with the sign-off. One saved with a lone review, from before that was asked for, waits there until someone is set.
     const all: PhaseRow[] = rows.length === 1 ? [...rows, { position: rows[0]!.position + 1, reviewers: [] }] : rows;
     const phases = all.map((row, index) => ({ position: row.position, name: reviewPhaseName(index, all.length), role: reviewPhaseRole(index, all.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) }));
     return { kind, fallback: false, phases, unsigned: !all.at(-1)!.reviewers.some((entry) => holdsRole(kind, ReviewPhaseRole.SIGN_OFF, entry.user.permissions)) };
+  }
+
+  // The one phase of a document with no sign-off: everyone set for it, also where more than one phase was saved before.
+  private static reviewersOnly(rows: PhaseRow[], kind: ReviewKind): ReviewChain {
+    const users = new Map(rows.flatMap((row) => row.reviewers).map((entry) => [entry.user.id, entry.user]));
+    const reviewers = [...users.values()].map((user) => ({ id: user.id, name: user.full_name ?? user.email })).sort(byName);
+    return { kind, fallback: false, phases: [{ position: 0, name: ReviewPhaseName.REVIEWER, role: ReviewPhaseRole.REVIEW, reviewers }], unsigned: ![...users.values()].some((user) => holdsRole(kind, ReviewPhaseRole.REVIEW, user.permissions)) };
   }
 
   // The versions of one kind of chain, oldest first, each with its phases in order.
@@ -85,6 +93,8 @@ export class ReviewChainService {
 
   // What the chain still lacks, whoever teaches the class.
   static unset(chain: ReviewChain): ReviewBlock | null {
+    // The weeks of the IEP keep the coordinators of the unit until reviewers are set.
+    if (!endsWithSignOff(chain.kind)) return chain.unsigned ? ReviewBlock.NO_REVIEWER_LEFT : null;
     if (chain.fallback) return ReviewBlock.NO_PHASES;
     return chain.unsigned ? ReviewBlock.NO_SIGN_OFF : null;
   }
@@ -340,7 +350,10 @@ export class ReviewChainService {
 
   // The same for the IEP reports of the unit with the reviewers. They are not told one by one: what waits for a person is read from the reports.
   private static async restartIep(tx: Prisma.TransactionClient, unitId: string, kind: ReviewKind, kept: number) {
-    const open = { status: IepNarrativeStatus.EDITOR_REVIEW, report: { report_type: iepTypeOfReview(kind)!, student: { class: { grade: { unit_id: unitId } } } } };
+    const type = iepTypeOfReview(kind);
+    // A week has no phase to go back to: it waits for whoever is set now.
+    if (!type) return;
+    const open = { status: IepNarrativeStatus.EDITOR_REVIEW, report: { report_type: type, student: { class: { grade: { unit_id: unitId } } } } };
     await tx.iepNarrativeApproval.deleteMany({ where: { phase: { gte: kept }, narrative: open } });
     await tx.iepNarrative.updateMany({ where: { ...open, review_phase: { gt: kept } }, data: { review_phase: kept } });
     await tx.iepNarrative.updateMany({ where: open, data: { version: { increment: 1 } } });

@@ -8,8 +8,8 @@ export { IepNarrativePart, ReviewKind } from "../generated/prisma/client";
 export type NarrativeReportType = Exclude<IepReportType, typeof IepReportType.WEEKLY>;
 export const isNarrativeReport = (type: IepReportType): type is NarrativeReportType => type !== IepReportType.WEEKLY;
 
-// The documents a unit sets the review phases of: the weekly report is not one of them.
-export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_MID_SEMESTER, ReviewKind.CLASS_SEMESTER, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
+// The documents a unit sets the reviewers of. The weeks of the IEP have one phase and no sign-off.
+export const REVIEW_KINDS = [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_MID_SEMESTER, ReviewKind.CLASS_SEMESTER, ReviewKind.IEP_WEEKLY, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER] as const;
 
 // The chain each kind of class report is reviewed by, and back.
 export const CLASS_REVIEW_KIND: Record<ClassReportKind, ReviewKind> = {
@@ -19,6 +19,8 @@ export const CLASS_REVIEW_KIND: Record<ClassReportKind, ReviewKind> = {
 };
 export const classReviewKind = (kind: ClassReportKind) => CLASS_REVIEW_KIND[kind];
 export const reportKindOfReview = (kind: ReviewKind) => (Object.keys(CLASS_REVIEW_KIND) as ClassReportKind[]).find((report) => CLASS_REVIEW_KIND[report] === kind) ?? null;
+// Whether the chain ends with the Principal Sign-off: every document but the weeks of the IEP.
+export const endsWithSignOff = (kind: ReviewKind) => kind !== ReviewKind.IEP_WEEKLY;
 export const isClassReviewKind = (kind: ReviewKind) => reportKindOfReview(kind) !== null;
 
 // What a phase asks of its reviewers: to review or to sign off. The permissions are those of the document: report.manage or report.review and
@@ -54,6 +56,7 @@ export enum ReviewPhaseName {
   EDITOR = "Editor Review",
   REVIEW = "Review",
   SIGN_OFF = "Principal Sign-off",
+  REVIEWER = "Reviewer",
 }
 
 // What a phase is called, by its place: the last phase is the sign-off of the principal, a lone review is the editor, the others are counted.
@@ -80,7 +83,7 @@ export const IEP_NARRATIVE_PARTS: Record<NarrativeReportType, readonly IepNarrat
 };
 
 export enum IepNarrativeErrorMessage {
-  INVALID_KIND = "Kind must be CLASS_REPORT, IEP_MONTHLY, IEP_MID_SEMESTER or IEP_SEMESTER",
+  INVALID_KIND = "Kind must be CLASS_REPORT, CLASS_MID_SEMESTER, CLASS_SEMESTER, IEP_WEEKLY, IEP_MONTHLY, IEP_MID_SEMESTER or IEP_SEMESTER",
   INVALID_PART = "Unknown part of the narrative",
   PART_NOT_FOR_REPORT = "This part is not written for this kind of report",
   INVALID_VALUE = "The value does not fit this part",

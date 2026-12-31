@@ -538,6 +538,7 @@ export enum ReviewKind {
   CLASS_REPORT = "CLASS_REPORT",
   CLASS_MID_SEMESTER = "CLASS_MID_SEMESTER",
   CLASS_SEMESTER = "CLASS_SEMESTER",
+  IEP_WEEKLY = "IEP_WEEKLY",
   IEP_MONTHLY = "IEP_MONTHLY",
   IEP_MID_SEMESTER = "IEP_MID_SEMESTER",
   IEP_SEMESTER = "IEP_SEMESTER",
@@ -552,6 +553,7 @@ export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
   [ReviewKind.CLASS_REPORT]: "Monthly",
   [ReviewKind.CLASS_MID_SEMESTER]: "Mid Semester",
   [ReviewKind.CLASS_SEMESTER]: "Semester",
+  [ReviewKind.IEP_WEEKLY]: "IEP Weekly",
   [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
   [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
   [ReviewKind.IEP_SEMESTER]: "IEP Semester",
@@ -570,8 +572,11 @@ export const REVIEW_GROUP_LABEL: Record<ReviewGroup, string> = {
 
 export const REVIEW_GROUP_KINDS: Record<ReviewGroup, readonly ReviewKind[]> = {
   [ReviewGroup.GENERAL]: [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_MID_SEMESTER, ReviewKind.CLASS_SEMESTER],
-  [ReviewGroup.IEP]: [ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER],
+  [ReviewGroup.IEP]: [ReviewKind.IEP_WEEKLY, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER],
 };
+
+// Whether the chain ends with the Principal Sign-off: every document but the weeks of the IEP, which have one phase.
+export const endsWithSignOff = (kind: ReviewKind) => kind !== ReviewKind.IEP_WEEKLY;
 
 // Where a point of a revision request stands: open until the writer answers it, by fixing it or by asking what it means.
 export enum NarrativeRevisionStatus {
@@ -613,6 +618,9 @@ export enum ReviewChainText {
   INHERITED = "Uses the phases of the whole unit",
   TITLE = "Review Phases",
   HINT = "Everyone in a phase approves before the next one. The report goes to families after the sign-off.",
+  HINT_WEEKLY = "One of the reviewers is enough to approve a week. A student's own SE Teacher cannot review it.",
+  WEEKLY_UNSET = "No reviewers are set yet: the IEP coordinators of the unit review the weeks.",
+  WEEKLY_NOBODY = "None of the reviewers set can review an IEP any more, so the weeks wait. Pick another reviewer.",
   NOT_COMPLETE = "Not Complete",
   STILL_TO_SET = "Still to set in this unit:",
   REPORT = "report",
@@ -674,6 +682,7 @@ export enum ReviewPhaseName {
   EDITOR = "Editor Review",
   REVIEW = "Review",
   SIGN_OFF = "Principal Sign-off",
+  REVIEWER = "Reviewer",
 }
 
 // The names of the levels of the narrative of a unit, set for each report type.

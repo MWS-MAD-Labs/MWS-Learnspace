@@ -56,6 +56,23 @@ describe("the review phases of the class reports", () => {
     expect(names(3)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
   });
 
+  it("keeps the one phase of the IEP Weekly apart: not pasted into the other reports, nor theirs into it", () => {
+    const admin = adminWith();
+    admin.showKind(ReviewKind.IEP_MONTHLY);
+    admin.setReviewers(0, [EDITOR]);
+    admin.copyPhases();
+    admin.showKind(ReviewKind.IEP_SEMESTER);
+    expect(admin.canPaste).toBe(true);
+    admin.showKind(ReviewKind.IEP_WEEKLY);
+    expect([admin.phases, admin.phaseNameOf(0), admin.canAddPhase, admin.canPaste]).toEqual([[[]], "Reviewer", false, false]);
+  });
+
+  it("warns when none of the reviewers of the weeks can review any more, and not while none is set", () => {
+    const unit = (missing: ReviewBlock | null) => ({ id: UNIT, name: "Kindergarten", phases: [], chains: [{ kind: ReviewKind.IEP_WEEKLY, phases: [], versions: [], missing, waiting: [], classes: [] }] }) as unknown as GradeSetup["units"][number];
+    expect(chainWarnings(unit(null), ReviewGroup.IEP, ReviewKind.IEP_WEEKLY)).toEqual([]);
+    expect(chainWarnings(unit(ReviewBlock.NO_REVIEWER_LEFT), ReviewGroup.IEP, ReviewKind.IEP_WEEKLY)).toEqual(["None of the reviewers set can review an IEP any more, so the weeks wait. Pick another reviewer."]);
+  });
+
   it("starts a class report with an empty review and sign-off, adds reviews before the sign-off, and saves the reviewers only", async () => {
     const admin = adminWith();
     admin.showKind(ReviewKind.CLASS_SEMESTER);
@@ -92,7 +109,7 @@ describe("the review phases of the class reports", () => {
     expect(admin.phases).toEqual([[OUTSIDER], [EDITOR], [PRINCIPAL]]);
     // An IEP report is set the same way.
     const iep = adminWith();
-    iep.showGroup(ReviewGroup.IEP);
+    iep.showKind(ReviewKind.IEP_MONTHLY);
     expect([iep.phases.length, iep.phaseNameOf(1), iep.canRemovePhase(0), iep.canRemovePhase(1)]).toEqual([2, "Principal Sign-off", false, false]);
     iep.addPhase();
     expect([iep.phaseNameOf(1), iep.phaseNameOf(2)]).toEqual(["Review 2", "Principal Sign-off"]);
@@ -113,7 +130,7 @@ describe("the review phases of the class reports", () => {
     expect(admin.canSaveChain).toBe(false);
     // The IEP names its own permissions.
     const iep = adminWith();
-    iep.showGroup(ReviewGroup.IEP);
+    iep.showKind(ReviewKind.IEP_MONTHLY);
     iep.candidates = [editor, principal];
     iep.phases = [[PRINCIPAL], [EDITOR]];
     expect([iep.phaseError(0), iep.phaseError(1)]).toEqual(["Only people who manage IEPs (iep.manage) can review", "Only the principal (iep.approve) can sign off"]);
@@ -127,6 +144,9 @@ describe("the review phases of the class reports", () => {
     // Pasting the same phases back changes nothing.
     expect(admin.canPaste).toBe(false);
     admin.showGroup(ReviewGroup.IEP);
+    admin.candidates = [editor, principal];
+    expect(admin.canPaste).toBe(false);
+    admin.showKind(ReviewKind.IEP_MONTHLY);
     admin.candidates = [editor, principal];
     expect(admin.canPaste).toBe(false);
     admin.pastePhases();
@@ -152,7 +172,7 @@ describe("the review phases of the class reports", () => {
     admin.showKind(ReviewKind.CLASS_REPORT);
     admin.classScope = ReviewScope.CLASS;
     admin.showGroup(ReviewGroup.IEP);
-    expect([admin.group, admin.kindOptions.map((row) => row.label), admin.hasClassScope, admin.classScope]).toEqual([ReviewGroup.IEP, ["IEP Monthly", "IEP Mid Semester", "IEP Semester"], false, ReviewScope.UNIT]);
+    expect([admin.group, admin.kindOptions.map((row) => row.label), admin.hasClassScope, admin.classScope]).toEqual([ReviewGroup.IEP, ["IEP Weekly", "IEP Monthly", "IEP Mid Semester", "IEP Semester"], false, ReviewScope.UNIT]);
   });
 
   it("marks a unit per group, and warns what waits, for which months, and what is still to set", () => {

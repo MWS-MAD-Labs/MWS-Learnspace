@@ -57,6 +57,8 @@ export const evidenceWeek = (over: Partial<Evidence> = {}): Evidence => ({
   can_manage: false,
   review_status: null,
   review_note: null,
+  can_review: false,
+  review_blocked: false,
   ...over,
 });
 

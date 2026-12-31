@@ -2,7 +2,7 @@ import { z } from "zod";
 import { AcademicErrorMessage } from "../constants/academic";
 import { ClassReportCommand, ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
 import { ClassReportKind, ReportScale } from "../generated/prisma/client";
-import { IepNarrativeErrorMessage, isClassReviewKind, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
+import { endsWithSignOff, IepNarrativeErrorMessage, isClassReviewKind, REVIEW_KINDS, ReviewKind } from "../constants/iep-narrative";
 import { ClassNarrativeErrorMessage, HomeroomSummarySection, NarrativePart, NarrativeRevisionStatus, OBJECTIVE_LEVELS } from "../constants/class-narrative";
 import { LIMITS } from "../constants/limits";
 
@@ -150,7 +150,8 @@ export class ClassNarrativeValidation {
     })
     .strict()
     .refine((value) => value.phases.length > 0 || value.effective_from !== null, { message: ClassNarrativeErrorMessage.PHASES_REQUIRED, path: ["phases"] })
-    .refine((value) => value.phases.length !== 1, { message: ClassNarrativeErrorMessage.SIGN_OFF_REQUIRED, path: ["phases"] })
+    .refine((value) => !endsWithSignOff(value.kind) || value.phases.length !== 1, { message: ClassNarrativeErrorMessage.SIGN_OFF_REQUIRED, path: ["phases"] })
+    .refine((value) => endsWithSignOff(value.kind) || value.phases.length <= 1, { message: ClassNarrativeErrorMessage.ONE_PHASE, path: ["phases"] })
     .refine((value) => value.effective_from === null || isClassReviewKind(value.kind), { message: ClassNarrativeErrorMessage.EFFECTIVE_FROM_IEP, path: ["effective_from"] })
     .refine((value) => {
       const ids = value.phases.flatMap((phase) => phase.reviewer_ids);

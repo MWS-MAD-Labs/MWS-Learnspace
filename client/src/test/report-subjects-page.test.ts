@@ -221,7 +221,9 @@ describe("the report subjects page", () => {
     // The IEP is its own group, of the whole unit only.
     expect(screen.getByRole("button", { name: /^For/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "IEP" }));
-    expect(screen.getByRole("button", { name: /^Report\b/ })).toHaveTextContent("IEP Monthly");
+    expect(screen.getByRole("button", { name: /^Report\b/ })).toHaveTextContent("IEP Weekly");
+    await userEvent.click(screen.getByRole("button", { name: /^Report\b/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
     expect(screen.queryByRole("button", { name: /^For/ })).toBeNull();
     // The saved review of that type is shown with the sign-off still to set, and nothing is saved yet.
     expect(await screen.findByText("Editor Review")).toBeInTheDocument();
@@ -237,6 +239,31 @@ describe("the report subjects page", () => {
     expect(screen.getByRole("radio", { name: "General" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
     await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_MONTHLY", phases: [{ reviewer_ids: [BUDI] }, { reviewer_ids: [ANA] }] }));
+  });
+
+  it("gives the IEP Weekly one row of reviewers, with no phase to add, move or remove", async () => {
+    const fetchMock = mockApi({
+      [ApiPath.GRADES]: [ok(setup())],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])],
+      [unitReviewCandidatesPath(UNIT, "IEP_WEEKLY")]: [ok([{ id: ANA, name: "Ana Reviewer", can_review: true, can_sign_off: false }, { id: BUDI, name: "Budi Principal", can_review: false, can_sign_off: true }])],
+      [unitReviewChainPath(UNIT)]: [ok({})],
+    });
+    render(PhasesPage);
+    await userEvent.click(await screen.findByRole("radio", { name: "IEP" }));
+
+    expect(screen.getByText(/One of the reviewers is enough to approve a week/)).toBeInTheDocument();
+    expect(screen.getByText(/the IEP coordinators of the unit review the weeks/)).toBeInTheDocument();
+    expect(screen.queryByText("Principal Sign-off")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add Phase|Move Phase|Remove Phase/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Reviewer/ }));
+    expect(await screen.findByRole("option", { name: "Ana Reviewer" })).toBeInTheDocument();
+    // Whoever only signs off cannot review a week.
+    expect(screen.queryByRole("option", { name: "Budi Principal" })).toBeNull();
+    await userEvent.click(screen.getByRole("option", { name: "Ana Reviewer" }));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/^IEP Weekly of Elementary is reviewed by the reviewers you picked\. One of them is enough/) }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "IEP_WEEKLY", phases: [{ reviewer_ids: [ANA] }] }));
   });
 
   it("starts the phases of a class report from a period: a period without its own follows the earlier ones, Save sends it, and its own can be removed after asking", async () => {

@@ -73,6 +73,8 @@ export enum IepNarrativeMessage {
 }
 
 export enum IepErrorMessage {
+  WEEK_NOT_REVIEWER = "The weeks of this unit are reviewed by the people set in Report Setup",
+  WEEK_OWN_STUDENT = "You support this student, so another reviewer decides on the week",
   INVALID_ID = "Invalid id",
   INVALID_PAGE = "Page must be a positive whole number",
   INVALID_PAGE_SIZE = "Size must be a whole number from 1 to 100",

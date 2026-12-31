@@ -1,4 +1,4 @@
-import { DEFAULT_SCALE, NarrativeKind, REVIEW_GROUP_KINDS, REVIEW_KIND_LABEL, ReportScaleText, ReviewBlock, ReviewChainText, type ReviewGroup, type ReviewKind } from "#lib/constants/class-narrative.ts";
+import { DEFAULT_SCALE, NarrativeKind, REVIEW_GROUP_KINDS, REVIEW_KIND_LABEL, ReportScaleText, ReviewBlock, ReviewChainText, ReviewKind, type ReviewGroup } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, SCALE_LEVEL_NAMES, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -129,6 +129,8 @@ export const subjectsMessage = (count: number, where: string, effect: string) =>
 export const chainMessage = (phases: number, kind: string, unit: string, from: string | null = null) =>
   `${from ? `${ReportSetupConfirmText.CHAIN_FROM} ${from}, ` : ""}${kind} ${ReportSetupConfirmText.CHAIN_OF} ${unit} ${ReportSetupConfirmText.CHAIN_REVIEWED} ${phases} ${phases === 1 ? ReportSetupConfirmText.CHAIN_PHASE : ReportSetupConfirmText.CHAIN_PHASES} ${from ? ReportSetupConfirmText.CHAIN_PERIOD_EFFECT : ReportSetupConfirmText.CHAIN_EFFECT}`;
 
+export const weeklyChainMessage = (unit: string) => `${REVIEW_KIND_LABEL[ReviewKind.IEP_WEEKLY]} ${ReportSetupConfirmText.WEEKLY_OF} ${unit} ${ReportSetupConfirmText.WEEKLY_REVIEWED}`;
+
 // The parts of the report setup: the subjects of each grade, then what each unit sets for itself.
 export const reportSetupTabs = (permissions: readonly string[]) =>
   permissions.includes(Permission.REPORT_MANAGE)
@@ -159,6 +161,7 @@ export function chainWarnings(unit: SetupUnit, group: ReviewGroup, kind: ReviewK
   const chain = unit.chains.find((row) => row.kind === kind);
   const warnings: string[] = [];
   if (chain) {
+    if (chain.missing === ReviewBlock.NO_REVIEWER_LEFT) warnings.push(ReviewChainText.WEEKLY_NOBODY);
     const covered = (month: string) => versionInForce(chain.versions, month) !== null;
     for (const [rows, reason] of [[chain.waiting.filter((row) => covered(row.month)), ReviewChainText.WAITS_SIGN_OFF], [chain.waiting.filter((row) => !covered(row.month)), ReviewChainText.WAITS_PHASES]] as const) {
       if (rows.length === 0) continue;

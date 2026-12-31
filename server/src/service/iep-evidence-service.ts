@@ -39,6 +39,7 @@ import { IepProgramService } from "./iep-program-service";
 import { IepReportAutomationService } from "./iep-report-automation-service";
 import { IepCoverageService } from "./iep-coverage-service";
 import { IepService } from "./iep-service";
+import { IepWeekReviewerService } from "./iep-week-reviewer-service";
 import { IepYearlyErrorMessage } from "../constants/iep-yearly";
 import { planWeeksOf } from "./iep-plan-weeks";
 import { goalIsIn, pickedGoalIds } from "./iep-week-goal-picked";
@@ -135,7 +136,7 @@ export async function planForWriteIn(tx: Tx, planId: string) {
 export const evidenceForWrite = (tx: Tx, planId: string, week: string) =>
   tx.iepWeeklyEvidence.findUnique({
     where: { plan_id_week_starting: { plan_id: planId, week_starting: parseIsoDate(week) } },
-    select: { id: true, version: true, status: true, entries: { select: { goal_id: true, achievement_confirmed: true } } },
+    select: { id: true, version: true, status: true, review_status: true, entries: { select: { goal_id: true, achievement_confirmed: true } } },
   });
 
 
@@ -211,10 +212,13 @@ export async function respond(planId: string, week: string, principal: AuthPrinc
   const holidayNames = await IepCoverageService.holidayNamesOf((await unitsOf(plan)).find((unit) => unit.start === week)!);
   const picked = await pickedGoalIds(prismaClient, planId, week);
   const last = (await unitsOf(plan)).find((unit) => unit.start === week)?.last ?? false;
-  return toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), await shortGoalNumbersOf(prismaClient, plan.student_id), picked, last);
+  // Who decides matters only while the week waits for a decision.
+  const waiting = evidence?.status === IepEvidenceStatus.SUBMITTED && evidence.review_status === IepEvidenceReview.IN_REVIEW;
+  const reviewer = waiting ? (await IepWeekReviewerService.of([plan.student_id], principal)).get(plan.student_id) : undefined;
+  return { ...toResponse(plan, week, evidence, principal, holidayNames, await goalNumbersOf(prismaClient, plan.student_id), await shortGoalNumbersOf(prismaClient, plan.student_id), picked, last), can_review: reviewer?.may ?? false, review_blocked: reviewer?.blocked ?? false };
 }
 
-function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, shortNumbers: ReadonlyMap<string, string>, picked: ReadonlySet<string> | null, last: boolean): IepEvidenceResponse {
+function toResponse(plan: Awaited<ReturnType<typeof loadPlan>>, week: string, evidence: EvidenceRow | null, principal: AuthPrincipal, holidayNames: string[], numbers: ReadonlyMap<string, number>, shortNumbers: ReadonlyMap<string, string>, picked: ReadonlySet<string> | null, last: boolean): Omit<IepEvidenceResponse, "can_review" | "review_blocked"> {
   const goals = plan.goals.filter((goal) => (picked ? picked.has(goal.id) : goalIsIn(goal, plan, week)));
   const state = evidenceStateOf(evidence);
   const writable = goals.some((goal) => canWriteGoal(goal, principal));
@@ -442,10 +446,13 @@ export class IepEvidenceService {
   static async reopen(planId: string, request: IepEvidenceReopenRequest, principal: AuthPrincipal): Promise<IepEvidenceResponse> {
     const found = await IepEvidenceService.plan(planId);
     await IepAccessService.assertCanGuide(found.student_id, principal);
+    const reviewer = (await IepWeekReviewerService.of([found.student_id], principal)).get(found.student_id);
     await serializable(async (tx) => {
       const plan = await planForWriteIn(tx, planId);
       const existing = await evidenceForWrite(tx, planId, request.week_starting);
       if (!existing) throw new ResponseError(404, IepErrorMessage.EVIDENCE_NOT_FOUND);
+      // A week in review goes back only by the hand of its reviewers.
+      if (existing.review_status === IepEvidenceReview.IN_REVIEW && !reviewer?.may) throw new ResponseError(403, reviewer?.own ? IepErrorMessage.WEEK_OWN_STUDENT : IepErrorMessage.WEEK_NOT_REVIEWER);
       if (existing.version !== request.expected_version) throw new ResponseError(409, IepErrorMessage.VERSION_CONFLICT);
       if (existing.status !== IepEvidenceStatus.SUBMITTED) throw new ResponseError(409, IepErrorMessage.EVIDENCE_NOT_SUBMITTED);
       const confirmed = existing.entries.filter((entry) => entry.achievement_confirmed).map((entry) => entry.goal_id);

@@ -8,6 +8,7 @@ import { parseIsoDate } from "../utils/date";
 import type { IepEvidenceSubmitRequest } from "../validation/iep-evidence-validation";
 import { IepAccessService } from "./iep-access-service";
 import { IepEvidenceService } from "./iep-evidence-service";
+import { IepWeekReviewerService } from "./iep-week-reviewer-service";
 import { goalIsIn, pickedGoalIds, weekUnitsOf } from "./iep-week-goal-picked";
 
 export type IepWeekSubmitRow = { student: { id: string; full_name: string }; plan_id: string; goals: number; scored: number; written: number; notes_ready: boolean; last_week: boolean; documents: number; submitted: boolean; ready: boolean; review_status: IepEvidenceReview | null; review_note: string | null };
@@ -70,9 +71,11 @@ export class IepWeekSubmitService {
     return { week_starting: week, items: (await draftsOf(week, principal)).map((draft) => draft.row) };
   }
 
-  // The week of every student the coordinator reaches, with where the review stands.
+  // The week of every student whose weeks the person reviews, with where the review stands.
   static async review(week: string, principal: AuthPrincipal): Promise<IepWeekSubmitResponse> {
-    return { week_starting: week, items: (await draftsOf(week, principal, true)).map((draft) => draft.row).filter((row) => row.goals > 0) };
+    const rows = (await draftsOf(week, principal, true)).map((draft) => draft.row).filter((row) => row.goals > 0);
+    const reviewers = await IepWeekReviewerService.of(rows.map((row) => row.student.id), principal);
+    return { week_starting: week, items: rows.filter((row) => reviewers.get(row.student.id)?.may) };
   }
 
   static async submit(week: string, principal: AuthPrincipal): Promise<{ submitted: string[]; skipped: { student_id: string; reason: IepWeekSubmitSkip }[] }> {
