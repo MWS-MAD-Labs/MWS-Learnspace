@@ -43,7 +43,8 @@
   // The one that can be used now stands out: Approve, or Request Revision once there is something to revise.
   const LEADING: IepProgramCommand[] = [IepProgramCommand.APPROVE, IepProgramCommand.SUBMIT, IepProgramCommand.REQUEST_REVISION];
 
-  onMount(() => state.load());
+  // A list may name the IEP to open, of a semester other than the current one.
+  onMount(() => state.load(page.url.searchParams.get("program") ?? undefined));
 </script>
 
 {#snippet commands(offers: ProgramCommandOffer[])}

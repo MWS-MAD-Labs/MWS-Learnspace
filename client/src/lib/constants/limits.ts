@@ -231,6 +231,7 @@ export const LIMITS = {
   // The list of the reports that wait for a person, and the history of one in the tracker.
   WAITING_REPORTS_MAX: 200,
   TRACKER_TRAIL_MAX: 30,
+  IEP_TRACKER_STUDENTS_MAX: 1000,
   NOTIFICATION_REPORT_PERIOD_MAX: 40,
   SUBJECTS_MAX: 500,
   GRADES_MAX: 100,

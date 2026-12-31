@@ -28,6 +28,3 @@ export const showsDot = (item: Pick<NavItem, "attention">, flags: AttentionFlags
 
 const COUNT_SHOWN_MAX = 99;
 export const countLabel = (count: number) => (count > COUNT_SHOWN_MAX ? `${COUNT_SHOWN_MAX}+` : String(count));
-
-// An SE teacher sees what was sent back to them as a number; with none, a dot for the weeks still to write.
-export const workAttention = (work: { revisions: number; attention: boolean }): Attention => (work.revisions > 0 ? work.revisions : work.attention);

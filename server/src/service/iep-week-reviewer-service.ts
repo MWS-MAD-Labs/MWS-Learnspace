@@ -42,13 +42,17 @@ export class IepWeekReviewerService {
 
   // The students with weeks that wait for this person, one entry for each week.
   static async awaiting(principal: AuthPrincipal): Promise<string[]> {
+    return (await IepWeekReviewerService.awaitingWeeks(principal)).map((week) => week.student_id);
+  }
+
+  static async awaitingWeeks(principal: AuthPrincipal): Promise<{ id: string; student_id: string }[]> {
     if (!principal.user.permissions.includes(Permission.IEP_MANAGE)) return [];
     const weeks = await prismaClient.iepWeeklyEvidence.findMany({
       where: { status: IepEvidenceStatus.SUBMITTED, review_status: IepEvidenceReview.IN_REVIEW, student: await IepAccessService.reach(principal) },
-      select: { student_id: true },
+      select: { id: true, student_id: true },
       take: LIMITS.IEP_REVIEW_AWAITING_MAX,
     });
     const reviewers = await IepWeekReviewerService.of([...new Set(weeks.map((week) => week.student_id))], principal);
-    return weeks.map((week) => week.student_id).filter((id) => reviewers.get(id)?.may);
+    return weeks.filter((week) => reviewers.get(week.student_id)?.may);
   }
 }

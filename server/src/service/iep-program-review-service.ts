@@ -81,14 +81,22 @@ export class IepProgramReviewService {
 
   // The students whose Plan IEP waits for this person, one entry for each IEP.
   static async awaiting(principal: AuthPrincipal): Promise<string[]> {
+    return (await IepProgramReviewService.awaitingPrograms(principal)).map((program) => program.student_id);
+  }
+
+  // `held` is the phase that waits for them, null where the coordinators decide.
+  static async awaitingPrograms(principal: AuthPrincipal): Promise<{ id: string; student_id: string; held: ReviewChain["phases"][number] | null }[]> {
     if (!principal.user.permissions.includes(Permission.IEP_MANAGE) && !principal.user.permissions.includes(Permission.IEP_APPROVE)) return [];
     const programs = await prismaClient.iepProgram.findMany({
       where: { status: IepProgramStatus.IN_REVIEW, student: await IepAccessService.reach(principal) },
       select: { id: true, student_id: true, status: true, review_phase: true },
       take: LIMITS.IEP_REVIEW_AWAITING_MAX,
     });
-    const ids: string[] = [];
-    for (const program of programs) if ((await IepProgramReviewService.of(program, principal)).may) ids.push(program.student_id);
-    return ids;
+    const waiting = [];
+    for (const program of programs) {
+      const review = await IepProgramReviewService.of(program, principal);
+      if (review.may) waiting.push({ id: program.id, student_id: program.student_id, held: review.phase === null ? null : review.chain.phases[review.phase]! });
+    }
+    return waiting;
   }
 }

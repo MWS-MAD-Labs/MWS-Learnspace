@@ -360,7 +360,7 @@ export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
 
 // Where each report of every class stands for a month (GET /api/class-reports/tracker).
-const trackerCell = z.object({
+export const trackerCell = z.object({
   narrative_status: z.enum(NarrativeStatus).nullable(),
   delivery_state: z.enum(ClassReportDeliveryState).nullable(),
   send_on: z.string().nullable(),

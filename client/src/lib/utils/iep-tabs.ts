@@ -3,13 +3,12 @@ import { Permission } from "#lib/constants/permissions.ts";
 import { iepStudentTabs } from "./iep.ts";
 import { IEP_STUDENTS_TAB, Route } from "#lib/constants/routes.ts";
 
-// The tabs of the IEP page: for whoever may read the IEP, the overview, the students and the reports of every kind.
+// The tabs of the IEP page: for whoever may read the IEP, the overview and the students. The reports are on Reports.
 export function visibleIepTabs(permissions: readonly string[]) {
   if (!permissions.includes(Permission.IEP_READ)) return [];
   return [
     { label: IepProgramTabLabel.OVERVIEW, href: Route.IEP },
     { label: IepProgramTabLabel.STUDENTS, href: IEP_STUDENTS_TAB },
-    { label: IepProgramTabLabel.REPORTS, href: Route.IEP_REPORTS },
   ];
 }
 

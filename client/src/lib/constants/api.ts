@@ -180,6 +180,8 @@ export type IepPath =
   | `/api/iep/goals/${string}`
   | `/api/iep/attachments/${string}`
   | `/api/iep/report-queue?${string}`
+  | `/api/iep/report-tracker?${string}`
+  | `/api/iep/report-waiting${string}`
   | `/api/iep/report-queue/periods?${string}`
   | `/api/iep/weeks/${string}`
   | `/api/iep/week-scores${string}`
@@ -238,8 +240,8 @@ export const iepWeeksPath = (): IepWeeksPath => "/api/iep/weeks";
 // The weeks of one semester, and one week to change.
 export const iepSemesterWeeksPath = (semesterId: string): IepPath => `/api/iep/weeks?${new URLSearchParams({ semester_id: semesterId })}`;
 export const iepWeekPath = (weekId: string): IepPath => `/api/iep/weeks/${encodeURIComponent(weekId)}`;
-export type IepCountsPath = "/api/iep/queue-counts";
-export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
+export const iepReportTrackerPath = (search: { month: string; kind?: string; week?: string }): IepPath => `/api/iep/report-tracker?${new URLSearchParams(search)}`;
+export const iepReportWaitingPath: IepPath = "/api/iep/report-waiting";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
   `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
@@ -305,7 +307,6 @@ export type ApiUrl =
   | ApiPath
   | NotificationPath
   | IepPath
-  | IepCountsPath
   | IepWeeksPath
   | IepWorkPath
   | IepOverviewPath

@@ -9,11 +9,15 @@ import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
 import { monthLabel, MONTH_NAMES } from "#lib/utils/class-report.ts";
 import { formatSchoolDateTime, fullDateLabel, shortDateLabel } from "#lib/utils/school-date.ts";
 import type { ReportTrackerCell, ReportTrackerItem } from "#lib/validation/class-report.ts";
+import { IepDeliveryState } from "#lib/constants/iep.ts";
 
 // The tracker is for those who review the reports, at either stage.
 export const canTrackReports = (permissions: readonly string[]) => [Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE].some((key) => permissions.includes(key));
 // Everyone with a part in the reports has the page: a teacher sees the classes they teach.
 export const canSeeReports = (permissions: readonly string[]) => REPORT_TRACKER_PERMISSIONS.some((permission) => permissions.includes(permission));
+
+// A cell of either tracker: an IEP report may also be held back from the guardians.
+export type TrackerCell = Omit<ReportTrackerCell, "delivery_state"> & { delivery_state: ReportTrackerCell["delivery_state"] | IepDeliveryState.HELD };
 
 // A choice of the status filter that is no state: the narratives that wait for this reviewer.
 export enum TrackerFilter {
@@ -32,13 +36,13 @@ export const TRACKER_LABEL: Record<TrackerState, string> = {
 };
 
 // The last of two or more phases is the sign-off.
-const atSignOff = (cell: ReportTrackerCell) => cell.review !== null && cell.review.phases > 1 && cell.review.phase === cell.review.phases - 1;
+const atSignOff = (cell: TrackerCell) => cell.review !== null && cell.review.phases > 1 && cell.review.phase === cell.review.phases - 1;
 
 // Where a report stands, for the filter: its sending once approved, else its narrative.
-export function trackerState(cell: ReportTrackerCell): TrackerState {
+export function trackerState(cell: TrackerCell): TrackerState {
   if (cell.delivery_state === ClassReportDeliveryState.SENT) return TrackerState.SENT;
   if (cell.delivery_state === ClassReportDeliveryState.FAILED) return TrackerState.SEND_FAILED;
-  if (cell.delivery_state === ClassReportDeliveryState.SCHEDULED || cell.narrative_status === NarrativeStatus.APPROVED) return TrackerState.APPROVED;
+  if (cell.delivery_state === ClassReportDeliveryState.SCHEDULED || cell.delivery_state === IepDeliveryState.HELD || cell.narrative_status === NarrativeStatus.APPROVED) return TrackerState.APPROVED;
   if (cell.narrative_status === NarrativeStatus.EDITOR_REVIEW) return atSignOff(cell) ? TrackerState.SIGN_OFF : TrackerState.EDITOR_REVIEW;
   if (cell.narrative_status === NarrativeStatus.REVISION_REQUESTED) return TrackerState.REVISION;
   if (cell.narrative_status === NarrativeStatus.DRAFT) return TrackerState.WRITING;
@@ -48,17 +52,19 @@ export function trackerState(cell: ReportTrackerCell): TrackerState {
 // One value of a cell: a badge or plain text, with what it does not say in its tooltip.
 export type TrackerValue = { badge: string; tone: BadgeTone; title?: string } | { text: string; title?: string };
 
-export function draftValue(cell: ReportTrackerCell): TrackerValue {
+// `parts` is what the document is written in. Nothing written and nobody to wait for is not asked for, as a week without school.
+export function draftValue(cell: TrackerCell, parts: ReportTrackerText = ReportTrackerText.SECTIONS): TrackerValue | null {
+  if (cell.narrative_status === null && cell.waiting_for === null) return null;
   if (cell.narrative_status === null) return { badge: TRACKER_LABEL[TrackerState.NOT_STARTED], tone: BadgeTone.NEUTRAL };
-  if (cell.narrative_status === NarrativeStatus.DRAFT) return { text: cell.progress ? `${cell.progress.done} ${ReportTrackerText.OF} ${cell.progress.total} ${ReportTrackerText.SECTIONS}` : TRACKER_LABEL[TrackerState.WRITING] };
+  if (cell.narrative_status === NarrativeStatus.DRAFT) return { text: cell.progress ? `${cell.progress.done} ${ReportTrackerText.OF} ${cell.progress.total} ${parts}` : TRACKER_LABEL[TrackerState.WRITING] };
   return cell.late ? { badge: ReportTrackerText.SUBMITTED_LATE, tone: BadgeTone.WARNING } : { badge: ReportTrackerText.SUBMITTED, tone: BadgeTone.SUCCESS };
 }
 
 const countOf = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-const roundsOf = (cell: ReportTrackerCell) => cell.trail.filter((event) => event.decision === TrackerDecision.SUBMITTED).length;
+const roundsOf = (cell: TrackerCell) => cell.trail.filter((event) => event.decision === TrackerDecision.SUBMITTED).length;
 
 // A review under way is a badge; once it passed, how many rounds it took, which opens what happened. Null before there was one.
-export function reviewValue(cell: ReportTrackerCell): TrackerValue | { rounds: string } | null {
+export function reviewValue(cell: TrackerCell): TrackerValue | { rounds: string } | null {
   if (cell.narrative_status === null || cell.narrative_status === NarrativeStatus.DRAFT) return null;
   if (cell.narrative_status === NarrativeStatus.REVISION_REQUESTED) return { badge: ReportTrackerText.REVISION, tone: BadgeTone.DANGER };
   if (cell.narrative_status === NarrativeStatus.EDITOR_REVIEW && !atSignOff(cell)) return { badge: ReportTrackerText.IN_REVIEW, tone: BadgeTone.INFO };
@@ -67,19 +73,20 @@ export function reviewValue(cell: ReportTrackerCell): TrackerValue | { rounds: s
   return rounds > 0 ? { rounds: countOf(rounds, ReportTrackerText.ROUND_ONE, ReportTrackerText.ROUND_MANY) } : { text: ReportTrackerText.APPROVED };
 }
 
-export function signOffValue(cell: ReportTrackerCell): TrackerValue | null {
+export function signOffValue(cell: TrackerCell): TrackerValue | null {
   if (cell.narrative_status === NarrativeStatus.APPROVED) return { badge: cell.signed_off ? ReportTrackerText.SIGNED_OFF : ReportTrackerText.APPROVED, tone: BadgeTone.SUCCESS };
   return cell.narrative_status === NarrativeStatus.EDITOR_REVIEW && atSignOff(cell) ? { badge: ReportTrackerText.WAITING, tone: BadgeTone.ACCENT } : null;
 }
 
-export function sentValue(cell: ReportTrackerCell): TrackerValue | null {
+export function sentValue(cell: TrackerCell): TrackerValue | null {
   if (cell.delivery_state === ClassReportDeliveryState.SENT) return { text: cell.send_on ? shortDateLabel(cell.send_on) : ReportTrackerText.SENT };
   if (cell.delivery_state === ClassReportDeliveryState.FAILED) return { badge: ReportTrackerText.SEND_FAILED, tone: BadgeTone.DANGER };
+  if (cell.delivery_state === IepDeliveryState.HELD) return { badge: ReportTrackerText.HELD, tone: BadgeTone.WARNING };
   if (cell.delivery_state !== ClassReportDeliveryState.SCHEDULED) return null;
   return { badge: ReportTrackerText.SCHEDULED, tone: BadgeTone.NEUTRAL, title: cell.send_on ? `${ReportTrackerText.SENDS_ON} ${fullDateLabel(cell.send_on)}` : undefined };
 }
 
-const BLOCK_TIP: Record<ReviewBlock, string> = {
+export const BLOCK_TIP: Record<ReviewBlock, string> = {
   [ReviewBlock.NO_PHASES]: ReportTrackerText.NO_REVIEW_PHASES_TIP,
   [ReviewBlock.NO_SIGN_OFF]: ReportTrackerText.NO_SIGN_OFF_TIP,
   [ReviewBlock.NO_REVIEWER_LEFT]: ReportTrackerText.NO_REVIEWER_LEFT_TIP,
@@ -89,20 +96,22 @@ const ROLE_LABEL: Record<WaitingRole, string> = {
   [WaitingRole.SUBJECT_TEACHER]: "Subject Teacher",
   [WaitingRole.EDITOR]: "Editor",
   [WaitingRole.PRINCIPAL]: "Principal",
+  [WaitingRole.SE_TEACHER]: "SE Teacher",
+  [WaitingRole.REVIEWER]: "Reviewer",
   [WaitingRole.REPORT_SETUP]: "Report Setup",
 };
 
 // Who has it now, and in the tooltip the names, or why nobody can decide.
-export function waitingValue(cell: ReportTrackerCell): TrackerValue | null {
+export function waitingValue(cell: TrackerCell, tips: Record<ReviewBlock, string> = BLOCK_TIP): TrackerValue | null {
   if (!cell.waiting_for) return null;
   const review = cell.review;
   const names = review?.reviewers.map((reviewer) => reviewer.name).join(", ");
-  const title = review?.blocked ? BLOCK_TIP[review.blocked] : names ? `${ReportTrackerText.WAITING_FOR} ${names}` : undefined;
+  const title = review?.blocked ? tips[review.blocked] : names ? `${ReportTrackerText.WAITING_FOR} ${names}` : undefined;
   return { text: cell.waiting_for_me ? ReportTrackerText.YOU : ROLE_LABEL[cell.waiting_for], title };
 }
 
 // What happened to a report, oldest first, each with who, when and in which round.
-export function trailItems(cell: ReportTrackerCell, deadline: string | null): { label: string; hint: string }[] {
+export function trailItems(cell: TrackerCell, deadline: string | null): { label: string; hint: string }[] {
   let round = 0;
   return cell.trail.map((event) => {
     const submitted = event.decision === TrackerDecision.SUBMITTED;
@@ -114,7 +123,7 @@ export function trailItems(cell: ReportTrackerCell, deadline: string | null): { 
     return { label: eventLabel(event, round, late, cell.signed_off && event === cell.trail.findLast((row) => row.decision === TrackerDecision.APPROVED)), hint: hints.join(" · ") };
   });
 }
-function eventLabel(event: ReportTrackerCell["trail"][number], round: number, late: boolean, signedOff: boolean): string {
+function eventLabel(event: TrackerCell["trail"][number], round: number, late: boolean, signedOff: boolean): string {
   switch (event.decision) {
     case TrackerDecision.SUBMITTED:
       return round > 1 ? ReportTrackerText.EVENT_AGAIN : late ? ReportTrackerText.EVENT_SUBMITTED_LATE : ReportTrackerText.EVENT_SUBMITTED;
@@ -129,25 +138,25 @@ function eventLabel(event: ReportTrackerCell["trail"][number], round: number, la
   }
 }
 
-const GAP_TEXT: Record<ReviewBlock, string> = {
+export const GAP_TEXT: Record<ReviewBlock, string> = {
   [ReviewBlock.NO_PHASES]: ReportTrackerText.GAP_NO_PHASES,
   [ReviewBlock.NO_SIGN_OFF]: ReportTrackerText.GAP_NO_SIGN_OFF,
   [ReviewBlock.NO_REVIEWER_LEFT]: ReportTrackerText.GAP_NO_REVIEWER_LEFT,
 };
-// The units whose reports wait for Report Setup, one line for each reason; only for whoever can open it.
-export function setupGaps(items: readonly ReportTrackerItem[], permissions: readonly string[]): string[] {
+export type TrackerGap = { unit: string; block: ReviewBlock | null | undefined; report: string };
+// What waits for Report Setup, one line for each unit, reason and report; only for whoever can open it.
+export function gapLines(rows: readonly TrackerGap[], permissions: readonly string[], text: Record<ReviewBlock, string> = GAP_TEXT): string[] {
   if (!permissions.includes(Permission.REPORT_MANAGE)) return [];
-  const gaps = new Map<string, { unit: string; block: ReviewBlock; kind: NarrativeKind; count: number }>();
-  for (const item of items) {
-    const block = item.report.review?.blocked;
+  const gaps = new Map<string, number>();
+  for (const { unit, block, report } of rows) {
     if (!block) continue;
-    const unit = item.class.unit_name ?? ReportTrackerText.NO_UNIT;
-    const key = `${unit}:${block}:${item.kind}`;
-    const gap = gaps.get(key) ?? { unit, block, kind: item.kind, count: 0 };
-    gaps.set(key, { ...gap, count: gap.count + 1 });
+    const line = `${unit} ${text[block]} ${report} ${ReportTrackerText.GAP_REPORT}`;
+    gaps.set(line, (gaps.get(line) ?? 0) + 1);
   }
-  return [...gaps.values()].map((gap) => `${gap.unit} ${GAP_TEXT[gap.block]} ${NARRATIVE_KIND_LABEL[gap.kind]} ${ReportTrackerText.GAP_REPORT} ${countOf(gap.count, ReportTrackerText.GAP_ONE, ReportTrackerText.GAP_MANY)}`);
+  return [...gaps].map(([line, count]) => `${line} ${countOf(count, ReportTrackerText.GAP_ONE, ReportTrackerText.GAP_MANY)}`);
 }
+export const setupGaps = (items: readonly ReportTrackerItem[], permissions: readonly string[]) =>
+  gapLines(items.map((item) => ({ unit: item.class.unit_name ?? ReportTrackerText.NO_UNIT, block: item.report.review?.blocked, report: NARRATIVE_KIND_LABEL[item.kind] })), permissions);
 
 export const PICK_COLUMN = "pick";
 // The columns after the class and its homeroom teachers.
@@ -159,6 +168,14 @@ export enum TrackerColumn {
   WAITING = "waiting",
 }
 
+// The value of a report in one of those columns.
+export function cellValue(cell: TrackerCell, column: string, parts: ReportTrackerText, tips: Record<ReviewBlock, string>) {
+  if (column === TrackerColumn.DRAFT) return draftValue(cell, parts);
+  if (column === TrackerColumn.REVIEW) return reviewValue(cell);
+  if (column === TrackerColumn.SIGN_OFF) return signOffValue(cell);
+  return column === TrackerColumn.SENT ? sentValue(cell) : waitingValue(cell, tips);
+}
+
 // The name of the one report of the month: the monthly one by its month, or the Mid Semester or Semester report of its semester.
 export function trackerReportLabel(month: string, kind: NarrativeKind, semester: { name: string } | null): string {
   if (kind === NarrativeKind.MID_SEMESTER && semester) return `${ReportTrackerText.MID} ${semester.name}`;
@@ -166,17 +183,22 @@ export function trackerReportLabel(month: string, kind: NarrativeKind, semester:
   return `${ReportTrackerText.MONTHLY} · ${MONTH_NAMES[Number(month.slice(5, 7)) - 1] ?? monthLabel(month)}`;
 }
 
+// The columns every report has, of a class or of the IEP.
+export const STATE_COLUMNS: readonly TableColumn[] = [
+  { key: TrackerColumn.DRAFT, label: ReportTrackerText.DRAFT },
+  { key: TrackerColumn.REVIEW, label: ReportTrackerText.REVIEW },
+  { key: TrackerColumn.SIGN_OFF, label: ReportTrackerText.SIGN_OFF },
+  { key: TrackerColumn.SENT, label: ReportTrackerText.SENT },
+  { key: TrackerColumn.WAITING, label: ReportTrackerText.WAITING_COLUMN },
+];
+
 // The columns, with a tick first while something can be approved together.
 export function trackerColumns(pick: boolean): TableColumn[] {
   return [
     ...(pick ? [{ key: PICK_COLUMN, label: ReportTrackerText.SELECT, accessibleLabel: ReportTrackerText.SELECT, width: "2.5rem" }] : []),
     { key: "class", label: ReportTrackerText.CLASS },
     { key: "homeroom", label: ReportTrackerText.HOMEROOM },
-    { key: TrackerColumn.DRAFT, label: ReportTrackerText.DRAFT },
-    { key: TrackerColumn.REVIEW, label: ReportTrackerText.REVIEW },
-    { key: TrackerColumn.SIGN_OFF, label: ReportTrackerText.SIGN_OFF },
-    { key: TrackerColumn.SENT, label: ReportTrackerText.SENT },
-    { key: TrackerColumn.WAITING, label: ReportTrackerText.WAITING_COLUMN },
+    ...STATE_COLUMNS,
   ];
 }
 
@@ -196,18 +218,15 @@ export function rowHref(item: ReportTrackerItem, month: string, permissions: rea
 
 export type TrackerFilters = { unit: string; status: string };
 
-// The classes that match the filters; the status is the one of the report of the month.
-export const filterTracker = (items: readonly ReportTrackerItem[], filters: TrackerFilters) =>
-  items.filter(
-    (item) =>
-      (filters.unit === ClassFilterValue.ALL || (item.class.unit_name ?? "") === filters.unit) &&
-      (filters.status === ClassFilterValue.ALL ||
-        (filters.status === TrackerFilter.WAITING_FOR_ME ? item.report.waiting_for_me : trackerState(item.report) === filters.status)),
-  );
-
+// Whether a row matches the filters; the status is the one of the report of the month.
+export const matchesFilters = (unit: string | null, report: TrackerCell, filters: TrackerFilters) =>
+  (filters.unit === ClassFilterValue.ALL || (unit ?? "") === filters.unit) &&
+  (filters.status === ClassFilterValue.ALL || (filters.status === TrackerFilter.WAITING_FOR_ME ? report.waiting_for_me : trackerState(report) === filters.status));
+export const filterTracker = (items: readonly ReportTrackerItem[], filters: TrackerFilters) => items.filter((item) => matchesFilters(item.class.unit_name, item.report, filters));
 
 const allOption = (label: string) => ({ value: ClassFilterValue.ALL as string, label });
-export const trackerStatusOptions = () => [allOption(ReportTrackerText.ALL_STATUSES), { value: TrackerFilter.WAITING_FOR_ME as string, label: ReportTrackerText.WAITING_FOR_ME }, ...Object.values(TrackerState).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
+// `without`: the states this kind of report never has.
+export const trackerStatusOptions = (without: readonly TrackerState[] = []) => [allOption(ReportTrackerText.ALL_STATUSES), { value: TrackerFilter.WAITING_FOR_ME as string, label: ReportTrackerText.WAITING_FOR_ME }, ...Object.values(TrackerState).filter((state) => !without.includes(state)).map((state) => ({ value: state as string, label: TRACKER_LABEL[state] }))];
 export const trackerChoiceOptions = (allLabel: string, values: readonly string[]) => [allOption(allLabel), ...values.map((value) => ({ value, label: value }))];
 
 export type TrackerApproval = { class_id: string; kind: NarrativeKind; key: string; expected_version: number };

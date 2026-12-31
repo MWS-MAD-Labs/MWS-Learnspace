@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Badge, Button, Checkbox, EmptyState, ErrorState, FilterBar, InlineLoader, ListPopover, Pagination, PeriodStepper, Select, Table } from "#lib/components/ui/index.ts";
+  import SetupGaps from "./SetupGaps.svelte";
+  import TrackerCell from "./TrackerCell.svelte";
+  import TrackerPeople from "./TrackerPeople.svelte";
+  import { Button, Checkbox, EmptyState, ErrorState, FilterBar, InlineLoader, Pagination, PeriodStepper, Select, Table } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportTrackerText } from "#lib/constants/class-report.ts";
-  import { ClassTableText, ClassText, LayoutText, ListText } from "#lib/constants/copy.ts";
-  import { REPORT_REVIEW_PHASES_ROUTE } from "#lib/constants/routes.ts";
-  import { BadgeTone, ButtonVariant } from "#lib/constants/ui.ts";
+  import { ClassTableText, LayoutText, ListText } from "#lib/constants/copy.ts";
+  import { ButtonVariant } from "#lib/constants/ui.ts";
   import type { ReportTrackerState } from "#lib/stores/report-tracker.svelte.ts";
-  import { approvalKey, approvalOf, canTrackReports, draftValue, PICK_COLUMN, reviewValue, rowApprovals, rowHref, sentValue, setupGaps, signOffValue, TrackerColumn, trailItems, waitingValue, type TrackerValue } from "#lib/utils/report-tracker.ts";
+  import { approvalKey, approvalOf, canTrackReports, PICK_COLUMN, rowApprovals, rowHref, setupGaps, TrackerColumn } from "#lib/utils/report-tracker.ts";
 
   let { tracker, permissions }: { tracker: ReportTrackerState; permissions: readonly string[] } = $props();
 
@@ -15,25 +17,8 @@
   const gaps = $derived(tracker.status === LoadStatus.OK ? setupGaps(tracker.items, permissions) : []);
 </script>
 
-{#snippet value(given: TrackerValue | null)}
-  {#if !given}
-    {ClassText.EMPTY_VALUE}
-  {:else if "badge" in given}
-    <span title={given.title}><Badge label={given.badge} tone={given.tone} /></span>
-  {:else}
-    <span title={given.title}>{given.text}</span>
-  {/if}
-{/snippet}
-
 <div class="tracker">
-  {#if gaps.length > 0}
-    <div class="gaps" role="status">
-      <div>
-        {#each gaps as gap (gap)}<p>{gap}</p>{/each}
-      </div>
-      <a href={REPORT_REVIEW_PHASES_ROUTE}>{ReportTrackerText.OPEN_SETUP}</a>
-    </div>
-  {/if}
+  <SetupGaps {gaps} />
 
   <FilterBar label={LayoutText.FILTERS}>
     <PeriodStepper
@@ -79,39 +64,11 @@
           {:else if column.key === "class"}
             <a class="class-link" href={rowHref(row, tracker.month, permissions)}>{row.class.name}</a>
           {:else if column.key === "homeroom"}
-            {#if row.homeroom.length > 0}
-              {row.homeroom[0]!.name}
-              {#if row.homeroom.length > 1}
-                <span class="more">
-                  <ListPopover
-                    id="tracker-homeroom-{row.class.id}"
-                    label="+{row.homeroom.length - 1}"
-                    dialogLabel="{ListText.HOMEROOM_LIST} {row.class.name}"
-                    groups={[{ items: row.homeroom.map((teacher) => ({ label: teacher.name })) }]}
-                  />
-                </span>
-              {/if}
-            {:else}
-              {ClassText.EMPTY_VALUE}
-            {/if}
-          {:else if column.key === TrackerColumn.DRAFT}
-            {@render value(draftValue(row.report))}
-          {:else if column.key === TrackerColumn.REVIEW}
-            {@const review = reviewValue(row.report)}
-            {#if review && "rounds" in review}
-              {@const title = `${ReportTrackerText.REVIEW} · ${row.class.name}`}
-              <ListPopover id="tracker-review-{row.class.id}" label={review.rounds} dialogLabel={title} groups={[{ items: trailItems(row.report, tracker.deadline) }]} />
-            {:else}
-              {@render value(review)}
-            {/if}
-          {:else if column.key === TrackerColumn.SIGN_OFF}
-            {@render value(signOffValue(row.report))}
-          {:else if column.key === TrackerColumn.SENT}
-            {@render value(sentValue(row.report))}
+            <TrackerPeople id="tracker-homeroom-{row.class.id}" people={row.homeroom} dialogLabel="{ListText.HOMEROOM_LIST} {row.class.name}" />
           {:else}
-            {@const approval = approvalOf(row, tracker.month)}
+            {@const approval = column.key === TrackerColumn.WAITING ? approvalOf(row, tracker.month) : null}
             {@const failure = approval ? tracker.failures[approvalKey(approval)] : undefined}
-            {@render value(failure ? { badge: ReportTrackerText.NOT_APPROVED, tone: BadgeTone.DANGER, title: failure } : waitingValue(row.report))}
+            <TrackerCell id="tracker-review-{row.class.id}" name={row.class.name} column={column.key} report={row.report} deadline={tracker.deadline} {failure} />
           {/if}
         {/snippet}
         {#snippet footer()}
@@ -144,31 +101,5 @@
     min-height: var(--control-height);
     color: var(--color-text-muted);
     font-size: var(--text-sm);
-  }
-
-  .gaps {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-md);
-    background: var(--color-warning-soft);
-    color: var(--color-warning);
-    font-size: var(--text-sm);
-
-    p {
-      margin: 0;
-    }
-  }
-
-  .more {
-    margin-left: var(--space-1);
-
-    :global(.trigger) {
-      color: var(--color-text-muted);
-      font-weight: 400;
-    }
   }
 </style>

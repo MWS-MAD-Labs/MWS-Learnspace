@@ -166,6 +166,9 @@ iepRouter.post(
   (c) => IepController.reopenEvidence(c),
 );
 
+// Where each document of the IEP of each student stands, and the ones that wait for the person.
+iepRouter.get("/report-tracker", readLimiterMiddleware, ...canEditProgram, (c) => IepController.reportTracker(c));
+iepRouter.get("/report-waiting", readLimiterMiddleware, ...canEditProgram, (c) => IepController.reportWaiting(c));
 // Reports: the queue first, so "report-queue" is never read as an id.
 iepRouter.get("/report-queue/periods", readLimiterMiddleware, ...canRead, (c) => IepController.reportPeriods(c));
 iepRouter.get("/report-queue", readLimiterMiddleware, ...canRead, (c) =>

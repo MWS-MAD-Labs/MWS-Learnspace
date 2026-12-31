@@ -62,6 +62,9 @@ export enum WaitingRole {
   SUBJECT_TEACHER = "SUBJECT_TEACHER",
   EDITOR = "EDITOR",
   PRINCIPAL = "PRINCIPAL",
+  SE_TEACHER = "SE_TEACHER",
+  // Whoever reviews a document that has no editor phase: the weeks, and a Plan IEP the coordinators still decide on.
+  REVIEWER = "REVIEWER",
   REPORT_SETUP = "REPORT_SETUP",
 }
 
@@ -93,6 +96,10 @@ export const IEP_REVIEW_KIND: Record<NarrativeReportType, ReviewKind> = {
 
 export const iepTypeOfReview = (kind: ReviewKind) => (Object.keys(IEP_REVIEW_KIND) as NarrativeReportType[]).find((type) => IEP_REVIEW_KIND[type] === kind) ?? null;
 
+// The documents of the IEP the tracker follows, in the order they are offered.
+export const IEP_TRACKER_KINDS = [ReviewKind.IEP_WEEKLY, ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER, ReviewKind.IEP_PROGRAM] as const;
+export type IepTrackerKind = (typeof IEP_TRACKER_KINDS)[number];
+
 // The cards of each kind of report, in the order they are shown.
 export const IEP_NARRATIVE_PARTS: Record<NarrativeReportType, readonly IepNarrativePart[]> = {
   [IepReportType.MONTHLY]: [IepNarrativePart.NARRATIVE, IepNarrativePart.GOAL_NOTES, IepNarrativePart.RECOMMENDATIONS],
@@ -102,6 +109,7 @@ export const IEP_NARRATIVE_PARTS: Record<NarrativeReportType, readonly IepNarrat
 
 export enum IepNarrativeErrorMessage {
   INVALID_KIND = "Kind must be CLASS_REPORT, CLASS_MID_SEMESTER, CLASS_SEMESTER, IEP_PROGRAM, IEP_WEEKLY, IEP_MONTHLY, IEP_MID_SEMESTER or IEP_SEMESTER",
+  INVALID_TRACKER_KIND = "Kind must be IEP_WEEKLY, IEP_MONTHLY, IEP_MID_SEMESTER, IEP_SEMESTER or IEP_PROGRAM",
   INVALID_PART = "Unknown part of the narrative",
   PART_NOT_FOR_REPORT = "This part is not written for this kind of report",
   INVALID_VALUE = "The value does not fit this part",

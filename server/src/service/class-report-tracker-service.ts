@@ -21,7 +21,7 @@ const EMPTY: ClassReportTrackerCell = { narrative_status: null, delivery_state: 
 const REVIEWS = [Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE];
 // What the history of a report shows: the parts written for single students are not of it.
 const TRAIL = [ClassNarrativeDecision.SUBMITTED, ClassNarrativeDecision.WITHDRAWN, ClassNarrativeDecision.APPROVED, ClassNarrativeDecision.REVISION_REQUESTED, ClassNarrativeDecision.RETURNED_TO_DRAFT];
-const MID_MONTH = 15;
+export const MID_MONTH = 15;
 const WRITING: readonly ClassNarrativeStatus[] = [ClassNarrativeStatus.DRAFT, ClassNarrativeStatus.REVISION_REQUESTED];
 const byText = (left: string, right: string) => left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" });
 
@@ -38,7 +38,7 @@ export class ClassReportTrackerService {
       where: { is_active: true, ...reach },
       select: { id: true, name: true, academic_year_id: true, grade: { select: { name: true, unit_id: true, unit: { select: { name: true } } } } },
     });
-    const deadline = await ClassReportTrackerService.deadlineOf(query.month);
+    const deadline = await ClassReportTrackerService.deadlineOf(`${query.month}-${MID_MONTH}`);
     if (classes.length === 0) return { month: query.month, fill_deadline: deadline, items: [] };
     const ids = classes.map((klass) => klass.id);
     const start = monthStart(query.month);
@@ -167,9 +167,9 @@ export class ClassReportTrackerService {
     return (await ReportWaitingService.forPerson(principal)).slice(0, LIMITS.WAITING_REPORTS_MAX).map(({ narrative_id: _, ...report }) => report);
   }
 
-  // The first deadline among the portal periods whose notes cover the middle of the month.
-  private static async deadlineOf(month: string): Promise<string | null> {
-    const middle = parseIsoDate(`${month}-${MID_MONTH}`);
+  // The first deadline among the portal periods whose notes cover the day; the middle of the month stands for a month.
+  static async deadlineOf(day: string): Promise<string | null> {
+    const middle = parseIsoDate(day);
     const period = await prismaClient.guardianAccessPeriod.findFirst({ where: { covers_from: { lte: middle }, covers_to: { gte: middle } }, orderBy: { fill_deadline: "asc" }, select: { fill_deadline: true } });
     return period ? formatIsoDate(period.fill_deadline) : null;
   }

@@ -9,7 +9,6 @@ import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { NarrativeKind, NarrativeStatus, ReviewBlock } from "#lib/constants/class-narrative.ts";
 import { ClassReportDeliveryState, ReportTrackerText, TrackerDecision, TrackerState, WaitingAct, WaitingReportsText, WaitingRole } from "#lib/constants/class-report.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { Route } from "#lib/constants/routes.ts";
 import { approvalOf, canSeeReports, canTrackReports, draftValue, filterTracker, reviewValue, rowApprovals, rowHref, sentValue, setupGaps, signOffValue, trackerColumns, TrackerFilter, trackerHref, trackerReportLabel, trackerState, trackerStatusOptions, trailItems, waitingValue } from "#lib/utils/report-tracker.ts";
 import { waitingRow } from "#lib/utils/waiting-reports.ts";
 import type { ReportTrackerCell, ReportTrackerItem, WaitingReport } from "#lib/validation/class-report.ts";
@@ -21,7 +20,7 @@ vi.mock("$app/navigation", () => ({ goto }));
 const pageState = vi.hoisted(() => ({ url: new URL("http://app.test/reports") }));
 vi.mock("$app/state", () => ({ page: pageState }));
 
-const { default: ReportsPage } = await import("../routes/(app)/reports/+page.svelte");
+const { default: ReportsPage } = await import("../routes/(app)/reports/(tabs)/+page.svelte");
 const { ReportTrackerState } = await import("#lib/stores/report-tracker.svelte.ts");
 const { session } = await import("#lib/stores/session.svelte.ts");
 
@@ -326,12 +325,5 @@ describe("/reports", () => {
     await userEvent.click(screen.getByRole("button", { name: ReportTrackerText.PREVIOUS_MONTH }));
     expect(await screen.findByText("Monthly · November")).toBeInTheDocument();
     expect(fetch.mock.calls.map(([url]) => String(url))).toContain(classReportTrackerPath("2026-11"));
-  });
-
-  it("sends someone with no part in the reports back to the classes", async () => {
-    mockApi({});
-    renderAs([Permission.USE, Permission.REPORT_READ]);
-    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith(Route.CLASSES, { replace: true }));
-    expect(screen.queryByRole("table")).toBeNull();
   });
 });

@@ -22,14 +22,14 @@ describe("the tabs of the IEP page", () => {
 
   it.each([
     ["a reader", [Permission.USE, Permission.IEP_READ]],
-  ])("shows the overview, the students and the reports to %s", (_who, permissions) => {
-    expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.REPORTS]);
-    expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students", "/iep/reports"]);
+  ])("shows the overview and the students to %s", (_who, permissions) => {
+    expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS]);
+    expect(visibleIepTabs(permissions).map((tab) => tab.href)).toEqual(["/iep", "/iep/students"]);
   });
 
   it("has no Plan tab for anyone: the plan of a student is read in the page of the student", () => {
     for (const permissions of [[Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE], [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE]]) {
-      expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS, IepProgramTabLabel.REPORTS]);
+      expect(labels(permissions)).toEqual([IepProgramTabLabel.OVERVIEW, IepProgramTabLabel.STUDENTS]);
     }
   });
 
@@ -51,9 +51,13 @@ describe("the tabs of the IEP page", () => {
     expect(parseView(null, true)).toBe(NarrativeView.PERIOD);
   });
 
-  it("sends the old address of a list to the Reports tab, with its period", () => {
-    expect(oldListTarget(IepReportType.MONTHLY, new URLSearchParams())).toBe("/iep/reports?kind=MONTHLY");
-    expect(oldListTarget(IepReportType.WEEKLY, new URLSearchParams("period=2026-11-02"))).toBe("/iep/reports?kind=WEEKLY&period=2026-11-02");
+  it("sends the old address of a list to the IEP tab of Reports, a week or a month on its period", () => {
+    expect(oldListTarget(IepReportType.MONTHLY, new URLSearchParams())).toBe("/reports/iep?kind=IEP_MONTHLY");
+    expect(oldListTarget(IepReportType.MONTHLY, new URLSearchParams("period=2026-11-02"))).toBe("/reports/iep?kind=IEP_MONTHLY&month=2026-11");
+    expect(oldListTarget(IepReportType.WEEKLY, new URLSearchParams("period=2026-11-02"))).toBe("/reports/iep?kind=IEP_WEEKLY&month=2026-11&week=2026-11-02");
+    // Named by the first day of a semester, which is not the month their report is in.
+    expect(oldListTarget(IepReportType.SEMESTER, new URLSearchParams("period=2026-07-01"))).toBe("/reports/iep?kind=IEP_SEMESTER");
+    expect(oldListTarget(IepReportType.WEEKLY, new URLSearchParams("period=x"))).toBe("/reports/iep?kind=IEP_WEEKLY");
   });
 
   it("reads the kind of the address and picks the period asked for, else the newest", () => {

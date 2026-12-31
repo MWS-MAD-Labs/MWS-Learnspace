@@ -1,7 +1,6 @@
 import { fetchIepWork } from "#lib/api/iep-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
-import { workAttention } from "#lib/utils/attention.ts";
 import type { IepWork } from "#lib/validation/iep.ts";
 import { attention } from "./attention.svelte.ts";
 
@@ -24,7 +23,7 @@ export class IepWorkState {
       this.data = result.data;
       this.status = LoadStatus.OK;
       // What the page learned is what the menu shows.
-      attention.set(AttentionKey.IEP_WORK, workAttention(result.data));
+      attention.set(AttentionKey.IEP_WORK, result.data.attention);
     } else {
       this.status = result.status;
     }

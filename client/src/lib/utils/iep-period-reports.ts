@@ -1,9 +1,10 @@
 import { IepPeriodColumnLabel, IepPeriodListText } from "#lib/constants/copy.ts";
 import { IEP_NARRATIVE_STATUS_LABEL } from "#lib/constants/iep-report-narrative.ts";
 import { IepReportType } from "#lib/constants/iep.ts";
-import { iepNarrativeRoute, iepReportsListRoute } from "#lib/constants/routes.ts";
+import { iepNarrativeRoute, iepReportTrackerRoute } from "#lib/constants/routes.ts";
 import type { TableColumn } from "#lib/constants/ui.ts";
 import type { IepReportItem } from "#lib/validation/iep-report.ts";
+import { IepTrackerParam, TRACKER_KIND } from "./iep-report-tracker.ts";
 import { reportHomeRoute } from "./iep.ts";
 import type { MonthPanelRow } from "./iep-month-panel.ts";
 import { reportCell, reportPeriodLabel } from "./iep-report.ts";
@@ -67,10 +68,16 @@ export const periodCell = (item: IepReportItem, key: string) => (key === PeriodC
 
 export const PERIOD_PARAM = "period";
 
-// The old address of the list of a kind goes to the Reports tab, on the period it names.
+// The old address of the list of a kind goes to the IEP tab of Reports. A weekly or monthly one keeps the period it names; the others were named by the
+// first day of a semester, which is not the month their report is in.
 export function oldListTarget(type: IepReportType, search: URLSearchParams): string {
   const period = search.get(PERIOD_PARAM);
-  return `${iepReportsListRoute(type)}${period ? `&${PERIOD_PARAM}=${encodeURIComponent(period)}` : ""}`;
+  const dated = period !== null && /^\d{4}-\d{2}-\d{2}$/.test(period) && (type === IepReportType.WEEKLY || type === IepReportType.MONTHLY);
+  return iepReportTrackerRoute({
+    [IepTrackerParam.KIND]: TRACKER_KIND[type],
+    ...(dated ? { [IepTrackerParam.MONTH]: period.slice(0, 7) } : {}),
+    ...(dated && type === IepReportType.WEEKLY ? { [IepTrackerParam.WEEK]: period } : {}),
+  });
 }
 
 // The card beside the table: what the periods of a kind are called, and a row for each period that has reports.

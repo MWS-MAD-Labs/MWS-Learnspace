@@ -1,17 +1,19 @@
-import { fetchIepQueueCounts, fetchIepWork } from "#lib/api/iep-api.ts";
+import { fetchIepWork, fetchWaitingIepReports } from "#lib/api/iep-api.ts";
 import { AttentionKey } from "#lib/constants/attention.ts";
+import { IEP_REPORT_PERMISSIONS } from "#lib/constants/navigation.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { fetchNotificationAttention } from "#lib/api/user-notification-api.ts";
-import { workAttention, type AttentionSource } from "./attention.ts";
+import type { AttentionSource } from "./attention.ts";
 
-// What each feature says it has waiting. The coordinator and the director have the IEP lists to work through.
+// What each feature says it has waiting.
 export const ATTENTION_SOURCES: Partial<Record<AttentionKey, AttentionSource>> = {
-  [AttentionKey.IEP]: {
-    permissions: [Permission.IEP_MANAGE, Permission.IEP_APPROVE],
+  // The same list as on Reports, so the number is what the list shows.
+  [AttentionKey.IEP_REPORTS]: {
+    permissions: IEP_REPORT_PERMISSIONS,
     load: async () => {
-      const result = await fetchIepQueueCounts();
-      return result.status === LoadStatus.OK ? result.data.waiting : null;
+      const result = await fetchWaitingIepReports();
+      return result.status === LoadStatus.OK ? result.data.length : null;
     },
   },
   // The SE teacher has the weeks of their students to write.
@@ -19,7 +21,7 @@ export const ATTENTION_SOURCES: Partial<Record<AttentionKey, AttentionSource>> =
     permissions: [Permission.IEP_WRITE],
     load: async () => {
       const result = await fetchIepWork();
-      return result.status === LoadStatus.OK ? workAttention(result.data) : null;
+      return result.status === LoadStatus.OK ? result.data.attention : null;
     },
   },
   [AttentionKey.CLASS_REPORTS]: {

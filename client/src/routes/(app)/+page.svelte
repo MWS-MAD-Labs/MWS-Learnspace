@@ -15,7 +15,7 @@
   import { SchoolSummaryState } from "#lib/stores/school-summary.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
   import { WaitingReportsState } from "#lib/stores/waiting-reports.svelte.ts";
-  import { canSeeReports } from "#lib/utils/report-tracker.ts";
+  import { reportParts } from "#lib/utils/report-tabs.ts";
   import { showsAttendanceDashboard, showsIepWork } from "#lib/utils/dashboard.ts";
 
   // Those who assign observations get the overview of them, whatever else they hold.
@@ -25,9 +25,10 @@
   // The SE teacher sees the students whose evidence of this week is still to write.
   const canSeeIepWork = session.user ? showsIepWork(session.user) : false;
   // The same list as on Reports: what waits for the person.
-  const hasReports = canSeeReports(session.user?.permissions ?? []);
+  const reports = reportParts(session.user?.permissions ?? []);
+  const hasReports = reports.classes || reports.iep;
   const iepWork = new IepWorkState();
-  const waitingReports = new WaitingReportsState();
+  const waitingReports = new WaitingReportsState(reports);
   const observationSummary = new ObservationSummaryState();
   const auditSummary = new AuditSummaryState();
   const summary = new SchoolSummaryState(session.user?.permissions ?? []);

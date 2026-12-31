@@ -25,7 +25,7 @@ export class ReportTrackerState {
   items = $state<ReportTrackerItem[]>([]);
   deadline = $state<string | null>(null);
   // What waits for the person in any month, above the table of one month.
-  readonly waiting = new WaitingReportsState();
+  readonly waiting = new WaitingReportsState({ classes: true, iep: false });
   unit = $state<string>(ClassFilterValue.ALL);
   trackerStatus = $state<string>(ClassFilterValue.ALL);
 

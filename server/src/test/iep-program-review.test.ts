@@ -4,7 +4,7 @@ import { IepNarrativeErrorMessage, ReviewBlock, ReviewKind } from "../constants/
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramResponse } from "../model/iep-program-model";
 import type { IepQueueCountsResponse } from "../model/iep-model";
-import type { IepWorkResponse } from "../service/iep-work-service";
+import type { WaitingIepReportResponse } from "../model/iep-report-tracker-model";
 import { emptySections } from "../model/iep-program-model";
 import { Permission } from "../permissions";
 import { phaseSelect, ReviewChainService } from "../service/review-chain-service";
@@ -105,7 +105,7 @@ describe("the review of a Plan IEP", () => {
 
     expect((await command(director, IepProgramCommand.REQUEST_REVISION, DIRECTOR)).body.data).toMatchObject({ status: "DRAFT", revision_requested: true, review: { phase: null } });
     // Sent back, it waits for the SE teacher until it is sent again.
-    const revisions = async () => (await call<IepWorkResponse>("GET", "/api/iep/work", await signIn(teacher, WRITER))).body.data!.revisions;
+    const revisions = async () => (await call<WaitingIepReportResponse[]>("GET", "/api/iep/report-waiting", await signIn(teacher, WRITER))).body.data!.length;
     expect(await revisions()).toBe(1);
     expect(await prismaClient.iepProgramApproval.count({ where: { program_id: id } })).toBe(0);
     const [point] = (await read(teacher, WRITER)).notes;
