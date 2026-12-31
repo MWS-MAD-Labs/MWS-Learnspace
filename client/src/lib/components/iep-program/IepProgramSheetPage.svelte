@@ -20,7 +20,7 @@
   let { studentId, programId }: { studentId: string; programId: string | undefined } = $props();
 
   /* svelte-ignore state_referenced_locally */
-  const state = new IepProgramState(studentId);
+  const state = new IepProgramState(studentId, true);
   const program = $derived(state.program);
   const semesters = $derived(
     (state.list?.items ?? []).map((item) => ({ id: item.id, label: item.semester.name, detail: `${item.semester.start_date} ${IepProgramText.DATE_TO} ${item.semester.end_date}`, badge: { label: PROGRAM_STATUS_LABEL[item.status], tone: PROGRAM_STATUS_TONE[item.status] }, active: item.id === program?.id })),

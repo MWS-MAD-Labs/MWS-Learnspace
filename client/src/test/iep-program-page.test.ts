@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, ApiPath } from "#lib/constants/api.ts";
+import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
 import { IepNoteText, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { IepAdaptation, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
@@ -12,7 +12,7 @@ import type { IepProgramContent } from "#lib/validation/iep-program.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
 import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
-import { CATALOG, PROGRAM_ID, REQUIRED, SEMESTER_ID, completeContent, emptyContent, iepProgram, programList, startedContent } from "./iep-program-fixtures.ts";
+import { CATALOG, PROGRAM_ID, REQUIRED, completeContent, emptyContent, iepProgram, programList, startedContent } from "./iep-program-fixtures.ts";
 
 vi.mock("$app/navigation", () => ({ goto: vi.fn(), afterNavigate: () => undefined }));
 vi.mock("$app/state", () => ({ page: { params: { id: "5d2c0000-0000-4000-8000-000000000001" }, url: new URL("http://app.test/iep") } }));
@@ -25,6 +25,7 @@ const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 const LIST = iepStudentProgramsPath(IEP_STUDENT_ID);
 const CATALOG_PATH = iepCatalogPath();
 const PROGRAM = iepProgramPath(PROGRAM_ID);
+const SECOND = { id: "5d2c0000-0000-4000-8000-0000000000f2", name: "Semester 2", start_date: "2026-12-31", end_date: "2027-06-30" };
 const CLASS_ID = "5d2c0000-0000-4000-8000-000000000010";
 
 const as = (permissions: string[]) => {
@@ -72,16 +73,16 @@ beforeEach(() => as(WRITER));
 
 describe("/iep/students/[id]/plan-iep", () => {
   it("offers the SE teacher to start the IEP when there is none, and tells a reader it was not started", async () => {
-    mockApi({ [LIST]: [ok(programList({ items: [], can_create: true }))], [CATALOG_PATH]: [ok({ items: CATALOG })] });
+    mockApi({ [LIST]: [ok(programList({ items: [], startable: [SECOND], can_create: true }))], [CATALOG_PATH]: [ok({ items: CATALOG })] });
     render(ProgramPage);
-    expect(await screen.findByRole("button", { name: IepProgramText.START })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start Semester 2" })).toBeInTheDocument();
     cleanup();
 
     as([Permission.USE, Permission.IEP_READ]);
-    mockApi({ [LIST]: [ok(programList({ items: [], can_create: false }))], [CATALOG_PATH]: [ok({ items: CATALOG })] });
+    mockApi({ [LIST]: [ok(programList({ items: [], startable: [SECOND], can_create: false }))], [CATALOG_PATH]: [ok({ items: CATALOG })] });
     render(ProgramPage);
     expect(await screen.findByText(IepProgramText.EMPTY_READER)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: IepProgramText.START })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start Semester 2" })).toBeNull();
   });
 
   it("shows one section at a time, numbered from one to nine, with Previous and Next and where it stands, and the status and the semester", async () => {
@@ -1110,24 +1111,78 @@ describe("/iep/students/[id]/plan-iep", () => {
     expect(screen.getByRole("button", { name: IepProgramText.SAVE })).toBeDisabled();
   });
 
-  it("starts the IEP for the semester that holds today", async () => {
-    const created = iepProgram();
-    const fetch = mockApi({
-      [LIST]: [ok(programList({ items: [], can_create: true })), ok(programList())],
-      [CATALOG_PATH]: [ok({ items: CATALOG })],
-      [ApiPath.ACADEMIC_YEARS]: [ok([{ id: "a1b10000-0000-4000-8000-000000000001", name: "2026/2027", start_date: "2026-07-01", end_date: null, is_active: true, semesters: [{ id: SEMESTER_ID, name: "Semester 1", position: 1, start_date: "2000-01-01", end_date: "2099-12-31", half_end_date: null }] }])],
-      [LIST]: [ok(programList({ items: [], can_create: true })), ok(programList())],
-      [PROGRAM]: [ok(created)],
+  describe("with a semester that has no Plan IEP yet", () => {
+    const first = programList().items[0]!;
+    const list = (can_create = true) => programList({ items: [{ ...first, status: IepProgramStatus.APPROVED }], startable: [SECOND], can_create });
+    const picker = () => screen.getByRole("button", { name: /^Semester Semester/ });
+    const pick = async (name: RegExp) => {
+      await userEvent.click(picker());
+      await userEvent.click(screen.getByRole("option", { name }));
+    };
+    const at = (day: string) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(`${day}T03:00:00.000Z`));
+    };
+    const second = () => iepProgram({ id: "5d2c0000-0000-4000-8000-0000000000a2", semester: SECOND } as never);
+    afterEach(() => vi.useRealTimers());
+
+    it("opens on the semester that is running and starts that one", async () => {
+      at("2026-12-31");
+      const created = second();
+      const after = programList({ items: [{ ...first, status: IepProgramStatus.APPROVED }, { ...first, id: created.id, semester: SECOND }] });
+      const fetch = mockApi({ [LIST]: [ok(list()), ok(after)], [CATALOG_PATH]: [ok({ items: CATALOG })], [iepProgramPath(created.id)]: [ok(created)] });
+      const original = fetch.getMockImplementation()!;
+      fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => (init?.method === "POST" ? Promise.resolve(new Response(JSON.stringify({ data: created }), { status: 201 })) : original(input)));
+      render(ProgramPage);
+
+      expect(await screen.findByText("No Plan IEP for Semester 2 Yet")).toBeInTheDocument();
+      expect(screen.getByText("Not Started")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Start Semester 2" }));
+
+      expect(await screen.findByText("1 of 9 · Student Identity")).toBeInTheDocument();
+      expect(sent(fetch, "POST")).toEqual({ semester_id: SECOND.id });
+      expect(picker()).toHaveTextContent("Semester 2");
     });
-    // The create call has its own answer: 201 with the new IEP.
-    const original = fetch.getMockImplementation()!;
-    fetch.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => (init?.method === "POST" ? Promise.resolve(new Response(JSON.stringify({ data: created }), { status: 201 })) : original(input)));
+
+    it("moves between the semesters, and lets the next one be started before it begins", async () => {
+      at("2026-11-23");
+      mockApi({ [LIST]: [ok(list())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ status: IepProgramStatus.APPROVED }))] });
+      render(ProgramPage);
+      expect(await screen.findByText("1 of 9 · Student Identity")).toBeInTheDocument();
+      expect(picker()).toHaveTextContent("Semester 1");
+
+      await pick(/Semester 2: Not Started/);
+      expect(await screen.findByRole("button", { name: "Start Semester 2" })).toBeInTheDocument();
+      expect(screen.queryByText("1 of 9 · Student Identity")).toBeNull();
+
+      await pick(/Semester 1: Approved/);
+      expect(await screen.findByText("1 of 9 · Student Identity")).toBeInTheDocument();
+    });
+
+    it("tells who cannot write that it was not started, without a button", async () => {
+      at("2026-12-31");
+      as(MANAGER);
+      mockApi({ [LIST]: [ok(list(false))], [CATALOG_PATH]: [ok({ items: CATALOG })] });
+      render(ProgramPage);
+      expect(await screen.findByText(IepProgramText.EMPTY_READER)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Start/ })).toBeNull();
+    });
+
+    it("keeps the semester while a section is being written", async () => {
+      at("2026-11-23");
+      mockApi({ [LIST]: [ok(list())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
+      render(ProgramPage);
+      await screen.findByText("1 of 9 · Student Identity");
+      expect(picker()).toBeEnabled();
+      await edit(IepProgramSection.IDENTITY);
+      expect(picker()).toBeDisabled();
+    });
+  });
+
+  it("has no list of semesters when there is only one", async () => {
+    mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram())] });
     render(ProgramPage);
-
-    await userEvent.click(await screen.findByRole("button", { name: IepProgramText.START }));
-
-    await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ semester_id: SEMESTER_ID });
-    expect(await screen.findByRole("heading", { name: IepProgramText.TITLE })).toBeInTheDocument();
+    await screen.findByText("1 of 9 · Student Identity");
+    expect(screen.queryByRole("button", { name: /^Semester Semester/ })).toBeNull();
   });
 });

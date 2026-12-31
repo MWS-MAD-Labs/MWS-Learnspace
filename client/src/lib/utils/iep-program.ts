@@ -29,7 +29,7 @@ import {
   IEP_PROGRAM_SECTIONS,
 } from "#lib/constants/iep-program.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
-import type { AcademicYear } from "#lib/validation/academic.ts";
+import type { SelectOption } from "#lib/utils/select.ts";
 import {
   consentPayloadSchema,
   goalsPayloadSchema,
@@ -43,6 +43,7 @@ import {
   type IepAmount,
   type IepCatalogItem,
   type IepProgram,
+  type IepProgramList,
   type IepRate,
   type IepProgramContent,
 } from "#lib/validation/iep-program.ts";
@@ -159,22 +160,27 @@ export const PROGRAM_STATUS_TONE: Record<IepProgramStatus, BadgeTone> = {
   [IepProgramStatus.APPROVED]: BadgeTone.SUCCESS,
 };
 
-// The semester an IEP is started for: the one that holds today, else the next that begins. One that has ended is not started any more.
-export function currentSemesterId(
-  years: readonly AcademicYear[],
-  today: string,
-): string | null {
-  const semesters = years
-    .flatMap((year) => year.semesters)
-    .sort((a, b) => a.start_date.localeCompare(b.start_date));
-  const holding = semesters.find(
-    (semester) => semester.start_date <= today && today <= semester.end_date,
-  );
-  return (
-    (holding ?? semesters.find((semester) => semester.start_date > today))
-      ?.id ?? null
-  );
-}
+export type SemesterChoice = IepProgramList["startable"][number] & { program: IepProgramList["items"][number] | null };
+
+// The semesters the Plan IEP can be opened for, oldest first: those that have one, and those it can be started for.
+export const semesterChoices = (list: IepProgramList): SemesterChoice[] =>
+  [...list.items.map((item) => ({ ...item.semester, program: item })), ...list.startable.map((semester) => ({ ...semester, program: null }))].sort((a, b) => a.start_date.localeCompare(b.start_date));
+
+// The semester opened first: the one that holds today, else the last that has a Plan IEP, else the first it can be started for.
+export const defaultSemester = (choices: readonly SemesterChoice[], today: string): SemesterChoice | null =>
+  choices.find((choice) => choice.start_date <= today && today <= choice.end_date) ?? choices.findLast((choice) => choice.program !== null) ?? choices[0] ?? null;
+
+export const semesterStatus = (choice: SemesterChoice): { label: IepProgramStatusLabel; tone: BadgeTone } =>
+  choice.program ? { label: PROGRAM_STATUS_LABEL[choice.program.status], tone: PROGRAM_STATUS_TONE[choice.program.status] } : { label: IepProgramStatusLabel.NOT_STARTED, tone: BadgeTone.NEUTRAL };
+
+export const semesterDates = (semester: { start_date: string; end_date: string }) => `${semester.start_date} ${IepProgramText.DATE_TO} ${semester.end_date}`;
+
+// The state and the dates are in the list, since two school years both have a Semester 1.
+export const semesterOptions = (choices: readonly SemesterChoice[]): SelectOption[] =>
+  choices.map((choice) => ({ value: choice.id, label: choice.name, detail: `${semesterStatus(choice).label} · ${semesterDates(choice)}` }));
+
+export const startLabel = (choice: SemesterChoice) => `${IepProgramText.START} ${choice.name}`;
+export const emptyTitle = (choice: SemesterChoice) => `${IepProgramText.EMPTY_BEFORE} ${choice.name} ${IepProgramText.EMPTY_AFTER}`;
 
 // What the SE teacher must have written before the coordinator can read it: why the IEP, and a long term goal with a short term goal.
 // What a coordinator needs filled before the IEP is sent: every section but the team (read from Central) and the consent (recorded once it is

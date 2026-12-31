@@ -119,4 +119,5 @@ Completed notes must be marked with `[x]` and include the completion date.
 - [x] 2026-12-30 CI: tes `iep-report-waiting` kadang gagal karena laporan September diambil tanpa batas akhir, sekarang dibatasi satu bulan. Job deploy Komodo hanya berjalan di repo organization, jadi CI repo private tidak lagi merah karena secret yang memang tidak ada.
 - [x] 2026-12-31 Ganti semester tidak lagi mengunci semua tab IEP: tab terbuka setelah satu Plan IEP di-approve, dan hanya minggu di semester yang Plan IEP-nya belum di-approve yang menunggu (`plan_iep_semesters`, `waitingSemester`). Kunci tulis di server tetap per semester.
 - [x] 2026-12-31 Plan IEP hanya bisa dimulai untuk semester berjalan atau semester berikutnya (409 `SEMESTER_CLOSED`); tanggal memulai memakai hari sekolah, bukan UTC.
-- [ ] 2026-12-31 Tombol Start Semester 2 dan dropdown semester di Plan IEP menunggu persetujuan mockup.
+- [x] 2026-12-31 Plan IEP punya dropdown semester (status dan tanggal) dan tombol Start per semester, untuk semester berjalan dan berikutnya. Bawaannya semester berjalan. Daftar program mengirim `startable`.
+- [ ] 2026-12-31 Review Phases dipisah General dan IEP di tampilan (data sudah terpisah per jenis laporan); dikerjakan bersama Principal Sign-off.

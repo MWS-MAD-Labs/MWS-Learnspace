@@ -2978,9 +2978,11 @@ export enum IepProgramText {
   LOADING = "Loading the IEP...",
   FAILED = "The IEP could not be loaded.",
   EMPTY_TITLE = "No Plan IEP for This Semester Yet",
-  EMPTY_MESSAGE = "The SE teacher writes the plan of the semester here: the long and short term goals with their strategies. The weekly goals follow from it.",
+  EMPTY_BEFORE = "No Plan IEP for",
+  EMPTY_AFTER = "Yet",
+  EMPTY_MESSAGE = "The SE teacher writes the plan of the semester here: the long and short term goals with their strategies. The weeks of the semester open once it is approved.",
   EMPTY_READER = "The SE teacher has not started the Plan IEP of this semester.",
-  START = "Start Plan IEP",
+  START = "Start",
   NO_SEMESTER = "No semester is known for the school year yet.",
   SEMESTER = "Semester",
   EDIT = "Edit",
@@ -3282,6 +3284,7 @@ export enum IepProgramStatusLabel {
   DRAFT = "Draft",
   IN_REVIEW = "With Coordinator",
   APPROVED = "Approved",
+  NOT_STARTED = "Not Started",
 }
 
 export enum IepCatalogKindLabel {

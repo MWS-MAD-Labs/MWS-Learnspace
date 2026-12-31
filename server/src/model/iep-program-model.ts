@@ -102,6 +102,8 @@ export type IepProgramItemResponse = {
 
 export type IepProgramListResponse = {
   items: IepProgramItemResponse[];
+  // The running and the next semester while they have no IEP yet, whoever asks.
+  startable: IepProgramItemResponse["semester"][];
   // Whether the caller may start the IEP of a semester for this student.
   can_create: boolean;
 };

@@ -1,11 +1,10 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { fetchAcademicYears } from "#lib/api/academic-api.ts";
 import { addProgramNote, commandProgram, createProgram, fetchCatalog, fetchProgram, fetchPrograms, resolveProgramNote, saveProgramSection, withdrawProgramNote } from "#lib/api/iep-program-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { IepNoteText, IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
 import { IEP_PROGRAM_SECTIONS, IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyHomeItem, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, defaultSemester, draftOf, emptyGoal, emptyHomeItem, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands, semesterChoices } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList, IepProgramNote } from "#lib/validation/iep-program.ts";
 import { schoolToday } from "./attendance-day.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
@@ -22,6 +21,8 @@ export class IepProgramState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   list = $state<IepProgramList | null>(null);
   program = $state<IepProgram | null>(null);
+  // The semester being looked at; it stays when the IEP is read again.
+  semesterId = $state<string | null>(null);
   catalog = $state<IepCatalogItem[]>([]);
   classSubjects = $state<IepProgram["class_subjects"]>([]);
   editing = $state<IepProgramSection | null>(null);
@@ -62,9 +63,20 @@ export class IepProgramState {
   readonly position = $derived(IEP_PROGRAM_SECTIONS.indexOf(this.active));
   readonly hasPrevious = $derived(this.position > 0);
   readonly hasNext = $derived(this.position < IEP_PROGRAM_SECTIONS.length - 1);
+  readonly semesters = $derived.by(() => {
+    const choices = this.list ? semesterChoices(this.list) : [];
+    return this.writtenOnly ? choices.filter((choice) => choice.program !== null) : choices;
+  });
+  readonly semester = $derived(this.semesters.find((choice) => choice.id === this.semesterId) ?? null);
+  // Another semester waits for what is being written or sent.
+  readonly canPickSemester = $derived(this.editing === null && !this.saving && this.status !== LoadStatus.LOADING);
   #request = 0;
 
-  constructor(readonly studentId: string) {}
+  // The sheet to print has only the semesters that have an IEP.
+  constructor(
+    readonly studentId: string,
+    readonly writtenOnly = false,
+  ) {}
 
   async load(programId?: string) {
     const request = ++this.#request;
@@ -78,8 +90,10 @@ export class IepProgramState {
     }
     this.list = list.data;
     this.catalog = catalog.status === LoadStatus.OK ? catalog.data : [];
-    const id = programId ?? this.program?.id ?? list.data.items[0]?.id;
+    const semester = this.semesters.find((choice) => choice.program !== null && choice.program.id === programId) ?? this.semester ?? defaultSemester(this.semesters, schoolToday());
+    const id = programId ?? semester?.program?.id;
     if (!id) {
+      this.semesterId = semester?.id ?? null;
       this.program = null;
       this.status = LoadStatus.OK;
       return;
@@ -90,6 +104,7 @@ export class IepProgramState {
       this.status = program.status;
       return;
     }
+    this.semesterId = program.data.semester.id;
     this.program = program.data;
     this.classSubjects = program.data.class_subjects;
     this.cancel();
@@ -104,16 +119,19 @@ export class IepProgramState {
     );
   }
 
+  async pickSemester(id: string) {
+    if (!this.canPickSemester || id === this.semesterId) return;
+    this.semesterId = id;
+    this.program = null;
+    this.goal = 0;
+    this.onLearning = false;
+    await this.load();
+  }
+
   async start() {
+    if (!this.semester || this.semester.program || this.saving) return;
     this.saving = true;
-    const years = await fetchAcademicYears();
-    const semester = years.status === LoadStatus.OK ? currentSemesterId(years.data, schoolToday()) : null;
-    if (semester === null) {
-      this.saving = false;
-      toast.error(IepProgramText.NO_SEMESTER);
-      return;
-    }
-    const result = await createProgram(this.studentId, semester);
+    const result = await createProgram(this.studentId, this.semester.id);
     this.saving = false;
     if (await this.#settle(result, IepProgramText.SAVED)) await this.load(result.status === LoadStatus.OK ? result.data.id : undefined);
   }
@@ -368,6 +386,8 @@ export class IepProgramState {
     switch (result.status) {
       case LoadStatus.OK:
         this.program = result.data;
+        // The list of semesters says the same state as the IEP.
+        for (const item of this.list?.items ?? []) if (item.id === result.data.id) item.status = result.data.status;
         toast.success(success);
         return true;
       case LoadStatus.INVALID:

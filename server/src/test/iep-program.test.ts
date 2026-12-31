@@ -67,7 +67,10 @@ describe("starting the IEP of a semester", () => {
     const later = await prismaClient.semester.create({ data: { academic_year_id: second!.academic_year_id, name: "Semester 3", position: 3, start_date: parseIsoDate("2027-07-01"), end_date: parseIsoDate("2027-07-31"), central_id: crypto.randomUUID(), synced_at: new Date() } });
     try {
       expect((await start(later.id)).body.errors).toBe(IepProgramErrorMessage.SEMESTER_CLOSED);
+      const startable = async () => (await call<IepProgramListResponse>("GET", programsPath("ana"), teacher)).body.data!.startable.map((semester) => semester.id);
+      expect(await startable()).toEqual([first!.id, second!.id]);
       expect((await start(second!.id)).status).toBe(201);
+      expect(await startable()).toEqual([first!.id]);
       await move(first!.id, "2026-07-01", "2026-10-31");
       expect((await start(first!.id)).body.errors).toBe(IepProgramErrorMessage.SEMESTER_CLOSED);
     } finally {

@@ -82,22 +82,29 @@ export class IepProgramService {
       select: { id: true, status: true, version: true, updated_at: true, semester: { select: { id: true, name: true, start_date: true, end_date: true } } },
       take: LIMITS.IEP_PAGE_SIZE_MAX,
     });
+    const started = new Set(rows.map((row) => row.semester.id));
     return {
       items: rows.map((row) => ({ id: row.id, semester: semesterInfo(row.semester), status: row.status, version: row.version, updated_at: row.updated_at.toISOString() })),
+      startable: (await IepProgramService.openSemesters(prismaClient)).filter((semester) => !started.has(semester.id)).map(semesterInfo),
       can_create: await IepAccessService.canWrite(studentId, principal),
     };
+  }
+
+  // The semesters a Plan IEP can be started for: the one that is running, and the next to begin so its plan can be ready in time.
+  private static async openSemesters(db: Prisma.TransactionClient) {
+    const today = parseIsoDate(todayIn(SCHOOL_TIME_ZONE));
+    const select = { id: true, name: true, start_date: true, end_date: true } as const;
+    const running = await db.semester.findFirst({ where: { start_date: { lte: today }, end_date: { gte: today } }, orderBy: { start_date: "desc" }, select });
+    const next = await db.semester.findFirst({ where: { start_date: { gt: today } }, orderBy: { start_date: "asc" }, select });
+    return [running, next].filter((semester) => semester !== null);
   }
 
   static async create(studentId: string, request: { semester_id: string }, principal: AuthPrincipal): Promise<IepProgramResponse> {
     await IepAccessService.assertCanWrite(studentId, principal);
     const id = await serializable(async (tx) => {
-      const semester = await tx.semester.findUnique({ where: { id: request.semester_id }, select: { id: true, start_date: true, end_date: true } });
+      const semester = await tx.semester.findUnique({ where: { id: request.semester_id }, select: { id: true } });
       if (!semester) throw new ResponseError(404, IepProgramErrorMessage.SEMESTER_NOT_FOUND);
-      // The semester that is running, or the next to begin so its Plan IEP can be ready in time.
-      const today = parseIsoDate(todayIn(SCHOOL_TIME_ZONE));
-      const next = await tx.semester.findFirst({ where: { start_date: { gt: today } }, orderBy: { start_date: "asc" }, select: { start_date: true } });
-      const running = semester.start_date <= today && today <= semester.end_date;
-      if (!running && semester.start_date.getTime() !== next?.start_date.getTime()) throw new ResponseError(409, IepProgramErrorMessage.SEMESTER_CLOSED);
+      if (!(await IepProgramService.openSemesters(tx)).some((open) => open.id === semester.id)) throw new ResponseError(409, IepProgramErrorMessage.SEMESTER_CLOSED);
       if ((await tx.iepProgram.count({ where: { student_id: studentId, semester_id: semester.id } })) > 0) throw new ResponseError(409, IepProgramErrorMessage.ALREADY_EXISTS);
       const created = await tx.iepProgram.create({
         data: { student_id: studentId, semester_id: semester.id, content: emptySections() as unknown as Prisma.InputJsonValue, created_by_id: principal.user.id },

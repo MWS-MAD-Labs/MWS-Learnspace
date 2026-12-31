@@ -12,17 +12,20 @@
   import ScheduleSection from "#lib/components/iep-program/ScheduleSection.svelte";
   import ServicesSection from "#lib/components/iep-program/ServicesSection.svelte";
   import TeamSection from "#lib/components/iep-program/TeamSection.svelte";
-  import { Badge, Button, EmptyState, ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { IepNoteText, IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, headerCommands, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel, reviewCommands, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
+  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, emptyTitle, headerCommands, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel, reviewCommands, semesterDates, semesterOptions, semesterStatus, startLabel, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
 
   const state = new IepProgramState(page.params.id!);
   const program = $derived(state.program);
+  const semester = $derived(state.semester);
+  // What was just sent or approved counts before the list is read again.
+  const status = $derived(program ? { label: PROGRAM_STATUS_LABEL[program.status], tone: PROGRAM_STATUS_TONE[program.status] } : semester ? semesterStatus(semester) : null);
   const COMMAND_LABEL: Record<IepProgramCommand, IepProgramText> = {
     [IepProgramCommand.SUBMIT]: IepProgramText.SUBMIT,
     [IepProgramCommand.APPROVE]: IepProgramText.APPROVE,
@@ -58,32 +61,43 @@
 {/snippet}
 
 <section class="page">
+  {#if semester}
+    <header class="bar">
+      <div class="title">
+        <div class="heading">
+          <h1>{IepProgramText.TITLE}</h1>
+          {#if state.semesters.length > 1}
+            <Select id="plan-iep-semester" label={IepProgramText.SEMESTER} hideLabel options={semesterOptions(state.semesters)} value={semester.id} disabled={!state.canPickSemester} onchange={(id) => void state.pickSemester(id)} />
+          {/if}
+        </div>
+        <p class="meta">
+          {#if status}<Badge label={status.label} tone={status.tone} />{/if}
+          {#if state.semesters.length === 1}<span class="item">{semester.name}</span>{/if}
+          {#if program?.profile.unit}<span class="item">{program.profile.unit}</span>{/if}
+          <span class="item">{semesterDates(semester)}</span>
+          {#if program}
+            {#if showsProgress(program)}<span class="item">{progressLabel(program)}</span>{/if}
+            {#if open > 0 && !reviewing}<span class="item">{openNotesLabel(open)}</span>{/if}
+            {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
+          {/if}
+        </p>
+      </div>
+      {#if program}{@render commands(headerCommands(program))}{/if}
+    </header>
+  {/if}
   {#if state.status === LoadStatus.LOADING}
     <InlineLoader label={IepProgramText.LOADING} />
   {:else if state.status !== LoadStatus.OK}
     <ErrorState title={IepProgramText.FAILED} onretry={() => state.load()} />
+  {:else if !semester}
+    <EmptyState title={IepProgramText.EMPTY_TITLE} message={IepProgramText.NO_SEMESTER} />
   {:else if !program}
-    <EmptyState title={IepProgramText.EMPTY_TITLE} message={state.list?.can_create ? IepProgramText.EMPTY_MESSAGE : IepProgramText.EMPTY_READER}>
+    <EmptyState title={emptyTitle(semester)} message={state.list?.can_create ? IepProgramText.EMPTY_MESSAGE : IepProgramText.EMPTY_READER}>
       {#snippet action()}
-        {#if state.list?.can_create}<Button label={IepProgramText.START} loading={state.saving} onclick={() => state.start()} />{/if}
+        {#if state.list?.can_create}<Button label={startLabel(semester)} loading={state.saving} onclick={() => state.start()} />{/if}
       {/snippet}
     </EmptyState>
   {:else}
-    <header class="bar">
-      <div class="title">
-        <h1>{IepProgramText.TITLE}</h1>
-        <p class="meta">
-          <Badge label={PROGRAM_STATUS_LABEL[program.status]} tone={PROGRAM_STATUS_TONE[program.status]} />
-          <span class="item">{program.semester.name}</span>
-          {#if program.profile.unit}<span class="item">{program.profile.unit}</span>{/if}
-          <span class="item">{program.semester.start_date} {IepProgramText.DATE_TO} {program.semester.end_date}</span>
-          {#if showsProgress(program)}<span class="item">{progressLabel(program)}</span>{/if}
-          {#if open > 0 && !reviewing}<span class="item">{openNotesLabel(open)}</span>{/if}
-          {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
-        </p>
-      </div>
-      {@render commands(headerCommands(program))}
-    </header>
     {#if reviewing}
       <section class="review" aria-label={IepProgramText.REVIEW}>
         <div class="told">
@@ -156,6 +170,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+  }
+
+  .heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
 
   h1 {

@@ -144,9 +144,12 @@ export const programSchema = z.object({
 
 export const programResponseSchema = z.object({ data: programSchema });
 
+const semesterSchema = z.object({ id: z.uuid(), name: z.string(), start_date: date, end_date: date });
+
 export const programListResponseSchema = z.object({
   data: z.object({
-    items: z.array(z.object({ id: z.uuid(), semester: z.object({ id: z.uuid(), name: z.string(), start_date: date, end_date: date }), status: z.enum(IepProgramStatus), version: z.number().int().positive(), updated_at: z.string() })),
+    items: z.array(z.object({ id: z.uuid(), semester: semesterSchema, status: z.enum(IepProgramStatus), version: z.number().int().positive(), updated_at: z.string() })),
+    startable: z.array(semesterSchema),
     can_create: z.boolean(),
   }),
 });
