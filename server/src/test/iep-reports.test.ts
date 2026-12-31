@@ -839,8 +839,8 @@ describe("progress and the review marker", () => {
     expect(res.goals).toHaveLength(1);
     expect(res.goals[0]).toMatchObject({ chain_id: carried.origin_goal_id ?? goalId, number: 1, status: "ACTIVE" });
     expect(res.goals[0]!.points.map((point) => point.week_starting)).toEqual([W2]);
-    expect(res.summary).toMatchObject({ active_goals: 1, achieved_goals: 0, weeks_submitted: 1, weeks_expected: 1 });
-    expect(res.semesters.length).toBeGreaterThan(0);
+    expect(res.goals[0]!.weeks).toEqual([W2]);
+    expect(res.weeks.filter((week) => week.asked)).toEqual([expect.objectContaining({ week_starting: W2, submitted: true, semester_id: res.semesters[0]!.id })]);
     expect(other).toBeNull();
     expect((await call<IepStudentProgressResponse>("GET", `/api/iep/students/${world.id("ana")}/progress`, await signIn(world.coordinatorSecondary, MANAGER, SECONDARY))).status).toBe(403);
   });

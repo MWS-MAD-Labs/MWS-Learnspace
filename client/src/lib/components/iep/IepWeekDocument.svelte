@@ -3,17 +3,19 @@
   import { goto } from "$app/navigation";
   import IepDocSection from "./IepDocSection.svelte";
   import IepEvidenceAttachments from "./IepEvidenceAttachments.svelte";
+  import IepWeekDecision from "./IepWeekDecision.svelte";
   import IepWeekForm from "./IepWeekForm.svelte";
   import IepWeekGoals from "./IepWeekGoals.svelte";
   import IepWeeklyTables from "./IepWeeklyTables.svelte";
   import { Badge, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepEvidenceText, IepPeriodText, IepWeeklySectionText } from "#lib/constants/copy.ts";
+  import { IepEvidenceText, IepPeriodText, IepWeekSendText, IepWeeklySectionText } from "#lib/constants/copy.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { Route, iepPlanIepRoute } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { IepEvidenceWeekState } from "#lib/stores/iep-evidence.svelte.ts";
+  import { IepWeekDecisionState } from "#lib/stores/iep-week-decision.svelte.ts";
   import { IepWeekFormState } from "#lib/stores/iep-week-form.svelte.ts";
   import { IepWeekGoalsState } from "#lib/stores/iep-week-goals.svelte.ts";
   import { session } from "#lib/stores/session.svelte.ts";
@@ -97,6 +99,13 @@
     student.sections = [];
   });
 
+  // Decided, the week and the report it makes are read again.
+  const decision = new IepWeekDecisionState(async () => {
+    await ws.load(ws.week);
+    student.markStale();
+    await student.refreshIfStale();
+  });
+
   onMount(() => {
     student.markStale();
     if (allowed) void ws.load(startWeek());
@@ -123,11 +132,17 @@
             {/if}
           </p>
           {#if evidence.review_status === "REVISION_REQUESTED" && evidence.review_note}<p class="hint">{IepWeeklySectionText.REVISION_NOTE}: {evidence.review_note}</p>{/if}
+          {#if evidence.review_blocked}<p class="hint" role="note">{IepWeekSendText.REVIEW_BLOCKED}</p>{/if}
         </div>
         {#if ws.options.length > 1 && !student.plan}
           <div class="week"><Select id="evidence-week" label={IepEvidenceText.WEEK_LABEL} options={ws.options} value={ws.week} onchange={(week) => pickWeek(week)} /></div>
         {/if}
-        {#if review}<div class="actions">{@render review()}</div>{/if}
+        {#if review || evidence.can_review}
+          <div class="actions">
+            {#if review}{@render review()}{/if}
+            {#if evidence.can_review}<IepWeekDecision {decision} {evidence} />{/if}
+          </div>
+        {/if}
       </header>
 
       {#if picker}
@@ -227,7 +242,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    width: 12rem;
+    align-items: flex-end;
   }
 
   .sections {

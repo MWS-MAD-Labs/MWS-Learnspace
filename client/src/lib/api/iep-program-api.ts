@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { classSubjectsPath, iepCatalogActivePath, iepCatalogItemPath, iepCatalogPath, iepProgramCommandPath, iepProgramNotePath, iepProgramNoteResolvePath, iepProgramNotesPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, type ApiUrl } from "#lib/constants/api.ts";
+import { classSubjectsPath, iepCatalogActivePath, iepCatalogItemPath, iepCatalogPath, iepProgramCommandPath, iepProgramNoteAskPath, iepProgramNoteClosePath, iepProgramNotePath, iepProgramNoteResolvePath, iepProgramNotesPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath, type ApiUrl } from "#lib/constants/api.ts";
 import type { IepCatalogKind, IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import { catalogItemResponseSchema, catalogResponseSchema, programListResponseSchema, programResponseSchema, type IepCatalogItem, type IepProgram, type IepProgramList } from "#lib/validation/iep-program.ts";
@@ -35,8 +35,20 @@ export async function commandProgram(programId: string, expectedVersion: number,
   return change(await postJsonWithRefresh(iepProgramCommandPath(programId), { expected_version: expectedVersion, command, ...(reason ? { reason } : {}), ...(section ? { section } : {}) }), [HttpStatus.OK], parseProgram);
 }
 
-export async function addProgramNote(programId: string, section: IepProgramSection, text: string): Promise<ChangeResult<IepProgram>> {
-  return change(await postJsonWithRefresh(iepProgramNotesPath(programId), { section, text }), [HttpStatus.CREATED], parseProgram);
+export async function addProgramNote(programId: string, section: IepProgramSection, text: string, replyTo?: string): Promise<ChangeResult<IepProgram>> {
+  return change(await postJsonWithRefresh(iepProgramNotesPath(programId), { section, text, ...(replyTo ? { reply_to: replyTo } : {}) }), [HttpStatus.CREATED], parseProgram);
+}
+
+export async function editProgramNote(noteId: string, text: string): Promise<ChangeResult<IepProgram>> {
+  return change(await putJsonWithRefresh(iepProgramNotePath(noteId), { text }), [HttpStatus.OK], parseProgram);
+}
+
+export async function askProgramNote(noteId: string, text: string): Promise<ChangeResult<IepProgram>> {
+  return change(await putJsonWithRefresh(iepProgramNoteAskPath(noteId), { text }), [HttpStatus.OK], parseProgram);
+}
+
+export async function closeProgramNote(noteId: string): Promise<ChangeResult<IepProgram>> {
+  return change(await putJsonWithRefresh(iepProgramNoteClosePath(noteId), {}), [HttpStatus.OK], parseProgram);
 }
 
 export async function resolveProgramNote(noteId: string): Promise<ChangeResult<IepProgram>> {

@@ -40,15 +40,22 @@ describe("RecapPeriodState tabs", () => {
   });
 
   it("opens the Semester tab on a semester, and keeps the tab while a half is picked", async () => {
-    const { period, onchange } = stateWithYear();
+    // A day of the first semester, so the test does not depend on the day it runs.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-04T03:00:00Z"));
+    try {
+      const { period, onchange } = stateWithYear();
 
-    await period.setTab(RecapTab.SEMESTER);
-    expect(period.choice).toBe("semester-1");
-    await period.setChoice("mid-1");
+      await period.setTab(RecapTab.SEMESTER);
+      expect(period.choice).toBe("semester-1");
+      await period.setChoice("mid-1");
 
-    expect(period.tab).toBe(RecapTab.SEMESTER);
-    expect(onchange).toHaveBeenCalledTimes(2);
-    expect(period.semesterOptions.map((option) => option.value)).toContain("mid-1");
+      expect(period.tab).toBe(RecapTab.SEMESTER);
+      expect(onchange).toHaveBeenCalledTimes(2);
+      expect(period.semesterOptions.map((option) => option.value)).toContain("mid-1");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("has a short label and a title with the dates for a week, and none for a custom range", async () => {

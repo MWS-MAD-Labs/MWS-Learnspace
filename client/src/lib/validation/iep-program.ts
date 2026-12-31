@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
+import { IepAdaptation, IepByTimetable, IepCatalogKind, IepConsentDecision, IepDurationUnit, IepFrequencyPeriod, IepNeedBasis, IepProgramNoteStatus, IepProgramSection, IepProgramStatus, IepTeamRole, IepWeekday } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
+import { reviewStandSchema } from "./iep-report-narrative.ts";
 import { Gender } from "#lib/constants/academic.ts";
 
 // Shapes from docs/server/api-iep-program.md.
@@ -115,6 +116,9 @@ export const programSchema = z.object({
   version: z.number().int().positive(),
   can_write: z.boolean(),
   can_manage: z.boolean(),
+  // The reader decides on it now, and the phases Report Setup holds; none where the coordinators decide.
+  can_review: z.boolean(),
+  review: reviewStandSchema,
   can_record_consent: z.boolean(),
   can_pull_back: z.boolean(),
   profile: profileSchema,
@@ -131,8 +135,21 @@ export const programSchema = z.object({
   }),
   done_sections: z.array(z.enum(IepProgramSection)),
   required_sections: z.array(z.enum(IepProgramSection)),
+  revision_requested: z.boolean(),
   notes: z
-    .array(z.object({ id: z.uuid(), section: z.enum(IepProgramSection), text: z.string().min(1).max(LIMITS.IEP_NOTE_MAX), author: z.string(), created_at: z.string(), resolved_at: z.string().nullable() }))
+    .array(
+      z.object({
+        id: z.uuid(),
+        section: z.enum(IepProgramSection),
+        text: z.string().min(1).max(LIMITS.IEP_NOTE_MAX),
+        status: z.enum(IepProgramNoteStatus),
+        question: z.string().max(LIMITS.IEP_NOTE_MAX).nullable(),
+        author: z.string(),
+        created_at: z.string(),
+        sent_at: z.string().nullable(),
+        round: z.number().int().positive().nullable(),
+      }),
+    )
     .max(LIMITS.IEP_NOTES_READ_MAX),
   submitted_at: z.string().nullable(),
   approved_at: z.string().nullable(),
@@ -144,9 +161,12 @@ export const programSchema = z.object({
 
 export const programResponseSchema = z.object({ data: programSchema });
 
+const semesterSchema = z.object({ id: z.uuid(), name: z.string(), start_date: date, end_date: date });
+
 export const programListResponseSchema = z.object({
   data: z.object({
-    items: z.array(z.object({ id: z.uuid(), semester: z.object({ id: z.uuid(), name: z.string(), start_date: date, end_date: date }), status: z.enum(IepProgramStatus), version: z.number().int().positive(), updated_at: z.string() })),
+    items: z.array(z.object({ id: z.uuid(), semester: semesterSchema, status: z.enum(IepProgramStatus), revision_requested: z.boolean(), version: z.number().int().positive(), updated_at: z.string() })),
+    startable: z.array(semesterSchema),
     can_create: z.boolean(),
   }),
 });

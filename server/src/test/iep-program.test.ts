@@ -6,8 +6,11 @@ import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
 import { emptySections } from "../model/iep-program-model";
+import type { IepDesignResponse } from "../model/iep-model";
+import { IepProgramService } from "../service/iep-program-service";
+import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { ageOn, teamOf } from "../utils/iep-program-profile";
-import { MANAGER, SECONDARY, WEEK_NOTES, WIDE, WRITER, iepWorld, monday } from "./iep-world";
+import { MANAGER, SECONDARY, WEEK_NOTES, WIDE, WRITER, approveProgram, iepWorld, monday } from "./iep-world";
 
 const world = iepWorld("pg", { programs: false });
 const { call, signIn } = world;
@@ -54,6 +57,43 @@ describe("starting the IEP of a semester", () => {
     expect((await call("POST", programsPath("dee"), teacher, body)).status).toBe(403);
     expect((await call("POST", programsPath("ana"), await signIn(world.coordinator, MANAGER), body)).status).toBe(403);
     expect((await call("POST", programsPath("ana"), teacher, { semester_id: "5d2c0000-0000-4000-8000-000000000001" })).status).toBe(404);
+  });
+
+  it("is for the semester that is running or the next one, not for one that ended or comes later", async () => {
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const [first, second] = await prismaClient.semester.findMany({ orderBy: { start_date: "asc" } });
+    const start = (id: string) => call("POST", programsPath("ana"), teacher, { semester_id: id });
+    const move = (id: string, from: string, to: string) => prismaClient.semester.update({ where: { id }, data: { start_date: parseIsoDate(from), end_date: parseIsoDate(to) } });
+    const later = await prismaClient.semester.create({ data: { academic_year_id: second!.academic_year_id, name: "Semester 3", position: 3, start_date: parseIsoDate("2027-07-01"), end_date: parseIsoDate("2027-07-31"), central_id: crypto.randomUUID(), synced_at: new Date() } });
+    try {
+      expect((await start(later.id)).body.errors).toBe(IepProgramErrorMessage.SEMESTER_CLOSED);
+      const startable = async () => (await call<IepProgramListResponse>("GET", programsPath("ana"), teacher)).body.data!.startable.map((semester) => semester.id);
+      expect(await startable()).toEqual([first!.id, second!.id]);
+      expect((await start(second!.id)).status).toBe(201);
+      expect(await startable()).toEqual([first!.id]);
+      await move(first!.id, "2026-07-01", "2026-10-31");
+      expect((await start(first!.id)).body.errors).toBe(IepProgramErrorMessage.SEMESTER_CLOSED);
+    } finally {
+      await prismaClient.semester.delete({ where: { id: later.id } });
+      await prismaClient.semester.update({ where: { id: first!.id }, data: { start_date: first!.start_date, end_date: first!.end_date } });
+    }
+  });
+
+  it("tells for each semester whether it is approved, so a new semester does not close the weeks of the one before", async () => {
+    const { teacher, id } = await started();
+    const semesters = await prismaClient.semester.findMany({ orderBy: { start_date: "asc" } });
+    const read = async (week: string) => (await call<IepDesignResponse>("GET", `/api/iep/students/${world.id("ana")}?week=${week}`, teacher)).body.data!;
+    await approveProgram(id);
+    await prismaClient.iepPlan.create({ data: { student_id: world.id("ana"), period_start: semesters[0]!.start_date, period_end: semesters[1]!.end_date, weeks: 50 } });
+
+    // The first day of the next semester, whose Plan IEP is not there yet.
+    const design = await read(formatIsoDate(semesters[1]!.start_date));
+
+    expect(design.plan_iep_approved).toBe(false);
+    expect(design.plan_iep_semesters).toContainEqual({ name: semesters[0]!.name, start_date: formatIsoDate(semesters[0]!.start_date), end_date: formatIsoDate(semesters[0]!.end_date), approved: true });
+    expect(design.plan_iep_semesters.map((semester) => semester.approved)).toEqual([true, false]);
+    expect(await IepProgramService.approvedFor(world.id("ana"), formatIsoDate(semesters[0]!.end_date))).toBe(true);
+    expect(await IepProgramService.approvedFor(world.id("ana"), formatIsoDate(semesters[1]!.start_date))).toBe(false);
   });
 
   it("lists the IEPs of a student for whoever may read them, with whether the caller may start one", async () => {
@@ -267,17 +307,13 @@ describe("the way an IEP goes", () => {
     expect(approved.body.data!.approved_at).not.toBeNull();
   });
 
-  it("goes back with a reason, and an approved one is reopened with a reason", async () => {
+  it("is reopened with a reason once approved", async () => {
     const { teacher, id } = await started();
     const coordinator = await signIn(world.coordinator, MANAGER);
     const filled = await fill(id, teacher);
     const sent = await command(id, teacher, filled.body.data!.version, IepProgramCommand.SUBMIT);
 
-    expect((await command(id, coordinator, sent.body.data!.version, IepProgramCommand.RETURN)).status).toBe(400);
-    const back = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.RETURN, "The goals need strategies");
-    expect(back.body.data).toMatchObject({ status: "DRAFT" });
-    const again = await command(id, teacher, back.body.data!.version, IepProgramCommand.SUBMIT);
-    const approved = await command(id, coordinator, again.body.data!.version, IepProgramCommand.APPROVE);
+    const approved = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.APPROVE);
     expect((await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN)).status).toBe(400);
     const reopened = await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN, "A goal changed");
     expect(reopened.body.data).toMatchObject({ status: "DRAFT", approved_at: null, approved_by: null });
@@ -365,18 +401,13 @@ describe("the way an IEP goes", () => {
     expect(changes).toContainEqual({ action: "SECTION_REOPENED", section: IepProgramSection.HOME });
   });
 
-  it("starts over section by section when the coordinator sends it back or reopens it", async () => {
+  it("starts over section by section when the coordinator reopens it", async () => {
     const { teacher, id } = await started();
     const coordinator = await signIn(world.coordinator, MANAGER);
     let version = (await fill(id, teacher)).body.data!.version;
     for (const key of IEP_PROGRAM_REQUIRED_SECTIONS) version = (await done(id, teacher, version, key)).body.data!.version;
 
-    const back = await command(id, coordinator, version, IepProgramCommand.RETURN, "The goals need strategies");
-    expect(back.body.data).toMatchObject({ status: "DRAFT", done_sections: [] });
-
-    const sent = await command(id, teacher, back.body.data!.version, IepProgramCommand.SUBMIT);
-    expect(sent.body.data!.done_sections).toEqual(IEP_PROGRAM_REQUIRED_SECTIONS);
-    const approved = await command(id, coordinator, sent.body.data!.version, IepProgramCommand.APPROVE);
+    const approved = await command(id, coordinator, version, IepProgramCommand.APPROVE);
     const reopened = await command(id, coordinator, approved.body.data!.version, IepProgramCommand.REOPEN, "A goal changed");
     expect(reopened.body.data).toMatchObject({ status: "DRAFT", done_sections: [] });
   });
@@ -387,11 +418,25 @@ describe("the way an IEP goes", () => {
     const sent = await command(id, teacher, (await fill(id, teacher)).body.data!.version, IepProgramCommand.SUBMIT);
     return { teacher, coordinator, id, version: sent.body.data!.version };
   };
-  const addNote = (id: string, cookie: string, body: unknown = { section: IepProgramSection.GOALS, text: "Goal 1.2 needs a baseline" }) => call<IepProgramResponse>("POST", `/api/iep/programs/${id}/notes`, cookie, body);
+  const GOAL_POINT = { section: IepProgramSection.GOALS, text: "Goal 1.2 needs a baseline" };
+  const HOME_POINT = { section: IepProgramSection.HOME, text: "Say how often" };
+  const addNote = (id: string, cookie: string, body: unknown = GOAL_POINT) => call<IepProgramResponse>("POST", `/api/iep/programs/${id}/notes`, cookie, body);
+  const editNote = (noteId: string, cookie: string, text: string) => call<IepProgramResponse>("PUT", `/api/iep/program-notes/${noteId}`, cookie, { text });
   const resolveNote = (noteId: string, cookie: string) => call<IepProgramResponse>("PUT", `/api/iep/program-notes/${noteId}/resolve`, cookie, {});
+  const askNote = (noteId: string, cookie: string, text = "Which baseline?") => call<IepProgramResponse>("PUT", `/api/iep/program-notes/${noteId}/ask`, cookie, { text });
+  const closeNote = (noteId: string, cookie: string) => call<IepProgramResponse>("PUT", `/api/iep/program-notes/${noteId}/close`, cookie, {});
   const withdrawNote = (noteId: string, cookie: string) => call<IepProgramResponse>("DELETE", `/api/iep/program-notes/${noteId}`, cookie);
+  const read = async (id: string, cookie: string) => (await call<IepProgramResponse>("GET", `/api/iep/programs/${id}`, cookie)).body.data!;
+  // Sent back for a point on the goals and one on the home.
+  const revising = async () => {
+    const world = await inReview();
+    await addNote(world.id, world.coordinator);
+    await addNote(world.id, world.coordinator, HOME_POINT);
+    const back = (await command(world.id, world.coordinator, world.version, IepProgramCommand.REQUEST_REVISION)).body.data!;
+    return { ...world, back, goal: back.notes[0]!.id, home: back.notes[1]!.id };
+  };
 
-  it("takes a note on a section from the coordinator only, only while the IEP is with them, and keeps the version", async () => {
+  it("takes a point on a section from the coordinator only, only while the IEP is with them, and hides it from the SE teacher until it is sent", async () => {
     const { teacher, id: draft } = await started();
     const coordinator = await signIn(world.coordinator, MANAGER);
     expect((await addNote(draft, coordinator)).body.errors).toBe(IepProgramErrorMessage.NOT_IN_REVIEW);
@@ -401,64 +446,110 @@ describe("the way an IEP goes", () => {
     const added = await addNote(draft, coordinator);
 
     expect(added.status).toBe(201);
-    expect(added.body.data).toMatchObject({ version, notes: [{ section: IepProgramSection.GOALS, text: "Goal 1.2 needs a baseline", resolved_at: null }] });
+    expect(added.body.data).toMatchObject({ version, notes: [{ ...GOAL_POINT, status: "OPEN", sent_at: null, round: null, question: null }] });
     expect((await addNote(draft, teacher)).status).toBe(403);
-    expect((await call("POST", `/api/iep/programs/${draft}/notes`, "", { section: IepProgramSection.GOALS, text: "x" })).status).toBe(401);
+    expect((await call("POST", `/api/iep/programs/${draft}/notes`, "", GOAL_POINT)).status).toBe(401);
     expect((await addNote("5d2c0000-0000-4000-8000-000000000001", coordinator)).status).toBe(404);
-    // The SE teacher reads it.
-    expect((await call<IepProgramResponse>("GET", `/api/iep/programs/${draft}`, teacher)).body.data!.notes).toHaveLength(1);
+    expect((await read(draft, teacher)).notes).toEqual([]);
+    expect((await read(draft, coordinator)).notes).toHaveLength(1);
   });
 
-  it("refuses a note with no words, too many, a section that is not one, or a field that is not known", async () => {
+  it("refuses a point with no words, too many, a section that is not revised, or a field that is not known", async () => {
     const { coordinator, id } = await inReview();
     const text = "Fine";
-    for (const body of [{ section: IepProgramSection.GOALS }, { section: IepProgramSection.GOALS, text: "  " }, { section: IepProgramSection.GOALS, text: "x".repeat(LIMITS.IEP_NOTE_MAX + 1) }, { section: "NOPE", text }, { text }, { section: IepProgramSection.GOALS, text, extra: 1 }]) {
+    for (const body of [{ section: IepProgramSection.GOALS }, { section: IepProgramSection.GOALS, text: "  " }, { section: IepProgramSection.GOALS, text: "x".repeat(LIMITS.IEP_NOTE_MAX + 1) }, { section: "NOPE", text }, { section: IepProgramSection.TEAM, text }, { section: IepProgramSection.CONSENT, text }, { text }, { section: IepProgramSection.GOALS, text, extra: 1 }]) {
       expect((await addNote(id, coordinator, body)).status).toBe(400);
     }
     expect((await addNote(id, coordinator, { section: IepProgramSection.GOALS, text: "x".repeat(LIMITS.IEP_NOTE_MAX) })).status).toBe(201);
   });
 
-  it("is not approved while a note is open, and the coordinator resolves it or takes it back", async () => {
+  it("is not approved while a point waits to be sent, and the coordinator changes or removes it until then", async () => {
     const { teacher, coordinator, id, version } = await inReview();
-    const first = (await addNote(id, coordinator)).body.data!.notes[0]!;
-    const both = (await addNote(id, coordinator, { section: IepProgramSection.HOME, text: "Second" })).body.data!.notes;
-    expect(both.map((note) => note.text)).toEqual([first.text, "Second"]);
+    expect((await command(id, coordinator, version, IepProgramCommand.REQUEST_REVISION)).body.errors).toBe(IepProgramErrorMessage.NO_POINTS);
+    const point = (await addNote(id, coordinator)).body.data!.notes[0]!;
 
     const held = await command(id, coordinator, version, IepProgramCommand.APPROVE);
-    expect([held.status, held.body.errors]).toEqual([409, IepProgramErrorMessage.OPEN_NOTES]);
-    // It is with the coordinator, so the SE teacher does not resolve it now.
-    expect((await resolveNote(first.id, teacher)).status).toBe(409);
-    expect((await withdrawNote(first.id, teacher)).status).toBe(403);
-    const resolved = await resolveNote(first.id, coordinator);
-    expect(resolved.body.data!.notes[0]!.resolved_at).not.toBeNull();
-    expect((await resolveNote(first.id, coordinator)).status).toBe(409);
-    expect((await withdrawNote(first.id, coordinator)).status).toBe(409);
-    expect((await withdrawNote(both[1]!.id, coordinator)).body.data!.notes).toHaveLength(1);
-    expect((await withdrawNote(both[1]!.id, coordinator)).status).toBe(404);
-
+    expect([held.status, held.body.errors]).toEqual([409, IepProgramErrorMessage.POINTS_NOT_SENT]);
+    expect((await editNote(point.id, coordinator, "Goal 1.2 needs a number")).body.data!.notes[0]!.text).toBe("Goal 1.2 needs a number");
+    expect((await editNote(point.id, coordinator, " ")).status).toBe(400);
+    expect((await editNote(point.id, teacher, "Mine")).status).toBe(403);
+    expect((await withdrawNote(point.id, teacher)).status).toBe(403);
+    expect((await resolveNote(point.id, teacher)).status).toBe(404);
+    expect((await withdrawNote(point.id, coordinator)).body.data!.notes).toEqual([]);
+    expect((await withdrawNote(point.id, coordinator)).status).toBe(404);
     expect((await command(id, coordinator, version, IepProgramCommand.APPROVE)).body.data).toMatchObject({ status: "APPROVED" });
-    const changes = await prismaClient.iepProgramChange.findMany({ where: { program_id: id }, select: { action: true } });
-    expect(changes.map((change) => change.action)).toEqual(expect.arrayContaining(["NOTE_ADDED", "NOTE_RESOLVED", "NOTE_WITHDRAWN"]));
   });
 
-  it("holds back its section and the sending once the IEP is sent back, until the SE teacher resolves it", async () => {
-    const { teacher, coordinator, id, version } = await inReview();
-    const note = (await addNote(id, coordinator)).body.data!.notes[0]!;
-    const team = (await addNote(id, coordinator, { section: IepProgramSection.TEAM, text: "The class teacher changed" })).body.data!.notes[1]!;
-    let next = (await command(id, coordinator, version, IepProgramCommand.RETURN, "See the notes")).body.data!.version;
+  it("opens only the sections of the points when the revision is requested, and is sent again by the last Done", async () => {
+    const { teacher, coordinator, id, back, goal, home } = await revising();
+    const asked = [IepProgramSection.GOALS, IepProgramSection.HOME];
+    expect(back).toMatchObject({ status: "DRAFT", revision_requested: true, done_sections: IEP_PROGRAM_REQUIRED_SECTIONS.filter((key) => !asked.includes(key)) });
+    const seen = await read(id, teacher);
+    expect(seen.notes.map((note) => [note.section, note.status, note.round])).toEqual([[IepProgramSection.GOALS, "OPEN", 1], [IepProgramSection.HOME, "OPEN", 1]]);
+    const list = await call<IepProgramListResponse>("GET", programsPath("ana"), teacher);
+    expect(list.body.data!.items[0]).toMatchObject({ status: "DRAFT", revision_requested: true });
 
-    expect((await done(id, teacher, next, IepProgramSection.GOALS)).body.errors).toBe(IepProgramErrorMessage.OPEN_NOTES);
-    expect((await command(id, teacher, next, IepProgramCommand.SUBMIT)).body.errors).toBe(IepProgramErrorMessage.OPEN_NOTES);
-    // It is with the SE teacher now.
-    expect((await resolveNote(note.id, coordinator)).status).toBe(409);
-    expect((await resolveNote(note.id, await signIn(world.teacherTwo, WRITER))).status).toBe(403);
-    expect((await resolveNote(note.id, teacher)).body.data!.version).toBe(next);
-    const last = IEP_PROGRAM_REQUIRED_SECTIONS.at(-1)!;
-    for (const key of IEP_PROGRAM_REQUIRED_SECTIONS.slice(0, -1)) next = (await done(id, teacher, next, key)).body.data!.version;
-    // A note on a section that is not marked done holds back the last one, which sends the IEP.
-    expect((await done(id, teacher, next, last)).body.errors).toBe(IepProgramErrorMessage.OPEN_NOTES);
-    await resolveNote(team.id, teacher);
-    expect((await done(id, teacher, next, last)).body.data).toMatchObject({ status: "IN_REVIEW" });
+    let version = back.version;
+    expect((await reopenSection(id, teacher, version, IepProgramSection.IDENTITY)).body.errors).toBe(IepProgramErrorMessage.SECTION_NOT_ASKED);
+    expect((await done(id, teacher, version, IepProgramSection.GOALS)).body.errors).toBe(IepProgramErrorMessage.OPEN_NOTES);
+    expect((await command(id, teacher, version, IepProgramCommand.SUBMIT)).body.errors).toBe(IepProgramErrorMessage.OPEN_NOTES);
+    expect((await editNote(goal, coordinator, "Late")).body.errors).toBe(IepProgramErrorMessage.NOTE_SENT);
+    expect((await withdrawNote(goal, coordinator)).body.errors).toBe(IepProgramErrorMessage.NOTE_SENT);
+    expect((await resolveNote(goal, coordinator)).status).toBe(403);
+    expect((await resolveNote(goal, await signIn(world.teacherTwo, WRITER))).status).toBe(403);
+
+    expect((await resolveNote(goal, teacher)).body.data).toMatchObject({ version });
+    expect((await resolveNote(goal, teacher)).body.errors).toBe(IepProgramErrorMessage.NOTE_ANSWERED);
+    version = (await done(id, teacher, version, IepProgramSection.GOALS)).body.data!.version;
+    // A section of the revision may be opened again.
+    version = (await reopenSection(id, teacher, version, IepProgramSection.GOALS)).body.data!.version;
+    version = (await done(id, teacher, version, IepProgramSection.GOALS)).body.data!.version;
+    await resolveNote(home, teacher);
+    const sent = await done(id, teacher, version, IepProgramSection.HOME);
+    expect(sent.body.data).toMatchObject({ status: "IN_REVIEW", revision_requested: false });
+    expect((await command(id, coordinator, sent.body.data!.version, IepProgramCommand.APPROVE)).body.data).toMatchObject({ status: "APPROVED" });
+  });
+
+  it("lets the SE teacher ask what a point means, and waits for the coordinator to reply or close it", async () => {
+    const { teacher, coordinator, id, back, goal, home } = await revising();
+    expect((await askNote(goal, teacher, " ")).status).toBe(400);
+    expect((await askNote(goal, coordinator)).status).toBe(403);
+    expect((await askNote(goal, teacher)).body.data!.notes[0]).toMatchObject({ status: "UNCLEAR", question: "Which baseline?" });
+    expect((await askNote(goal, teacher)).body.errors).toBe(IepProgramErrorMessage.NOTE_ANSWERED);
+    expect((await closeNote(goal, coordinator)).body.errors).toBe(IepProgramErrorMessage.NOT_IN_REVIEW);
+    await askNote(home, teacher, "Every day?");
+    let version = (await done(id, teacher, back.version, IepProgramSection.GOALS)).body.data!.version;
+    version = (await done(id, teacher, version, IepProgramSection.HOME)).body.data!.version;
+
+    for (const decision of [IepProgramCommand.APPROVE, IepProgramCommand.REQUEST_REVISION]) expect((await command(id, coordinator, version, decision)).body.errors).toBe(IepProgramErrorMessage.UNCLEAR_LEFT);
+    expect((await closeNote(home, teacher)).status).toBe(403);
+    expect((await closeNote(home, coordinator)).body.data!.notes[1]!.status).toBe("CLOSED");
+    expect((await addNote(id, coordinator, { ...HOME_POINT, reply_to: goal })).status).toBe(404);
+    expect((await addNote(id, coordinator, { ...HOME_POINT, reply_to: home })).body.errors).toBe(IepProgramErrorMessage.NOTE_NOT_UNCLEAR);
+
+    // A reply is a new point; taken back, the point it answers is unclear again.
+    const reply = { section: IepProgramSection.GOALS, text: "The one of September", reply_to: goal };
+    const first = (await addNote(id, coordinator, reply)).body.data!.notes;
+    expect(first.map((note) => note.status)).toEqual(["REPLIED", "CLOSED", "OPEN"]);
+    expect((await withdrawNote(first[2]!.id, coordinator)).body.data!.notes.map((note) => note.status)).toEqual(["UNCLEAR", "CLOSED"]);
+    await addNote(id, coordinator, reply);
+    // The SE teacher does not learn of the reply before it is sent.
+    expect((await read(id, teacher)).notes.map((note) => note.status)).toEqual(["UNCLEAR", "CLOSED"]);
+
+    const again = (await command(id, coordinator, version, IepProgramCommand.REQUEST_REVISION)).body.data!;
+    expect(again.done_sections).toEqual(IEP_PROGRAM_REQUIRED_SECTIONS.filter((key) => key !== IepProgramSection.GOALS));
+    expect((await read(id, teacher)).notes.map((note) => [note.status, note.round])).toEqual([["REPLIED", 1], ["CLOSED", 1], ["OPEN", 2]]);
+    // The home was of the round before.
+    expect((await reopenSection(id, teacher, again.version, IepProgramSection.HOME)).body.errors).toBe(IepProgramErrorMessage.SECTION_NOT_ASKED);
+  });
+
+  it("does not hold back or tell the SE teacher who pulls the IEP back while points wait to be sent", async () => {
+    const { teacher, coordinator, id, version } = await inReview();
+    await addNote(id, coordinator);
+    const pulled = (await command(id, teacher, version, IepProgramCommand.PULL_BACK)).body.data!;
+    expect(pulled).toMatchObject({ status: "DRAFT", revision_requested: false, notes: [] });
+    expect((await command(id, teacher, pulled.version, IepProgramCommand.SUBMIT)).body.data).toMatchObject({ status: "IN_REVIEW", notes: [] });
+    expect((await read(id, coordinator)).notes).toHaveLength(1);
   });
 
   it("opens the weekly work of its semester once approved, and keeps it open while the coordinator reopens it", async () => {

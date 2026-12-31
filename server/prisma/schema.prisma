@@ -168,6 +168,7 @@ model User {
   iep_notes_written              IepPlanNote[]                 @relation("IepNoteAuthor")
   iep_programs_written           IepProgram[]                  @relation("IepProgramWriter")
   iep_programs_approved          IepProgram[]                  @relation("IepProgramApprover")
+  iep_program_approvals          IepProgramApproval[]          @relation("IepProgramApprovedBy")
   iep_program_changes            IepProgramChange[]
   iep_program_notes_written      IepProgramNote[]              @relation("IepProgramNoteAuthor")
   iep_program_notes_resolved     IepProgramNote[]              @relation("IepProgramNoteResolver")
@@ -293,6 +294,8 @@ enum ReviewKind {
   CLASS_MID_SEMESTER
   // The Semester report of a class.
   CLASS_SEMESTER
+  // The Plan IEP of a semester.
+  IEP_PROGRAM
   IEP_WEEKLY
   IEP_MONTHLY
   IEP_MID_SEMESTER
@@ -471,26 +474,26 @@ enum SubjectReligionCoverageMode {
 }
 
 model Subject {
-  id                      String                  @id @default(uuid()) @db.Uuid
+  id                      String                      @id @default(uuid()) @db.Uuid
   narrative_subjects      ClassNarrativeSubject[]
   narrative_groups        ClassNarrativeGroup[]
   narrative_members       ClassNarrativeMember[]
   // The id of the subject in Central, which stays when Central renames it. Empty for a subject Central has not sent an id for.
-  central_id              String?                 @unique @db.VarChar(64)
+  central_id              String?                     @unique @db.VarChar(64)
   // The key ignores case and extra spaces. It follows the name when Central renames the subject.
-  name_key                String                  @unique @db.VarChar(100)
-  name                    String                  @db.VarChar(100)
+  name_key                String                      @unique @db.VarChar(100)
+  name                    String                      @db.VarChar(100)
   // Null while Central has not placed the subject under a pillar: it is not in the Mid Semester report then.
   pillar                  ReportPillar?
   // Held by the homeroom teachers and the supporting homeroom teachers of a class (Universal Support, PBL): they write it, whatever teachers the class has.
-  homeroom_held           Boolean                 @default(false)
+  homeroom_held           Boolean                     @default(false)
   // UAT-compatible flag; Central will own this value once its subject contract is ready.
-  is_religion_subject     Boolean                 @default(false)
+  is_religion_subject     Boolean                     @default(false)
   religion_coverage_mode  SubjectReligionCoverageMode @default(ALL)
-  religion_codes          String[]                @default([]) @db.VarChar(64)
+  religion_codes          String[]                    @default([]) @db.VarChar(64)
   // Made in Learnspace for a part of the Monthly report (ReportSection), never by Central: a sync leaves it alone.
-  own                     Boolean                 @default(false)
-  report_section          ReportSection?          @relation("ReportSectionSubject")
+  own                     Boolean                     @default(false)
+  report_section          ReportSection?              @relation("ReportSectionSubject")
   covered_by              ReportSectionSubject[]
   aliases                 SubjectAlias[]
   teaching_assignments    TeachingAssignment[]
@@ -499,8 +502,8 @@ model Subject {
   student_report_subjects StudentReportSubject[]
   gallery_photos          ClassReportPhoto[]
   synced_at               DateTime
-  created_at              DateTime                @default(now())
-  updated_at              DateTime                @updatedAt
+  created_at              DateTime                    @default(now())
+  updated_at              DateTime                    @updatedAt
 
   @@map("subjects")
 }
@@ -2348,10 +2351,15 @@ enum IepProgramAction {
   REOPENED
   SECTION_DONE
   SECTION_REOPENED
+  NOTE_EDITED
+  NOTE_ASKED
+  NOTE_CLOSED
   NOTE_ADDED
   NOTE_RESOLVED
   NOTE_WITHDRAWN
   PULLED_BACK
+  // One approval of a phase; APPROVED is the last one, that approves the IEP.
+  PHASE_APPROVED
 }
 
 // The sections of the IEP of a semester; the SE teacher marks each one done, and the last one sends the IEP.
@@ -2370,28 +2378,47 @@ enum IepProgramSection {
 // The IEP of a student for a semester: the program the weekly plans follow. The sections live together in one document that is
 // checked section by section (docs/server/api-iep-program.md); the status and who wrote and approved it are columns.
 model IepProgram {
-  id             String              @id @default(uuid()) @db.Uuid
-  student_id     String              @db.Uuid
-  student        Student             @relation(fields: [student_id], references: [id], onDelete: Restrict)
-  semester_id    String              @db.Uuid
-  semester       Semester            @relation(fields: [semester_id], references: [id], onDelete: Restrict)
-  status         IepProgramStatus    @default(DRAFT)
-  version        Int                 @default(1)
-  content        Json
-  done_sections  IepProgramSection[] @default([])
-  created_by_id  String              @db.Uuid
-  created_by     User                @relation("IepProgramWriter", fields: [created_by_id], references: [id], onDelete: Restrict)
-  submitted_at   DateTime?
-  approved_at    DateTime?
-  approved_by_id String?             @db.Uuid
-  approved_by    User?               @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
-  changes        IepProgramChange[]
-  notes          IepProgramNote[]
-  created_at     DateTime            @default(now())
-  updated_at     DateTime            @updatedAt
+  id                    String               @id @default(uuid()) @db.Uuid
+  student_id            String               @db.Uuid
+  student               Student              @relation(fields: [student_id], references: [id], onDelete: Restrict)
+  semester_id           String               @db.Uuid
+  semester              Semester             @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status                IepProgramStatus     @default(DRAFT)
+  version               Int                  @default(1)
+  content               Json
+  done_sections         IepProgramSection[]  @default([])
+  created_by_id         String               @db.Uuid
+  created_by            User                 @relation("IepProgramWriter", fields: [created_by_id], references: [id], onDelete: Restrict)
+  submitted_at          DateTime?
+  // Set while the IEP is back with the SE teacher for the points of the coordinator; empty again once it is sent.
+  revision_requested_at DateTime?
+  // The phase of the review that holds the IEP, 0 is the first.
+  review_phase          Int                  @default(0)
+  approvals             IepProgramApproval[]
+  approved_at           DateTime?
+  approved_by_id        String?              @db.Uuid
+  approved_by           User?                @relation("IepProgramApprover", fields: [approved_by_id], references: [id], onDelete: Restrict)
+  changes               IepProgramChange[]
+  notes                 IepProgramNote[]
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
 
   @@index([student_id, semester_id, status])
   @@map("iep_programs")
+}
+
+// A reviewer approved the phase the IEP is in; cleared when it goes back to the SE teacher.
+model IepProgramApproval {
+  id         String     @id @default(uuid()) @db.Uuid
+  program_id String     @db.Uuid
+  program    IepProgram @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  phase      Int
+  user_id    String     @db.Uuid
+  user       User       @relation("IepProgramApprovedBy", fields: [user_id], references: [id], onDelete: Restrict)
+  created_at DateTime   @default(now())
+
+  @@unique([program_id, phase, user_id])
+  @@map("iep_program_approvals")
 }
 
 model IepProgramChange {
@@ -2409,21 +2436,40 @@ model IepProgramChange {
   @@map("iep_program_changes")
 }
 
-// What the coordinator asks to change in a section of a Plan IEP. An open note holds back the section, the sending and the approval.
-model IepProgramNote {
-  id             String            @id @default(uuid()) @db.Uuid
-  program_id     String            @db.Uuid
-  program        IepProgram        @relation(fields: [program_id], references: [id], onDelete: Cascade)
-  section        IepProgramSection
-  text           String            @db.VarChar(500)
-  author_id      String            @db.Uuid
-  author         User              @relation("IepProgramNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
-  resolved_at    DateTime?
-  resolved_by_id String?           @db.Uuid
-  resolved_by    User?             @relation("IepProgramNoteResolver", fields: [resolved_by_id], references: [id], onDelete: Restrict)
-  created_at     DateTime          @default(now())
+// Where a point stands: open until the SE teacher addresses it or asks what it means; what was asked is replied to or closed by the coordinator.
+enum IepProgramNoteStatus {
+  OPEN
+  RESOLVED
+  UNCLEAR
+  REPLIED
+  CLOSED
+}
 
-  @@index([program_id, resolved_at])
+// A point the coordinator asks to revise in a section of a Plan IEP. The SE teacher sees it once the revision is requested.
+model IepProgramNote {
+  id             String               @id @default(uuid()) @db.Uuid
+  program_id     String               @db.Uuid
+  program        IepProgram           @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  section        IepProgramSection
+  text           String               @db.VarChar(500)
+  status         IepProgramNoteStatus @default(OPEN)
+  // When the revision was requested and in which round; empty while only the coordinators see the point.
+  sent_at        DateTime?
+  round          Int?
+  // What the SE teacher asked about it.
+  question       String?              @db.VarChar(500)
+  // The unclear point this one answers.
+  reply_to_id    String?              @unique @db.Uuid
+  reply_to       IepProgramNote?      @relation("IepProgramNoteReply", fields: [reply_to_id], references: [id], onDelete: SetNull)
+  reply          IepProgramNote?      @relation("IepProgramNoteReply")
+  author_id      String               @db.Uuid
+  author         User                 @relation("IepProgramNoteAuthor", fields: [author_id], references: [id], onDelete: Restrict)
+  resolved_at    DateTime?
+  resolved_by_id String?              @db.Uuid
+  resolved_by    User?                @relation("IepProgramNoteResolver", fields: [resolved_by_id], references: [id], onDelete: Restrict)
+  created_at     DateTime             @default(now())
+
+  @@index([program_id, status])
   @@map("iep_program_notes")
 }
 
@@ -2559,42 +2605,42 @@ model UserNotification {
 }
 
 model ClassNarrative {
-  id              String                   @id @default(uuid()) @db.Uuid
+  id                     String                   @id @default(uuid()) @db.Uuid
   // Which phase of the review of the unit holds the narrative while it is with the editor (0 is the first).
-  review_phase    Int                      @default(0)
-  class_id        String                   @db.Uuid
-  class           Class                    @relation(fields: [class_id], references: [id], onDelete: Restrict)
-  kind            ClassReportKind          @default(MONTHLY)
+  review_phase           Int                      @default(0)
+  class_id               String                   @db.Uuid
+  class                  Class                    @relation(fields: [class_id], references: [id], onDelete: Restrict)
+  kind                   ClassReportKind          @default(MONTHLY)
   // The first day of the month, or of the semester for a Mid Semester or Semester report.
-  month           DateTime                 @db.Date
+  month                  DateTime                 @db.Date
   // The names of the levels it was approved with; null while it is written, when it follows the scale of the unit.
-  scale           Json?
+  scale                  Json?
   // The names of the levels of each subject scale it was approved with, { BEGINNER: [...], EXPLORING: [...] }; null while it is written.
-  subject_scales  Json?
-  semester_id     String?                  @db.Uuid
-  semester        Semester?                @relation(fields: [semester_id], references: [id], onDelete: Restrict)
-  status          ClassNarrativeStatus     @default(DRAFT)
-  version         Int                      @default(1)
+  subject_scales         Json?
+  semester_id            String?                  @db.Uuid
+  semester               Semester?                @relation(fields: [semester_id], references: [id], onDelete: Restrict)
+  status                 ClassNarrativeStatus     @default(DRAFT)
+  version                Int                      @default(1)
   // The homeroom summary of a monthly narrative (highlights and the parts of the homeroom teacher, by group): its version, and when the homeroom teacher marked it as done.
-  summary_version Int                      @default(0)
-  summary_done_at DateTime?
-  summary_focus_done_at DateTime?
+  summary_version        Int                      @default(0)
+  summary_done_at        DateTime?
+  summary_focus_done_at  DateTime?
   summary_levels_done_at DateTime?
   // When the homeroom teacher explicitly confirms the required photos section.
-  photos_done_at  DateTime?
+  photos_done_at         DateTime?
   // The learning focus of a monthly narrative that is not of one subject: written by the homeroom teacher with the summary, read first in the report.
-  focus_general   String                   @default("") @db.VarChar(8000)
+  focus_general          String                   @default("") @db.VarChar(8000)
   // Grade-specific summary overrides. The base fields remain the All Grades fallback.
-  grade_scopes    Json                     @default("{}")
-  created_by_id   String                   @db.Uuid
-  created_by      User                     @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
-  subjects        ClassNarrativeSubject[]
-  events          ClassNarrativeEvent[]
-  groups          ClassNarrativeGroup[]
-  reviews         ClassNarrativeReview[]
-  approvals       ClassNarrativeApproval[]
-  created_at      DateTime                 @default(now())
-  updated_at      DateTime                 @updatedAt
+  grade_scopes           Json                     @default("{}")
+  created_by_id          String                   @db.Uuid
+  created_by             User                     @relation("ClassNarrativeCreatedBy", fields: [created_by_id], references: [id], onDelete: Restrict)
+  subjects               ClassNarrativeSubject[]
+  events                 ClassNarrativeEvent[]
+  groups                 ClassNarrativeGroup[]
+  reviews                ClassNarrativeReview[]
+  approvals              ClassNarrativeApproval[]
+  created_at             DateTime                 @default(now())
+  updated_at             DateTime                 @updatedAt
 
   @@unique([class_id, kind, month])
   @@map("class_narratives")
@@ -2602,31 +2648,31 @@ model ClassNarrative {
 
 // What a subject taught in the period, the same for every student.
 model ClassNarrativeSubject {
-  id               String         @id @default(uuid()) @db.Uuid
-  narrative_id     String         @db.Uuid
-  narrative        ClassNarrative @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
-  subject_id       String         @db.Uuid
-  subject          Subject        @relation(fields: [subject_id], references: [id], onDelete: Restrict)
+  id                        String                                @id @default(uuid()) @db.Uuid
+  narrative_id              String                                @db.Uuid
+  narrative                 ClassNarrative                        @relation(fields: [narrative_id], references: [id], onDelete: Cascade)
+  subject_id                String                                @db.Uuid
+  subject                   Subject                               @relation(fields: [subject_id], references: [id], onDelete: Restrict)
   // Monthly narratives may use a custom learning objective title. Custom titles are backed by an own Subject
   // so the existing report snapshot pipeline can keep using the subject relations.
   learning_objective_source ClassNarrativeLearningObjectiveSource @default(SUBJECT)
   learning_objective_status ClassNarrativeLearningObjectiveStatus @default(PENDING)
-  learning_objective_reason String? @db.VarChar(300)
-  writer_person_id          String?        @db.VarChar(64)
-  focus            String         @default("") @db.VarChar(4000)
+  learning_objective_reason String?                               @db.VarChar(300)
+  writer_person_id          String?                               @db.VarChar(64)
+  focus                     String                                @default("") @db.VarChar(4000)
   // The learning objectives of a monthly report, [{ id, text }]; they become the ones of the report when the narrative is approved.
-  objectives       Json           @default("[]")
+  objectives                Json                                  @default("[]")
   // The level of each student at each objective of a monthly report: { [objectiveId]: { [studentId]: 0 | 1 | 2 | 3 } }, 0 for a student the objective does not assess.
-  objective_levels Json           @default("{}")
+  objective_levels          Json                                  @default("{}")
   // Religion-scoped focus, objectives, levels and completion state, keyed by religion code.
-  religion_sections Json           @default("{}")
+  religion_sections         Json                                  @default("{}")
   // Grade-specific subject overrides. The base fields remain the All Grades fallback.
-  grade_scopes     Json           @default("{}")
-  version          Int            @default(1)
+  grade_scopes              Json                                  @default("{}")
+  version                   Int                                   @default(1)
   // When the writer marked the subject as done; the narrative goes to the editor once every subject is. Saving it again takes the mark away.
-  done_at          DateTime?
-  updated_by_id    String?        @db.Uuid
-  updated_by       User?          @relation("ClassNarrativeSubjectEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
+  done_at                   DateTime?
+  updated_by_id             String?                               @db.Uuid
+  updated_by                User?                                 @relation("ClassNarrativeSubjectEditedBy", fields: [updated_by_id], references: [id], onDelete: SetNull)
 
   @@unique([narrative_id, subject_id])
   @@map("class_narrative_subjects")
@@ -2858,26 +2904,26 @@ model IepNarrativeReview {
 
 // The health of a student as one Mid Semester or Semester report keeps it: taken from Central and never edited in Learnspace.
 model StudentHealthRecord {
-  id             String          @id @default(uuid()) @db.Uuid
-  student_id     String          @db.Uuid
-  student        Student         @relation(fields: [student_id], references: [id], onDelete: Cascade)
-  semester_id    String          @db.Uuid
-  semester       Semester        @relation(fields: [semester_id], references: [id], onDelete: Cascade)
-  kind           ClassReportKind
-  height_cm      Float?
-  weight_kg      Float?
-  bmi            Float?
-  vaccines       Json
-  health_info    String          @default("") @db.VarChar(4000)
-  dietary_habits String          @default("") @db.VarChar(4000)
+  id                 String          @id @default(uuid()) @db.Uuid
+  student_id         String          @db.Uuid
+  student            Student         @relation(fields: [student_id], references: [id], onDelete: Cascade)
+  semester_id        String          @db.Uuid
+  semester           Semester        @relation(fields: [semester_id], references: [id], onDelete: Cascade)
+  kind               ClassReportKind
+  height_cm          Float?
+  weight_kg          Float?
+  bmi                Float?
+  vaccines           Json
+  health_info        String          @default("") @db.VarChar(4000)
+  dietary_habits     String          @default("") @db.VarChar(4000)
   // When it was last taken from Central.
-  taken_at       DateTime        @default(now())
+  taken_at           DateTime        @default(now())
   // The latest Central source timestamp included in this snapshot.
   central_updated_at DateTime?
-  version        Int             @default(1)
-  updated_by_id  String?         @db.Uuid
-  created_at     DateTime        @default(now())
-  updated_at     DateTime        @updatedAt
+  version            Int             @default(1)
+  updated_by_id      String?         @db.Uuid
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
 
   @@unique([student_id, semester_id, kind])
   @@index([semester_id])

@@ -20,7 +20,9 @@ const people = createPersonTracker();
 const homeroom = people.create("event-homeroom");
 const artTeacher = people.create("event-art");
 const editor = people.create("event-editor");
+const head = people.create("event-head");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 const EDITOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 const FIVE = { accomplishments: "x", areas_of_growth: "x", classroom_support: "x", parental_support: "x", closing: "x" };
 
@@ -73,7 +75,8 @@ describe("the events of a Mid Semester narrative", () => {
     ana = (await prismaClient.student.findFirstOrThrow({ where: { full_name: "Ana Lestari", class_id: classId } })).id;
     await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, homeroom);
     await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, editor, undefined, EDITOR);
-    await setReviewPhases(classId, "MID_SEMESTER", [editor]);
+    await call("GET", `/api/classes/${classId}/mid-semester-reports/${semester}`, head, undefined, HEAD);
+    await setReviewPhases(classId, "MID_SEMESTER", [editor], [head]);
   });
 
   afterAll(async () => {
@@ -162,6 +165,7 @@ describe("the events of a Mid Semester narrative", () => {
     const confirmed = await call<ClassNarrativeResponse>("POST", `${base()}/events/${event!.id}/done`, homeroom);
     expect(confirmed.body.data!.status).toBe("EDITOR_REVIEW");
     expect((await call("POST", `${base()}/decision`, editor, { command: "APPROVE", expected_version: confirmed.body.data!.version }, EDITOR)).status).toBe(200);
+    expect((await call("POST", `${base()}/decision`, head, { command: "APPROVE", expected_version: confirmed.body.data!.version + 1 }, HEAD)).status).toBe(200);
     // Approved, it keeps the names of its levels whatever the unit calls them later.
     expect((await prismaClient.classNarrative.findFirstOrThrow({ where: { class_id: classId, kind: "MID_SEMESTER" }, select: { scale: true, status: true } }))).toEqual({ status: "APPROVED", scale: ["Exploring", "Emerging", "Thriving"] });
     const kept = await call<MidStudentReportResponse>("GET", `${report()}/students/${ana}`, homeroom);

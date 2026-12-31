@@ -3,25 +3,26 @@
   import IepYearProgress from "#lib/components/iep/IepYearProgress.svelte";
   import IepGoalsTable from "#lib/components/iep/IepGoalsTable.svelte";
   import IepJourney from "#lib/components/iep/IepJourney.svelte";
-  import IepSummaryCard from "#lib/components/iep/IepSummaryCard.svelte";
-  import { InlineLoader } from "#lib/components/ui/index.ts";
-  import { IepText } from "#lib/constants/copy.ts";
+  import IepGoalRevisionDialog from "#lib/components/iep/IepGoalRevisionDialog.svelte";
+  import IepHistoryDialog from "#lib/components/iep/IepHistoryDialog.svelte";
+  import IepReopenDialog from "#lib/components/iep/IepReopenDialog.svelte";
+  import { ErrorState, InlineLoader } from "#lib/components/ui/index.ts";
+  import { LoadStatus } from "#lib/constants/academic.ts";
+  import { IepProgressText, IepText } from "#lib/constants/copy.ts";
   import { IepStudentProgressState } from "#lib/stores/iep-student-progress.svelte.ts";
   import { useIepStudent } from "#lib/stores/iep-student-context.ts";
   import { session } from "#lib/stores/session.svelte.ts";
-  import { overviewTiles } from "#lib/utils/iep-progress.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { iepJourney, overviewNext, planHasWeeks } from "#lib/utils/iep.ts";
 
-  // The IEP of the student at a glance: what comes next, how it is going, and the goals with their scores. Each stretch has its own tab.
+  // The Progress of the student: what comes next, and the goals of a semester with where each stands.
   const state = useIepStudent();
   const design = $derived(state.design);
   const reviewer = $derived(canReviewReports(session.user?.permissions ?? []));
   const ready = $derived(design ? planHasWeeks(design.plan_status) : false);
-  // The whole school year, not the plan of one week or month: the summary and the chart both read it.
+  // The goals by semester and month, whatever week is open.
   // svelte-ignore state_referenced_locally
-  const year = new IepStudentProgressState(state.studentId);
-  const tiles = $derived(year.data ? overviewTiles(year.data.summary, reviewer) : []);
+  const year = new IepStudentProgressState(state.studentId, () => state.design?.goals ?? []);
   const planItem = $derived(state.plans.find((item) => item.id === design?.plan?.id) ?? null);
   const next = $derived(design ? overviewNext(design, planItem, reviewer) : null);
 
@@ -45,13 +46,18 @@
     {#if !ready}
       <IepJourney steps={iepJourney(design)} />
     {/if}
-    {#if ready && year.data}
-      <IepSummaryCard name={design.student.full_name} className={design.student.class?.name ?? null} {tiles} submitted={year.data.summary.weeks_submitted} expected={year.data.summary.weeks_expected} />
-      <IepYearProgress progress={year} />
+    {#if !ready}
+      {#if design.goals.length > 0}<IepGoalsTable {state} {design} />{/if}
+    {:else if year.data}
+      <IepYearProgress progress={year} {state} {design} />
+    {:else if year.status === LoadStatus.LOADING}
+      <InlineLoader label={IepText.LOADING} />
+    {:else}
+      <ErrorState title={IepProgressText.FAILED} onretry={() => year.load()} />
     {/if}
-    {#if design.goals.length > 0}
-      <IepGoalsTable {state} {design} />
-    {/if}
+    <IepReopenDialog {state} />
+    <IepGoalRevisionDialog {state} />
+    <IepHistoryDialog {state} />
   {/if}
 {/if}
 

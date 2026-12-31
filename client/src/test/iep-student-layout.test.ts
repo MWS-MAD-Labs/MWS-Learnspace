@@ -136,6 +136,25 @@ describe("the layout of a student", () => {
     expect(goto).not.toHaveBeenCalled();
   });
 
+  it("says which semester a week waits for when only that one is not approved, with the tabs open", async () => {
+    const plan_iep_semesters = [
+      { name: "Semester 1", start_date: "2026-07-01", end_date: "2026-10-31", approved: true },
+      { name: "Semester 2", start_date: "2026-11-01", end_date: "2027-06-30", approved: false },
+    ];
+    pageState.params = { id: IEP_STUDENT_ID };
+    pageState.url = new URL(`http://app.test${iepWeeklyRoute(IEP_STUDENT_ID)}`);
+    mockApi({ [DESIGN]: [ok(iepDesign({ plan_status: IepPlanStatus.READY, plan_iep_approved: false, plan_iep_semesters }))], [PLANS]: [ok({ items: [] })] });
+    session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE] });
+    render(Layout, { children });
+
+    expect(await screen.findByText("Weekly Is Not Open Yet")).toBeInTheDocument();
+    expect(screen.getByText(/The Plan IEP of Semester 2 is not approved yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: IepJourneyText.OPEN_PLAN })).toHaveAttribute("href", iepPlanIepRoute(IEP_STUDENT_ID));
+    expect(screen.queryByText("Tab content")).toBeNull();
+    expect(within(tabs()!).getByRole("link", { name: IepTabLabel.MONTHLY })).toHaveAttribute("href", iepMonthlyRoute(IEP_STUDENT_ID));
+    expect(goto).not.toHaveBeenCalled();
+  });
+
   it("names the weeks, not the months, on the page of the weeks and of the evidence", async () => {
     await open(IepPlanStatus.DRAFT, iepWeeklyRoute(IEP_STUDENT_ID));
 

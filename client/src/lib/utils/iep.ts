@@ -156,6 +156,13 @@ export function iepStudentTabs(studentId: string, planIepApproved = true): IepSt
   ];
 }
 
+// The tabs open with the first Plan IEP approved and stay open: a new semester does not close the work of the one before.
+export const anyPlanIepApproved = (design: Pick<IepDesign, "plan_iep_semesters">) => design.plan_iep_semesters.some((semester) => semester.approved);
+
+// The name of the semester that holds the day while its Plan IEP is not approved; null when the day is open.
+export const waitingSemester = (design: Pick<IepDesign, "plan_iep_semesters">, day: string): string | null =>
+  design.plan_iep_semesters.find((semester) => semester.start_date <= day && day <= semester.end_date && !semester.approved)?.name ?? null;
+
 // The page looked at is under a locked tab, or is a report of the student: its address goes to the Plan IEP instead.
 export function lockedRedirect(pathname: string, tabs: readonly IepStudentTab[], studentId: string): string | null {
   if (!tabs.some((tab) => tab.locked)) return null;
@@ -226,9 +233,10 @@ export const leavesForPlan = (pathname: string, studentId: string) =>
 export type IepNextStep = { message: IepStepText };
 
 // While the plan is not ready: what it waits for. Its goals come from the Plan IEP, whose approval also makes it ready.
-// A ready plan needs no hint, because the cards for this week and the reports say what comes next.
+// The plan of the year stays ready when a new semester begins, so that semester still waits for its own Plan IEP.
+// Any other ready plan needs no hint, because the cards for this week and the reports say what comes next.
 export function iepNextStep(design: Pick<IepDesign, "plan_status" | "plan_iep_approved">): IepNextStep | null {
-  if (design.plan_status === IepPlanStatus.READY || design.plan_status === IepPlanStatus.CLOSED) return null;
+  if (design.plan_status === IepPlanStatus.CLOSED || (design.plan_status === IepPlanStatus.READY && design.plan_iep_approved)) return null;
   return { message: design.plan_iep_approved ? IepStepText.PREPARING : IepStepText.PLAN_IEP_FIRST };
 }
 

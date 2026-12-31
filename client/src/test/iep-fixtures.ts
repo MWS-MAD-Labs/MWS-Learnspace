@@ -54,6 +54,7 @@ export const iepDesign = (overrides: Partial<IepDesign> = {}): IepDesign => ({
   notes: [],
   open_note_count: 0,
   plan_iep_approved: true,
+  plan_iep_semesters: [{ name: "Semester 1", start_date: "2026-07-13", end_date: "2026-12-18", approved: true }],
   ...overrides,
 });
 

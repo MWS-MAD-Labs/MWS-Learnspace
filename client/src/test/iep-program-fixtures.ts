@@ -76,12 +76,16 @@ export const iepProgram = (over: Partial<IepProgram> = {}): IepProgram => ({
   version: 1,
   can_write: true,
   can_manage: false,
+  // Where the unit has no phases set, whoever coordinates it reviews.
+  can_review: over.can_manage === true && over.status === IepProgramStatus.IN_REVIEW,
+  review: { phases: [], phase: null, blocked: null },
   can_record_consent: false,
   can_pull_back: false,
   profile: profile(),
   content: emptyContent(),
   done_sections: [],
   required_sections: REQUIRED,
+  revision_requested: false,
   notes: [],
   submitted_at: null,
   approved_at: null,
@@ -119,8 +123,9 @@ export const CATALOG = [
   catalogItem(IepCatalogKind.ACCOMMODATION_ASSESSMENT, "Waktu lebih panjang"),
 ];
 
-export const programList = (over: Partial<{ items: { id: string; semester: { id: string; name: string; start_date: string; end_date: string }; status: IepProgramStatus; version: number; updated_at: string }[]; can_create: boolean }> = {}) => ({
-  items: [{ id: PROGRAM_ID, semester: { id: SEMESTER_ID, name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" }, status: IepProgramStatus.DRAFT, version: 1, updated_at: "2026-11-05T03:00:00.000Z" }],
+export const programList = (over: Partial<{ items: { id: string; semester: { id: string; name: string; start_date: string; end_date: string }; status: IepProgramStatus; revision_requested: boolean; version: number; updated_at: string }[]; startable: { id: string; name: string; start_date: string; end_date: string }[]; can_create: boolean }> = {}) => ({
+  items: [{ id: PROGRAM_ID, semester: { id: SEMESTER_ID, name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" }, status: IepProgramStatus.DRAFT, revision_requested: false, version: 1, updated_at: "2026-11-05T03:00:00.000Z" }],
+  startable: [],
   can_create: true,
   ...over,
 });

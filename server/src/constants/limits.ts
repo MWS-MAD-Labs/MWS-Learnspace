@@ -56,6 +56,10 @@ export const LIMITS = {
   // Narratives approved together from the list of those waiting for a reviewer.
   NARRATIVE_BATCH_MAX: 50,
   NOTIFICATIONS_PAGE_MAX: 50,
+  // The list of the reports that wait for a person, and the history of one in the tracker.
+  WAITING_REPORTS_MAX: 200,
+  TRACKER_TRAIL_MAX: 30,
+  IEP_TRACKER_STUDENTS_MAX: 1000,
   NOTIFICATION_REPORT_PERIOD_MAX: 40,
   REPORT_PHOTOS_MAX: 7,
   MID_GALLERY_PHOTOS_MAX: 6,

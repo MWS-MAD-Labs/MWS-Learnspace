@@ -1,14 +1,11 @@
+import { ReviewBlock } from "#lib/constants/class-narrative.ts";
 import { describe, expect, it } from "vitest";
 import { IepAdaptation, IepCatalogKind, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
-import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, currentSemesterId, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, headerCommands, programCommands, rateLabel, sectionFilled, sectionNumber, supportStated } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, ageLabel, amountLabel, canEditSection, canMarkDone, canReopenSection, daysLabel, catalogOptions, defaultSemester, emptyGoal, isLastRequired, linesToCopy, missingSections, needsFilling, offersDone, progressLabel, rangeError, isSectionValid, parseWhole, payloadOf, headerCommands, programBlockNote, programCommands, programWaitsFor, rateLabel, sectionFilled, sectionNumber, semesterChoices, semesterOptions, supportStated } from "#lib/utils/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import type { IepProgramContent } from "#lib/validation/iep-program.ts";
-import type { AcademicYear } from "#lib/validation/academic.ts";
 import type { IepProgram } from "#lib/validation/iep-program.ts";
-import { CATALOG, REQUIRED, catalogItem, completeContent, emptyContent, iepProgram, profile, startedContent } from "./iep-program-fixtures.ts";
-
-const semester = (id: string, start: string, end: string) => ({ id, name: id, position: 1, start_date: start, end_date: end, half_end_date: null });
-const year = (...semesters: ReturnType<typeof semester>[]): AcademicYear => ({ id: "a1b10000-0000-4000-8000-000000000001", name: "2026/2027", start_date: "2026-07-01", end_date: null, is_active: true, semesters });
+import { CATALOG, REQUIRED, catalogItem, completeContent, emptyContent, iepProgram, profile, programList, startedContent } from "./iep-program-fixtures.ts";
 
 describe("the sections of the IEP of a semester", () => {
   it("are numbered from their order, one to nine, and each has a title", () => {
@@ -17,15 +14,25 @@ describe("the sections of the IEP of a semester", () => {
   });
 });
 
-describe("the semester an IEP is started for", () => {
-  const s1 = semester("e1000000-0000-4000-8000-000000000001", "2026-07-01", "2026-12-19");
-  const s2 = semester("e2000000-0000-4000-8000-000000000002", "2027-01-04", "2027-06-18");
+describe("the semesters a Plan IEP is opened for", () => {
+  const s1 = { id: "e1000000-0000-4000-8000-000000000001", name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-19" };
+  const s2 = { id: "e2000000-0000-4000-8000-000000000002", name: "Semester 2", start_date: "2027-01-04", end_date: "2027-06-18" };
+  const written = { ...programList().items[0]!, semester: s1, status: IepProgramStatus.APPROVED };
+  const choices = semesterChoices(programList({ items: [written], startable: [s2] }));
 
-  it("is the one that holds today, else the next that begins, else the last that ended", () => {
-    expect(currentSemesterId([year(s1, s2)], "2026-11-23")).toBe(s1.id);
-    expect(currentSemesterId([year(s1, s2)], "2026-12-25")).toBe(s2.id);
-    expect(currentSemesterId([year(s1, s2)], "2027-08-01")).toBe(s2.id);
-    expect(currentSemesterId([year()], "2026-11-23")).toBeNull();
+  it("are those that have one and those it can be started for, oldest first, each with its state and dates", () => {
+    expect(semesterOptions(choices)).toEqual([
+      { value: s1.id, label: "Semester 1", detail: "Approved · 2026-07-01 to 2026-12-19" },
+      { value: s2.id, label: "Semester 2", detail: "Not Started · 2027-01-04 to 2027-06-18" },
+    ]);
+  });
+
+  it("opens the one that holds today, else the last that has a Plan IEP, else the first to start", () => {
+    expect(defaultSemester(choices, "2026-11-23")?.id).toBe(s1.id);
+    expect(defaultSemester(choices, "2027-01-04")?.id).toBe(s2.id);
+    expect(defaultSemester(choices, "2026-12-25")?.id).toBe(s1.id);
+    expect(defaultSemester(semesterChoices(programList({ items: [], startable: [s2] })), "2026-12-25")?.id).toBe(s2.id);
+    expect(defaultSemester([], "2026-12-25")).toBeNull();
   });
 });
 
@@ -71,7 +78,7 @@ describe("what a person can do with the IEP", () => {
     const waiting = { status: IepProgramStatus.IN_REVIEW, can_write: false, can_pull_back: true };
     expect(names(iepProgram(waiting))).toEqual([IepProgramCommand.PULL_BACK]);
     expect(headerCommands(iepProgram({ ...waiting, can_manage: true })).map((offer) => offer.command)).toEqual([IepProgramCommand.PULL_BACK]);
-    expect(names(iepProgram({ ...waiting, can_manage: true }))).toEqual([IepProgramCommand.RETURN, IepProgramCommand.APPROVE, IepProgramCommand.PULL_BACK]);
+    expect(names(iepProgram({ ...waiting, can_manage: true }))).toEqual([IepProgramCommand.APPROVE, IepProgramCommand.REQUEST_REVISION, IepProgramCommand.PULL_BACK]);
     expect(names(iepProgram({ done_sections: REQUIRED }))).toEqual([IepProgramCommand.SUBMIT]);
     expect(names(iepProgram({ done_sections: REQUIRED.slice(1) }))).toEqual([]);
     expect(names(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, done_sections: REQUIRED }))).toEqual([]);
@@ -80,10 +87,26 @@ describe("what a person can do with the IEP", () => {
   it("leaves the SE teacher no command in the header, since the last section marked Done sends the draft, and lets the coordinator approve or send back what waits and reopen what was approved", () => {
     expect(programCommands(iepProgram())).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([
-      [IepProgramCommand.RETURN, true],
       [IepProgramCommand.APPROVE, false],
+      [IepProgramCommand.REQUEST_REVISION, false],
     ]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([[IepProgramCommand.REOPEN, true]]);
+  });
+
+  it("gives the two decisions to whoever holds the phase, and to no other coordinator or reviewer", () => {
+    const person = (id: number, name: string, approved = false) => ({ id: `6c000000-0000-4000-8000-00000000000${id}`, name, approved });
+    const phases = [{ position: 0, name: "Editor Review", reviewers: [person(1, "Rahma", true), person(2, "Tio")] }, { position: 1, name: "Principal Sign-off", reviewers: [person(3, "Bima")] }];
+    const waiting = (over: Partial<IepProgram> = {}) => iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, review: { phases, phase: 0, blocked: null }, ...over });
+
+    // The coordinator who already approved, or reviews in another phase.
+    expect(programCommands(waiting({ can_manage: true, can_review: false }))).toEqual([]);
+    // The principal at the sign-off, without managing the IEP.
+    expect(programCommands(waiting({ can_review: true, review: { phases, phase: 1, blocked: null } })).map((offer) => offer.command)).toEqual([IepProgramCommand.APPROVE, IepProgramCommand.REQUEST_REVISION]);
+
+    expect(programWaitsFor(waiting())).toBe("Waiting for Editor Review (1 of 2 approved)");
+    expect(programWaitsFor(waiting({ review: { phases, phase: 1, blocked: null } }))).toBe("Waiting for Principal Sign-off");
+    expect([programWaitsFor(iepProgram()), programBlockNote(waiting())]).toEqual([null, null]);
+    expect(programBlockNote(waiting({ review: { phases, phase: 1, blocked: ReviewBlock.NO_SIGN_OFF } }))).toMatch(/^Nobody is set to sign off the Plan IEP yet/);
   });
 
   it("offers Done on a required section still open, on only once it is filled, and tells the last one apart", () => {

@@ -11,7 +11,7 @@
   import { iepPlanIepRoute, iepProgramViewRoute } from "#lib/constants/routes.ts";
   import { ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE } from "#lib/utils/iep-program.ts";
+  import { programStatus } from "#lib/utils/iep-program.ts";
   import { downloadFromUrl } from "#lib/utils/download.ts";
 
   // The IEP of the semester as the guardians read it, the same for the staff and the family; saved as a PDF from the server. Above the sheet: Back,
@@ -20,10 +20,10 @@
   let { studentId, programId }: { studentId: string; programId: string | undefined } = $props();
 
   /* svelte-ignore state_referenced_locally */
-  const state = new IepProgramState(studentId);
+  const state = new IepProgramState(studentId, true);
   const program = $derived(state.program);
   const semesters = $derived(
-    (state.list?.items ?? []).map((item) => ({ id: item.id, label: item.semester.name, detail: `${item.semester.start_date} ${IepProgramText.DATE_TO} ${item.semester.end_date}`, badge: { label: PROGRAM_STATUS_LABEL[item.status], tone: PROGRAM_STATUS_TONE[item.status] }, active: item.id === program?.id })),
+    (state.list?.items ?? []).map((item) => ({ id: item.id, label: item.semester.name, detail: `${item.semester.start_date} ${IepProgramText.DATE_TO} ${item.semester.end_date}`, badge: programStatus(item), active: item.id === program?.id })),
   );
 
   onMount(() => {

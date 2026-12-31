@@ -1,5 +1,5 @@
 import { z } from "zod";
-import {
+import { TrackerDecision, WaitingAct, WaitingRole,
   ClassReportDecision,
   ClassReportDeliveryState,
   ClassReportStatus,
@@ -296,6 +296,17 @@ export const gradeSetupResponseSchema = z.object({
                   .array(chainVersion)
                   .max(LIMITS.REVIEW_VERSIONS_MAX)
                   .default([]),
+                // What is still to be set, the reports that wait for it by month, and the classes whose own phases have no sign-off.
+                missing: z.enum(ReviewBlock).nullable().default(null),
+                waiting: z
+                  .array(
+                    z.object({
+                      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+                      count: z.number().int().min(1),
+                    }),
+                  )
+                  .default([]),
+                classes: z.array(z.string()).default([]),
               }),
             )
             .max(Object.values(ReviewKind).length)
@@ -349,7 +360,7 @@ export type GradeSetup = z.infer<typeof gradeSetupResponseSchema>["data"];
 export type SetupGrade = GradeSetup["grades"][number];
 
 // Where each report of every class stands for a month (GET /api/class-reports/tracker).
-const trackerCell = z.object({
+export const trackerCell = z.object({
   narrative_status: z.enum(NarrativeStatus).nullable(),
   delivery_state: z.enum(ClassReportDeliveryState).nullable(),
   send_on: z.string().nullable(),
@@ -378,11 +389,47 @@ const trackerCell = z.object({
       version: z.number().int().min(1),
     })
     .nullable(),
+  late: z.boolean().default(false),
+  signed_off: z.boolean().default(false),
+  waiting_for: z.enum(WaitingRole).nullable().default(null),
+  waiting_for_me: z.boolean().default(false),
+  trail: z
+    .array(
+      z.object({
+        decision: z.enum(TrackerDecision),
+        actor_name: z.string().max(LIMITS.MEMBER_NAME_MAX),
+        at: z.string(),
+        phase: z.number().int().min(0).nullable(),
+        points: z.number().int().min(0),
+      }),
+    )
+    .max(LIMITS.TRACKER_TRAIL_MAX)
+    .default([]),
 });
+
+// The reports of any month that wait for the person (GET /api/class-reports/waiting).
+export const waitingReportsResponseSchema = z.object({
+  data: z
+    .array(
+      z.object({
+        class: z.object({ id: z.uuid(), name: z.string().max(LIMITS.CLASS_NAME_MAX) }),
+        kind: z.enum(NarrativeKind),
+        month: z.string(),
+        semester: z.object({ id: z.uuid(), name: z.string().max(LIMITS.SEMESTER_NAME_MAX) }).nullable(),
+        act: z.enum(WaitingAct),
+        phase_name: z.string().max(LIMITS.MEMBER_NAME_MAX).nullable(),
+        points: z.number().int().min(0),
+        since: z.string().nullable(),
+      }),
+    )
+    .max(LIMITS.WAITING_REPORTS_MAX),
+});
+export type WaitingReport = z.infer<typeof waitingReportsResponseSchema>["data"][number];
 
 export const reportTrackerResponseSchema = z.object({
   data: z.object({
     month: z.string(),
+    fill_deadline: z.string().nullable().default(null),
     items: z
       .array(
         z.object({

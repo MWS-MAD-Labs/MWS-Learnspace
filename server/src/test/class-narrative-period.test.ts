@@ -40,6 +40,7 @@ let art = "";
 
 
 
+const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 const EDITOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 const FIVE = ["accomplishments", "areas_of_growth", "classroom_support", "parental_support", "closing"];
 const completed = (groups: unknown[]) => {
@@ -166,7 +167,6 @@ describe.each([
     expect(waiting.delivery?.checks?.map((check) => [check.key, check.have])).toEqual([[FinalCheckKey.FORMAL, 2], [FinalCheckKey.SIGNATURE, 2]]);
     // The Mid Semester and Semester reports go by their own chain: the editor, then the sign-off of the principal. The monthly chain names someone else.
     const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
-    const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
     await call("GET", `${base()}/narrative`, head, undefined, HEAD);
     const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { email: person.email }, select: { id: true } })).id;
     const [editorId, headId, other] = [await idOf(editor), await idOf(head), await idOf(homeroom)];
@@ -185,7 +185,7 @@ describe.each([
     expect(signing.review.phases.map((phase) => phase.name)).toEqual(["Editor Review", "Principal Sign-off"]);
     const done = await call<NarrativeApplyResponse>("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: signing.version }, HEAD);
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_REPORT", "CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
-    await setReviewPhases(classId, kind as "MID_SEMESTER" | "SEMESTER", [editor]);
+    await setReviewPhases(classId, kind as "MID_SEMESTER" | "SEMESTER", [editor], [head]);
     expect(done.status).toBe(200);
     expect(done.body.data).toMatchObject({ kept: 1, too_long: 0 });
     expect(await textsOf(ana, math)).toMatchObject({ accomplishments: "ana shines.", closing: "Bye, ana!", classroom_support: "x" });
@@ -242,6 +242,7 @@ describe.each([
     const again = { version: (await narrativeOf(editor, EDITOR)).version };
     const batch = await call<{ class_id: string; kind: string; key: string; approved: boolean; error: string | null }[]>("POST", "/api/class-reports/narratives/approve", editor, { items: [{ class_id: classId, kind, key: semester, expected_version: again.version }] }, EDITOR);
     expect(batch.body.data).toEqual([{ class_id: classId, kind, key: semester, approved: true, error: null }]);
+    expect((await call("POST", `${base()}/narrative/decision`, head, { command: "APPROVE", expected_version: again.version + 1 }, HEAD)).status).toBe(200);
     expect((await call("PUT", `${base()}/delivery`, editor, { action: "SEND_NOW", expected_version: (await reportRow()).version }, EDITOR)).status).toBe(200);
     expect(await prismaClient.classReportPublication.count({ where: { id: { in: published.map((row) => row.id) }, status: "SUPERSEDED" } })).toBe(2);
     expect(await prismaClient.classReportPublication.count({ where: { report_id: report.id, status: "PUBLISHED" } })).toBe(2);

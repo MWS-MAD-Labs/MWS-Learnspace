@@ -5,7 +5,8 @@ export const Route = {
   HOME: appPath("/"),
   AUTH_SSO: appPath("/auth/sso"),
   CLASSES: appPath("/classes"),
-  CLASSES_REPORTS: appPath("/classes/reports"),
+  REPORTS: appPath("/reports"),
+  REPORTS_IEP: appPath("/reports/iep"),
   AUDIT: appPath("/audit"),
   ATTENDANCE_REQUESTS: appPath("/attendance-requests"),
   ATTENDANCE_REQUESTS_REVIEW: appPath("/attendance-requests/review"),
@@ -45,6 +46,8 @@ export const IEP_PLAN_TAB = `${Route.IEP}/plan`;
 // The plan of the semester of one student, as the school writes its IEP document.
 export const IEP_PLAN_IEP_TAB = `${Route.IEP}/plan-iep`;
 // The list of the reports of a kind, for all the students.
+// The IEP tab of Reports, on a month and a kind of document (IepReportTrackerParam).
+export const iepReportTrackerRoute = (search: Record<string, string>) => `${Route.REPORTS_IEP}?${new URLSearchParams(search)}`;
 export const iepReportsListRoute = (kind: string) => `${Route.IEP_REPORTS}?kind=${encodeURIComponent(kind)}`;
 export const IEP_WEEKLY_TAB = `${Route.IEP}/weekly`;
 export const IEP_MONTHLY_TAB = `${Route.IEP}/monthly`;
@@ -53,7 +56,7 @@ export const IEP_SEMESTER_TAB = `${Route.IEP}/semester`;
 // A student under each tab of the IEP: /iep/weekly/{id}, /iep/plan/{id} and the rest. The pages are the ones under /iep/students/{id}; `reroute` (hooks.ts) maps one to the other.
 export const iepProgramRoute = (studentId: string) => `${IEP_SEMESTER_TAB}/${encodeURIComponent(studentId)}`;
 export const iepMidSemesterRoute = (studentId: string) => `${IEP_MID_SEMESTER_TAB}/${encodeURIComponent(studentId)}`;
-export const iepPlanIepRoute = (studentId: string) => `${IEP_PLAN_IEP_TAB}/${encodeURIComponent(studentId)}`;
+export const iepPlanIepRoute = (studentId: string, programId?: string) => `${IEP_PLAN_IEP_TAB}/${encodeURIComponent(studentId)}${programId ? `?program=${encodeURIComponent(programId)}` : ""}`;
 export const iepProgramViewRoute = (studentId: string) => `${iepPlanIepRoute(studentId)}/view`;
 export const iepWeeklyRoute = (studentId: string) => `${IEP_WEEKLY_TAB}/${encodeURIComponent(studentId)}`;
 export const iepWeeklyWeekRoute = (studentId: string, week: string) => `${iepWeeklyRoute(studentId)}?week=${encodeURIComponent(week)}`;
@@ -125,7 +128,7 @@ export const withReportView = (href: string, view: ReportView) => {
 // The narrative of a class as a reviewer reads it, opened from the tracker of every class: the month or the semester, and the section open.
 export const classNarrativeReaderRoute = (classId: string, view: NarrativeView = {}) => {
   const query = new URLSearchParams(Object.entries(view).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
-  return `${Route.CLASSES_REPORTS}/${encodeURIComponent(classId)}${query.size > 0 ? `?${query}` : ""}`;
+  return `${Route.REPORTS}/${encodeURIComponent(classId)}${query.size > 0 ? `?${query}` : ""}`;
 };
 
 // The Mid Semester report of a class, for a semester, and one student of it.

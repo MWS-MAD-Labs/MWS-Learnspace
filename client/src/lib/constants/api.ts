@@ -180,6 +180,8 @@ export type IepPath =
   | `/api/iep/goals/${string}`
   | `/api/iep/attachments/${string}`
   | `/api/iep/report-queue?${string}`
+  | `/api/iep/report-tracker?${string}`
+  | `/api/iep/report-waiting${string}`
   | `/api/iep/report-queue/periods?${string}`
   | `/api/iep/weeks/${string}`
   | `/api/iep/week-scores${string}`
@@ -208,6 +210,8 @@ export const iepProgramSectionPath = (programId: string, section: string): IepPa
 export const iepProgramCommandPath = (programId: string): IepPath => `${iepProgramPath(programId)}/commands`;
 export const iepProgramNotesPath = (programId: string): IepPath => `${iepProgramPath(programId)}/notes`;
 export const iepProgramNotePath = (noteId: string): IepPath => `/api/iep/program-notes/${encodeURIComponent(noteId)}`;
+export const iepProgramNoteAskPath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/ask`;
+export const iepProgramNoteClosePath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/close`;
 export const iepProgramNoteResolvePath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/resolve`;
 export const iepCatalogPath = (params: { kind?: string; includeInactive?: boolean } = {}): IepPath => {
   const query = new URLSearchParams();
@@ -236,8 +240,8 @@ export const iepWeeksPath = (): IepWeeksPath => "/api/iep/weeks";
 // The weeks of one semester, and one week to change.
 export const iepSemesterWeeksPath = (semesterId: string): IepPath => `/api/iep/weeks?${new URLSearchParams({ semester_id: semesterId })}`;
 export const iepWeekPath = (weekId: string): IepPath => `/api/iep/weeks/${encodeURIComponent(weekId)}`;
-export type IepCountsPath = "/api/iep/queue-counts";
-export const iepQueueCountsPath = (): IepCountsPath => "/api/iep/queue-counts";
+export const iepReportTrackerPath = (search: { month: string; kind?: string; week?: string }): IepPath => `/api/iep/report-tracker?${new URLSearchParams(search)}`;
+export const iepReportWaitingPath: IepPath = "/api/iep/report-waiting";
 export const iepStudentsPath = (params: Partial<Record<IepQuery, string>>): IepPath =>
   `${ApiPath.IEP_STUDENTS}?${new URLSearchParams(Object.entries(params).filter(([, value]) => value !== undefined && value !== ""))}`;
 export const iepStudentPath = (studentId: string): IepPath => `${ApiPath.IEP_STUDENTS}/${encodeURIComponent(studentId)}`;
@@ -303,7 +307,6 @@ export type ApiUrl =
   | ApiPath
   | NotificationPath
   | IepPath
-  | IepCountsPath
   | IepWeeksPath
   | IepWorkPath
   | IepOverviewPath
@@ -326,6 +329,7 @@ export type ApiUrl =
   | ClassReviewCandidatesPath
   | ClassReportTrackerPath
   | NarrativeBatchPath
+  | typeof classReportsWaitingPath
   | MidReportPath
   | SubjectMergePath
   | GradeReportSectionsPath
@@ -429,6 +433,7 @@ export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export const narrativesApprovePath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;
 export const classReportTrackerPath = (month: string): ClassReportTrackerPath => `${ApiPath.CLASS_REPORTS}/tracker?${new URLSearchParams({ month })}`;
+export const classReportsWaitingPath = `${ApiPath.CLASS_REPORTS}/waiting` as const;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
 export type UnitReportScalePath = `${ApiPath.UNITS}/${string}/report-scale`;
@@ -483,8 +488,6 @@ export const classNarrativePath = (classId: string, key: string, kind: Narrative
 export type NotificationPath = `${ApiPath.NOTIFICATIONS}${string}`;
 export const notificationReportAttentionPath: NotificationPath = `${ApiPath.NOTIFICATIONS}/report-attention`;
 export const notificationClassAttentionPath = (classId: string): NotificationPath => `${ApiPath.NOTIFICATIONS}/classes/${encodeURIComponent(classId)}/attention`;
-export const notificationReadReportPath: NotificationPath = `${ApiPath.NOTIFICATIONS}/read-report`;
-export const notificationReadAllPath: NotificationPath = `${ApiPath.NOTIFICATIONS}/read-all`;
 export const classNarrativeSubjectPath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativePath(classId, key, kind)}/subjects/${encodeURIComponent(subjectId)}`;
 export const classNarrativeLearningObjectivesPath = (classId: string, key: string): MidReportPath => `${classNarrativePath(classId, key, NarrativeKind.MONTHLY)}/learning-objectives`;
 export const classNarrativeDonePath = (classId: string, key: string, subjectId: string, kind: NarrativeKind = NarrativeKind.MONTHLY): MidReportPath => `${classNarrativeSubjectPath(classId, key, subjectId, kind)}/done`;

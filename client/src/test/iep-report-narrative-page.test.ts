@@ -2,8 +2,9 @@ import { render, screen, waitFor } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { iepNarrativeDecisionPath, iepNarrativePath, iepNarrativeReviewsPath, iepNarrativeSectionPath, iepReportPath, iepReportPeriodsPath, iepReportQueuePath } from "#lib/constants/api.ts";
-import { isEmptyValue, problemOf, textOf, valueOf } from "#lib/utils/iep-report-narrative.ts";
+import { iepNarrativeTrack, iepNarrativeTrail, isEmptyValue, narrativeNote, problemOf, textOf, valueOf } from "#lib/utils/iep-report-narrative.ts";
 import { IepNarrativePart } from "#lib/constants/iep-report-narrative.ts";
+import { iepNarrativeSchema } from "#lib/validation/iep-report-narrative.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { reportItem } from "./iep-report-fixtures.ts";
 
@@ -15,12 +16,12 @@ const { default: List } = await import("#lib/components/iep/IepPeriodReports.sve
 const { default: Cards } = await import("#lib/components/iep/IepNarrativeCards.svelte");
 
 const narrative = (over: object = {}) => ({
-  report_id: REPORT, report_type: "MONTHLY", report_status: "GENERATED", kind: "IEP_MONTHLY", status: "DRAFT", version: 0, blocked: false, can_decide: false,
+  report_id: REPORT, report_type: "MONTHLY", report_status: "GENERATED", kind: "IEP_MONTHLY", status: "DRAFT", version: 0, can_decide: false,
   sections: [
     { part: "NARRATIVE", value: "A good month.", version: 1, done: false, can_write: true },
     { part: "RECOMMENDATIONS", value: ["Read daily"], version: 1, done: false, can_write: true },
   ],
-  review: { phases: [], phase: null },
+  review: { phases: [], phase: null, blocked: null },
   ...over,
 });
 const reviews = ok([]);
@@ -33,6 +34,36 @@ describe("the text of the cards of an IEP narrative", () => {
     expect(problemOf(IepNarrativePart.HOME_SCHOOL_POINTS, Array(9).fill("x").join("\n"))).toContain("At most");
     expect(isEmptyValue(IepNarrativePart.NARRATIVE, " ")).toBe(true);
     expect(isEmptyValue(IepNarrativePart.SPECIAL_NOTE, "")).toBe(false);
+  });
+});
+
+describe("where an IEP narrative stands", () => {
+  const ANA = { id: "7a000000-0000-4000-8000-0000000000c1", name: "Ana Editor", approved: true };
+  const BIMA = { id: "7a000000-0000-4000-8000-0000000000c2", name: "Bima Principal", approved: false };
+  const signing = (over: object = {}) => ({ phases: [{ position: 0, name: "Editor Review", reviewers: [ANA] }, { position: 1, name: "Principal Sign-off", reviewers: [BIMA] }], phase: 1, blocked: null, ...over });
+  const at = (over: object) => iepNarrativeSchema.parse(narrative(over));
+  const track = (over: object) => iepNarrativeTrack(at(over)).map((step) => [step.title, step.status, step.details.join()]);
+
+  it("has a step for each phase, the sign-off last", () => {
+    expect(track({ status: "EDITOR_REVIEW", review: signing() })).toEqual([["Cards", "Done", "2 of 2 done"], ["Editor Review", "Approved", "Ana Editor"], ["Principal Sign-off", "Waiting", "Bima Principal"]]);
+    expect(track({ review: signing({ phase: null }) }).slice(1).map((row) => row[1])).toEqual(["Not yet", "Not yet"]);
+    expect(track({ status: "REVISION_REQUESTED", review: signing({ phase: null }) }).slice(1).map((row) => row[1])).toEqual(["Revision", "Not yet"]);
+    expect(track({ status: "EDITOR_REVIEW", review: { phases: [], phase: 0, blocked: "NO_PHASES" } }).at(-1)).toEqual(["Review", "Waiting", "No reviewer set"]);
+  });
+
+  it("says why it waits while nobody can decide, and when it was not sent though every card is done", () => {
+    const note = (over: object) => narrativeNote(at(over));
+    expect(note({ status: "EDITOR_REVIEW", review: signing() })).toBeNull();
+    expect(note({ status: "EDITOR_REVIEW", review: { phases: [], phase: 0, blocked: "NO_PHASES" } })).toMatch(/^No review phases are set/);
+    expect(note({ status: "EDITOR_REVIEW", review: signing({ blocked: "NO_SIGN_OFF" }) })).toMatch(/^Nobody is set to sign off/);
+    expect(note({ status: "EDITOR_REVIEW", review: signing({ blocked: "NO_REVIEWER_LEFT" }) })).toMatch(/supports this student/);
+    expect(note({})).toBeNull();
+    expect(note({ sections: [{ part: "NARRATIVE", value: "x", version: 1, done: true, can_write: false }] })).toMatch(/was not sent for review/);
+  });
+
+  it("names the phase of a decision in the trail", () => {
+    const entry = { decision: "APPROVED", comment: "", phase: 0, actor_name: "Ana Editor", created_at: "2026-11-30T03:00:00.000Z" };
+    expect(iepNarrativeTrail([entry], at({ review: signing() }).review.phases)[0]!.what).toBe("Approved (Editor Review)");
   });
 });
 
@@ -60,6 +91,17 @@ describe("the narrative page of an IEP report", () => {
       const put = (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).find(([, init]) => init?.method === "PUT")!;
       expect(JSON.parse(String(put[1]!.body))).toEqual({ expected_version: 1, value: "Better." });
     });
+  });
+
+  it("shows a report sent while no phases are set as waiting, with nothing to decide", async () => {
+    mockApi({
+      [iepNarrativePath(REPORT)]: [ok(narrative({ status: "EDITOR_REVIEW", version: 2, review: { phases: [], phase: 0, blocked: "NO_PHASES" } }))],
+      [iepNarrativeReviewsPath(REPORT)]: [reviews],
+      [iepReportPath(REPORT)]: [{ status: 404, body: {} }],
+    });
+    render(Cards, { reportId: REPORT });
+    expect(await screen.findByText(/^No review phases are set for this report yet\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
   it("tells a reviewer who is to decide, and asks for a reason to send it back", async () => {

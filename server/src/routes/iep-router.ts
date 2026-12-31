@@ -46,7 +46,7 @@ const canManageWeeks = [
 const canEditProgram = [
   authMiddleware,
   requirePermission(Permission.USE),
-  requireAnyPermission(Permission.IEP_WRITE, Permission.IEP_MANAGE),
+  requireAnyPermission(Permission.IEP_WRITE, Permission.IEP_MANAGE, Permission.IEP_APPROVE),
 ] as const;
 const canManage = [
   authMiddleware,
@@ -166,6 +166,9 @@ iepRouter.post(
   (c) => IepController.reopenEvidence(c),
 );
 
+// Where each document of the IEP of each student stands, and the ones that wait for the person.
+iepRouter.get("/report-tracker", readLimiterMiddleware, ...canEditProgram, (c) => IepController.reportTracker(c));
+iepRouter.get("/report-waiting", readLimiterMiddleware, ...canEditProgram, (c) => IepController.reportWaiting(c));
 // Reports: the queue first, so "report-queue" is never read as an id.
 iepRouter.get("/report-queue/periods", readLimiterMiddleware, ...canRead, (c) => IepController.reportPeriods(c));
 iepRouter.get("/report-queue", readLimiterMiddleware, ...canRead, (c) =>
@@ -225,9 +228,12 @@ iepRouter.get("/programs/:id", readLimiterMiddleware, ...canRead, (c) => IepProg
 iepRouter.get("/programs/:id/pdf", readLimiterMiddleware, ...canRead, (c) => IepProgramController.pdf(c));
 iepRouter.put("/programs/:id/sections/:section", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.saveSection(c));
 iepRouter.post("/programs/:id/commands", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.command(c));
-iepRouter.post("/programs/:id/notes", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.addNote(c));
-iepRouter.put("/program-notes/:id/resolve", writeLimiterMiddleware, ...canEditProgram, (c) => IepProgramController.resolveNote(c));
-iepRouter.delete("/program-notes/:id", writeLimiterMiddleware, ...canManage, (c) => IepProgramController.withdrawNote(c));
+iepRouter.post("/programs/:id/notes", writeLimiterMiddleware, ...canReview, (c) => IepProgramController.addNote(c));
+iepRouter.put("/program-notes/:id", writeLimiterMiddleware, ...canReview, (c) => IepProgramController.editNote(c));
+iepRouter.put("/program-notes/:id/resolve", writeLimiterMiddleware, ...canWrite, (c) => IepProgramController.resolveNote(c));
+iepRouter.put("/program-notes/:id/ask", writeLimiterMiddleware, ...canWrite, (c) => IepProgramController.askNote(c));
+iepRouter.put("/program-notes/:id/close", writeLimiterMiddleware, ...canReview, (c) => IepProgramController.closeNote(c));
+iepRouter.delete("/program-notes/:id", writeLimiterMiddleware, ...canReview, (c) => IepProgramController.withdrawNote(c));
 iepRouter.get("/narrative-templates", readLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.list(c));
 iepRouter.put("/narrative-templates/:score", writeLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.save(c));
 iepRouter.delete("/narrative-templates/:score", writeLimiterMiddleware, ...canWrite, (c) => IepNarrativeController.clear(c));

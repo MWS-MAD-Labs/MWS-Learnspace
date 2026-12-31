@@ -6,6 +6,7 @@ import { LIMITS } from "../constants/limits";
 import { IepGoalReviewStatus, IepGoalStatus, IepReadiness, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { IepEvidenceResponse } from "../model/iep-evidence-model";
+import type { IepStudentProgressResponse } from "../model/iep-model";
 import { emptySections, type IepProgramResponse } from "../model/iep-program-model";
 import type { IepWeekGoalsResponse } from "../model/iep-week-goal-model";
 import { IepPlanAutomationService } from "../service/iep-plan-automation-service";
@@ -58,6 +59,36 @@ async function approvedPlan() {
   const plan = await planOf();
   return { program, plan, week: await currentWeekOf(plan), teacher: await signIn(world.teacherOne, WRITER) };
 }
+
+const progressOf = async () => (await call<IepStudentProgressResponse>("GET", `/api/iep/students/${world.id("ana")}/progress`, await signIn(world.teacherOne, WRITER))).body.data!;
+
+describe("the progress of the goals", () => {
+  it("has every goal of the Plan IEP with its number, its semester and the weeks it was picked for, before any score", async () => {
+    const { plan, program, week, teacher } = await approvedPlan();
+    await call("POST", goalsPath(plan.id, week), teacher, { goal_ids: [plan.goals[1]!.id] });
+
+    const res = await progressOf();
+
+    expect(res.goals.map((item) => [item.goal_id, item.short_number, item.semester_id, item.weeks, item.points])).toEqual([
+      [plan.goals[0]!.id, "1.1", program.semester_id, [], []],
+      [plan.goals[1]!.id, "1.2", program.semester_id, [week], []],
+    ]);
+    const current = res.weeks.find((item) => item.week_starting === week)!;
+    expect(current).toMatchObject({ semester_id: program.semester_id, asked: true, submitted: false });
+    expect(current.month).toMatch(/^\d{4}-\d{2}$/);
+    // Weeks that have not begun are not told.
+    expect(res.weeks.at(-1)!.week_starting).toBe(week);
+  });
+
+  it("keeps a goal taken out of the Plan IEP only when a week held it", async () => {
+    const { plan, program, week, teacher } = await approvedPlan();
+    await call("POST", goalsPath(plan.id, week), teacher, { goal_ids: [plan.goals[1]!.id] });
+
+    await rewrite(program.id, [short(OTHER, "Writes a sentence")]);
+
+    expect((await progressOf()).goals.map((item) => [item.goal_id, item.short_number, item.semester_id])).toEqual([[plan.goals[1]!.id, null, null]]);
+  });
+});
 
 describe("approving the Plan IEP", () => {
   it("makes each short term goal an approved goal of the plan of the year, in order, and the plan ready", async () => {

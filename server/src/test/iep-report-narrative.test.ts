@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { IepNarrativeErrorMessage, ReviewBlock, type ReviewKind } from "../constants/iep-narrative";
 import { prismaClient } from "../lib/prisma";
+import { awaitingReportIds } from "../service/iep-report-review-service";
+import { phaseSelect, ReviewChainService } from "../service/review-chain-service";
 import { parseIsoDate } from "../utils/date";
 import type { IepReportNarrativeResponse } from "../model/iep-report-narrative-model";
 import { Permission } from "../permissions";
@@ -60,9 +63,17 @@ const decide = async (reportId: string, who: TestPerson, permissions: Permission
   return call<IepReportNarrativeResponse>("POST", path(reportId, "/decision"), await signIn(who, permissions), { command, comment, expected_version: narrative.version });
 };
 const COORD = MANAGER;
+const anaUnit = async () => (await prismaClient.student.findUniqueOrThrow({ where: { id: world.id("ana") }, select: { class: { select: { grade: { select: { unit_id: true } } } } } })).class!.grade.unit_id!;
+// What Report Setup warns about for a kind in the unit of Ana, and whether a report waits for a person.
+const waitingInSetup = async (kind: ReviewKind) => {
+  const unitId = await anaUnit();
+  const unit = await prismaClient.unit.findUniqueOrThrow({ where: { id: unitId }, select: { review_phases: phaseSelect } });
+  const { missing, waiting } = ReviewChainService.chains(unit.review_phases, (await ReviewChainService.gapsOf([unitId])).get(unitId)).find((row) => row.kind === kind)!;
+  return { missing, waiting };
+};
+const awaits = async (who: TestPerson, permissions: Permission[], reportId: string) => (await awaitingReportIds(await world.principal(who, permissions))).includes(reportId);
 const setPhases = async (kind: string, phases: string[][]) => {
-  const ana = await prismaClient.student.findUniqueOrThrow({ where: { id: world.id("ana") }, select: { class: { select: { grade: { select: { unit_id: true } } } } } });
-  return call("PUT", `/api/units/${ana.class!.grade.unit_id}/review-chain`, await signIn(world.coordinatorWide, ADMIN), { kind, phases: phases.map((reviewer_ids) => ({ reviewer_ids })) });
+  return call("PUT", `/api/units/${await anaUnit()}/review-chain`, await signIn(world.coordinatorWide, ADMIN), { kind, phases: phases.map((reviewer_ids) => ({ reviewer_ids })) });
 };
 
 describe("the narrative of an IEP report: cards, phases of the unit, and approval", () => {
@@ -95,14 +106,17 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
     expect((await asTeacher(month.id)).sections.map((row) => row.value)).toEqual(["A good month.", [], ["Read together every day."]]);
     expect((await write(month.id, "RECOMMENDATIONS", [""])).status).toBe(400);
     expect((await call("PUT", path(month.id, "/sections/STRENGTHS"), await signIn(teacher, WRITER), { expected_version: 1, value: "x" })).status).toBe(400);
-    // An empty narrative cannot be done, and with every card done it waits for reviewers the unit has not set for monthly reports.
+    // An empty narrative cannot be done. With every card done it is sent, though the unit has no phases for monthly reports, and waits for them.
     expect((await write(month.id, "NARRATIVE", "")).status).toBe(200);
     expect((await done(month.id, "NARRATIVE")).status).toBe(409);
     await write(month.id, "NARRATIVE", "A good month.");
     expect((await done(month.id, "NARRATIVE")).status).toBe(200);
     expect((await done(month.id, "GOAL_NOTES")).status).toBe(200);
-    expect((await done(month.id, "RECOMMENDATIONS")).status).toBe(409);
-    expect(await asTeacher(month.id)).toMatchObject({ status: "DRAFT", blocked: true });
+    expect((await done(month.id, "RECOMMENDATIONS")).status).toBe(200);
+    expect(await asTeacher(month.id)).toMatchObject({ status: "EDITOR_REVIEW", report_status: "EDITOR_REVIEW", can_decide: false, review: { phases: [], phase: 0, blocked: "NO_PHASES" } });
+    const nobody = await decide(month.id, coordinator, COORD, "APPROVE");
+    expect([nobody.status, nobody.body.errors]).toEqual([409, IepNarrativeErrorMessage.NO_REVIEWERS]);
+    expect(await waitingInSetup("IEP_MONTHLY")).toEqual({ missing: ReviewBlock.NO_PHASES, waiting: [{ month: "2026-09", count: 1 }] });
   });
   it("keeps a report of another student out of reach of people who are not its reviewers", async () => {
     const other = await monthly();
@@ -110,20 +124,18 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
     expect((await call("GET", path("00000000-0000-4000-8000-000000000000"), await signIn(teacher, WRITER))).status).toBe(404);
   });
 
-  it("goes through the phases of the unit once there are some once the unit has reviewers, for a monthly report", async () => {
+  it("goes on by itself through the phases of the unit once they are set, the last one the sign-off", async () => {
     const month = await monthly();
-    expect(await asTeacher(month.id)).toMatchObject({ kind: "IEP_MONTHLY", status: "DRAFT" });
     // Only the SE teacher of the student writes.
     expect((await call("PUT", path(month.id, "/sections/NARRATIVE"), await signIn(coordinator, MANAGER), { expected_version: 1, value: "x" })).status).toBe(403);
-    // Every card was done in the test before, and the unit had no reviewers for monthly reports: it waits.
-    expect(await asTeacher(month.id)).toMatchObject({ status: "DRAFT", blocked: true });
     // A person exists for Learnspace once they have used it.
     for (const [who, permissions] of [[coordinator, COORD], [coordinatorTwo, COORD], [director, DIRECTOR]] as const) await call("GET", path(month.id), await signIn(who, permissions));
     const [coordinatorId, coordinatorTwoId, directorId] = [await userId(coordinator), await userId(coordinatorTwo), await userId(director)];
     expect((await setPhases("IEP_MONTHLY", [[coordinatorId, coordinatorTwoId], [directorId]])).status).toBe(200);
-    // Marking a done card again sends it.
-    expect((await done(month.id, "NARRATIVE")).status).toBe(200);
-    expect(await asTeacher(month.id)).toMatchObject({ status: "EDITOR_REVIEW", blocked: false, review: { phase: 0 }, report_status: "EDITOR_REVIEW" });
+    // The teacher does nothing: the report sent before waits in the first phase now.
+    expect(await asTeacher(month.id)).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 0, blocked: null, phases: [{ name: "Editor Review" }, { name: "Principal Sign-off" }] }, report_status: "EDITOR_REVIEW" });
+    expect(await waitingInSetup("IEP_MONTHLY")).toEqual({ missing: null, waiting: [] });
+    expect([await awaits(coordinator, COORD, month.id), await awaits(director, DIRECTOR, month.id)]).toEqual([true, false]);
     expect((await write(month.id, "NARRATIVE", "Late")).status).toBe(409);
     // Only a reviewer of the phase decides, and the phase passes only when both approved, and nobody approves twice.
     expect((await decide(month.id, teacher, WRITER, "APPROVE")).status).toBe(403);
@@ -132,6 +144,10 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
     expect((await decide(month.id, coordinator, COORD, "APPROVE")).status).toBe(409);
     expect((await decide(month.id, coordinatorTwo, COORD, "APPROVE")).status).toBe(200);
     expect((await read(month.id, director, DIRECTOR)).review.phase).toBe(1);
+    expect([await awaits(coordinator, COORD, month.id), await awaits(director, DIRECTOR, month.id)]).toEqual([false, true]);
+    // The sign-off asks iep.approve of whoever is set to give it: without it nobody may sign off, and the report waits.
+    const lost = await decide(month.id, director, COORD, "APPROVE");
+    expect([lost.status, lost.body.errors]).toEqual([409, IepNarrativeErrorMessage.NO_SIGN_OFF]);
     expect((await decide(month.id, director, DIRECTOR, "APPROVE")).status).toBe(200);
     expect(await asTeacher(month.id)).toMatchObject({ status: "APPROVED", report_status: "APPROVED" });
     const trail = await call<{ decision: string; phase: number | null }[]>("GET", path(month.id, "/reviews"), await signIn(teacher, WRITER));
@@ -151,4 +167,54 @@ describe("the narrative of an IEP report: cards, phases of the unit, and approva
     expect(await prismaClient.iepNarrativeApproval.count({ where: { narrative: { report_id: month.id } } })).toBe(0);
   });
 
+  it("starts again from the first phase that changed, and keeps what was approved before it", async () => {
+    const month = await monthly();
+    const [coordinatorId, coordinatorTwoId, directorId] = [await userId(coordinator), await userId(coordinatorTwo), await userId(director)];
+    const approvals = () => prismaClient.iepNarrativeApproval.count({ where: { narrative: { report_id: month.id } } });
+    expect((await writeAll(month.id)).status).toBe(200);
+    expect((await setPhases("IEP_MONTHLY", [[coordinatorId], [directorId]])).status).toBe(200);
+    expect((await decide(month.id, coordinator, COORD, "APPROVE")).status).toBe(200);
+    expect([(await asTeacher(month.id)).review.phase, await approvals()]).toEqual([1, 1]);
+    // The first phase stays as it was, so its approval does too.
+    expect((await setPhases("IEP_MONTHLY", [[coordinatorId], [coordinatorTwoId], [directorId]])).status).toBe(200);
+    expect([(await asTeacher(month.id)).review.phase, await approvals()]).toEqual([1, 1]);
+    expect((await setPhases("IEP_MONTHLY", [[coordinatorTwoId], [directorId]])).status).toBe(200);
+    expect([(await asTeacher(month.id)).review.phase, await approvals()]).toEqual([0, 0]);
+  });
+
+  it("waits at the sign-off while nobody is set to give it, and never ends approved without it", async () => {
+    const month = await monthly();
+    const { id } = await prismaClient.unitReviewPhase.findFirstOrThrow({ where: { kind: "IEP_MONTHLY", position: 1, reviewers: { some: { user_id: await userId(director) } } }, select: { id: true } });
+    // Phases saved before the sign-off was asked for: a lone review.
+    await prismaClient.unitReviewPhase.delete({ where: { id } });
+    expect((await decide(month.id, coordinatorTwo, COORD, "APPROVE")).status).toBe(200);
+    expect(await asTeacher(month.id)).toMatchObject({ status: "EDITOR_REVIEW", report_status: "EDITOR_REVIEW", review: { phase: 1, blocked: "NO_SIGN_OFF" } });
+    expect(await prismaClient.iepReport.findUniqueOrThrow({ where: { id: month.id }, select: { delivery_state: true, send_on: true } })).toEqual({ delivery_state: null, send_on: null });
+    const early = await decide(month.id, director, DIRECTOR, "APPROVE");
+    expect([early.status, early.body.errors]).toEqual([409, IepNarrativeErrorMessage.NO_SIGN_OFF]);
+    expect(await waitingInSetup("IEP_MONTHLY")).toEqual({ missing: ReviewBlock.NO_SIGN_OFF, waiting: [{ month: "2026-09", count: 1 }] });
+    // The sign-off is set: the review given stays, and the principal has it.
+    expect((await setPhases("IEP_MONTHLY", [[await userId(coordinatorTwo)], [await userId(director)]])).status).toBe(200);
+    expect(await asTeacher(month.id)).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 1, blocked: null } });
+    expect((await decide(month.id, director, DIRECTOR, "APPROVE")).status).toBe(200);
+    expect(await asTeacher(month.id)).toMatchObject({ status: "APPROVED", report_status: "APPROVED" });
+  });
+
+  it("keeps whoever supports the student from reviewing the report, also with the permission and a place in the phase", async () => {
+    const month = await monthly();
+    const both = [...new Set([...WRITER, ...MANAGER])];
+    await call("GET", path(month.id), await signIn(teacher, both));
+    const [teacherId, directorId] = [await userId(teacher), await userId(director)];
+    await prismaClient.iepNarrative.updateMany({ where: { report_id: month.id }, data: { status: "EDITOR_REVIEW", review_phase: 0 } });
+    await prismaClient.iepReport.update({ where: { id: month.id }, data: { status: "EDITOR_REVIEW" } });
+    expect((await setPhases("IEP_MONTHLY", [[teacherId], [directorId]])).status).toBe(200);
+    expect(await read(month.id, teacher, both)).toMatchObject({ can_decide: false, review: { phase: 0, blocked: "NO_REVIEWER_LEFT", phases: [{ reviewers: [] }, {}] } });
+    const own = await decide(month.id, teacher, both, "APPROVE");
+    expect([own.status, own.body.errors]).toEqual([403, IepNarrativeErrorMessage.WRITER_CANNOT_REVIEW]);
+    expect(await awaits(teacher, both, month.id)).toBe(false);
+    // With another reviewer beside them the phase waits only for the other.
+    expect((await setPhases("IEP_MONTHLY", [[teacherId, await userId(coordinator)], [directorId]])).status).toBe(200);
+    expect((await decide(month.id, coordinator, COORD, "APPROVE")).status).toBe(200);
+    expect((await asTeacher(month.id)).review.phase).toBe(1);
+  });
 });

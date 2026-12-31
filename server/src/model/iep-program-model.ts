@@ -1,3 +1,5 @@
+import type { ReviewBlock } from "../constants/iep-narrative";
+import type { ReviewPhaseResponse } from "./class-narrative-model";
 import type { IepProgramSections } from "../validation/iep-program-validation";
 import { IepProgramSection, type IepTeamRole } from "../constants/iep-program";
 import { formatIsoDate } from "../utils/date";
@@ -59,8 +61,18 @@ export type IepProgramProfile = {
   team: { role: IepTeamRole; name: string | null; relationship: "FATHER" | "MOTHER" | "GUARDIAN" | null }[];
 };
 
-// A note of the coordinator on a section, open until it is resolved.
-export type IepProgramNoteResponse = { id: string; section: IepProgramSection; text: string; author: string; created_at: string; resolved_at: string | null };
+// A point to revise in a section. `sent_at` and `round` are empty until the revision is requested; only the coordinators see it until then.
+export type IepProgramNoteResponse = {
+  id: string;
+  section: IepProgramSection;
+  text: string;
+  status: "OPEN" | "RESOLVED" | "UNCLEAR" | "REPLIED" | "CLOSED";
+  question: string | null;
+  author: string;
+  created_at: string;
+  sent_at: string | null;
+  round: number | null;
+};
 
 export type IepProgramResponse = {
   id: string;
@@ -72,8 +84,11 @@ export type IepProgramResponse = {
   version: number;
   // The SE teacher of the student writes the draft.
   can_write: boolean;
-  // The coordinator sends it back, approves it, reopens it and records the consent.
+  // The coordinator reopens it and records the consent.
   can_manage: boolean;
+  // The caller decides on it now: a reviewer of the phase that holds it, or a coordinator where the unit has no phases set.
+  can_review: boolean;
+  review: { phases: ReviewPhaseResponse[]; phase: number | null; blocked: ReviewBlock | null };
   can_record_consent: boolean;
   // The SE teacher takes back what waits for the coordinator, until it is approved.
   can_pull_back: boolean;
@@ -82,7 +97,9 @@ export type IepProgramResponse = {
   // The sections the SE teacher marked done, and the ones to mark before the IEP goes to the coordinator.
   done_sections: IepProgramSection[];
   required_sections: IepProgramSection[];
-  // The notes of the coordinator, oldest first.
+  // The IEP is back with the SE teacher for the points of the coordinator.
+  revision_requested: boolean;
+  // The points to revise, oldest first.
   notes: IepProgramNoteResponse[];
   submitted_at: string | null;
   approved_at: string | null;
@@ -96,12 +113,15 @@ export type IepProgramItemResponse = {
   id: string;
   semester: { id: string; name: string; start_date: string; end_date: string };
   status: "DRAFT" | "IN_REVIEW" | "APPROVED";
+  revision_requested: boolean;
   version: number;
   updated_at: string;
 };
 
 export type IepProgramListResponse = {
   items: IepProgramItemResponse[];
+  // The running and the next semester while they have no IEP yet, whoever asks.
+  startable: IepProgramItemResponse["semester"][];
   // Whether the caller may start the IEP of a semester for this student.
   can_create: boolean;
 };

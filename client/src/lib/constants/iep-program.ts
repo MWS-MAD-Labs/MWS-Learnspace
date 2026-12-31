@@ -70,10 +70,27 @@ export enum IepConsentDecision {
   DISAGREE = "DISAGREE",
 }
 
+// Where a point to revise stands: open until the SE teacher addresses it or asks what it means; what was asked is replied to or closed.
+export enum IepProgramNoteStatus {
+  OPEN = "OPEN",
+  RESOLVED = "RESOLVED",
+  UNCLEAR = "UNCLEAR",
+  REPLIED = "REPLIED",
+  CLOSED = "CLOSED",
+}
+
+// What is being written about a point: a new one, other words for it, the reply to an unclear one, or the question of the SE teacher.
+export enum IepPointStep {
+  ADD = "ADD",
+  EDIT = "EDIT",
+  REPLY = "REPLY",
+  ASK = "ASK",
+}
+
 export enum IepProgramCommand {
   SUBMIT = "SUBMIT",
   APPROVE = "APPROVE",
-  RETURN = "RETURN",
+  REQUEST_REVISION = "REQUEST_REVISION",
   PULL_BACK = "PULL_BACK",
   REOPEN = "REOPEN",
   MARK_DONE = "MARK_DONE",

@@ -2,10 +2,7 @@
   import ClampedText from "./ClampedText.svelte";
   import GoalStatus from "./GoalStatus.svelte";
   import GoalTag from "./GoalTag.svelte";
-  import IepGoalRevisionDialog from "./IepGoalRevisionDialog.svelte";
-  import IepHistoryDialog from "./IepHistoryDialog.svelte";
   import IepNoteList from "./IepNoteList.svelte";
-  import IepReopenDialog from "./IepReopenDialog.svelte";
   import { ActionsMenu, ListPopover, Pagination, SegmentedControl, Table } from "#lib/components/ui/index.ts";
   import { IepGoalListText, IepGoalReviewLabel, IepPlanText, IepText } from "#lib/constants/copy.ts";
   import { ALL_GOAL_STATUSES, IepGoalReviewStatus, IepGoalStatus } from "#lib/constants/iep.ts";
@@ -14,7 +11,7 @@
   import { GOAL_STATUS_LABEL, hasBothGoalStatuses } from "#lib/utils/iep.ts";
   import type { IepDesign } from "#lib/validation/iep.ts";
 
-  // The goals of the year with where each stands, to read. The words come from the Plan IEP; here the coordinator only reopens an achieved goal
+  // The goals of a plan that is not ready yet, to read; once it is, the Progress of the semester tells them. The words come from the Plan IEP; here the coordinator only reopens an achieved goal
   // and decides on one that was written before the Plan IEP was the place for it.
   let { state, design }: { state: IepDesignState; design: IepDesign } = $props();
 
@@ -77,9 +74,6 @@
     {/snippet}
   </Table>
 </section>
-<IepReopenDialog {state} />
-<IepGoalRevisionDialog {state} />
-<IepHistoryDialog {state} />
 
 <style lang="scss">
   .goals {

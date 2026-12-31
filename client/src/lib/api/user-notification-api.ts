@@ -1,22 +1,18 @@
 import { z } from "zod";
-import { notificationClassAttentionPath, notificationReadAllPath, notificationReadReportPath, notificationReportAttentionPath } from "#lib/constants/api.ts";
+import { notificationClassAttentionPath, notificationReportAttentionPath } from "#lib/constants/api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
-import { AttentionKey } from "#lib/constants/attention.ts";
 import { attention } from "#lib/stores/attention.svelte.ts";
-import { LIMITS } from "#lib/constants/limits.ts";
 import { classReportNotifications } from "#lib/stores/class-report-notifications.svelte.ts";
 import type { ApiResult } from "./academic-api.ts";
 import { otherStatus } from "./change-result.ts";
-import { getJsonWithRefresh, postJsonWithRefresh } from "./http.ts";
+import { getJsonWithRefresh } from "./http.ts";
 
-const attentionResponse = z.object({ data: z.object({ reports: z.boolean() }).strict() }).strict();
+const attentionResponse = z.object({ data: z.object({ reports: z.number().int().min(0) }).strict() }).strict();
 const classAttentionResponse = z.object({ data: z.object({ MONTHLY: z.boolean(), MID_SEMESTER: z.boolean(), SEMESTER: z.boolean() }).strict() }).strict();
-const readReportRequest = z.object({ class_id: z.uuid(), report_kind: z.enum(NarrativeKind), period_key: z.string().min(1).max(LIMITS.NOTIFICATION_REPORT_PERIOD_MAX) }).strict();
 const classAttentionRequests = new Map<string, number>();
 
-export async function fetchNotificationAttention(): Promise<ApiResult<boolean>> {
+export async function fetchNotificationAttention(): Promise<ApiResult<number>> {
   const response = await getJsonWithRefresh(notificationReportAttentionPath);
   if (response.status !== HttpStatus.OK) return otherStatus(response);
   const parsed = attentionResponse.safeParse(response.body);
@@ -32,17 +28,8 @@ export async function refreshClassReportNotifications(classId: string): Promise<
   if (parsed.success && classAttentionRequests.get(classId) === request) classReportNotifications.set(classId, parsed.data.data);
 }
 
-export async function markReportNotificationsRead(classId: string, periodKey: string, kind: NarrativeKind): Promise<void> {
-  const request = readReportRequest.safeParse({ class_id: classId, report_kind: kind, period_key: periodKey });
-  if (!request.success) return;
-  const response = await postJsonWithRefresh(notificationReadReportPath, request.data);
-  if (response.status !== HttpStatus.OK) return;
-  const current = await fetchNotificationAttention();
-  if (current.status === LoadStatus.OK) attention.set(AttentionKey.CLASS_REPORTS, current.data);
-  await refreshClassReportNotifications(classId);
-}
-
-export async function markAllReportNotificationsRead(): Promise<void> {
-  const response = await postJsonWithRefresh(notificationReadAllPath, {});
-  if (response.status === HttpStatus.OK) attention.set(AttentionKey.CLASS_REPORTS, false);
+// The menu and the tabs of the class again, whenever the narrative is read: also after each change to it.
+export function refreshReportAttention(classId: string): void {
+  attention.again();
+  void refreshClassReportNotifications(classId);
 }

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ArrowDown, ArrowUp, CalendarX2, ClipboardPaste, Copy, Trash2 } from "@lucide/svelte";
-  import { AddButton, Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Section, Select } from "#lib/components/ui/index.ts";
-  import { REVIEW_KIND_LABEL, ReviewChainText, ReviewKind, ReviewScope } from "#lib/constants/class-narrative.ts";
-  import { unitGroups } from "#lib/utils/report-subjects.ts";
+  import { AddButton, Button, EmptyState, ErrorState, IconButton, InlineLoader, MultiSelect, NavList, Section, SegmentedControl, Select } from "#lib/components/ui/index.ts";
+  import { ReviewChainText, ReviewScope } from "#lib/constants/class-narrative.ts";
+  import { reviewUnitGroups } from "#lib/utils/report-subjects.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
   import { ReportSubjectsText } from "#lib/constants/class-report.ts";
   import { ClassText } from "#lib/constants/copy.ts";
@@ -12,7 +12,6 @@
   import { ReportSubjectsAdminState } from "#lib/stores/report-subjects-admin.svelte.ts";
 
   const admin = new ReportSubjectsAdminState(true);
-  const kindOptions = Object.values(ReviewKind).map((value) => ({ value, label: REVIEW_KIND_LABEL[value] }));
 
   onMount(() => void Promise.all([admin.load(), admin.loadPeriods()]));
 </script>
@@ -28,20 +27,23 @@
         {#if admin.unit}
           <IconButton label={ReviewChainText.COPY} icon={Copy} variant={ButtonVariant.GHOST} disabled={!admin.canCopy} onclick={() => admin.copyPhases()} />
           <IconButton label={ReviewChainText.PASTE} icon={ClipboardPaste} variant={ButtonVariant.GHOST} disabled={!admin.canPaste} onclick={() => admin.pastePhases()} />
-          <AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />
+          {#if admin.signs}<AddButton label={ReviewChainText.ADD_PHASE} disabled={!admin.canAddPhase} onclick={() => admin.addPhase()} />{/if}
           <Button label={ReportSubjectsText.SAVE} ariaLabel={ReviewChainText.SAVE} title={ReviewChainText.SAVE} disabled={!admin.canSaveChain} loading={admin.savingChain} onclick={() => void admin.saveChain()} />
         {/if}
       {/snippet}
       <div class="layout">
-        <NavList label={ReportSubjectsText.UNITS} groups={unitGroups(admin.setup)} selected={admin.unitId} onselect={(value) => admin.pickUnit(value)} />
+        <NavList label={ReportSubjectsText.UNITS} groups={reviewUnitGroups(admin.setup.units, admin.group)} selected={admin.unit?.id ?? ""} onselect={(value) => admin.pickUnit(value)} />
         {#if admin.unit}
           <div class="content">
+            <SegmentedControl id="review-group" legend={ReviewChainText.GROUP} options={admin.groupOptions} value={admin.group} onchange={(value) => admin.showGroup(value)} />
             <div class="kind">
-              <Select id="review-scope" label={ReviewChainText.SCOPE} hideLabel prefix={ReviewChainText.SCOPE} options={[{ value: ReviewScope.UNIT, label: ReviewChainText.UNIT_SCOPE }, { value: ReviewScope.CLASS, label: ReviewChainText.CLASS_SCOPE }]} value={admin.classScope} disabled={admin.chainDirty} onchange={(value) => void admin.setReviewScope(value as ReviewScope)} />
-              {#if admin.classScope === ReviewScope.CLASS}
-                <Select id="review-class" label={ReviewChainText.CLASS} hideLabel prefix={ReviewChainText.CLASS} options={admin.classes.map((klass) => ({ value: klass.id, label: `${klass.gradeName} · ${klass.name}` }))} value={admin.classId} disabled={admin.chainDirty} onchange={(value) => void admin.pickClass(value)} />
+              {#if admin.hasClassScope}
+                <Select id="review-scope" label={ReviewChainText.SCOPE} hideLabel prefix={ReviewChainText.SCOPE} options={[{ value: ReviewScope.UNIT, label: ReviewChainText.UNIT_SCOPE }, { value: ReviewScope.CLASS, label: ReviewChainText.CLASS_SCOPE }]} value={admin.classScope} disabled={admin.chainDirty} onchange={(value) => void admin.setReviewScope(value as ReviewScope)} />
+                {#if admin.classScope === ReviewScope.CLASS}
+                  <Select id="review-class" label={ReviewChainText.CLASS} hideLabel prefix={ReviewChainText.CLASS} options={admin.classes.map((klass) => ({ value: klass.id, label: `${klass.gradeName} · ${klass.name}` }))} value={admin.classId} disabled={admin.chainDirty} onchange={(value) => void admin.pickClass(value)} />
+                {/if}
               {/if}
-              <Select id="review-kind" label={ReviewChainText.KIND} hideLabel prefix={ReviewChainText.KIND} options={kindOptions} value={admin.kind} disabled={admin.chainDirty} onchange={(value) => admin.showKind(value)} />
+              <Select id="review-kind" label={ReviewChainText.KIND} hideLabel prefix={ReviewChainText.KIND} options={admin.kindOptions} value={admin.kind} disabled={admin.chainDirty} onchange={(value) => admin.showKind(value)} />
               {#if admin.hasPeriods}
                 <Select id="review-period" label={ReviewChainText.EFFECTIVE_FROM} hideLabel prefix={ReviewChainText.EFFECTIVE_FROM} options={admin.periodOptions} value={admin.period} disabled={admin.chainDirty} onchange={(value) => admin.pickPeriod(value)} />
                 {#if admin.isLaterVersion}
@@ -49,6 +51,13 @@
                 {/if}
               {/if}
             </div>
+            {#if admin.warnings.length > 0}
+              <div class="warning" role="status">
+                {#each admin.warnings as warning (warning)}<p>{warning}</p>{/each}
+              </div>
+            {/if}
+            <p class="muted">{admin.hint}</p>
+            {#if admin.unsetNote}<p class="muted" role="note">{admin.unsetNote}</p>{/if}
             {#if admin.classScope === ReviewScope.CLASS && admin.classChain?.inherited}<p class="muted" role="note">{ReviewChainText.INHERITED}</p>{/if}
             {#if admin.periodNote}<p class="muted" role="note">{admin.periodNote}</p>{/if}
             <ol class="phases">
@@ -66,15 +75,17 @@
                       placeholder={ReviewChainText.PLACEHOLDER}
                       manyLabel={ReviewChainText.MANY}
                       max={LIMITS.REVIEWERS_PER_PHASE_MAX}
-                      error={admin.isEmpty(index) ? ReviewChainText.NO_REVIEWERS : (admin.roleProblem(index) ?? undefined)}
+                      error={admin.phaseError(index)}
                       onchange={(values) => admin.setReviewers(index, values)}
                     />
                   </div>
-                  <div class="phase-actions">
-                    <IconButton label="{ReviewChainText.MOVE_UP}: {admin.phaseNameOf(index)}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === 0} onclick={() => admin.movePhase(index, -1)} />
-                    <IconButton label="{ReviewChainText.MOVE_DOWN}: {admin.phaseNameOf(index)}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={index === admin.phases.length - 1} onclick={() => admin.movePhase(index, 1)} />
-                    <IconButton label="{ReviewChainText.REMOVE_PHASE}: {admin.phaseNameOf(index)}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} onclick={() => admin.removePhase(index)} />
-                  </div>
+                  {#if admin.signs}
+                    <div class="phase-actions">
+                      <IconButton label="{ReviewChainText.MOVE_UP}: {admin.phaseNameOf(index)}" icon={ArrowUp} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canMovePhase(index, -1)} onclick={() => admin.movePhase(index, -1)} />
+                      <IconButton label="{ReviewChainText.MOVE_DOWN}: {admin.phaseNameOf(index)}" icon={ArrowDown} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canMovePhase(index, 1)} onclick={() => admin.movePhase(index, 1)} />
+                      <IconButton label="{ReviewChainText.REMOVE_PHASE}: {admin.phaseNameOf(index)}" icon={Trash2} variant={ButtonVariant.GHOST} size={IconButtonSize.COMPACT} disabled={!admin.canRemovePhase(index)} onclick={() => admin.removePhase(index)} />
+                    </div>
+                  {/if}
                 </li>
               {/each}
             </ol>
@@ -142,6 +153,21 @@
       width: 9.5rem;
       white-space: nowrap;
     }
+
+    // On a narrow screen the box takes a line of its own under the name and the actions.
+    @include below-desktop {
+      flex-wrap: wrap;
+      gap: var(--space-2);
+
+      > .phase-name {
+        flex: 1;
+      }
+
+      > .reviewers {
+        flex: 1 0 100%;
+        order: 1;
+      }
+    }
   }
 
 
@@ -181,6 +207,21 @@
     align-items: center;
     min-height: var(--control-height);
     gap: var(--space-1);
+  }
+
+  .warning {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    font-size: var(--text-sm);
+
+    p {
+      margin: 0;
+    }
   }
 
   .muted {

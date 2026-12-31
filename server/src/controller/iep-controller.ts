@@ -1,5 +1,7 @@
 import type { Context } from "hono";
 import { IepEvidenceService } from "../service/iep-evidence-service";
+import { IepReportTrackerService } from "../service/iep-report-tracker-service";
+import { IepReportWaitingService } from "../service/iep-report-waiting-service";
 import { IepReportReviewService } from "../service/iep-report-review-service";
 import { IepReportPublicationService } from "../service/iep-report-publication-service";
 import { IepReportDeliveryService } from "../service/iep-report-delivery-service";
@@ -125,6 +127,15 @@ export class IepController {
   static async reportPeriods(c: Ctx) {
     const query = Validation.validate(IepReportValidation.PERIODS_QUERY, c.req.query());
     return c.json({ data: await IepReportReviewService.periods(query.report_type, c.get("principal")) });
+  }
+
+  static async reportTracker(c: Ctx) {
+    const query = Validation.validate(IepReportValidation.TRACKER_QUERY, c.req.query());
+    return c.json({ data: await IepReportTrackerService.tracker(query, c.get("principal")) });
+  }
+
+  static async reportWaiting(c: Ctx) {
+    return c.json({ data: await IepReportWaitingService.waiting(c.get("principal")) });
   }
 
   static async overview(c: Ctx) {

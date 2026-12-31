@@ -11,6 +11,7 @@ import {
   IepProgramErrorMessage,
   IepProgramSection,
   IepWeekday,
+  IEP_PROGRAM_REQUIRED_SECTIONS,
 } from "../constants/iep-program";
 import { LIMITS } from "../constants/limits";
 import { IepCatalogKind } from "../generated/prisma/client";
@@ -20,6 +21,7 @@ const text = (max: number = LIMITS.IEP_PROGRAM_TEXT_MAX) => z.string().trim().mi
 // A text that may stay empty while the document is a draft.
 const open = (max: number = LIMITS.IEP_PROGRAM_TEXT_MAX) => z.string().trim().max(max);
 const line = (max: number = LIMITS.IEP_PROGRAM_LINE_MAX) => text(max).refine((value) => !/[\r\n]/.test(value), IepErrorMessage.POINT_ONE_LINE);
+const noteText = () => z.string({ error: IepErrorMessage.NOTE_TEXT_REQUIRED }).trim().min(1, IepErrorMessage.NOTE_TEXT_REQUIRED).max(LIMITS.IEP_NOTE_MAX);
 const label = () => text(LIMITS.IEP_PROGRAM_LABEL_MAX);
 const day = () =>
   z
@@ -193,10 +195,14 @@ export class IepProgramValidation {
 
   static readonly NOTE = z
     .object({
-      section: z.enum(IepProgramSection, { error: IepProgramErrorMessage.INVALID_SECTION }),
-      text: z.string({ error: IepErrorMessage.NOTE_TEXT_REQUIRED }).trim().min(1, IepErrorMessage.NOTE_TEXT_REQUIRED).max(LIMITS.IEP_NOTE_MAX),
+      section: z.enum(IepProgramSection, { error: IepProgramErrorMessage.INVALID_SECTION }).refine((section) => IEP_PROGRAM_REQUIRED_SECTIONS.includes(section), IepProgramErrorMessage.NOTE_SECTION),
+      text: noteText(),
+      // The unclear point this one answers.
+      reply_to: id().optional(),
     })
     .strict();
+
+  static readonly NOTE_TEXT = z.object({ text: noteText() }).strict();
 
   static readonly CATALOG_QUERY = z
     .object({ kind: z.enum(IepCatalogKind, { error: IepProgramErrorMessage.INVALID_KIND }).optional(), include_inactive: z.enum(["true", "false"]).optional() })

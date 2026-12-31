@@ -1,3 +1,5 @@
+import { ClassReportErrorMessage, REPORT_MONTH_PATTERN } from "../constants/class-report";
+import { IEP_TRACKER_KINDS, IepNarrativeErrorMessage, ReviewKind } from "../constants/iep-narrative";
 import { z } from "zod";
 import { IepBoardErrorMessage, IepDeliveryAction, IepErrorMessage, IepReportQueue } from "../constants/iep";
 import { LIMITS } from "../constants/limits";
@@ -42,7 +44,18 @@ export class IepReportValidation {
       ...paging,
     })
     .strict();
+
+  // A month of the tracker, one kind of document of it, and for the weekly reports one week (the day it starts on).
+  static readonly TRACKER_QUERY = z
+    .object({
+      month: z.string().regex(REPORT_MONTH_PATTERN, ClassReportErrorMessage.INVALID_MONTH),
+      kind: z.enum(IEP_TRACKER_KINDS, { error: IepNarrativeErrorMessage.INVALID_TRACKER_KIND }).default(ReviewKind.IEP_MONTHLY),
+      week: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, IepBoardErrorMessage.INVALID_PERIOD_START).optional(),
+    })
+    .strict();
 }
+
+export type IepReportTrackerQuery = z.infer<typeof IepReportValidation.TRACKER_QUERY>;
 
 export type IepReportListQuery = z.infer<typeof IepReportValidation.LIST_QUERY>;
 export type IepReportPublishRequest = z.infer<typeof IepReportValidation.PUBLISH>;

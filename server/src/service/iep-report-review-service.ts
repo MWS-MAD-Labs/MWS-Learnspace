@@ -12,10 +12,11 @@ import { IEP_NARRATIVE_PARTS, IEP_REVIEW_KIND, isNarrativeReport } from "../cons
 import { ReviewChainService } from "./review-chain-service";
 import { staleIds, toItem } from "./iep-report-query";
 
-// The ids of the reports that wait for this person: in review, in a phase of the unit where they are a reviewer who has not approved yet.
+// The ids of the reports that wait for this person: in review, in a phase of the unit where they are a reviewer who has not approved yet. Never the reports of
+// a student they support.
 export async function awaitingReportIds(principal: AuthPrincipal): Promise<string[]> {
   const rows = await prismaClient.iepReport.findMany({
-    where: { status: IepReportStatus.EDITOR_REVIEW, report_type: { not: IepReportType.WEEKLY }, narrative: { is: { status: IepNarrativeStatus.EDITOR_REVIEW } }, student: await IepAccessService.reach(principal) },
+    where: { status: IepReportStatus.EDITOR_REVIEW, report_type: { not: IepReportType.WEEKLY }, narrative: { is: { status: IepNarrativeStatus.EDITOR_REVIEW } }, student: { AND: [await IepAccessService.reach(principal), { supports: { none: { member_person_id: principal.claims.sub } } }] } },
     select: { id: true, report_type: true, student: { select: { class: { select: { grade: { select: { unit_id: true } } } } } }, narrative: { select: { review_phase: true, approvals: { where: { user_id: principal.user.id }, select: { phase: true } } } } },
     take: LIMITS.IEP_REVIEW_AWAITING_MAX,
   });
@@ -31,7 +32,7 @@ export async function awaitingReportIds(principal: AuthPrincipal): Promise<strin
     if (chain.fallback || !row.narrative) continue;
     const phase = ReviewChainService.current(chain, row.narrative.review_phase);
     if (row.narrative.approvals.some((approval) => approval.phase === phase)) continue;
-    if (chain.phases[phase]?.reviewers.some((reviewer) => reviewer.id === principal.user.id)) ids.push(row.id);
+    if (ReviewChainService.may(chain, phase, principal.user.id, principal.user.permissions)) ids.push(row.id);
   }
   return ids;
 }

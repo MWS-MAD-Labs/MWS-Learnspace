@@ -1,4 +1,4 @@
-import { ReviewBlock, ReviewKind, ReviewPhaseRole, reviewPhaseName } from "../constants/iep-narrative";
+import { ReviewBlock, ReviewKind, ReviewPhaseRole, holdsRole, reviewPhaseName } from "../constants/iep-narrative";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { LIMITS } from "../constants/limits";
@@ -23,6 +23,7 @@ const people = createPersonTracker();
 const homeroom = people.create("nar-homeroom");
 const artTeacher = people.create("nar-art");
 const editor = people.create("nar-editor");
+const signer = people.create("nar-signing");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
 const MONTH = "2026-10";
 
@@ -63,14 +64,17 @@ const decide = async (command: string, comment = "") => call<NarrativeApplyRespo
 const student = (id: string) => call<StudentReportResponse>("GET", `${root()}/students/${id}`, homeroom).then((res) => res.body.data!);
 
 describe("the names of the review phases", () => {
-  it("names a phase by its place: the editor alone, the reviews counted, the last of a Mid Semester or Semester chain the sign-off", () => {
-    const names = (kind: ReviewKind, count: number) => Array.from({ length: count }, (_, at) => reviewPhaseName(kind, at, count));
-    expect(names(ReviewKind.CLASS_REPORT, 1)).toEqual(["Editor Review"]);
-    expect(names(ReviewKind.CLASS_REPORT, 2)).toEqual(["Review 1", "Review 2"]);
-    expect(names(ReviewKind.CLASS_MID_SEMESTER, 1)).toEqual(["Editor Review"]);
-    expect(names(ReviewKind.CLASS_MID_SEMESTER, 2)).toEqual(["Editor Review", "Principal Sign-off"]);
-    expect(names(ReviewKind.CLASS_SEMESTER, 3)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
-    expect(names(ReviewKind.IEP_MONTHLY, 2)).toEqual([null, null]);
+  it("names a phase by its place: the editor alone, the reviews counted, the last one the sign-off", () => {
+    const names = (count: number) => Array.from({ length: count }, (_, at) => reviewPhaseName(at, count));
+    expect(names(1)).toEqual(["Editor Review"]);
+    expect(names(2)).toEqual(["Editor Review", "Principal Sign-off"]);
+    expect(names(3)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
+  });
+
+  it("asks the permissions of the document: those of the class reports never stand for those of the IEP", () => {
+    const holds = (kind: ReviewKind, permission: Permission) => [ReviewPhaseRole.REVIEW, ReviewPhaseRole.SIGN_OFF].map((role) => holdsRole(kind, role, [permission]));
+    expect([Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.IEP_MANAGE, Permission.IEP_APPROVE].map((permission) => holds(ReviewKind.CLASS_REPORT, permission))).toEqual([[true, false], [true, false], [false, true], [false, false], [false, false]]);
+    expect([Permission.REPORT_MANAGE, Permission.REPORT_APPROVE, Permission.IEP_WRITE, Permission.IEP_MANAGE, Permission.IEP_APPROVE].map((permission) => holds(ReviewKind.IEP_SEMESTER, permission))).toEqual([[false, false], [false, false], [false, false], [true, false], [false, true]]);
   });
 });
 
@@ -443,11 +447,15 @@ describe("the narrative of a class: written, checked by the editor, and put into
     // A chain has phases with reviewers, each person once, and only people who can review.
     expect((await call("PUT", chain, editor, { phases: [] }, EDITOR)).status).toBe(400);
     expect((await call("PUT", chain, editor, phases([]), EDITOR)).status).toBe(400);
-    expect((await call("PUT", chain, editor, phases([editorId, editorId]), EDITOR)).status).toBe(400);
+    expect((await call("PUT", chain, editor, phases([editorId, editorId], [principalId]), EDITOR)).status).toBe(400);
     expect((await call("PUT", chain, editor, phases([editorId], [editorId]), EDITOR)).status).toBe(400);
-    expect((await call("PUT", chain, editor, phases([homeroomId]), EDITOR)).status).toBe(400);
-    expect((await call("PUT", chain, editor, phases(["00000000-0000-4000-8000-000000000000"]), EDITOR)).status).toBe(400);
-    expect((await call("PUT", chain, homeroom, phases([editorId]))).status).toBe(403);
+    expect((await call("PUT", chain, editor, phases([homeroomId], [principalId]), EDITOR)).status).toBe(400);
+    // A review with nobody to sign off is not saved, nor a sign-off by someone who only reviews.
+    const lone = await call("PUT", chain, editor, phases([editorId]), EDITOR);
+    expect([lone.status, lone.body.errors]).toEqual([400, expect.stringContaining("Principal Sign-off")]);
+    expect((await call("PUT", chain, editor, phases([editorId], [viceId]), EDITOR)).status).toBe(400);
+    expect((await call("PUT", chain, editor, phases(["00000000-0000-4000-8000-000000000000"], [principalId]), EDITOR)).status).toBe(400);
+    expect((await call("PUT", chain, homeroom, phases([editorId], [principalId]))).status).toBe(403);
     const set = await call<{ unit_id: string; phases: { position: number; reviewers: { id: string }[] }[] }>("PUT", chain, editor, phases([editorId, viceId], [principalId]), EDITOR);
     expect(set.status).toBe(200);
     expect(set.body.data!.phases.map((phase) => [phase.position, phase.reviewers.map((row) => row.id).sort()])).toEqual([[0, [editorId, viceId].sort()], [1, [principalId]]]);
@@ -480,23 +488,31 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(trail.body.data!.slice(0, 3).map((row) => [row.decision, row.phase])).toEqual([["REVISION_REQUESTED", 1], ["APPROVED", 0], ["APPROVED", 0]]);
     // Changing the chain while the narrative is with the editor starts its review again from the first phase.
     await prismaClient.classNarrative.updateMany({ where: { class_id: classId, kind: "MONTHLY" }, data: { status: "EDITOR_REVIEW", review_phase: 0 } });
-    expect((await call("PUT", chain, editor, phases([editorId, viceId]), EDITOR)).status).toBe(200);
+    expect((await call("PUT", chain, editor, phases([editorId, viceId], [principalId]), EDITOR)).status).toBe(200);
     expect((await as(editor, EDITOR, "APPROVE")).status).toBe(200);
-    expect((await call("PUT", chain, editor, phases([editorId]), EDITOR)).status).toBe(200);
+    expect((await call("PUT", chain, editor, phases([editorId], [principalId]), EDITOR)).status).toBe(200);
     expect(await approvals()).toBe(0);
     expect((await read()).review.phase).toBe(0);
     // Phases are kept per kind of document: those of the IEP do not touch those of the class report, and a reviewer of the IEP must read the IEP.
-    const iepChain = (ids: string[]) => call<{ kind: string }>("PUT", chain, editor, { kind: "IEP_MONTHLY", ...phases(ids) }, EDITOR);
+    const iepChain = (...ids: string[][]) => call<{ kind: string; phases: { name: string }[] }>("PUT", chain, editor, { kind: "IEP_MONTHLY", ...phases(...ids) }, EDITOR);
+    const allow = (id: string, ...permissions: Permission[]) => prismaClient.user.updateMany({ where: { id }, data: { permissions: { push: permissions } } });
+    // The permissions of the class reports are not enough, nor is reading the IEP.
+    await allow(viceId, Permission.IEP_READ);
+    await allow(principalId, Permission.IEP_READ);
+    expect((await iepChain([viceId], [principalId])).status).toBe(400);
+    await allow(viceId, Permission.IEP_MANAGE);
+    await allow(principalId, Permission.IEP_APPROVE);
     expect((await iepChain([viceId])).status).toBe(400);
-    await prismaClient.user.updateMany({ where: { id: viceId }, data: { permissions: { push: Permission.IEP_READ } } });
-    const saved = await iepChain([viceId]);
-    expect([saved.status, saved.body.data?.kind]).toEqual([200, "IEP_MONTHLY"]);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "CLASS_REPORT" } })).toBe(1);
+    const swapped = await iepChain([principalId], [viceId]);
+    expect([swapped.status, (swapped.body as { errors?: string }).errors]).toEqual([400, "A reviewer of this phase does not have the permission it needs: iep.manage to review, iep.approve to sign off"]);
+    const saved = await iepChain([viceId], [principalId]);
+    expect([saved.status, saved.body.data?.kind, saved.body.data?.phases.map((phase) => phase.name)]).toEqual([200, "IEP_MONTHLY", ["Editor Review", "Principal Sign-off"]]);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(2);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "CLASS_REPORT" } })).toBe(2);
     // The same person may review a class report and an IEP report: one phase list per kind.
-    const both = await call<{ kind: string }>("PUT", chain, editor, phases([editorId, viceId]), EDITOR);
+    const both = await call<{ kind: string }>("PUT", chain, editor, phases([editorId, viceId], [principalId]), EDITOR);
     expect(both.status).toBe(200);
-    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(1);
+    expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } })).toBe(2);
     // The Mid Semester and the Semester reports each have their own chain, its phases named by their place: the last one is the sign-off of the
     // principal. Setting them leaves the monthly narrative with the editor where it is.
     const before = await read();
@@ -506,19 +522,20 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const mid = await call<{ kind: string; phases: { name: string | null; reviewers: { id: string }[] }[] }>("PUT", chain, editor, { kind: "CLASS_MID_SEMESTER", phases: [{ reviewer_ids: [viceId] }, { reviewer_ids: [principalId] }] }, EDITOR);
     expect(mid.status).toBe(200);
     expect(mid.body.data!.phases.map((phase) => [phase.name, phase.reviewers.map((row) => row.id)])).toEqual([["Editor Review", [viceId]], ["Principal Sign-off", [principalId]]]);
-    const semesterChain = await call<{ phases: { name: string | null }[] }>("PUT", chain, editor, { kind: "CLASS_SEMESTER", phases: [{ reviewer_ids: [viceId] }] }, EDITOR);
-    expect(semesterChain.body.data!.phases.map((phase) => phase.name)).toEqual(["Editor Review"]);
+    const semesterChain = await call<{ phases: { name: string | null }[] }>("PUT", chain, editor, { kind: "CLASS_SEMESTER", phases: [{ reviewer_ids: [editorId] }, { reviewer_ids: [viceId] }, { reviewer_ids: [principalId] }] }, EDITOR);
+    expect(semesterChain.body.data!.phases.map((phase) => phase.name)).toEqual(["Review 1", "Review 2", "Principal Sign-off"]);
     expect(await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: "CLASS_MID_SEMESTER" } })).toBe(2);
     // A name is not given by hand.
     expect((await call("PUT", chain, editor, { kind: "CLASS_SEMESTER", phases: [{ name: "Sign", reviewer_ids: [viceId] }] }, EDITOR)).status).toBe(400);
     expect(await read()).toMatchObject({ status: before.status, version: before.version, review: { phase: before.review.phase } });
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: { in: ["CLASS_MID_SEMESTER", "CLASS_SEMESTER"] } } });
-    const iepCandidates = await call<{ id: string }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_MONTHLY`, editor, undefined, EDITOR);
-    expect(iepCandidates.body.data!.map((row) => row.id)).toContain(viceId);
+    const iepCandidates = await call<{ id: string; can_review: boolean; can_sign_off: boolean }[]>("GET", `/api/units/${unitId}/review-candidates?kind=IEP_MONTHLY`, editor, undefined, EDITOR);
+    // Only who holds iep.manage or iep.approve, and each for its own phase.
+    expect(iepCandidates.body.data!.filter((row) => [viceId, principalId, editorId].includes(row.id)).map((row) => [row.id, row.can_review, row.can_sign_off]).sort()).toEqual([[viceId, true, false], [principalId, false, true]].sort());
     expect(iepCandidates.body.data!.map((row) => row.id)).not.toContain(homeroomId);
     expect((await call("GET", `/api/units/${unitId}/review-candidates?kind=NOPE`, editor, undefined, EDITOR)).status).toBe(400);
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "IEP_MONTHLY" } });
-    await call("PUT", chain, editor, phases([editorId]), EDITOR);
+    await call("PUT", chain, editor, phases([editorId], [principalId]), EDITOR);
     // A unit with no phases for the report decides nothing on it until they are set: the narrative waits with the editor.
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId } });
     expect((await read()).review).toEqual({ phases: [{ position: 0, name: null, reviewers: [] }], phase: 0, blocked: ReviewBlock.NO_PHASES });
@@ -531,14 +548,69 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(true);
   });
 
+  it("waits at the sign-off while nobody is set to sign off, never approved, and goes on by itself once someone is", async () => {
+    const SIGNING = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const signing = people.create("nar-signing-late");
+    await call("GET", base(), signing, undefined, SIGNING);
+    const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: person.sub }, select: { id: true } })).id;
+    const [editorId, signingId] = [await idOf(editor), await idOf(signing)];
+    const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
+    const monthly = async () => (await call<{ units: { id: string; chains: { kind: string; missing: string | null; waiting: object[]; classes: string[] }[] }[] }>("GET", "/api/grades", editor, undefined, EDITOR)).body.data!.units.find((unit) => unit.id === unitId)!.chains.find((chain) => chain.kind === "CLASS_REPORT")!;
+    // A chain saved with a lone review, from before a sign-off was asked for.
+    await setReviewPhases(classId, "MONTHLY", [editor]);
+    expect((await read()).review).toMatchObject({ phase: 0, blocked: null, phases: [{ name: "Editor Review" }, { name: "Principal Sign-off", reviewers: [] }] });
+    expect(await monthly()).toMatchObject({ missing: ReviewBlock.NO_SIGN_OFF, waiting: [], classes: [] });
+    expect((await decide("APPROVE")).status).toBe(200);
+    expect(await read()).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 1, blocked: ReviewBlock.NO_SIGN_OFF } });
+    expect((await prismaClient.classReport.findFirstOrThrow({ where: { class_id: classId, kind: "MONTHLY" }, select: { status: true } })).status).not.toBe("APPROVED");
+    expect(await monthly()).toMatchObject({ waiting: [{ month: MONTH, count: 1 }] });
+    const nobody = await call("POST", `${base()}/decision`, signing, { command: "APPROVE", comment: "", expected_version: (await read()).version }, SIGNING);
+    expect([nobody.status, nobody.body.errors]).toEqual([409, "Nobody is set to sign off this report type yet. Ask whoever manages reports to set the Principal Sign-off in Report Setup"]);
+
+    // Someone set who can no longer sign off is nobody.
+    await setReviewPhases(classId, "MONTHLY", [editor], [homeroom]);
+    expect((await read()).review.blocked).toBe(ReviewBlock.NO_SIGN_OFF);
+    await setReviewPhases(classId, "MONTHLY", [editor]);
+
+    // Completed with the same review: the approval given stays, and the sign-off has its turn and is told, with nothing asked of the teacher.
+    const set = await call("PUT", `/api/units/${unitId}/review-chain`, editor, { phases: [{ reviewer_ids: [editorId] }, { reviewer_ids: [signingId] }] }, EDITOR);
+    expect(set.status).toBe(200);
+    expect(await read()).toMatchObject({ status: "EDITOR_REVIEW", review: { phase: 1, blocked: null } });
+    expect((await call<ClassNarrativeResponse>("GET", base(), signing, undefined, SIGNING)).body.data!.can_decide).toBe(true);
+    expect(await prismaClient.userNotification.count({ where: { recipient_id: signingId, class_id: classId, kind: UserNotificationKind.CLASS_REPORT_REVIEW_ADVANCED } })).toBe(1);
+    expect(await monthly()).toMatchObject({ missing: null, waiting: [] });
+    // Whoever only reviews does not sign off.
+    expect((await decide("APPROVE")).status).toBe(403);
+
+    // A class with its own phases keeps its place when those of the unit change, and is named while it has no sign-off.
+    await prismaClient.classReviewPhase.create({ data: { class_id: classId, kind: "CLASS_REPORT", position: 0, reviewers: { create: [{ user_id: editorId }] } } });
+    const own = await read();
+    const other = people.create("nar-other-editor");
+    await call("GET", base(), other, undefined, EDITOR);
+    const otherId = await idOf(other);
+    expect((await call("PUT", `/api/units/${unitId}/review-chain`, editor, { phases: [{ reviewer_ids: [otherId] }, { reviewer_ids: [signingId] }] }, EDITOR)).status).toBe(200);
+    expect((await read()).version).toBe(own.version);
+    expect(await monthly()).toMatchObject({ missing: null, waiting: [], classes: ["Class 1a"] });
+    await prismaClient.classReviewPhase.deleteMany({ where: { class_id: classId } });
+    // Another reviewer starts the review again from the first phase.
+    expect((await call("PUT", `/api/units/${unitId}/review-chain`, editor, { phases: [{ reviewer_ids: [editorId] }, { reviewer_ids: [signingId] }] }, EDITOR)).status).toBe(200);
+    expect((await read()).review.phase).toBe(0);
+  });
+
   it("keeps the phases per period: a later version starts from its month, leaves earlier months alone, and can be taken away", async () => {
     const unitId = (await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } })).grade.unit_id!;
     const chain = `/api/units/${unitId}/review-chain`;
+    const SIGNING = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
     const ROLLING = [Permission.REPORT_READ, Permission.REPORT_REVIEW, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
     const rolling = people.create("nar-rolling");
     await call("GET", base(), rolling, undefined, ROLLING);
     const idOf = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: person.sub }, select: { id: true } })).id;
-    const [editorId, rollingId] = [await idOf(editor), await idOf(rolling)];
+    const signing = signer;
+    await call("GET", base(), signing, undefined, SIGNING);
+    const [editorId, rollingId, signingId] = [await idOf(editor), await idOf(rolling), await idOf(signing)];
+    const by = (id: string) => [{ reviewer_ids: [id] }, { reviewer_ids: [signingId] }];
+    await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "CLASS_REPORT" } });
+    await setReviewPhases(classId, "MONTHLY", [editor], [signing]);
     type Chain = { versions: { effective_from: string | null; phases: { reviewers: { id: string }[] }[] }[] };
     const put = (body: object) => call<Chain>("PUT", chain, editor, body, EDITOR);
     const reviewers = async () => (await read()).review.phases.flatMap((phase) => phase.reviewers.map((row) => row.id));
@@ -546,19 +618,19 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect(before.status).toBe("EDITOR_REVIEW");
 
     // From the month after: the narrative of this month keeps its phases and where it stands.
-    const later = await put({ effective_from: "2026-11", phases: [{ reviewer_ids: [rollingId] }] });
+    const later = await put({ effective_from: "2026-11", phases: by(rollingId) });
     expect(later.status).toBe(200);
     expect(later.body.data!.versions.map((version) => [version.effective_from, version.phases.flatMap((phase) => phase.reviewers.map((row) => row.id))])).toEqual([
-      [null, [editorId]],
-      ["2026-11", [rollingId]],
+      [null, [editorId, signingId]],
+      ["2026-11", [rollingId, signingId]],
     ]);
     expect((await read()).version).toBe(before.version);
-    expect(await reviewers()).toEqual([editorId]);
+    expect(await reviewers()).toEqual([editorId, signingId]);
 
     // From this month: the narrative is reviewed by the new phases, from the first one again.
-    expect((await put({ effective_from: MONTH, phases: [{ reviewer_ids: [rollingId] }] })).status).toBe(200);
+    expect((await put({ effective_from: MONTH, phases: by(rollingId) })).status).toBe(200);
     expect((await read()).version).toBe(before.version + 1);
-    expect(await reviewers()).toEqual([rollingId]);
+    expect(await reviewers()).toEqual([rollingId, signingId]);
     expect((await call<ClassNarrativeResponse>("GET", base(), rolling, undefined, ROLLING)).body.data!.can_decide).toBe(true);
     expect((await call<ClassNarrativeResponse>("GET", base(), editor, undefined, EDITOR)).body.data!.can_decide).toBe(false);
     const tracker = await call<{ items: { class: { id: string }; report: { review: { waiting_for_me: boolean } | null } }[] }>("GET", `/api/class-reports/tracker?month=${MONTH}`, rolling, undefined, ROLLING);
@@ -566,25 +638,25 @@ describe("the narrative of a class: written, checked by the editor, and put into
 
     // Taken away, the month goes back to the version before it.
     expect((await put({ effective_from: MONTH, phases: [] })).status).toBe(200);
-    expect(await reviewers()).toEqual([editorId]);
+    expect(await reviewers()).toEqual([editorId, signingId]);
     expect((await read()).version).toBe(before.version + 2);
     expect((await put({ effective_from: MONTH, phases: [] })).status).toBe(404);
     // The first version always has phases.
     expect((await put({ phases: [] })).status).toBe(400);
 
     // A month, at most a year ahead; none for the IEP; a Mid Semester or Semester chain starts at the start of a semester.
-    expect((await put({ effective_from: "2026-13", phases: [{ reviewer_ids: [rollingId] }] })).status).toBe(400);
+    expect((await put({ effective_from: "2026-13", phases: by(rollingId) })).status).toBe(400);
     const now = new Date();
     const far = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 14, 1)).toISOString().slice(0, 7);
-    const tooFar = await put({ effective_from: far, phases: [{ reviewer_ids: [rollingId] }] });
+    const tooFar = await put({ effective_from: far, phases: by(rollingId) });
     expect([tooFar.status, tooFar.body.errors]).toEqual([400, "Effective From can be at most 12 months ahead"]);
     expect((await put({ kind: "IEP_MONTHLY", effective_from: "2026-11", phases: [{ reviewer_ids: [editorId] }] })).status).toBe(400);
     const semester = await prismaClient.semester.findFirstOrThrow({ orderBy: { start_date: "asc" }, select: { start_date: true } });
     const startMonth = semester.start_date.toISOString().slice(0, 7);
     const offMonth = new Date(Date.UTC(semester.start_date.getUTCFullYear(), semester.start_date.getUTCMonth() + 2, 1)).toISOString().slice(0, 7);
-    const off = await put({ kind: "CLASS_MID_SEMESTER", effective_from: offMonth, phases: [{ reviewer_ids: [rollingId] }] });
+    const off = await put({ kind: "CLASS_MID_SEMESTER", effective_from: offMonth, phases: by(rollingId) });
     expect([off.status, off.body.errors]).toEqual([400, "Mid Semester and Semester phases start at the start of a semester"]);
-    expect((await put({ kind: "CLASS_MID_SEMESTER", effective_from: startMonth, phases: [{ reviewer_ids: [rollingId] }] })).status).toBe(200);
+    expect((await put({ kind: "CLASS_MID_SEMESTER", effective_from: startMonth, phases: by(rollingId) })).status).toBe(200);
 
     await prismaClient.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: "CLASS_MID_SEMESTER" } });
     expect((await put({ effective_from: "2026-11", phases: [] })).status).toBe(200);
@@ -597,7 +669,12 @@ describe("the narrative of a class: written, checked by the editor, and put into
     await prismaClient.classReportCustomEdit.create({ data: { student_report_id: budiRow.id, subject_key: "", field: "closing", reason: "A special closing.", edited_by_id: (await seedAuthorId()) } });
     // A focus kept on a subject before the month had one focus does not reach the report.
     await prismaClient.classNarrativeSubject.updateMany({ where: { subject_id: math, narrative: { class_id: classId, kind: "MONTHLY" } }, data: { focus: "Old focus of Math." } });
-    const done = await decide("APPROVE");
+    // Reviewed, it reaches no student until it is signed off.
+    const passed = await decide("APPROVE");
+    expect(passed.status).toBe(200);
+    expect(passed.body.data ?? null).toBeNull();
+    const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
+    const done = await call<NarrativeApplyResponse>("POST", `${base()}/decision`, signer, { command: "APPROVE", comment: "", expected_version: (await read()).version }, HEAD);
     expect(done.status).toBe(200);
     expect(done.body.data).toEqual({ written: expect.any(Number), kept: 1, too_long: 0 });
     expect((await prismaClient.classReportSubject.findFirstOrThrow({ where: { report_id: report.id, subject_id: math }, select: { focus: true } })).focus).not.toBe("Old focus of Math.");
@@ -652,7 +729,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
     expect((await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: narrative.id }, select: { photos_done_at: true } })).photos_done_at).toBeNull();
   });
 
-  it("notifies the assigned reviewer and clears the report dot when they open the report", async () => {
+  it("notifies the assigned reviewer and the writers a revision is for", async () => {
     await setReviewPhases(classId, "MONTHLY", [editor]);
     const writerId = (await prismaClient.user.findFirstOrThrow({ where: { central_person_id: homeroom.sub }, select: { id: true } })).id;
     const narrative = await prismaClient.classNarrative.upsert({
@@ -664,16 +741,11 @@ describe("the narrative of a class: written, checked by the editor, and put into
     const source = await prismaClient.classNarrativeReview.create({ data: { narrative_id: narrative.id, decision: "SUBMITTED", narrative_version: 1, actor_id: writerId }, select: { id: true } });
     const context = { classId, kind: ClassReportKind.MONTHLY, monthKey: new Date(`${MONTH}-01T00:00:00.000Z`) };
     await prismaClient.$transaction((tx) => UserNotificationService.reviewers(tx, context, source.id, UserNotificationKind.CLASS_REPORT_SUBMITTED, 0));
-    const reviewer = await call<{ reports: boolean }>("GET", "/api/notifications/report-attention", editor, undefined, EDITOR);
-    expect(reviewer.body.data).toEqual({ reports: true });
-    const classTabs = await call<Record<string, boolean>>("GET", `/api/notifications/classes/${classId}/attention`, editor, undefined, EDITOR);
-    expect(classTabs.body.data).toEqual({ MONTHLY: true, MID_SEMESTER: false, SEMESTER: false });
     const list = await call<{ items: { kind: string; class: { id: string }; report_kind: string; period: string }[]; unread: number }>("GET", "/api/notifications", editor, undefined, EDITOR);
     expect(list.body.data!.items).toContainEqual(expect.objectContaining({ kind: "CLASS_REPORT_SUBMITTED", class: expect.objectContaining({ id: classId }), report_kind: "MONTHLY", period: `${MONTH}-01` }));
     expect(list.body.data!.unread).toBeGreaterThan(0);
     const cleared = await call<{ updated: number }>("POST", "/api/notifications/read-report", editor, { class_id: classId, report_kind: "MONTHLY", period_key: MONTH }, EDITOR);
     expect(cleared.body.data!.updated).toBeGreaterThan(0);
-    expect((await call("GET", "/api/notifications/report-attention", editor, undefined, EDITOR)).body.data).toEqual({ reports: false });
     expect((await call("POST", "/api/notifications/read-report", editor, { class_id: classId, report_kind: "MONTHLY", period_key: MONTH, ignored: true }, EDITOR)).status).toBe(400);
 
     await call("GET", base(), artTeacher);
@@ -691,7 +763,7 @@ describe("the narrative of a class: written, checked by the editor, and put into
 });
 
 describe("the phases of a narrative without the teachers of its class", () => {
-  const chain = { fallback: false, phases: [{ position: 0, name: "Review 1", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Review 2", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "c", name: "C" }] }] };
+  const chain = { kind: ReviewKind.CLASS_REPORT, fallback: false, phases: [{ position: 0, name: "Review 1", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "a", name: "A" }, { id: "b", name: "B" }] }, { position: 1, name: "Review 2", role: ReviewPhaseRole.REVIEW, reviewers: [{ id: "c", name: "C" }] }] };
 
   it("leaves a teacher out of the phase it reviews in, so the phase waits only for the others", () => {
     const without = ReviewChainService.excluding(chain, new Set(["a"]));
@@ -700,7 +772,7 @@ describe("the phases of a narrative without the teachers of its class", () => {
   });
 
   it("lets nobody decide while the unit has no phases for the report", () => {
-    expect(ReviewChainService.may({ fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
+    expect(ReviewChainService.may({ kind: ReviewKind.CLASS_REPORT, fallback: true, phases: [] }, 0, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
   });
 
   it("uses for a period the latest version that starts on or before it", () => {
@@ -719,13 +791,13 @@ describe("the phases of a narrative without the teachers of its class", () => {
     expect(ReviewChainService.may(without, 1, "m", [Permission.REPORT_MANAGE, Permission.REPORT_APPROVE])).toBe(false);
     expect(ReviewChainService.blocked(without, 1)).toBe(ReviewBlock.NO_REVIEWER_LEFT);
     expect(ReviewChainService.blocked(without, 0)).toBeNull();
-    expect(ReviewChainService.blocked({ fallback: true, phases: [] }, 0)).toBe(ReviewBlock.NO_PHASES);
+    expect(ReviewChainService.blocked({ kind: ReviewKind.CLASS_REPORT, fallback: true, phases: [] }, 0)).toBe(ReviewBlock.NO_PHASES);
   });
 
   it("lets a reviewer decide only while holding the permission of the phase, and leaves an empty sign-off to nobody", () => {
     expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_READ])).toBe(false);
     expect(ReviewChainService.may(chain, 0, "a", [Permission.REPORT_REVIEW])).toBe(true);
-    const signing = { fallback: false, phases: [chain.phases[0]!, { position: 1, name: "Principal Sign-off", role: ReviewPhaseRole.SIGN_OFF, reviewers: [{ id: "c", name: "C" }] }] };
+    const signing = { kind: ReviewKind.CLASS_REPORT, fallback: false, phases: [chain.phases[0]!, { position: 1, name: "Principal Sign-off", role: ReviewPhaseRole.SIGN_OFF, reviewers: [{ id: "c", name: "C" }] }] };
     expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_MANAGE])).toBe(false);
     expect(ReviewChainService.may(signing, 1, "c", [Permission.REPORT_APPROVE])).toBe(true);
     const empty = ReviewChainService.excluding(signing, new Set(["c"]));

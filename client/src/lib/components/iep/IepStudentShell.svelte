@@ -13,7 +13,7 @@
   import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
   import { Permission } from "#lib/constants/permissions.ts";
   import { prettyAddress } from "#lib/utils/iep-address.ts";
-  import { iepMidSemesterRoute, iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, IEP_STUDENTS_TAB, Route } from "#lib/constants/routes.ts";
+  import { iepMidSemesterRoute, iepMonthlyRoute, iepStudentReportsRoute, iepStudentRoute, iepWeeklyRoute, IEP_STUDENTS_TAB, Route } from "#lib/constants/routes.ts";
   import { schoolToday } from "#lib/stores/attendance-day.svelte.ts";
   import { monthRowsOf } from "#lib/utils/iep-running.ts";
   import { monthPanelRows } from "#lib/utils/iep-month-panel.ts";
@@ -23,7 +23,7 @@
   import { session } from "#lib/stores/session.svelte.ts";
   import { canReviewReports } from "#lib/utils/iep-report.ts";
   import { visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
-  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, lockedRedirect, iepBackTarget, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
+  import { PLAN_STATUS_LABEL, PLAN_STATUS_TONE, activeTabHref, anyPlanIepApproved, lockedRedirect, iepBackTarget, leavesForPlan, onMonthPage, onPrintPage, onReportPage, onWeekPage, planHasWeeks, planPeriodLabel, planName, weekOfSearch, waitingSemester, weekReportTarget, withWeek } from "#lib/utils/iep.ts";
 
   let { children }: { children: Snippet } = $props();
 
@@ -72,7 +72,7 @@
   // The overview is of the whole year, so no week is picked beside it.
   // The middle of the semester has its reports beside it, and no plan is needed to read them.
   const midPage = $derived(page.url.pathname === iepMidSemesterRoute(studentId));
-  const studentTabs = $derived(visibleStudentTabs(session.user?.permissions ?? [], studentId, design?.plan_iep_approved ?? true));
+  const studentTabs = $derived(visibleStudentTabs(session.user?.permissions ?? [], studentId, design ? anyPlanIepApproved(design) : true));
   // An address under a tab that waits for the Plan IEP goes to the Plan IEP.
   const lockedTo = $derived(lockedRedirect(page.url.pathname, studentTabs, studentId));
   $effect(() => {
@@ -104,6 +104,8 @@
   }
   // The weeks, the months and the reports are for a ready plan; for any other they say so and where the plan stands, in place of the page.
   const waiting = $derived(leavesForPlan(page.url.pathname, studentId) && !ready);
+  // A week of a semester whose Plan IEP is not approved has nothing to write yet, though the weeks of the other semester are open.
+  const semesterWaits = $derived(design && ready && page.url.pathname === iepWeeklyRoute(studentId) ? waitingSemester(design, student.weekLooked) : null);
   const lockedName = $derived(onMonthPage(page.url.pathname, studentId) || page.url.pathname.startsWith(iepStudentReportsRoute(studentId)) ? IepTabLabel.MONTHLY : IepTabLabel.WEEKLY);
 </script>
 
@@ -131,9 +133,9 @@
         </div>
       {/if}
       <div class="content">
-        {#if waiting && !student.switching}
-          <IepLockedPage {design} name={lockedName} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
-        {:else if !waiting && !lockedTo}
+        {#if (waiting || semesterWaits) && !student.switching}
+          <IepLockedPage {design} name={lockedName} semester={semesterWaits} plans={student.plans} route={page.url.pathname} onpick={(day) => pick(day)} />
+        {:else if !waiting && !semesterWaits && !lockedTo}
           {@render children()}
         {/if}
       </div>

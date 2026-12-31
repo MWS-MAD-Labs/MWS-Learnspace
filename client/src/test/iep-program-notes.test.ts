@@ -1,15 +1,15 @@
 import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { iepCatalogPath, iepProgramNotePath, iepProgramNoteResolvePath, iepProgramNotesPath, iepProgramPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
-import { IepNoteText, IepProgramText } from "#lib/constants/copy.ts";
-import { IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
+import { iepCatalogPath, iepProgramCommandPath, iepProgramNoteAskPath, iepProgramNoteClosePath, iepProgramNotePath, iepProgramNoteResolvePath, iepProgramNotesPath, iepProgramPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
+import { IepPointStatusLabel, IepPointText, IepProgramStatusLabel, IepProgramText } from "#lib/constants/copy.ts";
+import { IepProgramCommand, IepProgramNoteStatus, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { BadgeTone } from "#lib/constants/ui.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
-import { canMarkDone, canResolveNotes, doneWaits, isReviewing, openNotes, programCommands, sectionChoices } from "#lib/utils/iep-program.ts";
+import { canMarkDone, canReopenSection, doneWaits, openNotes, pointActions, pointBadge, programCommands, revisionNotice, sectionChoices, semesterChoices, semesterStatus } from "#lib/utils/iep-program.ts";
 import type { IepProgram } from "#lib/validation/iep-program.ts";
 import { mockApi, ok } from "./academic-fixtures.ts";
 import { validMe } from "./auth-fixtures.ts";
@@ -26,8 +26,14 @@ const WRITER = [Permission.USE, Permission.IEP_READ, Permission.IEP_WRITE];
 const MANAGER = [Permission.USE, Permission.IEP_READ, Permission.IEP_MANAGE];
 const ME = "rina@millennia21.id";
 const NOTE_ID = "a1b20000-0000-4000-8000-000000000001";
-const note = (over: Partial<IepProgram["notes"][number]> = {}) => ({ id: NOTE_ID, section: IepProgramSection.IDENTITY, text: "Say why he needs an IEP", author: ME, created_at: "2026-12-20T03:00:00.000Z", resolved_at: null, ...over });
+const SECOND_ID = "a1b20000-0000-4000-8000-000000000002";
+type Note = IepProgram["notes"][number];
+// Sent in the first round; `fresh` is one the coordinator has not sent yet.
+const note = (over: Partial<Note> = {}): Note => ({ id: NOTE_ID, section: IepProgramSection.IDENTITY, text: "Say why he needs an IEP", status: IepProgramNoteStatus.OPEN, question: null, author: ME, created_at: "2026-12-20T03:00:00.000Z", sent_at: "2026-12-20T04:00:00.000Z", round: 1, ...over });
+const fresh = (over: Partial<Note> = {}) => note({ sent_at: null, round: null, ...over });
+const unclear = (over: Partial<Note> = {}) => note({ status: IepProgramNoteStatus.UNCLEAR, question: "From which test?", ...over });
 const inReview = (over: Partial<IepProgram> = {}) => iepProgram({ status: IepProgramStatus.IN_REVIEW, content: completeContent(), done_sections: REQUIRED, can_write: false, can_manage: true, submitted_at: "2026-12-18T03:00:00.000Z", ...over });
+const revised = (over: Partial<IepProgram> = {}) => iepProgram({ content: completeContent(), revision_requested: true, done_sections: REQUIRED.filter((key) => key !== IepProgramSection.IDENTITY), notes: [note()], ...over });
 const draft = (over: Partial<IepProgram> = {}) => iepProgram({ content: completeContent(), ...over });
 
 const open = async (program: IepProgram, permissions: string[], more: Record<string, unknown[]> = {}) => {
@@ -38,7 +44,6 @@ const open = async (program: IepProgram, permissions: string[], more: Record<str
   return fetch;
 };
 const button = (name: string) => screen.queryByRole("button", { name });
-const actions = () => button(`Student Identity ${IepProgramText.SECTION_ACTIONS}`);
 
 afterEach(() => {
   session.user = null;
@@ -48,101 +53,177 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("the notes of a Plan IEP, by who looks at it", () => {
-  it.each([
-    ["the coordinator in review", inReview(), true, true],
-    ["the coordinator of an approved IEP", inReview({ status: IepProgramStatus.APPROVED }), false, false],
-    ["the coordinator of a draft", draft({ can_write: false, can_manage: true }), false, false],
-    ["the SE teacher of a draft", draft(), false, true],
-    ["the SE teacher while it is reviewed", inReview({ can_manage: false }), false, false],
-    ["a reader", inReview({ can_manage: false }), false, false],
-  ])("%s", (_who, program, adds, resolves) => {
-    expect(isReviewing(program)).toBe(adds);
-    expect(canResolveNotes(program)).toBe(resolves);
+const requests = (fetch: Awaited<ReturnType<typeof open>>, method: string) => (fetch.mock.calls as unknown as [unknown, RequestInit?][]).filter(([, init]) => init?.method === method).map(([url, init]) => [String(url), JSON.parse(String(init!.body ?? "null"))]);
+
+describe("the points to revise, by who looks at them", () => {
+  const none = { edit: false, remove: false, address: false, ask: false, reply: false };
+  it.each<[string, IepProgram, Note, Partial<typeof none>]>([
+    ["the coordinator, on their own point not sent yet", inReview(), fresh(), { edit: true, remove: true }],
+    ["the coordinator, on the point of another", inReview(), fresh({ author: "other@millennia21.id" }), { remove: true }],
+    ["the coordinator, on an unclear point", inReview(), unclear(), { reply: true }],
+    ["the coordinator, on an addressed point", inReview(), note({ status: IepProgramNoteStatus.RESOLVED }), {}],
+    ["the coordinator, while the SE teacher revises", revised({ can_write: false, can_manage: true }), note(), {}],
+    ["the SE teacher, on an open point", revised(), note(), { address: true, ask: true }],
+    ["the SE teacher, on what they asked about", revised(), unclear(), { address: true }],
+    ["the SE teacher, on an answered point", revised(), note({ status: IepProgramNoteStatus.RESOLVED }), {}],
+    ["the SE teacher, while it is reviewed", inReview({ can_manage: false }), unclear(), {}],
+    ["a reader", revised({ can_write: false }), note(), {}],
+  ])("%s", (_who, program, point, may) => {
+    expect(pointActions(program, point, ME)).toEqual({ ...none, ...may });
   });
 
-  it("holds back Approve while a note is open, and not once it is resolved", () => {
-    const waits = (program: IepProgram) => programCommands(program).map((offer) => offer.waits);
-    expect(waits(inReview({ notes: [note()] }))).toEqual([undefined, IepProgramText.APPROVE_WAITS]);
-    expect(waits(inReview({ notes: [note({ resolved_at: "2026-12-21T03:00:00.000Z" })] }))).toEqual([undefined, undefined]);
+  it("offers either Approve or Request Revision, and neither while an unclear point waits", () => {
+    const waits = (program: IepProgram) => Object.fromEntries(programCommands(program).map((offer) => [offer.command, offer.waits]));
+    expect(waits(inReview())).toEqual({ [IepProgramCommand.APPROVE]: undefined, [IepProgramCommand.REQUEST_REVISION]: IepProgramText.REQUEST_WAITS });
+    expect(waits(inReview({ notes: [fresh()] }))).toEqual({ [IepProgramCommand.APPROVE]: IepProgramText.APPROVE_WAITS, [IepProgramCommand.REQUEST_REVISION]: undefined });
+    expect(waits(inReview({ notes: [unclear(), fresh({ id: SECOND_ID })] }))).toEqual({ [IepProgramCommand.APPROVE]: IepProgramText.UNCLEAR_WAITS, [IepProgramCommand.REQUEST_REVISION]: IepProgramText.UNCLEAR_WAITS });
+    expect(waits(inReview({ notes: [note({ status: IepProgramNoteStatus.RESOLVED })] }))[IepProgramCommand.APPROVE]).toBeUndefined();
   });
 
-  it("holds back Done on the section of an open note, and the last Done while any note is open", () => {
-    const one = draft({ notes: [note()] });
-    expect(doneWaits(one, IepProgramSection.IDENTITY)).toBe(IepProgramText.DONE_WAITS);
-    expect(canMarkDone(one, IepProgramSection.HOME)).toBe(true);
-    const last = draft({ done_sections: REQUIRED.filter((key) => key !== IepProgramSection.HOME), notes: [note({ section: IepProgramSection.TEAM })] });
-    expect(doneWaits(last, IepProgramSection.HOME)).toBe(IepProgramText.SEND_WAITS);
-    expect(openNotes(last)).toHaveLength(1);
+  it("holds back Done on a section until its points are answered; asking is an answer", () => {
+    expect(doneWaits(revised(), IepProgramSection.IDENTITY)).toBe(IepProgramText.DONE_WAITS);
+    expect(canMarkDone(revised({ notes: [unclear()] }), IepProgramSection.IDENTITY)).toBe(true);
+    const two = revised({ done_sections: REQUIRED.filter((key) => key !== IepProgramSection.HOME), notes: [note()] });
+    expect(doneWaits(two, IepProgramSection.HOME)).toBe(IepProgramText.SEND_WAITS);
   });
 
-  it("marks a section with an open note before one that is Done", () => {
-    const tones = sectionChoices(inReview({ notes: [note()] }), IepProgramSection.IDENTITY).map((choice) => choice.mark?.tone);
-    expect(tones[0]).toBe(BadgeTone.WARNING);
-    expect(tones[2]).toBe(BadgeTone.SUCCESS);
-    expect(tones[8]).toBeUndefined();
+  it("opens again only the sections of the last round", () => {
+    const program = revised({ done_sections: REQUIRED, notes: [note({ status: IepProgramNoteStatus.RESOLVED, section: IepProgramSection.HOME }), note({ id: SECOND_ID, status: IepProgramNoteStatus.RESOLVED, round: 2 })] });
+    expect(REQUIRED.filter((key) => canReopenSection(program, key))).toEqual([IepProgramSection.IDENTITY]);
+    expect(canReopenSection(draft({ done_sections: REQUIRED }), IepProgramSection.HOME)).toBe(true);
+  });
+
+  it("marks a section with a point that waits before one that is Done", () => {
+    const tones = sectionChoices(inReview({ notes: [fresh()] }), IepProgramSection.IDENTITY).map((choice) => choice.mark?.tone);
+    expect([tones[0], tones[2], tones[8]]).toEqual([BadgeTone.DANGER, BadgeTone.SUCCESS, undefined]);
+    expect(openNotes(revised({ notes: [note({ status: IepProgramNoteStatus.CLOSED })] }))).toEqual([]);
+  });
+
+  it("tells the SE teacher alone what to revise and what is left", () => {
+    expect(revisionNotice(revised())).toBe(`1 point to revise in Student Identity. ${IepPointText.RESEND}`);
+    expect(revisionNotice(revised({ notes: [unclear()] }))).toBe(IepPointText.ALL_ANSWERED);
+    expect(revisionNotice(revised({ can_write: false }))).toBeNull();
+    expect(revisionNotice(draft())).toBeNull();
+  });
+
+  it("names the state of a point and of an IEP that came back", () => {
+    expect(pointBadge(fresh()).label).toBe(IepPointStatusLabel.NOT_SENT);
+    expect(pointBadge(unclear()).label).toBe(IepPointStatusLabel.UNCLEAR);
+    const [choice] = semesterChoices(programList({ items: [{ ...programList().items[0]!, revision_requested: true }] }));
+    expect(semesterStatus(choice!).label).toBe(IepProgramStatusLabel.REVISION_REQUESTED);
   });
 });
 
 describe("a Plan IEP with the coordinator", () => {
-  it("has a bar with when it was sent, and Return and Approve in it", async () => {
-    await open(inReview(), MANAGER);
-    const bar = within(screen.getByRole("region", { name: IepProgramText.REVIEW }));
-    expect(bar.getByText(`${IepProgramText.SENT_ON} 18 Dec`)).toBeInTheDocument();
-    expect(bar.getByRole("button", { name: IepProgramText.RETURN })).toBeEnabled();
-    expect(bar.getByRole("button", { name: IepProgramText.APPROVE })).toBeEnabled();
-  });
+  it("adds a revision to the section shown, with Save off until it has words, and then holds back Approve", async () => {
+    const fetch = await open(inReview(), MANAGER, { [iepProgramNotesPath(PROGRAM_ID)]: [{ status: 201, body: { data: inReview({ notes: [fresh()] }) } }] });
+    expect(button(IepProgramText.REQUEST_REVISION)).toBeDisabled();
+    expect(screen.getByText(`${IepProgramText.SENT_ON} 18 Dec`)).toBeInTheDocument();
+    await userEvent.click(button(IepPointText.ADD)!);
+    expect(button(IepPointText.SAVE)).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: new RegExp(IepPointText.ADD_LABEL) }), "Say why he needs an IEP");
+    await userEvent.click(button(IepPointText.SAVE)!);
 
-  it("writes a note on the section shown, with Save off until it has words, and then holds back Approve", async () => {
-    const fetch = await open(inReview(), MANAGER, { [iepProgramNotesPath(PROGRAM_ID)]: [{ status: 201, body: { data: inReview({ notes: [note()] }) } }] });
-    await userEvent.click(actions()!);
-    await userEvent.click(screen.getByRole("menuitem", { name: IepNoteText.ADD }));
-    expect(button(IepNoteText.SAVE)).toBeDisabled();
-    await userEvent.type(screen.getByRole("textbox", { name: new RegExp(IepNoteText.LABEL) }), "Say why he needs an IEP");
-    await userEvent.click(button(IepNoteText.SAVE)!);
-
-    expect(await screen.findByText("Say why he needs an IEP")).toBeInTheDocument();
-    const post = (fetch.mock.calls as unknown as [unknown, RequestInit?][]).find(([, init]) => init?.method === "POST")!;
-    expect(JSON.parse(String(post[1]!.body))).toEqual({ section: "IDENTITY", text: "Say why he needs an IEP" });
+    expect(await screen.findByText(IepPointStatusLabel.NOT_SENT)).toBeInTheDocument();
+    expect(requests(fetch, "POST")[0]![1]).toEqual({ section: "IDENTITY", text: "Say why he needs an IEP" });
     expect(button(IepProgramText.APPROVE)).toBeDisabled();
-    expect(screen.getByText("1 Open Note")).toBeInTheDocument();
+    expect(button(IepProgramText.REQUEST_REVISION)).toBeEnabled();
   });
 
-  it("resolves a note, and takes back their own after asking", async () => {
+  it("does not offer a revision on the team and the consent", async () => {
+    await open(inReview(), MANAGER);
+    expect(button(IepPointText.ADD)).not.toBeNull();
+    await userEvent.click(button(IepProgramText.NEXT)!);
+    expect(screen.getByRole("region", { name: /IEP Team/ })).toBeInTheDocument();
+    expect(button(IepPointText.ADD)).toBeNull();
+  });
+
+  it("shows every point under its section before the request is sent", async () => {
+    const notes = [fresh(), fresh({ id: SECOND_ID, section: IepProgramSection.HOME, text: "Say how often" })];
+    const fetch = await open(inReview({ notes }), MANAGER, { [iepProgramCommandPath(PROGRAM_ID)]: [ok(revised({ can_write: false, can_manage: true }))] });
+    await userEvent.click(button(IepProgramText.REQUEST_REVISION)!);
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(within(dialog.getByRole("region", { name: /Student Identity/ })).getByText("Say why he needs an IEP")).toBeInTheDocument();
+    expect(within(dialog.getByRole("region", { name: /Partnership/ })).getByText("Say how often")).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("button", { name: IepProgramText.REQUEST_REVISION }));
+
+    expect(await screen.findByText(IepProgramStatusLabel.REVISION_REQUESTED)).toBeInTheDocument();
+    expect(requests(fetch, "POST")[0]![1]).toEqual({ expected_version: 1, command: IepProgramCommand.REQUEST_REVISION });
+  });
+
+  it("changes a point that is not sent, with Save off until the words differ, and removes it after asking", async () => {
     vi.spyOn(confirm, "ask").mockResolvedValue(true);
-    await open(inReview({ notes: [note(), note({ id: "a1b20000-0000-4000-8000-000000000002", text: "By another", author: "other@millennia21.id" })] }), MANAGER, {
-      [iepProgramNotePath(NOTE_ID)]: [ok(inReview())],
-    });
-    expect(screen.getAllByRole("button", { name: IepNoteText.RESOLVE })).toHaveLength(2);
-    expect(screen.getAllByRole("button", { name: IepNoteText.WITHDRAW })).toHaveLength(1);
-    await userEvent.click(button(IepNoteText.WITHDRAW)!);
-    await vi.waitFor(() => expect(screen.queryByText("Say why he needs an IEP")).toBeNull());
+    const fetch = await open(inReview({ notes: [fresh()] }), MANAGER, { [iepProgramNotePath(NOTE_ID)]: [ok(inReview({ notes: [fresh({ text: "Say why" })] })), ok(inReview())] });
+    const point = () => within(screen.getByRole("region", { name: IepPointText.TITLE }));
+    await userEvent.click(point().getByRole("button", { name: IepPointText.EDIT }));
+    expect(button(IepPointText.SAVE)).toBeDisabled();
+    const box = screen.getByRole("textbox", { name: new RegExp(IepPointText.ADD_LABEL) });
+    await userEvent.clear(box);
+    await userEvent.type(box, "Say why");
+    await userEvent.click(button(IepPointText.SAVE)!);
+    expect(await point().findByText("Say why")).toBeInTheDocument();
+    expect(requests(fetch, "PUT")[0]![1]).toEqual({ text: "Say why" });
+
+    await userEvent.click(point().getByRole("button", { name: IepPointText.REMOVE }));
+    await vi.waitFor(() => expect(screen.queryByText("Say why")).toBeNull());
     expect(button(IepProgramText.APPROVE)).toBeEnabled();
+  });
+
+  it("replies to an unclear point, or closes it after asking", async () => {
+    vi.spyOn(confirm, "ask").mockResolvedValue(true);
+    const fetch = await open(inReview({ notes: [unclear(), unclear({ id: SECOND_ID, text: "Second" })] }), MANAGER, {
+      [iepProgramNoteClosePath(NOTE_ID)]: [ok(inReview({ notes: [unclear({ status: IepProgramNoteStatus.CLOSED }), unclear({ id: SECOND_ID, text: "Second" })] }))],
+      [iepProgramNotesPath(PROGRAM_ID)]: [{ status: 201, body: { data: inReview({ notes: [unclear({ id: SECOND_ID, status: IepProgramNoteStatus.REPLIED }), fresh({ text: "The one of May" })] }) } }],
+    });
+    await userEvent.click(screen.getAllByRole("button", { name: IepPointText.CLOSE })[0]!);
+    expect(await screen.findByText(IepPointStatusLabel.CLOSED)).toBeInTheDocument();
+    await userEvent.click(button(IepPointText.REPLY)!);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("From which test?")).toBeInTheDocument();
+    await userEvent.type(dialog.getByRole("textbox"), "The one of May");
+    await userEvent.click(dialog.getByRole("button", { name: IepPointText.SAVE }));
+    expect(await screen.findByText(IepPointStatusLabel.REPLIED)).toBeInTheDocument();
+    expect(requests(fetch, "POST")[0]![1]).toEqual({ section: "IDENTITY", text: "The one of May", reply_to: SECOND_ID });
   });
 });
 
-describe("a Plan IEP sent back to the SE teacher", () => {
-  it("shows the note under its section with Done off, and Done on once it is resolved", async () => {
-    await open(draft({ notes: [note()] }), WRITER, { [iepProgramNoteResolvePath(NOTE_ID)]: [ok(draft({ notes: [note({ resolved_at: "2026-12-21T03:00:00.000Z" })] }))] });
+describe("a Plan IEP back with the SE teacher", () => {
+  it("opens on the first section to revise and says what to do", async () => {
+    await open(revised({ done_sections: REQUIRED.filter((key) => key !== IepProgramSection.HOME), notes: [note({ section: IepProgramSection.HOME })] }), WRITER);
+    expect(screen.getByRole("region", { name: /Partnership and Support at Home/ })).toBeInTheDocument();
+    expect(screen.getByText(/1 point to revise in Partnership/)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: IepProgramText.REVIEW })).toBeNull();
-    expect(screen.getByText("Say why he needs an IEP")).toBeInTheDocument();
+    expect(button(IepPointText.ADD)).toBeNull();
+  });
+
+  it("turns Done on once the point is addressed", async () => {
+    await open(revised(), WRITER, { [iepProgramNoteResolvePath(NOTE_ID)]: [ok(revised({ notes: [note({ status: IepProgramNoteStatus.RESOLVED })] }))] });
     expect(button(IepProgramText.DONE)).toBeDisabled();
-    expect(button(IepNoteText.WITHDRAW)).toBeNull();
-    await userEvent.click(actions()!);
-    expect(screen.queryByRole("menuitem", { name: IepNoteText.ADD })).toBeNull();
-    await userEvent.click(button(IepNoteText.RESOLVE)!);
+    await userEvent.click(button(IepPointText.ADDRESS)!);
     await vi.waitFor(() => expect(button(IepProgramText.DONE)).toBeEnabled());
-    expect(screen.getByText(IepNoteText.RESOLVED)).toBeInTheDocument();
+    expect(screen.getByText(IepPointStatusLabel.RESOLVED)).toBeInTheDocument();
   });
 
-  it("keeps the note in sight while the section is edited, with its actions off", async () => {
-    await open(draft({ notes: [note()] }), WRITER);
-    await userEvent.click(screen.getByRole("button", { name: IepProgramText.EDIT }));
+  it("asks what a point means, with the point in sight", async () => {
+    const fetch = await open(revised(), WRITER, { [iepProgramNoteAskPath(NOTE_ID)]: [ok(revised({ notes: [unclear()] }))] });
+    await userEvent.click(button(IepPointText.ASK)!);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("Say why he needs an IEP")).toBeInTheDocument();
+    await userEvent.type(dialog.getByRole("textbox"), "From which test?");
+    await userEvent.click(dialog.getByRole("button", { name: IepPointText.SEND_QUESTION }));
+    expect(await screen.findByText(IepPointStatusLabel.UNCLEAR)).toBeInTheDocument();
+    expect(requests(fetch, "PUT")[0]![1]).toEqual({ text: "From which test?" });
+    expect(button(IepProgramText.DONE)).toBeEnabled();
+  });
+
+  it("keeps the point in sight while the section is edited, with its answers off", async () => {
+    await open(revised(), WRITER);
+    await userEvent.click(button(IepProgramText.EDIT)!);
     expect(screen.getByText("Say why he needs an IEP")).toBeInTheDocument();
-    expect(button(IepNoteText.RESOLVE)).toBeDisabled();
+    expect(button(IepPointText.ADDRESS)).toBeDisabled();
   });
 
-  it("takes a note up to the same length as the server", () => {
+  it("takes a point up to the same length as the server", () => {
     expect(LIMITS.IEP_NOTE_MAX).toBe(500);
   });
 });

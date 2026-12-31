@@ -1,9 +1,15 @@
-import { AlarmClock, BookOpenCheck, ListChecks, CalendarOff, CalendarRange, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, History, LayoutDashboard, School, Users } from "@lucide/svelte";
+import { AlarmClock, BookOpenCheck, ListChecks, CalendarOff, CalendarRange, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, FileCheck, History, LayoutDashboard, School, Users } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { AttentionKey } from "./attention.ts";
 import { NavLabel, NavSectionLabel } from "./copy.ts";
 import { Permission } from "./permissions.ts";
 import { Route } from "./routes.ts";
+
+// Who has a part in the reports of the classes: those who write them, and those who decide on them.
+export const REPORT_TRACKER_PERMISSIONS: readonly Permission[] = [Permission.REPORT_WRITE, Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE];
+
+// The same for the documents of the IEP: the SE teachers, the coordinators and whoever signs off.
+export const IEP_REPORT_PERMISSIONS: readonly Permission[] = [Permission.IEP_WRITE, Permission.IEP_MANAGE, Permission.IEP_APPROVE];
 
 export enum NavSectionId {
   MAIN = "main",
@@ -33,13 +39,16 @@ export type NavSection = {
 export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: NavSectionId.MAIN,
-    items: [{ label: NavLabel.DASHBOARD, href: Route.HOME, icon: LayoutDashboard, permission: Permission.USE }],
+    items: [
+      { label: NavLabel.DASHBOARD, href: Route.HOME, icon: LayoutDashboard, permission: Permission.USE },
+      { label: NavLabel.REPORTS, href: Route.REPORTS, icon: FileCheck, permission: [...REPORT_TRACKER_PERMISSIONS, ...IEP_REPORT_PERMISSIONS], attention: [AttentionKey.CLASS_REPORTS, AttentionKey.IEP_REPORTS] },
+    ],
   },
   {
     id: NavSectionId.LEARNING,
     label: NavSectionLabel.LEARNING,
     items: [
-      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE, attention: AttentionKey.CLASS_REPORTS },
+      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE },
       {
         label: NavLabel.ATTENDANCE_REQUESTS,
         href: Route.ATTENDANCE_REQUESTS,
@@ -58,7 +67,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         icon: ClipboardList,
         permission: [Permission.OBSERVATION_READ, Permission.OBSERVATION_RECORD],
       },
-      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ, attention: [AttentionKey.IEP, AttentionKey.IEP_WORK] },
+      { label: NavLabel.IEP, href: Route.IEP, icon: Target, permission: Permission.IEP_READ, attention: AttentionKey.IEP_WORK },
     ],
   },
   {

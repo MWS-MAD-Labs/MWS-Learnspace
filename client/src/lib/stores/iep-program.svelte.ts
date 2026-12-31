@@ -1,15 +1,16 @@
 import type { ChangeResult } from "#lib/api/change-result.ts";
-import { fetchAcademicYears } from "#lib/api/academic-api.ts";
-import { addProgramNote, commandProgram, createProgram, fetchCatalog, fetchProgram, fetchPrograms, resolveProgramNote, saveProgramSection, withdrawProgramNote } from "#lib/api/iep-program-api.ts";
+import { addProgramNote, askProgramNote, closeProgramNote, commandProgram, createProgram, editProgramNote, fetchCatalog, fetchProgram, fetchPrograms, resolveProgramNote, saveProgramSection, withdrawProgramNote } from "#lib/api/iep-program-api.ts";
 import { LoadStatus } from "#lib/constants/academic.ts";
-import { IepNoteText, IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
-import { IEP_PROGRAM_SECTIONS, IepProgramCommand, IepProgramSection, type IepCatalogKind } from "#lib/constants/iep-program.ts";
+import { IepPointText, IepProgramText, ToastMessage } from "#lib/constants/copy.ts";
+import { IEP_PROGRAM_SECTIONS, IepPointStep, IepProgramCommand, IepProgramSection, IepProgramStatus, type IepCatalogKind } from "#lib/constants/iep-program.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
-import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyHomeItem, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
+import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, defaultSemester, draftOf, emptyGoal, emptyHomeItem, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, openNotes, payloadOf, programCommands, semesterChoices } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList, IepProgramNote } from "#lib/validation/iep-program.ts";
+import { schoolToday } from "./attendance-day.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
+import { attention } from "./attention.svelte.ts";
 
 type Draft = IepProgramContent[IepProgramSection];
 
@@ -21,6 +22,8 @@ export class IepProgramState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   list = $state<IepProgramList | null>(null);
   program = $state<IepProgram | null>(null);
+  // The semester being looked at; it stays when the IEP is read again.
+  semesterId = $state<string | null>(null);
   catalog = $state<IepCatalogItem[]>([]);
   classSubjects = $state<IepProgram["class_subjects"]>([]);
   editing = $state<IepProgramSection | null>(null);
@@ -30,8 +33,8 @@ export class IepProgramState {
   asking = $state<IepProgramCommand | null>(null);
   reason = $state("");
   reasonTouched = $state(false);
-  // The section a note is being written on.
-  noting = $state<IepProgramSection | null>(null);
+  // The point being written: on which section, and the one it changes, replies to or asks about.
+  pointing = $state<{ step: IepPointStep; section: IepProgramSection; note: IepProgramNote | null } | null>(null);
   noteText = $state("");
   noteTouched = $state(false);
   // One section is shown at a time, and in the goals one long term goal at a time.
@@ -49,8 +52,8 @@ export class IepProgramState {
 
   readonly #baseline = new Baseline<Draft | null>(() => this.draft);
   readonly maxNote = LIMITS.IEP_NOTE_MAX;
-  readonly noteError = $derived(this.noteTouched && this.noteText.trim() === "" ? IepNoteText.REQUIRED : undefined);
-  readonly canSaveNote = $derived(this.noting !== null && this.noteText.trim() !== "" && !this.saving);
+  readonly noteError = $derived(this.noteTouched && this.noteText.trim() === "" ? IepPointText.REQUIRED : undefined);
+  readonly canSaveNote = $derived(this.pointing !== null && this.noteText.trim() !== "" && !this.saving && (this.pointing.step !== IepPointStep.EDIT || this.noteText.trim() !== this.pointing.note?.text));
   readonly maxReason = LIMITS.IEP_REASON_MAX;
   readonly commands = $derived(this.program ? programCommands(this.program) : []);
   readonly dirty = $derived(this.editing !== null && this.#baseline.dirty);
@@ -61,9 +64,20 @@ export class IepProgramState {
   readonly position = $derived(IEP_PROGRAM_SECTIONS.indexOf(this.active));
   readonly hasPrevious = $derived(this.position > 0);
   readonly hasNext = $derived(this.position < IEP_PROGRAM_SECTIONS.length - 1);
+  readonly semesters = $derived.by(() => {
+    const choices = this.list ? semesterChoices(this.list) : [];
+    return this.writtenOnly ? choices.filter((choice) => choice.program !== null) : choices;
+  });
+  readonly semester = $derived(this.semesters.find((choice) => choice.id === this.semesterId) ?? null);
+  // Another semester waits for what is being written or sent.
+  readonly canPickSemester = $derived(this.editing === null && !this.saving && this.status !== LoadStatus.LOADING);
   #request = 0;
 
-  constructor(readonly studentId: string) {}
+  // The sheet to print has only the semesters that have an IEP.
+  constructor(
+    readonly studentId: string,
+    readonly writtenOnly = false,
+  ) {}
 
   async load(programId?: string) {
     const request = ++this.#request;
@@ -77,8 +91,10 @@ export class IepProgramState {
     }
     this.list = list.data;
     this.catalog = catalog.status === LoadStatus.OK ? catalog.data : [];
-    const id = programId ?? this.program?.id ?? list.data.items[0]?.id;
+    const semester = this.semesters.find((choice) => choice.program !== null && choice.program.id === programId) ?? this.semester ?? defaultSemester(this.semesters, schoolToday());
+    const id = programId ?? semester?.program?.id;
     if (!id) {
+      this.semesterId = semester?.id ?? null;
       this.program = null;
       this.status = LoadStatus.OK;
       return;
@@ -89,6 +105,9 @@ export class IepProgramState {
       this.status = program.status;
       return;
     }
+    this.semesterId = program.data.semester.id;
+    // An IEP that came back opens on the first section to revise.
+    if (this.program?.id !== program.data.id && program.data.revision_requested && program.data.can_write) this.active = openNotes(program.data)[0]?.section ?? this.active;
     this.program = program.data;
     this.classSubjects = program.data.class_subjects;
     this.cancel();
@@ -103,16 +122,19 @@ export class IepProgramState {
     );
   }
 
+  async pickSemester(id: string) {
+    if (!this.canPickSemester || id === this.semesterId) return;
+    this.semesterId = id;
+    this.program = null;
+    this.goal = 0;
+    this.onLearning = false;
+    await this.load();
+  }
+
   async start() {
+    if (!this.semester || this.semester.program || this.saving) return;
     this.saving = true;
-    const years = await fetchAcademicYears();
-    const semester = years.status === LoadStatus.OK ? currentSemesterId(years.data, new Date().toISOString().slice(0, 10)) : null;
-    if (semester === null) {
-      this.saving = false;
-      toast.error(IepProgramText.NO_SEMESTER);
-      return;
-    }
-    const result = await createProgram(this.studentId, semester);
+    const result = await createProgram(this.studentId, this.semester.id);
     this.saving = false;
     if (await this.#settle(result, IepProgramText.SAVED)) await this.load(result.status === LoadStatus.OK ? result.data.id : undefined);
   }
@@ -280,7 +302,8 @@ export class IepProgramState {
   async run(command: IepProgramCommand) {
     const offer = this.commands.find((item) => item.command === command);
     if (!offer || offer.waits) return;
-    if (offer.needsReason) {
+    // The points are shown once more before they are sent.
+    if (offer.needsReason || command === IepProgramCommand.REQUEST_REVISION) {
       this.asking = command;
       this.reason = "";
       this.reasonTouched = false;
@@ -305,19 +328,26 @@ export class IepProgramState {
 
   async confirm() {
     this.reasonTouched = true;
-    if (!this.asking || !this.canConfirm) return;
+    if (!this.asking) return;
+    if (this.asking === IepProgramCommand.REQUEST_REVISION) {
+      if (!this.saving && (await this.#send(this.asking, undefined, undefined, IepPointText.REQUESTED))) this.closeAsking();
+      return;
+    }
+    if (!this.canConfirm) return;
     if (await this.#send(this.asking, this.reason.trim())) this.closeAsking();
   }
 
-  openNote(section: IepProgramSection) {
-    this.noting = section;
-    this.noteText = "";
+  // Edit starts from the words of the point; the others start empty.
+  openPoint(step: IepPointStep, section: IepProgramSection, note: IepProgramNote | null = null) {
+    if (this.editing !== null || this.saving) return;
+    this.pointing = { step, section, note };
+    this.noteText = step === IepPointStep.EDIT ? (note?.text ?? "") : "";
     this.noteTouched = false;
     this.refusal = null;
   }
 
-  closeNote() {
-    this.noting = null;
+  closePoint() {
+    this.pointing = null;
     this.refusal = null;
   }
 
@@ -327,32 +357,30 @@ export class IepProgramState {
     this.refusal = null;
   }
 
-  async saveNote() {
+  async savePoint() {
     this.noteTouched = true;
-    if (!this.program || this.noting === null || !this.canSaveNote) return;
+    if (!this.program || !this.pointing || !this.canSaveNote) return;
+    const { step, section, note } = this.pointing;
+    const text = this.noteText.trim();
     this.saving = true;
-    const result = await addProgramNote(this.program.id, this.noting, this.noteText.trim());
+    const result = await (step === IepPointStep.EDIT && note ? editProgramNote(note.id, text) : step === IepPointStep.ASK && note ? askProgramNote(note.id, text) : addProgramNote(this.program.id, section, text, note?.id));
     this.saving = false;
-    // An IEP that left the review takes no note: the dialog closes with the refusal told.
-    if ((await this.#settle(result, IepNoteText.ADDED)) || result.status === LoadStatus.CONFLICT) this.closeNote();
+    // An IEP that left the review takes no point: the dialog closes with the refusal told.
+    if ((await this.#settle(result, step === IepPointStep.ASK ? IepPointText.ASKED_DONE : IepPointText.SAVED)) || result.status === LoadStatus.CONFLICT) this.closePoint();
   }
 
-  async resolveNote(note: IepProgramNote) {
-    if (this.saving || this.editing !== null) return;
-    this.saving = true;
-    const result = await resolveProgramNote(note.id);
-    this.saving = false;
-    await this.#settle(result, IepNoteText.RESOLVED_DONE);
-  }
+  addressPoint = (note: IepProgramNote) => this.#point(() => resolveProgramNote(note.id), IepPointText.ADDRESSED_DONE);
+  removePoint = (note: IepProgramNote) => this.#point(() => withdrawProgramNote(note.id), IepPointText.REMOVED, { title: IepPointText.REMOVE_TITLE, message: IepPointText.REMOVE_MESSAGE, confirmLabel: IepPointText.REMOVE });
+  closeUnclear = (note: IepProgramNote) => this.#point(() => closeProgramNote(note.id), IepPointText.CLOSED_DONE, { title: IepPointText.CLOSE_TITLE, message: IepPointText.CLOSE_MESSAGE, confirmLabel: IepPointText.CLOSE_CONFIRM });
 
-  // The coordinator who wrote an open note takes it back, after asking.
-  async withdrawNote(note: IepProgramNote) {
+  // `question` is asked first where the answer cannot be taken back.
+  async #point(send: () => Promise<ChangeResult<IepProgram>>, success: string, question?: { title: string; message: string; confirmLabel: string }) {
     if (this.saving || this.editing !== null) return;
-    if (!(await confirm.ask({ title: IepNoteText.WITHDRAW_TITLE, message: IepNoteText.WITHDRAW_MESSAGE, confirmLabel: IepNoteText.WITHDRAW }))) return;
+    if (question && !(await confirm.ask(question))) return;
     this.saving = true;
-    const result = await withdrawProgramNote(note.id);
+    const result = await send();
     this.saving = false;
-    await this.#settle(result, IepNoteText.WITHDRAWN);
+    await this.#settle(result, success);
   }
 
   async #send(command: IepProgramCommand, reason?: string, section?: IepProgramSection, success: string = IepProgramText.SAVED): Promise<boolean> {
@@ -360,14 +388,19 @@ export class IepProgramState {
     this.saving = true;
     const result = await commandProgram(this.program.id, this.program.version, command, reason, section);
     this.saving = false;
-    return this.#settle(result, success);
+    // One approval of a phase is not the approval of the IEP.
+    const waits = result.status === LoadStatus.OK && command === IepProgramCommand.APPROVE && result.data.status === IepProgramStatus.IN_REVIEW;
+    return this.#settle(result, waits ? IepProgramText.PHASE_APPROVED : success);
   }
 
   async #settle(result: ChangeResult<IepProgram>, success: string): Promise<boolean> {
     switch (result.status) {
       case LoadStatus.OK:
         this.program = result.data;
+        // The list of semesters says the same state as the IEP.
+        for (const item of this.list?.items ?? []) if (item.id === result.data.id) Object.assign(item, { status: result.data.status, revision_requested: result.data.revision_requested });
         toast.success(success);
+        attention.again();
         return true;
       case LoadStatus.INVALID:
         this.refusal = result.message;

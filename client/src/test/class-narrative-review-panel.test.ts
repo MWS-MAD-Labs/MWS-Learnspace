@@ -30,6 +30,11 @@ describe("the review panel of a narrative", () => {
     const second = render(NarrativeReviewPanel, { state: left });
     expect(screen.getByRole("status")).toHaveTextContent("Every reviewer of this phase teaches this class, so nobody can approve it");
     second.unmount();
+    const unsigned = stateOf("EDITOR_REVIEW", []);
+    unsigned.narrative = { ...unsigned.narrative!, review: { phases: [], phase: 1, blocked: ReviewBlock.NO_SIGN_OFF } } as unknown as ClassNarrative;
+    const third = render(NarrativeReviewPanel, { state: unsigned });
+    expect(screen.getByRole("status")).toHaveTextContent("Nobody is set to sign off this report yet");
+    third.unmount();
     const draft = stateOf("DRAFT", []);
     draft.narrative = { ...draft.narrative!, review: { phases: [], phase: null, blocked: ReviewBlock.NO_PHASES } } as unknown as ClassNarrative;
     render(NarrativeReviewPanel, { state: draft });

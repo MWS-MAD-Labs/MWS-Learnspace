@@ -101,15 +101,14 @@ describe("the weekly work of an SE teacher on the Dashboard", () => {
 describe("the dot of the IEP menu for an SE teacher", () => {
   const iep = NAV_SECTIONS.flatMap((section) => section.items).find((entry) => entry.href === "/iep")!;
 
-  it("shows for the work of the teacher or the lists of the coordinator, whichever waits", () => {
+  it("shows for the weeks still to write, not for the reports that wait on Reports", () => {
     expect(showsDot(iep, { [AttentionKey.IEP_WORK]: true })).toBe(true);
-    expect(showsDot(iep, { [AttentionKey.IEP]: true })).toBe(true);
-    expect(showsDot(iep, { [AttentionKey.IEP]: false, [AttentionKey.IEP_WORK]: false })).toBe(false);
+    expect(showsDot(iep, { [AttentionKey.IEP_REPORTS]: true })).toBe(false);
   });
 
-  it("asks the work only of those who write, and the lists only of those who review", () => {
-    expect(sourcesFor([Permission.IEP_WRITE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP_WORK]);
-    expect(sourcesFor([Permission.IEP_MANAGE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP]);
+  it("asks the work only of those who write, and what waits of everyone with a part in the reports", () => {
+    expect(sourcesFor([Permission.IEP_WRITE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP_REPORTS, AttentionKey.IEP_WORK]);
+    expect(sourcesFor([Permission.IEP_MANAGE], ATTENTION_SOURCES)).toEqual([AttentionKey.IEP_REPORTS]);
     expect(sourcesFor([Permission.IEP_READ], ATTENTION_SOURCES)).toEqual([]);
   });
 

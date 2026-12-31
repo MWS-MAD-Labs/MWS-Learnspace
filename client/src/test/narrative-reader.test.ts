@@ -17,8 +17,9 @@ const subject = (overrides: Partial<NarrativeSubject> = {}): NarrativeSubject =>
   objective_levels: { o1: { a: 3, b: 1 }, o2: { a: 2, b: 2 } },
   ...overrides,
 });
+const NO_HISTORY = { late: false, signed_off: false, waiting_for: null, waiting_for_me: false, trail: [] };
 const item = (id: string, name: string, waiting: boolean | null): ReportTrackerItem =>
-  ({ class: { id, name, grade_name: "Grade 1", unit_name: "Primary" }, homeroom: [], kind: "MONTHLY", semester: null, report: { narrative_status: "EDITOR_REVIEW", delivery_state: null, send_on: null, progress: null, review: waiting === null ? null : { phase: 0, phases: 1, reviewers: [], waiting_for_me: waiting, version: 1 } } }) as ReportTrackerItem;
+  ({ class: { id, name, grade_name: "Grade 1", unit_name: "Primary" }, homeroom: [], kind: "MONTHLY", semester: null, report: { ...NO_HISTORY, narrative_status: "EDITOR_REVIEW", delivery_state: null, send_on: null, progress: null, review: waiting === null ? null : { phase: 0, phases: 1, reviewers: [], waiting_for_me: waiting, version: 1 } } }) as ReportTrackerItem;
 
 describe("the reader of a narrative", () => {
   it("puts the students of the class at each of the three levels of an objective, and leaves out who has none yet", () => {
@@ -91,5 +92,10 @@ describe("the way of a narrative to the families as a short list", async () => {
     expect(unset.find((step) => step.key === "phase-0")).toMatchObject({ label: "Editor Review", meta: "No reviewer set" });
     const left = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: { ...single, blocked: ReviewBlock.NO_REVIEWER_LEFT } } as Parameters<typeof narrativeSteps>[0], []);
     expect(left.find((step) => step.key === "phase-0")).toMatchObject({ meta: "No reviewer left" });
+    // Reviewed with nobody set to sign off: only the sign-off says so.
+    const unsigned = { phases: [{ position: 0, name: "Editor Review", reviewers: [{ id: "a", name: "Ana", approved: true }] }, { position: 1, name: "Principal Sign-off", reviewers: [] }], phase: 1, blocked: ReviewBlock.NO_SIGN_OFF };
+    const waiting = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: unsigned } as Parameters<typeof narrativeSteps>[0], []);
+    expect(waiting.find((step) => step.key === "phase-0")).toMatchObject({ meta: "Ana", state: StepState.DONE });
+    expect(waiting.find((step) => step.key === "phase-1")).toMatchObject({ meta: "Nobody set to sign off", state: StepState.CURRENT });
   });
 });
