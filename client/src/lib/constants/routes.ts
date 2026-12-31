@@ -5,7 +5,7 @@ export const Route = {
   HOME: appPath("/"),
   AUTH_SSO: appPath("/auth/sso"),
   CLASSES: appPath("/classes"),
-  CLASSES_REPORTS: appPath("/classes/reports"),
+  REPORTS: appPath("/reports"),
   AUDIT: appPath("/audit"),
   ATTENDANCE_REQUESTS: appPath("/attendance-requests"),
   ATTENDANCE_REQUESTS_REVIEW: appPath("/attendance-requests/review"),
@@ -125,7 +125,7 @@ export const withReportView = (href: string, view: ReportView) => {
 // The narrative of a class as a reviewer reads it, opened from the tracker of every class: the month or the semester, and the section open.
 export const classNarrativeReaderRoute = (classId: string, view: NarrativeView = {}) => {
   const query = new URLSearchParams(Object.entries(view).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[1] !== ""));
-  return `${Route.CLASSES_REPORTS}/${encodeURIComponent(classId)}${query.size > 0 ? `?${query}` : ""}`;
+  return `${Route.REPORTS}/${encodeURIComponent(classId)}${query.size > 0 ? `?${query}` : ""}`;
 };
 
 // The Mid Semester report of a class, for a semester, and one student of it.

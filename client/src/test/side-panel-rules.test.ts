@@ -5,7 +5,7 @@ const sources = import.meta.glob("/src/**/*.svelte", { query: "?raw", import: "d
 
 const SIDE_PANELS = [
   "/src/lib/components/class-narrative/NarrativeReviewPanel.svelte",
-  "/src/routes/(app)/classes/reports/[id]/+page.svelte",
+  "/src/routes/(app)/reports/[id]/+page.svelte",
   "/src/lib/components/ui/SplitPane.svelte",
   "/src/lib/components/iep/IepReportGuardianView.svelte",
 ];

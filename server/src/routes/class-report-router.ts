@@ -14,6 +14,7 @@ export const classReportRouter = new Hono<{ Variables: AuthVariables }>();
 classReportRouter.post("/narratives/approve", writeLimiterMiddleware, authMiddleware, requirePermission(Permission.REPORT_READ), (c) => ClassReportController.approveNarratives(c));
 
 // Where each report of every class stands for a month: for whoever reviews at either stage.
-classReportRouter.get("/tracker", readLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE), (c) => ClassReportController.tracker(c));
+classReportRouter.get("/tracker", readLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.REPORT_WRITE), (c) => ClassReportController.tracker(c));
+classReportRouter.get("/waiting", readLimiterMiddleware, authMiddleware, requireAnyPermission(Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE, Permission.REPORT_WRITE), (c) => ClassReportController.waiting(c));
 
 // The words a teacher keeps for each level, for the ones who write the reports.

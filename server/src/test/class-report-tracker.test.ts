@@ -1,10 +1,10 @@
-import { ReviewBlock } from "../constants/iep-narrative";
+import { ReviewBlock, WaitingAct, WaitingRole } from "../constants/iep-narrative";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { web } from "../application/web";
 import { ClassReportErrorMessage } from "../constants/class-report";
 import { ClassNarrativeStatus, ClassReportDeliveryState, ClassReportKind, ClassReportStatus, TeacherRole } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
-import type { ClassReportTrackerItem, ClassReportTrackerResponse } from "../model/class-report-model";
+import type { ClassReportTrackerItem, ClassReportTrackerResponse, WaitingReportResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
 import { ClassSyncService } from "../service/class-sync-service";
 import { centralId, findTestYears } from "./academic-fixtures";
@@ -41,7 +41,8 @@ const ownItems = async (data?: ClassReportTrackerResponse) => {
   return data!.items.filter((item) => ids.has(item.class.id));
 };
 const byName = (items: ClassReportTrackerItem[], name: string) => items.find((item) => item.class.name === name)!;
-const EMPTY = { narrative_status: null, delivery_state: null, send_on: null, progress: null, review: null };
+const NO_HISTORY = { late: false, signed_off: false, waiting_for_me: false, trail: [] };
+const EMPTY = { narrative_status: null, delivery_state: null, send_on: null, progress: null, review: null, waiting_for: WaitingRole.HOMEROOM, ...NO_HISTORY };
 const userId = async (person: TestPerson) => (await prismaClient.user.findFirstOrThrow({ where: { email: person.email }, select: { id: true } })).id;
 
 describe("the tracker of the reports of every class", () => {
@@ -114,7 +115,7 @@ describe("the tracker of the reports of every class", () => {
   it("gives the Mid Semester report in the month the first half ends, and the Semester report in the month the semester ends", async () => {
     const mid = await ownItems((await tracker(coordinator, COORDINATOR, "?month=2026-09")).body.data);
     expect(byName(mid, "Class 1a")).toMatchObject({ kind: ClassReportKind.MID_SEMESTER, semester: { id: semesterId, name: "Semester 1" } });
-    expect(byName(mid, "Class 1a").report).toEqual({ narrative_status: ClassNarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: "2026-10-05", progress: null, review: null });
+    expect(byName(mid, "Class 1a").report).toEqual({ narrative_status: ClassNarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SENT, send_on: "2026-10-05", progress: null, review: null, waiting_for: null, ...NO_HISTORY });
     // A Mid Semester narrative has no summary.
     expect(byName(mid, "Class 1b").report.progress).toEqual({ done: 0, total: 3 });
     const end = await ownItems((await tracker(coordinator, COORDINATOR, "?month=2026-12")).body.data);
@@ -178,6 +179,57 @@ describe("the tracker of the reports of every class", () => {
     await prismaClient.classNarrative.update({ where: { id: mid.id }, data: { status: ClassNarrativeStatus.REVISION_REQUESTED, photos_done_at: null } });
   });
 
+  it("tells the history of a report, when it was late, and who it waits for", async () => {
+    const by = (await prismaClient.classNarrative.findUniqueOrThrow({ where: { id: monthlyA }, select: { created_by_id: true } })).created_by_id;
+    const event = (decision: "SUBMITTED" | "REVISION_REQUESTED" | "APPROVED" | "EDIT_REVISION_REQUESTED", at: string, phase: number | null = null) => ({ narrative_id: monthlyA, decision, phase, narrative_version: 1, actor_id: by, created_at: new Date(at) });
+    // The last one is of single students and no part of the history.
+    await prismaClient.classNarrativeReview.createMany({ data: [event("SUBMITTED", "2026-11-26T18:00:00Z"), event("REVISION_REQUESTED", "2026-11-27T03:00:00Z", 0), event("SUBMITTED", "2026-11-28T03:00:00Z"), event("APPROVED", "2026-11-29T03:00:00Z", 0), event("EDIT_REVISION_REQUESTED", "2026-11-29T04:00:00Z")] });
+    const read = async (month = "2026-11") => (await tracker(principal, PRINCIPAL, `?month=${month}`)).body.data!;
+    const reportOf = async () => byName(await ownItems(await read()), "Class 1a").report;
+    expect((await read()).fill_deadline).toBeNull();
+    expect(await reportOf()).toMatchObject({ late: false, signed_off: false, waiting_for: WaitingRole.PRINCIPAL, waiting_for_me: true });
+    expect((await reportOf()).trail.map((row) => [row.decision, row.phase])).toEqual([["SUBMITTED", null], ["REVISION_REQUESTED", 0], ["SUBMITTED", null], ["APPROVED", 0]]);
+
+    // Sent at 01:00 of the 27th at school: on time for the 27th, late for the 26th. The period of another month says nothing of this one.
+    const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
+    const period = await prismaClient.guardianAccessPeriod.create({ data: { name: "Tracker November", opens_on: day("2026-12-01"), closes_on: day("2026-12-05"), fill_deadline: day("2026-11-26"), covers_from: day("2026-11-01"), covers_to: day("2026-11-30"), created_by_id: by } });
+    try {
+      expect([(await read()).fill_deadline, (await reportOf()).late, (await read("2026-10")).fill_deadline]).toEqual(["2026-11-26", true, null]);
+      await prismaClient.guardianAccessPeriod.update({ where: { id: period.id }, data: { fill_deadline: day("2026-11-27") } });
+      expect((await reportOf()).late).toBe(false);
+    } finally {
+      await prismaClient.guardianAccessPeriod.delete({ where: { id: period.id } });
+    }
+
+    // Signed off only when the last approval was of a sign-off.
+    await prismaClient.classNarrative.update({ where: { id: monthlyA }, data: { status: ClassNarrativeStatus.APPROVED } });
+    expect(await reportOf()).toMatchObject({ signed_off: false, waiting_for: null, waiting_for_me: false });
+    await prismaClient.classNarrativeReview.create({ data: event("APPROVED", "2026-11-30T03:00:00Z", 1) });
+    expect((await reportOf()).signed_off).toBe(true);
+    await prismaClient.classNarrative.update({ where: { id: monthlyA }, data: { status: ClassNarrativeStatus.EDITOR_REVIEW } });
+  });
+
+  it("lists what waits for the person of every month, and gives a teacher the classes they teach", async () => {
+    const waiting = async (person: TestPerson, permissions: Permission[]) => {
+      const res = await web.request("/api/class-reports/waiting", { headers: { cookie: await signIn(person, permissions) } });
+      return { status: res.status, items: ((await res.json()) as { data: WaitingReportResponse[] }).data };
+    };
+    expect((await waiting(principal, PRINCIPAL)).items).toEqual([{ class: expect.objectContaining({ name: "Class 1a" }), kind: ClassReportKind.MONTHLY, month: "2026-11", semester: null, act: WaitingAct.SIGN_OFF, phase_name: "Principal Sign-off", points: 0, since: "2026-11-30T03:00:00.000Z" }]);
+    expect((await waiting(nobody, [])).status).toBe(403);
+
+    const WRITES = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+    const mid = await prismaClient.classNarrative.findFirstOrThrow({ where: { class: { name: "Class 1b" }, kind: ClassReportKind.MID_SEMESTER, semester_id: semesterId }, select: { id: true, created_by_id: true } });
+    const art = (await prismaClient.subject.findFirstOrThrow({ where: { name: testSubject("Art") }, select: { id: true } })).id;
+    await prismaClient.classNarrative.update({ where: { id: mid.id }, data: { photos_done_at: new Date() } });
+    const comment = `__TARGETED_REVISION__${JSON.stringify({ comment: "", items: [{ target: { scope: "SUBJECT", subject_id: art }, comment: "Say more", status: "OPEN" }] })}`;
+    const asked = await prismaClient.classNarrativeReview.create({ data: { narrative_id: mid.id, decision: "REVISION_REQUESTED", comment, narrative_version: 2, actor_id: mid.created_by_id } });
+    expect((await waiting(artTeacher, WRITES)).items).toMatchObject([{ class: { name: "Class 1b" }, month: "2026-09", semester: { id: semesterId }, act: WaitingAct.REVISE, points: 1 }]);
+    const taught = await tracker(artTeacher, WRITES, "?month=2026-09");
+    expect(taught.body.data!.items.map((item) => [item.class.name, item.report.waiting_for, item.report.waiting_for_me])).toEqual([["Class 1b", WaitingRole.SUBJECT_TEACHER, true]]);
+    expect((await tracker(homeroomB, WRITES, "?month=2026-09")).body.data!.items.map((item) => item.report.waiting_for_me)).toEqual([false]);
+    await prismaClient.classNarrativeReview.delete({ where: { id: asked.id } });
+  });
+
   it("no longer waits for a reviewer who approved, and with no phases set waits for nobody", async () => {
     await prismaClient.classNarrativeApproval.create({ data: { narrative_id: monthlyA, phase: 1, user_id: await userId(principal) } });
     const approved = byName(await ownItems((await tracker(principal, PRINCIPAL)).body.data), "Class 1a").report.review!;
@@ -227,9 +279,10 @@ describe("the tracker of the reports of every class", () => {
     if (search.startsWith("?month=2026-13")) expect(body.errors).toContain(ClassReportErrorMessage.INVALID_MONTH);
   });
 
-  it("refuses someone who is not signed in, and a writer who reviews nothing", async () => {
+  it("refuses someone who is not signed in or has no part in the reports, and gives a writer without a class none", async () => {
     expect((await web.request("/api/class-reports/tracker?month=2026-12")).status).toBe(401);
-    expect((await tracker(writer, [Permission.REPORT_READ, Permission.REPORT_WRITE])).status).toBe(403);
+    expect((await tracker(nobody, [])).status).toBe(403);
+    expect((await tracker(writer, [Permission.REPORT_READ, Permission.REPORT_WRITE])).body.data!.items).toEqual([]);
   });
 
   it("is open to a reviewer who only reviews, as the review of the class reports lives here", async () => {

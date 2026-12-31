@@ -39,6 +39,7 @@ export enum AuthText {
 export enum NavLabel {
   DASHBOARD = "Dashboard",
   CLASSES = "Classes",
+  REPORTS = "Reports",
   AUDIT_LOG = "Audit Log",
   ATTENDANCE_REQUESTS = "Attendance Requests",
   HOLIDAYS = "School Holidays",
@@ -130,13 +131,6 @@ export enum ClassText {
   SEARCH_PLACEHOLDER = "Search by name or NIS",
   NO_MATCH = "No students match your search.",
   NO_CLASS = "No class",
-}
-
-// The two views of the Classes page: the classes, and where the reports of every class stand.
-export enum ClassesViewText {
-  LEGEND = "View",
-  CLASSES = "Classes",
-  REPORTS = "Reports",
 }
 
 export enum ClassTableText {

@@ -49,6 +49,22 @@ const IEP_ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
 export const rolePermissions = (kind: ReviewKind, role: ReviewPhaseRole) => (isClassReviewKind(kind) ? CLASS_ROLE_PERMISSIONS : IEP_ROLE_PERMISSIONS)[role];
 export const holdsRole = (kind: ReviewKind, role: ReviewPhaseRole, permissions: readonly string[]) => rolePermissions(kind, role).some((permission) => permissions.includes(permission));
 
+// What a waiting report asks of a person: a review, the sign-off, or their part of a revision.
+export enum WaitingAct {
+  REVIEW = "REVIEW",
+  SIGN_OFF = "SIGN_OFF",
+  REVISE = "REVISE",
+}
+
+// Who a report waits for, as the tracker names them; Report Setup when nobody can decide on it.
+export enum WaitingRole {
+  HOMEROOM = "HOMEROOM",
+  SUBJECT_TEACHER = "SUBJECT_TEACHER",
+  EDITOR = "EDITOR",
+  PRINCIPAL = "PRINCIPAL",
+  REPORT_SETUP = "REPORT_SETUP",
+}
+
 // The last phase is the sign-off, every other phase reviews. A lone phase only reviews: its sign-off is still to be set.
 export function reviewPhaseRole(position: number, count: number): ReviewPhaseRole {
   return count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;

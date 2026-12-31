@@ -1,4 +1,4 @@
-import type { ReviewBlock } from "../constants/iep-narrative";
+import type { ReviewBlock, WaitingAct, WaitingRole } from "../constants/iep-narrative";
 import type {
   ClassNarrativeStatus,
   ClassReportKind,
@@ -13,7 +13,7 @@ import type {
   ReportScale,
   ReportSubjectSource,
 } from "../constants/class-report";
-import type { ReportPillar, TeacherRole } from "../generated/prisma/client";
+import type { ClassNarrativeDecision, ReportPillar, TeacherRole } from "../generated/prisma/client";
 import type { IepStudentWords } from "./iep-report-model";
 import type { ReviewChainResponse } from "./class-narrative-model";
 
@@ -289,6 +289,29 @@ export type ClassReportTrackerCell = {
     waiting_for_me: boolean;
     version: number;
   } | null;
+  // First sent to review after the day the teachers had to finish.
+  late: boolean;
+  // Approved at a sign-off phase; a report from before there was one is only approved.
+  signed_off: boolean;
+  waiting_for: WaitingRole | null;
+  // Something of it is for the person asking to do: a decision, or a part of a revision.
+  waiting_for_me: boolean;
+  // What happened between the writers and the reviewers, oldest first.
+  trail: ClassReportTrackerEvent[];
+};
+
+export type ClassReportTrackerEvent = { decision: ClassNarrativeDecision; actor_name: string; at: string; phase: number | null; points: number };
+
+// A report that waits for the person, of any month. `since` is the day it came to them.
+export type WaitingReportResponse = {
+  class: { id: string; name: string };
+  kind: ClassReportKind;
+  month: string;
+  semester: { id: string; name: string } | null;
+  act: WaitingAct;
+  phase_name: string | null;
+  points: number;
+  since: string | null;
 };
 
 // One class in the tracker with the one report of the month: the Mid Semester or Semester report in the month its period ends (`semester` names it),
@@ -308,6 +331,8 @@ export type ClassReportTrackerItem = {
 
 export type ClassReportTrackerResponse = {
   month: string;
+  // The day the teachers have to finish this month, when a period of the family portal covers it.
+  fill_deadline: string | null;
   items: ClassReportTrackerItem[];
 };
 

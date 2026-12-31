@@ -328,6 +328,7 @@ export type ApiUrl =
   | ClassReviewCandidatesPath
   | ClassReportTrackerPath
   | NarrativeBatchPath
+  | typeof classReportsWaitingPath
   | MidReportPath
   | SubjectMergePath
   | GradeReportSectionsPath
@@ -431,6 +432,7 @@ export type NarrativeBatchPath = `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export const narrativesApprovePath = (): NarrativeBatchPath => `${ApiPath.CLASS_REPORTS}/narratives/approve`;
 export type ClassReportTrackerPath = `${ApiPath.CLASS_REPORTS}/tracker?${string}`;
 export const classReportTrackerPath = (month: string): ClassReportTrackerPath => `${ApiPath.CLASS_REPORTS}/tracker?${new URLSearchParams({ month })}`;
+export const classReportsWaitingPath = `${ApiPath.CLASS_REPORTS}/waiting` as const;
 export type UnitReviewChainPath = `${ApiPath.UNITS}/${string}/review-chain`;
 export const unitReviewChainPath = (unitId: string): UnitReviewChainPath => `${ApiPath.UNITS}/${encodeURIComponent(unitId)}/review-chain`;
 export type UnitReportScalePath = `${ApiPath.UNITS}/${string}/report-scale`;

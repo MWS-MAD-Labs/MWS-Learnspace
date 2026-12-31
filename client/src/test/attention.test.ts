@@ -24,13 +24,13 @@ describe("who has something waiting", () => {
 
   it("puts the dot on the IEP menu item only, and only while it is waiting", () => {
     const items = NAV_SECTIONS.flatMap((section) => section.items);
-    expect(items.filter((item) => item.attention !== undefined).map((item) => item.label)).toEqual([NavLabel.CLASSES, NavLabel.IEP]);
+    expect(items.filter((item) => item.attention !== undefined).map((item) => item.label)).toEqual([NavLabel.REPORTS, NavLabel.IEP]);
     const iep = items.find((item) => item.label === NavLabel.IEP)!;
     expect(showsDot(iep, { [AttentionKey.IEP]: true })).toBe(true);
     expect(showsDot(iep, { [AttentionKey.IEP]: false })).toBe(false);
     expect(showsDot(iep, {})).toBe(false);
-    expect(showsDot(items.find((item) => item.label === NavLabel.CLASSES)!, { [AttentionKey.IEP]: true })).toBe(false);
-    expect(showsDot(items.find((item) => item.label === NavLabel.CLASSES)!, { [AttentionKey.CLASS_REPORTS]: true })).toBe(true);
+    expect(showsDot(items.find((item) => item.label === NavLabel.REPORTS)!, { [AttentionKey.IEP]: true })).toBe(false);
+    expect(showsDot(items.find((item) => item.label === NavLabel.REPORTS)!, { [AttentionKey.CLASS_REPORTS]: true })).toBe(true);
   });
 });
 

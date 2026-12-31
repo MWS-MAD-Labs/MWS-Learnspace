@@ -1,9 +1,12 @@
-import { AlarmClock, BookOpenCheck, ListChecks, CalendarOff, CalendarRange, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, History, LayoutDashboard, School, Users } from "@lucide/svelte";
+import { AlarmClock, BookOpenCheck, ListChecks, CalendarOff, CalendarRange, DoorOpen, Target, ClipboardCheck, ClipboardList, ClipboardClock, FileCheck, History, LayoutDashboard, School, Users } from "@lucide/svelte";
 import type { Component } from "svelte";
 import { AttentionKey } from "./attention.ts";
 import { NavLabel, NavSectionLabel } from "./copy.ts";
 import { Permission } from "./permissions.ts";
 import { Route } from "./routes.ts";
+
+// Who has a part in the reports of the classes: those who write them, and those who decide on them.
+export const REPORT_TRACKER_PERMISSIONS: readonly Permission[] = [Permission.REPORT_WRITE, Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE];
 
 export enum NavSectionId {
   MAIN = "main",
@@ -33,13 +36,16 @@ export type NavSection = {
 export const NAV_SECTIONS: readonly NavSection[] = [
   {
     id: NavSectionId.MAIN,
-    items: [{ label: NavLabel.DASHBOARD, href: Route.HOME, icon: LayoutDashboard, permission: Permission.USE }],
+    items: [
+      { label: NavLabel.DASHBOARD, href: Route.HOME, icon: LayoutDashboard, permission: Permission.USE },
+      { label: NavLabel.REPORTS, href: Route.REPORTS, icon: FileCheck, permission: REPORT_TRACKER_PERMISSIONS, attention: AttentionKey.CLASS_REPORTS },
+    ],
   },
   {
     id: NavSectionId.LEARNING,
     label: NavSectionLabel.LEARNING,
     items: [
-      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE, attention: AttentionKey.CLASS_REPORTS },
+      { label: NavLabel.CLASSES, href: Route.CLASSES, icon: School, permission: Permission.USE },
       {
         label: NavLabel.ATTENDANCE_REQUESTS,
         href: Route.ATTENDANCE_REQUESTS,

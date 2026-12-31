@@ -99,7 +99,7 @@
 
 {#if allowed}
   <Page>
-    <PageHeader title={reader.klass?.name ?? ""} {eyebrow} back={{ href: `${Route.CLASSES_REPORTS}?month=${month}`, text: NarrativeReaderText.BACK, label: NarrativeReaderText.BACK_LABEL }} {actions} />
+    <PageHeader title={reader.klass?.name ?? ""} {eyebrow} back={{ href: `${Route.REPORTS}?month=${month}`, text: NarrativeReaderText.BACK, label: NarrativeReaderText.BACK_LABEL }} {actions} />
 
     {#if period && semesters && semesters.status === LoadStatus.OK && semesters.semesters.length === 0}
       <EmptyState title={ClassNarrativeText.NO_SEMESTER} />

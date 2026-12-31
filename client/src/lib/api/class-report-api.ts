@@ -2,7 +2,7 @@ import type { z } from "zod";
 import { LoadStatus } from "#lib/constants/academic.ts";
 import { PeriodKind } from "#lib/constants/class-report.ts";
 import { gradeReportSectionsOrderPath, gradeReportSectionsPath, reportSectionPath } from "#lib/constants/api.ts";
-import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, classReviewChainPath, classReviewChainQueryPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, classReviewCandidatesPath, subjectMergePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
+import { ApiPath, midReportStudentPath as healthStudentPath, midReportEventPhotoPath, midReportEventPhotosPath, classReportsWaitingPath, classReportTrackerPath, type MidPhotoSlot, classReportMainPhotoPath, classReportPhotoPath, classReportPhotosPath, classReportDeliveryPath, classReportPublicationsPath, classReportResendPath, classReportProgressPath, classReportSheetPath, gradeSubjectsPath, unitReviewChainPath, classReviewChainPath, classReviewChainQueryPath, unitReportScalePath, unitScaleLevelsPath, unitSubjectScalesPath, unitReviewCandidatesPath, classReviewCandidatesPath, subjectMergePath, midReportOverviewPath, midReportPath, midReportPhotoPath, midReportPhotosPath, midReportStudentPath, midReportMainPhotoPath, midReportDeliveryPath, midReportResendPath, midReportPublicationsPath, classReportOverviewPath, classReportPath, classReportStudentPath, type ApiUrl } from "#lib/constants/api.ts";
 import { HttpStatus } from "#lib/constants/ui.ts";
 import {
   classReportResponseSchema,
@@ -13,6 +13,8 @@ import {
   reviewCandidatesResponseSchema,
   reviewChainResponseSchema,
   reportTrackerResponseSchema,
+  waitingReportsResponseSchema,
+  type WaitingReport,
   type ReportTracker,
   reportProgressResponseSchema,
   reportSheetResponseSchema,
@@ -46,6 +48,9 @@ const parseStudent = (body: unknown): StudentReport | null => studentReportRespo
 export const fetchClassReport = (classId: string, month: string) => read(classReportPath(classId, month), classReportResponseSchema);
 export const fetchReportOverview = (classId: string, month: string): Promise<ApiResult<ReportOverview>> => read(classReportOverviewPath(classId, month), reportOverviewResponseSchema);
 export const fetchStudentReport = (classId: string, month: string, studentId: string) => read(classReportStudentPath(classId, month, studentId), studentReportResponseSchema);
+
+// The reports of every month that wait for the person.
+export const fetchWaitingReports = (): Promise<ApiResult<WaitingReport[]>> => read(classReportsWaitingPath, waitingReportsResponseSchema);
 
 export const fetchReportTracker = (month: string): Promise<ApiResult<ReportTracker>> => read(classReportTrackerPath(month), reportTrackerResponseSchema);
 

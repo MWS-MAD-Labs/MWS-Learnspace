@@ -1,49 +1,57 @@
 import { SvelteSet } from "svelte/reactivity";
 import { fetchReportTracker } from "#lib/api/class-report-api.ts";
 import { approveNarratives } from "#lib/api/class-narrative-api.ts";
-import { ReportTrackerText } from "#lib/constants/class-report.ts";
+import { ReportTrackerText, TrackerState } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { confirm } from "#lib/stores/confirm.svelte.ts";
 import { toast } from "#lib/stores/toast.svelte.ts";
 import { ClassFilterValue, LoadStatus } from "#lib/constants/academic.ts";
 import { shiftMonth } from "#lib/utils/class-report.ts";
-import { approveMessage, rowApprovals, trackerApprovals, approvalKey, filterTracker, trackerChoiceOptions, trackerColumns, trackerStats, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
+import { approveMessage, rowApprovals, trackerApprovals, approvalKey, filterTracker, trackerChoiceOptions, trackerColumns, trackerReportLabel, trackerState, trackerStatusOptions } from "#lib/utils/report-tracker.ts";
 import { ClassTableText } from "#lib/constants/copy.ts";
 import { monthLabel } from "#lib/utils/class-report.ts";
 import type { ReportTrackerItem } from "#lib/validation/class-report.ts";
 import { schoolToday } from "./attendance-day.svelte.ts";
 import { TableViewState } from "./table-view.svelte.ts";
 import { attention } from "./attention.svelte.ts";
+import { WaitingReportsState } from "./waiting-reports.svelte.ts";
+import { NarrativeKind } from "#lib/constants/class-narrative.ts";
 
 // The tracker of the reports of every class for one month, the current one first; a month ahead has nothing yet.
 export class ReportTrackerState {
   status = $state<LoadStatus>(LoadStatus.LOADING);
   readonly current = schoolToday().slice(0, 7);
-  month = $state(this.current);
+  month = $state("");
   items = $state<ReportTrackerItem[]>([]);
-  grade = $state<string>(ClassFilterValue.ALL);
+  deadline = $state<string | null>(null);
+  // What waits for the person in any month, above the table of one month.
+  readonly waiting = new WaitingReportsState();
   unit = $state<string>(ClassFilterValue.ALL);
   trackerStatus = $state<string>(ClassFilterValue.ALL);
 
-  readonly filtered = $derived(filterTracker(this.items, { grade: this.grade, unit: this.unit, status: this.trackerStatus }));
+  constructor(month: string | null = null) {
+    this.month = month && month < this.current ? month : this.current;
+  }
+
+  readonly filtered = $derived(filterTracker(this.items, { unit: this.unit, status: this.trackerStatus }));
   readonly view = new TableViewState<ReportTrackerItem>({
     rows: () => this.filtered,
     searchTexts: (row) => [row.class.name],
     sortValue: (row) => row.class.name,
     initialSort: null,
   });
-  readonly stats = $derived(trackerStats(this.items));
-  // Every class of a year has the same report in a month; the first one names the column.
-  readonly columns = $derived(trackerColumns(this.month, this.items[0] ?? null));
-  readonly gradeOptions = $derived([...new Set(this.items.map((item) => item.class.grade_name))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
+  // Every class of a year has the same report in a month; the first one names it.
+  readonly reportName = $derived(trackerReportLabel(this.month, this.items[0]?.kind ?? NarrativeKind.MONTHLY, this.items[0]?.semester ?? null));
   readonly unitOptions = $derived([...new Set(this.items.map((item) => item.class.unit_name).filter((unit): unit is string => unit !== null))].sort());
-  readonly gradeChoices = $derived(trackerChoiceOptions(ClassTableText.ALL_GRADES, this.gradeOptions));
   readonly unitChoices = $derived(trackerChoiceOptions(ClassTableText.ALL_UNITS, this.unitOptions));
   readonly statusChoices = trackerStatusOptions();
   readonly monthText = $derived(monthLabel(this.month));
   readonly canNext = $derived(this.month < this.current);
   // The narratives waiting for this reviewer; a class is ticked to approve all of its own together with others, and why one was not is kept by narrative.
   readonly approvals = $derived(trackerApprovals(this.items, this.month));
+  readonly columns = $derived(trackerColumns(this.approvals.length > 0));
+  // Every one of them is at the sign-off, or some are still reviewed.
+  readonly approveLabel = $derived(this.items.every((item) => rowApprovals(item, this.month).length === 0 || trackerState(item.report) === TrackerState.SIGN_OFF) ? ReportTrackerText.SIGN_OFF_SELECTED : ReportTrackerText.APPROVE_SELECTED);
   readonly selected = new SvelteSet<string>();
   failures = $state<Record<string, string>>({});
   approving = $state(false);
@@ -53,8 +61,9 @@ export class ReportTrackerState {
   readonly allSelected = $derived(this.pickable.length > 0 && this.pickable.every((id) => this.selected.has(id)));
   // Nothing ticked, or more than one request takes, approves nothing.
   readonly canApprove = $derived(!this.approving && this.chosen.length > 0 && this.chosen.length <= LIMITS.NARRATIVE_BATCH_MAX);
-  readonly filtersChanged = $derived(this.grade !== ClassFilterValue.ALL || this.unit !== ClassFilterValue.ALL || this.trackerStatus !== ClassFilterValue.ALL);
+  readonly filtersChanged = $derived(this.unit !== ClassFilterValue.ALL || this.trackerStatus !== ClassFilterValue.ALL);
 
+  // One month of the table; `waiting` is read with the page and after a decision only.
   async load() {
     this.status = LoadStatus.LOADING;
     const result = await fetchReportTracker(this.month);
@@ -63,6 +72,7 @@ export class ReportTrackerState {
       return;
     }
     this.items = result.data.items;
+    this.deadline = result.data.fill_deadline;
     const waiting = new Set(this.items.filter((item) => rowApprovals(item, this.month).length > 0).map((item) => item.class.id));
     for (const id of [...this.selected]) if (!waiting.has(id)) this.selected.delete(id);
     this.status = LoadStatus.OK;
@@ -96,6 +106,7 @@ export class ReportTrackerState {
     if (failed.length > 0) toast.error(`${failed.length} ${failed.length === 1 ? ReportTrackerText.NOT_APPROVED_ONE : ReportTrackerText.NOT_APPROVED_MANY}`);
     this.selected.clear();
     attention.again();
+    void this.waiting.load();
     await this.load();
   }
 
@@ -109,11 +120,6 @@ export class ReportTrackerState {
     void this.load();
   }
 
-  setGrade(value: string) {
-    this.grade = value;
-    this.view.goTo(1);
-  }
-
   setUnit(value: string) {
     this.unit = value;
     this.view.goTo(1);
@@ -125,7 +131,6 @@ export class ReportTrackerState {
   }
 
   resetFilters() {
-    this.grade = ClassFilterValue.ALL;
     this.unit = ClassFilterValue.ALL;
     this.trackerStatus = ClassFilterValue.ALL;
     this.view.goTo(1);

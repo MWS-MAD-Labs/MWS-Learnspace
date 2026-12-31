@@ -1,22 +1,32 @@
 import { NarrativeRevisionStatus } from "../constants/class-narrative";
+import { ReviewPhaseRole, WaitingAct } from "../constants/iep-narrative";
 import { ClassNarrativeDecision, ClassNarrativeLearningObjectiveStatus, ClassNarrativeStatus, ClassReportKind, TeacherRole, type Prisma } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
+import type { WaitingReportResponse } from "../model/class-report-model";
 import { Permission } from "../permissions";
+import { formatIsoDate } from "../utils/date";
 import { revisionItems, summaryProgressOf } from "./class-narrative-service";
 import { ClassSubjectService } from "./class-subject-service";
 import { ReviewChainService, type ReviewChain } from "./review-chain-service";
 import { UnitScopeService } from "./unit-scope-service";
 
-export type WaitingReport = { class_id: string; kind: ClassReportKind };
+export type WaitingReport = WaitingReportResponse & { narrative_id: string };
 
 const HOMEROOM = [TeacherRole.HOMEROOM, TeacherRole.SUPPORTING_HOMEROOM];
 // What moves a narrative from one side to the other; the last of them says why it is with its writers.
 const HANDOFFS = [ClassNarrativeDecision.SUBMITTED, ClassNarrativeDecision.WITHDRAWN, ClassNarrativeDecision.REVISION_REQUESTED, ClassNarrativeDecision.RETURNED_TO_DRAFT];
-const writerSelect = {
+const reportSelect = {
   id: true,
   class_id: true,
   kind: true,
+  month: true,
+  class: { select: { name: true } },
+  semester: { select: { id: true, name: true, half_end_date: true, end_date: true } },
+} satisfies Prisma.ClassNarrativeSelect;
+type ReportRow = Prisma.ClassNarrativeGetPayload<{ select: typeof reportSelect }>;
+const writerSelect = {
+  ...reportSelect,
   status: true,
   photos_done_at: true,
   // The fields of the homeroom summary, named here since this file and the narrative service import each other.
@@ -28,9 +38,24 @@ const writerSelect = {
   grade_scopes: true,
   subjects: { select: { subject_id: true, writer_person_id: true, done_at: true, learning_objective_status: true, grade_scopes: true } },
   events: { where: { done_at: null }, select: { id: true } },
-  reviews: { where: { decision: { in: HANDOFFS } }, orderBy: { created_at: "desc" }, take: 1, select: { decision: true, comment: true } },
+  reviews: { where: { decision: { in: HANDOFFS } }, orderBy: { created_at: "desc" }, take: 1, select: { decision: true, comment: true, created_at: true } },
 } satisfies Prisma.ClassNarrativeSelect;
 type WriterRow = Prisma.ClassNarrativeGetPayload<{ select: typeof writerSelect }>;
+
+// A Mid Semester or Semester report belongs to the month its period ends.
+const reportMonth = (row: ReportRow) => {
+  const end = row.kind === ClassReportKind.MONTHLY ? row.month : row.kind === ClassReportKind.MID_SEMESTER ? (row.semester?.half_end_date ?? row.month) : (row.semester?.end_date ?? row.month);
+  return formatIsoDate(end).slice(0, 7);
+};
+const described = (row: ReportRow) => ({
+  narrative_id: row.id,
+  class: { id: row.class_id, name: row.class.name },
+  kind: row.kind,
+  month: reportMonth(row),
+  semester: row.kind === ClassReportKind.MONTHLY || !row.semester ? null : { id: row.semester.id, name: row.semester.name },
+});
+// A request from before points were kept apart has none to answer.
+export const openPoints = (comment: string) => revisionItems(comment).filter((item) => "comment" in item && item.status === NarrativeRevisionStatus.OPEN);
 
 const scopeOpen = (scopes: unknown) => scopes !== null && typeof scopes === "object" && Object.values(scopes).some((scope) => (scope as { done?: unknown } | null)?.done === false);
 
@@ -39,7 +64,7 @@ export class ReportWaitingService {
   static async forPerson(principal: AuthPrincipal, classId?: string): Promise<WaitingReport[]> {
     const reviews = await ReportWaitingService.toReview(principal, classId);
     const writes = await ReportWaitingService.toRevise(principal, classId);
-    return [...reviews, ...writes];
+    return [...reviews, ...writes].sort((left, right) => (left.since ?? "").localeCompare(right.since ?? "") || left.class.name.localeCompare(right.class.name, undefined, { numeric: true }));
   }
 
   // In review, in a phase where they are a reviewer who has not approved yet. Never of a class they teach.
@@ -48,7 +73,7 @@ export class ReportWaitingService {
     if (![Permission.REPORT_MANAGE, Permission.REPORT_REVIEW, Permission.REPORT_APPROVE].some((key) => permissions.includes(key))) return [];
     const rows = await prismaClient.classNarrative.findMany({
       where: { status: ClassNarrativeStatus.EDITOR_REVIEW, class: { is_active: true, ...(classId ? { id: classId } : {}), AND: [UnitScopeService.classWhere(await UnitScopeService.of(principal))] } },
-      select: { class_id: true, kind: true, month: true, review_phase: true, approvals: { where: { user_id: userId }, select: { phase: true } } },
+      select: { ...reportSelect, review_phase: true, reviews: { where: { decision: { in: [ClassNarrativeDecision.SUBMITTED, ClassNarrativeDecision.APPROVED] } }, orderBy: { created_at: "desc" }, take: 1, select: { created_at: true } }, approvals: { where: { user_id: userId }, select: { phase: true } } },
     });
     const teachers = await ReviewChainService.teachersOf([...new Set(rows.map((row) => row.class_id))]);
     const chains = new Map<string, ReviewChain>();
@@ -60,7 +85,10 @@ export class ReportWaitingService {
       if (!chains.has(key)) chains.set(key, await ReviewChainService.forClass(row.class_id, row.kind, row.month));
       const chain = ReviewChainService.excluding(chains.get(key)!, teaching);
       const phase = ReviewChainService.current(chain, row.review_phase);
-      if (ReviewChainService.may(chain, phase, userId, permissions) && !row.approvals.some((approval) => approval.phase === phase)) waiting.push({ class_id: row.class_id, kind: row.kind });
+      if (!ReviewChainService.may(chain, phase, userId, permissions) || row.approvals.some((approval) => approval.phase === phase)) continue;
+      const held = chain.phases[phase]!;
+      const act = held.role === ReviewPhaseRole.SIGN_OFF ? WaitingAct.SIGN_OFF : WaitingAct.REVIEW;
+      waiting.push({ ...described(row), act, phase_name: held.name ?? null, points: 0, since: row.reviews[0]?.created_at.toISOString() ?? null });
     }
     return waiting;
   }
@@ -79,13 +107,24 @@ export class ReportWaitingService {
     const waiting: WaitingReport[] = [];
     for (const row of rows) {
       if (row.status === ClassNarrativeStatus.DRAFT && row.reviews[0]?.decision !== ClassNarrativeDecision.RETURNED_TO_DRAFT) continue;
-      if ((await ReportWaitingService.writersLeft(row)).has(me)) waiting.push({ class_id: row.class_id, kind: row.kind });
+      if (!(await ReportWaitingService.writersLeft(row)).people.has(me)) continue;
+      const asked = row.reviews[0];
+      const points = row.status === ClassNarrativeStatus.REVISION_REQUESTED ? openPoints(asked?.comment ?? "").length : 0;
+      waiting.push({ ...described(row), act: WaitingAct.REVISE, phase_name: null, points, since: asked?.created_at.toISOString() ?? null });
     }
     return waiting;
   }
 
+  // Which of these reports, all in revision, still have something for a homeroom teacher; the others wait for a subject teacher only.
+  static async homeroomLeft(narrativeIds: readonly string[]): Promise<Set<string>> {
+    const rows = narrativeIds.length === 0 ? [] : await prismaClient.classNarrative.findMany({ where: { id: { in: [...narrativeIds] } }, select: writerSelect });
+    const left = new Set<string>();
+    for (const row of rows) if ((await ReportWaitingService.writersLeft(row)).homeroom) left.add(row.id);
+    return left;
+  }
+
   // Who still has something to do on a narrative that was sent back: the writer of each open point and each open subject, and the homeroom teachers for the rest.
-  private static async writersLeft(row: WriterRow): Promise<Set<string>> {
+  private static async writersLeft(row: WriterRow): Promise<{ people: Set<string>; homeroom: boolean }> {
     const people = new Set<string>();
     const homeroom = await prismaClient.teachingAssignment.findMany({ where: { class_id: row.class_id, role: { in: HOMEROOM } }, select: { member_person_id: true } });
     const writers = new Map((await ClassSubjectService.compose(row.class_id)).map((subject) => [subject.subject.id, subject.writers.map((writer) => writer.person_id)]));
@@ -96,8 +135,7 @@ export class ReportWaitingService {
       for (const person of own && allowed.includes(own) ? [own] : allowed) people.add(person);
     };
 
-    // A request from before points were kept apart has none to answer; its open parts say what is left.
-    const points = row.status === ClassNarrativeStatus.REVISION_REQUESTED ? revisionItems(row.reviews[0]?.comment ?? "").filter((item) => "comment" in item && item.status === NarrativeRevisionStatus.OPEN) : [];
+    const points = row.status === ClassNarrativeStatus.REVISION_REQUESTED ? openPoints(row.reviews[0]?.comment ?? "") : [];
     for (const { target } of points) {
       if (target.subject_id) ofSubject(target.subject_id);
       else ofHomeroom();
@@ -114,6 +152,6 @@ export class ReportWaitingService {
     }
     // Everything is done and it was not sent yet: the homeroom teacher looks at what is missing.
     if (people.size === 0) ofHomeroom();
-    return people;
+    return { people, homeroom: homeroom.some((teacher) => people.has(teacher.member_person_id)) };
   }
 }

@@ -104,7 +104,7 @@ describe("visibleNavSections", () => {
     expect(sectionOf([Permission.USE, Permission.REPORT_READ, Permission.REPORT_MANAGE])).toBe(NavSectionId.ADMIN);
   });
 
-  it("has no menu of its own for the review of the class reports: it is in the tracker of Classes", () => {
+  it("has no menu of its own for the review of the class reports: it is in the tracker of Reports", () => {
     const all = Object.values(Permission);
     expect(visibleNavSections(all).some((section) => section.items.some((item) => item.href === Route.CLASS_REPORT_REVIEW))).toBe(false);
   });
