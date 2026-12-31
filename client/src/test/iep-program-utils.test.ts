@@ -21,10 +21,10 @@ describe("the semester an IEP is started for", () => {
   const s1 = semester("e1000000-0000-4000-8000-000000000001", "2026-07-01", "2026-12-19");
   const s2 = semester("e2000000-0000-4000-8000-000000000002", "2027-01-04", "2027-06-18");
 
-  it("is the one that holds today, else the next that begins, else the last that ended", () => {
+  it("is the one that holds today, else the next that begins, and never one that has ended", () => {
     expect(currentSemesterId([year(s1, s2)], "2026-11-23")).toBe(s1.id);
     expect(currentSemesterId([year(s1, s2)], "2026-12-25")).toBe(s2.id);
-    expect(currentSemesterId([year(s1, s2)], "2027-08-01")).toBe(s2.id);
+    expect(currentSemesterId([year(s1, s2)], "2027-08-01")).toBeNull();
     expect(currentSemesterId([year()], "2026-11-23")).toBeNull();
   });
 });

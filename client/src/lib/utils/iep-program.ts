@@ -159,7 +159,7 @@ export const PROGRAM_STATUS_TONE: Record<IepProgramStatus, BadgeTone> = {
   [IepProgramStatus.APPROVED]: BadgeTone.SUCCESS,
 };
 
-// The semester an IEP is started for: the one that holds today, else the next that begins, else the last that ended.
+// The semester an IEP is started for: the one that holds today, else the next that begins. One that has ended is not started any more.
 export function currentSemesterId(
   years: readonly AcademicYear[],
   today: string,
@@ -171,11 +171,8 @@ export function currentSemesterId(
     (semester) => semester.start_date <= today && today <= semester.end_date,
   );
   return (
-    (
-      holding ??
-      semesters.find((semester) => semester.start_date > today) ??
-      semesters.at(-1)
-    )?.id ?? null
+    (holding ?? semesters.find((semester) => semester.start_date > today))
+      ?.id ?? null
   );
 }
 

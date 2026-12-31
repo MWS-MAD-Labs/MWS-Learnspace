@@ -1693,6 +1693,8 @@ export enum IepJourneyText {
   STATE_LOCKED = "Locked",
   LOCKED_SUFFIX = "Is Not Open Yet",
   LOCKED_MESSAGE = "It opens once the Plan IEP of the semester is approved and its goals are ready.",
+  SEMESTER_WAITS_BEFORE = "The Plan IEP of",
+  SEMESTER_WAITS_AFTER = "is not approved yet. Its weeks open once it is. The weeks of an approved semester can still be opened from the list of weeks.",
   OTHER_MONTHS = "Months With a Ready Plan",
   OPEN_PLAN = "Open Plan IEP",
   SHOW_ALL = "Show All",

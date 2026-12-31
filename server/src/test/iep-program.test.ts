@@ -6,8 +6,11 @@ import { Permission } from "../permissions";
 import { prismaClient } from "../lib/prisma";
 import type { IepProgramListResponse, IepProgramResponse, IepCatalogItemResponse } from "../model/iep-program-model";
 import { emptySections } from "../model/iep-program-model";
+import type { IepDesignResponse } from "../model/iep-model";
+import { IepProgramService } from "../service/iep-program-service";
+import { formatIsoDate, parseIsoDate } from "../utils/date";
 import { ageOn, teamOf } from "../utils/iep-program-profile";
-import { MANAGER, SECONDARY, WEEK_NOTES, WIDE, WRITER, iepWorld, monday } from "./iep-world";
+import { MANAGER, SECONDARY, WEEK_NOTES, WIDE, WRITER, approveProgram, iepWorld, monday } from "./iep-world";
 
 const world = iepWorld("pg", { programs: false });
 const { call, signIn } = world;
@@ -54,6 +57,40 @@ describe("starting the IEP of a semester", () => {
     expect((await call("POST", programsPath("dee"), teacher, body)).status).toBe(403);
     expect((await call("POST", programsPath("ana"), await signIn(world.coordinator, MANAGER), body)).status).toBe(403);
     expect((await call("POST", programsPath("ana"), teacher, { semester_id: "5d2c0000-0000-4000-8000-000000000001" })).status).toBe(404);
+  });
+
+  it("is for the semester that is running or the next one, not for one that ended or comes later", async () => {
+    const teacher = await signIn(world.teacherOne, WRITER);
+    const [first, second] = await prismaClient.semester.findMany({ orderBy: { start_date: "asc" } });
+    const start = (id: string) => call("POST", programsPath("ana"), teacher, { semester_id: id });
+    const move = (id: string, from: string, to: string) => prismaClient.semester.update({ where: { id }, data: { start_date: parseIsoDate(from), end_date: parseIsoDate(to) } });
+    const later = await prismaClient.semester.create({ data: { academic_year_id: second!.academic_year_id, name: "Semester 3", position: 3, start_date: parseIsoDate("2027-07-01"), end_date: parseIsoDate("2027-07-31"), central_id: crypto.randomUUID(), synced_at: new Date() } });
+    try {
+      expect((await start(later.id)).body.errors).toBe(IepProgramErrorMessage.SEMESTER_CLOSED);
+      expect((await start(second!.id)).status).toBe(201);
+      await move(first!.id, "2026-07-01", "2026-10-31");
+      expect((await start(first!.id)).body.errors).toBe(IepProgramErrorMessage.SEMESTER_CLOSED);
+    } finally {
+      await prismaClient.semester.delete({ where: { id: later.id } });
+      await prismaClient.semester.update({ where: { id: first!.id }, data: { start_date: first!.start_date, end_date: first!.end_date } });
+    }
+  });
+
+  it("tells for each semester whether it is approved, so a new semester does not close the weeks of the one before", async () => {
+    const { teacher, id } = await started();
+    const semesters = await prismaClient.semester.findMany({ orderBy: { start_date: "asc" } });
+    const read = async (week: string) => (await call<IepDesignResponse>("GET", `/api/iep/students/${world.id("ana")}?week=${week}`, teacher)).body.data!;
+    await approveProgram(id);
+    await prismaClient.iepPlan.create({ data: { student_id: world.id("ana"), period_start: semesters[0]!.start_date, period_end: semesters[1]!.end_date, weeks: 50 } });
+
+    // The first day of the next semester, whose Plan IEP is not there yet.
+    const design = await read(formatIsoDate(semesters[1]!.start_date));
+
+    expect(design.plan_iep_approved).toBe(false);
+    expect(design.plan_iep_semesters).toContainEqual({ name: semesters[0]!.name, start_date: formatIsoDate(semesters[0]!.start_date), end_date: formatIsoDate(semesters[0]!.end_date), approved: true });
+    expect(design.plan_iep_semesters.map((semester) => semester.approved)).toEqual([true, false]);
+    expect(await IepProgramService.approvedFor(world.id("ana"), formatIsoDate(semesters[0]!.end_date))).toBe(true);
+    expect(await IepProgramService.approvedFor(world.id("ana"), formatIsoDate(semesters[1]!.start_date))).toBe(false);
   });
 
   it("lists the IEPs of a student for whoever may read them, with whether the caller may start one", async () => {

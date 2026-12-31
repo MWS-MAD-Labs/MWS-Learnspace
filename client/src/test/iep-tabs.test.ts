@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { IepProgramTabLabel } from "#lib/constants/copy.ts";
-import { IepReportType } from "#lib/constants/iep.ts";
+import { IepPlanStatus, IepReportType } from "#lib/constants/iep.ts";
 import { Permission } from "#lib/constants/permissions.ts";
-import { IepTabLabel } from "#lib/constants/copy.ts";
+import { IepStepText, IepTabLabel } from "#lib/constants/copy.ts";
 import { canOpenNarrativeTexts, visibleIepTabs, visibleStudentTabs } from "#lib/utils/iep-tabs.ts";
 import { iepMonthlyRoute, iepPlanIepRoute, iepStudentReportsRoute, iepStudentRoute, iepWeeklyRoute } from "#lib/constants/routes.ts";
-import { lockedRedirect } from "#lib/utils/iep.ts";
-import { IEP_STUDENT_ID } from "./iep-fixtures.ts";
+import { anyPlanIepApproved, lockedRedirect, overviewNext, waitingSemester } from "#lib/utils/iep.ts";
+import { IEP_STUDENT_ID, iepDesign } from "./iep-fixtures.ts";
 import { reportItem } from "./iep-report-fixtures.ts";
 import { NarrativeView, filterByName, oldListTarget, parseKind, parseView, periodRailRows, pickPeriod } from "#lib/utils/iep-period-reports.ts";
 
@@ -101,5 +101,30 @@ describe("the tabs of one student", () => {
     expect(lockedRedirect(planIep, tabs, IEP_STUDENT_ID)).toBeNull();
     expect(lockedRedirect(iepStudentRoute(IEP_STUDENT_ID), tabs, IEP_STUDENT_ID)).toBeNull();
     expect(lockedRedirect(iepWeeklyRoute(IEP_STUDENT_ID), visibleStudentTabs([Permission.USE, Permission.IEP_READ], IEP_STUDENT_ID, true), IEP_STUDENT_ID)).toBeNull();
+  });
+});
+
+describe("the first day of a new semester", () => {
+  const semesters = [
+    { name: "Semester 1", start_date: "2026-07-01", end_date: "2026-12-30", approved: true },
+    { name: "Semester 2", start_date: "2026-12-31", end_date: "2027-06-30", approved: false },
+  ];
+
+  it("keeps the tabs open once a semester was approved, and locks them while none is", () => {
+    expect(anyPlanIepApproved({ plan_iep_semesters: semesters })).toBe(true);
+    expect(anyPlanIepApproved({ plan_iep_semesters: semesters.map((semester) => ({ ...semester, approved: false })) })).toBe(false);
+    expect(anyPlanIepApproved({ plan_iep_semesters: [] })).toBe(false);
+  });
+
+  it("names the semester a week waits for, and holds back no week of an approved one or outside them", () => {
+    const design = { plan_iep_semesters: semesters };
+    expect(waitingSemester(design, "2026-12-30")).toBeNull();
+    expect(waitingSemester(design, "2026-12-31")).toBe("Semester 2");
+    expect(waitingSemester(design, "2027-07-05")).toBeNull();
+  });
+
+  it("asks for the Plan IEP of the new semester, though the plan of the year is ready", () => {
+    const design = iepDesign({ plan_status: IepPlanStatus.READY, plan_iep_approved: false, plan_iep_semesters: semesters });
+    expect(overviewNext(design, null, false)).toMatchObject({ message: IepStepText.PLAN_IEP_FIRST, href: iepPlanIepRoute(IEP_STUDENT_ID) });
   });
 });

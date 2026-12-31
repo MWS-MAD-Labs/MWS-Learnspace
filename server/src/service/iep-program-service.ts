@@ -68,6 +68,9 @@ function withIds(goals: IepProgramSections[IepProgramSection.GOALS]): IepProgram
   return { ...goals, goals: goals.goals.map((goal) => ({ ...goal, id: goal.id ?? randomUUID(), short_goals: goal.short_goals.map((short) => ({ ...short, id: short.id ?? randomUUID() })) })) };
 }
 
+// Approved once stays so while the coordinator reopens it for a change.
+const APPROVED_ONCE = { OR: [{ status: "APPROVED" }, { changes: { some: { action: "APPROVED" } } }] } satisfies Prisma.IepProgramWhereInput;
+
 // What the IEP of a semester is: the program the weekly plans follow. The SE teacher writes it, the coordinator approves it, and the
 // consent of the parents is recorded by the staff once it is with the coordinator.
 export class IepProgramService {
@@ -88,8 +91,13 @@ export class IepProgramService {
   static async create(studentId: string, request: { semester_id: string }, principal: AuthPrincipal): Promise<IepProgramResponse> {
     await IepAccessService.assertCanWrite(studentId, principal);
     const id = await serializable(async (tx) => {
-      const semester = await tx.semester.findUnique({ where: { id: request.semester_id }, select: { id: true } });
+      const semester = await tx.semester.findUnique({ where: { id: request.semester_id }, select: { id: true, start_date: true, end_date: true } });
       if (!semester) throw new ResponseError(404, IepProgramErrorMessage.SEMESTER_NOT_FOUND);
+      // The semester that is running, or the next to begin so its Plan IEP can be ready in time.
+      const today = parseIsoDate(todayIn(SCHOOL_TIME_ZONE));
+      const next = await tx.semester.findFirst({ where: { start_date: { gt: today } }, orderBy: { start_date: "asc" }, select: { start_date: true } });
+      const running = semester.start_date <= today && today <= semester.end_date;
+      if (!running && semester.start_date.getTime() !== next?.start_date.getTime()) throw new ResponseError(409, IepProgramErrorMessage.SEMESTER_CLOSED);
       if ((await tx.iepProgram.count({ where: { student_id: studentId, semester_id: semester.id } })) > 0) throw new ResponseError(409, IepProgramErrorMessage.ALREADY_EXISTS);
       const created = await tx.iepProgram.create({
         data: { student_id: studentId, semester_id: semester.id, content: emptySections() as unknown as Prisma.InputJsonValue, created_by_id: principal.user.id },
@@ -235,9 +243,21 @@ export class IepProgramService {
     const holds = { start_date: { lte: day }, end_date: { gte: day } };
     if ((await prismaClient.semester.count({ where: holds })) === 0) return true;
     const approved = await prismaClient.iepProgram.count({
-      where: { student_id: studentId, semester: holds, OR: [{ status: "APPROVED" }, { changes: { some: { action: "APPROVED" } } }] },
+      where: { student_id: studentId, semester: holds, ...APPROVED_ONCE },
     });
     return approved > 0;
+  }
+
+  // The semesters a plan runs through and every other the student has an approved Plan IEP for, oldest first, each with whether it is approved.
+  static async semestersOf(studentId: string, plan: { period_start: Date; period_end: Date } | null): Promise<{ name: string; start_date: string; end_date: string; approved: boolean }[]> {
+    const approved = { student_id: studentId, ...APPROVED_ONCE };
+    const rows = await prismaClient.semester.findMany({
+      where: { OR: [{ iep_programs: { some: approved } }, ...(plan ? [{ start_date: { lte: plan.period_end }, end_date: { gte: plan.period_start } }] : [])] },
+      orderBy: { start_date: "desc" },
+      take: LIMITS.IEP_PAGE_SIZE_MAX,
+      select: { name: true, start_date: true, end_date: true, _count: { select: { iep_programs: { where: approved } } } },
+    });
+    return rows.toReversed().map((row) => ({ name: row.name, start_date: formatIsoDate(row.start_date), end_date: formatIsoDate(row.end_date), approved: row._count.iep_programs > 0 }));
   }
 
   static async assertApprovedFor(studentId: string, date: string): Promise<void> {

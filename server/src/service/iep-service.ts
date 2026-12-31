@@ -355,6 +355,7 @@ export class IepService {
       notes: notes.map((note) => ({ id: note.id, goal_id: note.goal_id, field: note.field, text: note.text, author: note.author.email, created_at: note.created_at.toISOString(), resolved_at: note.resolved_at?.toISOString() ?? null })),
       open_note_count: notes.filter((note) => note.resolved_at === null).length,
       plan_iep_approved: await IepProgramService.approvedFor(studentId, week ?? todayIn(SCHOOL_TIME_ZONE)),
+      plan_iep_semesters: await IepProgramService.semestersOf(studentId, plan),
     };
   }
 

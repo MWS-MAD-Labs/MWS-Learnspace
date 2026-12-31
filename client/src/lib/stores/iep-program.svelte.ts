@@ -7,6 +7,7 @@ import { IEP_PROGRAM_SECTIONS, IepProgramCommand, IepProgramSection, type IepCat
 import { LIMITS } from "#lib/constants/limits.ts";
 import { SECTION_TITLE, canMarkDone, canReopenSection, catalogOptions, currentSemesterId, draftOf, emptyGoal, emptyHomeItem, emptyService, emptyShortGoal, emptyStrategy, isLastRequired, isSectionValid, openAfterRemoval, payloadOf, programCommands } from "#lib/utils/iep-program.ts";
 import type { IepCatalogItem, IepProgram, IepProgramContent, IepProgramList, IepProgramNote } from "#lib/validation/iep-program.ts";
+import { schoolToday } from "./attendance-day.svelte.ts";
 import { Baseline } from "./baseline.svelte.ts";
 import { confirm } from "./confirm.svelte.ts";
 import { toast } from "./toast.svelte.ts";
@@ -106,7 +107,7 @@ export class IepProgramState {
   async start() {
     this.saving = true;
     const years = await fetchAcademicYears();
-    const semester = years.status === LoadStatus.OK ? currentSemesterId(years.data, new Date().toISOString().slice(0, 10)) : null;
+    const semester = years.status === LoadStatus.OK ? currentSemesterId(years.data, schoolToday()) : null;
     if (semester === null) {
       this.saving = false;
       toast.error(IepProgramText.NO_SEMESTER);

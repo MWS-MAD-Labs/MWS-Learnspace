@@ -106,6 +106,7 @@ export enum IepProgramErrorMessage {
   NOT_FOUND = "IEP not found",
   OPEN_NOTES = "Resolve the notes of the coordinator first",
   SEMESTER_NOT_FOUND = "Semester not found",
+  SEMESTER_CLOSED = "A Plan IEP can be started only for the semester that is running or the next one",
   ALREADY_EXISTS = "This student already has an IEP for the semester",
   NOT_DRAFT = "The IEP can be written only while it is a draft",
   TEAM_NOT_EDITABLE = "The team is read from Central and is not written here",

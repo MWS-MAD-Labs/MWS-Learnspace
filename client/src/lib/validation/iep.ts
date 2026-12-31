@@ -102,6 +102,8 @@ export const iepDesignSchema = z.object({
   open_note_count: z.number().int().min(0),
   // The Plan IEP of the semester of the week is approved: the weekly work and the reports wait for it.
   plan_iep_approved: z.boolean(),
+  // The semesters of the plan and any other with an approved Plan IEP: whether a week is open is told from these.
+  plan_iep_semesters: z.array(z.object({ name: z.string().min(1), start_date: date, end_date: date, approved: z.boolean() })).max(LIMITS.IEP_PAGE_SIZE_MAX),
 });
 
 export const iepStudentSchema = z.object({

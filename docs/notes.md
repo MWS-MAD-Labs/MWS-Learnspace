@@ -117,3 +117,6 @@ Completed notes must be marked with `[x]` and include the completion date.
 - [x] 2026-12-30 Plan IEP mode baca: Performance Areas dan Support at Home berupa tabel seperti Services, kalimat Long Term Goal berwarna teks biasa, dan Other Evidence berada di dalam Evaluation Methods (juga di cetak dan PDF).
 - [x] 2026-12-30 PDF Plan IEP: judul bagian tidak lagi tertinggal sendirian di kaki halaman, dan Parent Consent dengan tanda tangannya selalu satu halaman.
 - [x] 2026-12-30 CI: tes `iep-report-waiting` kadang gagal karena laporan September diambil tanpa batas akhir, sekarang dibatasi satu bulan. Job deploy Komodo hanya berjalan di repo organization, jadi CI repo private tidak lagi merah karena secret yang memang tidak ada.
+- [x] 2026-12-31 Ganti semester tidak lagi mengunci semua tab IEP: tab terbuka setelah satu Plan IEP di-approve, dan hanya minggu di semester yang Plan IEP-nya belum di-approve yang menunggu (`plan_iep_semesters`, `waitingSemester`). Kunci tulis di server tetap per semester.
+- [x] 2026-12-31 Plan IEP hanya bisa dimulai untuk semester berjalan atau semester berikutnya (409 `SEMESTER_CLOSED`); tanggal memulai memakai hari sekolah, bukan UTC.
+- [ ] 2026-12-31 Tombol Start Semester 2 dan dropdown semester di Plan IEP menunggu persetujuan mockup.

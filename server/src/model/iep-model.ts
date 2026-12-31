@@ -76,6 +76,8 @@ export type IepDesignResponse = {
   open_note_count: number;
   // Whether the Plan IEP of the semester of the week is approved: the weekly work and the reports wait for it.
   plan_iep_approved: boolean;
+  // The semesters of the plan, and any other with an approved Plan IEP: which weeks are open is told for each week from these.
+  plan_iep_semesters: { name: string; start_date: string; end_date: string; approved: boolean }[];
 };
 
 export type IepStudentItem = {
