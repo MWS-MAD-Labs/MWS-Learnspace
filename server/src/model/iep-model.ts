@@ -225,11 +225,13 @@ export type IepProgressGoal = {
   points: { week_starting: string; score: number }[];
 };
 
-// How each goal of a student went over the whole school year: a goal carried from one month to the next is one series, with a score for each week written.
+// How the goals of a student went: a goal carried from one plan to the next is one series. `short_number` and `semester_id` come from the
+// Plan IEP it was written in and are null for a goal without one; `weeks` are those it was picked for.
 export type IepStudentProgressResponse = {
-  goals: { chain_id: string; number: number; goal_text: string; status: "ACTIVE" | "ACHIEVED"; points: { week_starting: string; score: number }[] }[];
+  goals: { chain_id: string; goal_id: string; number: number; short_number: string | null; semester_id: string | null; goal_text: string; status: "ACTIVE" | "ACHIEVED"; weeks: string[]; points: { week_starting: string; score: number }[] }[];
   semesters: { id: string; name: string; start_date: string; end_date: string }[];
-  summary: { active_goals: number; achieved_goals: number; weeks_submitted: number; weeks_expected: number; reports_awaiting_review: number };
+  // The weeks that have begun: the month and the semester each counts for, and whether it was asked for and sent.
+  weeks: { week_starting: string; month: string; semester_id: string | null; asked: boolean; submitted: boolean }[];
 };
 
 export type IepProgressResponse = {

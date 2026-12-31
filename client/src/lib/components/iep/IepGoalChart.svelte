@@ -1,6 +1,6 @@
 <script lang="ts">
   import { SCORES, scoreName, weekOfMonth } from "#lib/utils/iep-evidence.ts";
-  import { weeksOfGoals } from "#lib/utils/iep-progress.ts";
+  import { GOAL_COLORS, weeksOfGoals } from "#lib/utils/iep-progress.ts";
   import { goalTagLabel } from "#lib/utils/iep.ts";
   import { shortMonthLabel } from "#lib/utils/school-date.ts";
   import type { IepStudentProgress } from "#lib/validation/iep.ts";
@@ -20,8 +20,7 @@
   // A narrow card gives the names of the scores less room, and shows only their numbers.
   const narrow = $derived(WIDTH < 480);
   const LEFT = $derived(narrow ? 28 : 128);
-  // The colours the goals take in turn, from the tokens of the brand; past the last they start again with a dash.
-  const COLORS = ["var(--color-primary)", "var(--color-info)", "var(--color-success)", "var(--color-warning)", "var(--color-danger)", "var(--color-text)", "var(--color-text-muted)"];
+  // Past the last colour they start again with a dash.
 
   const weeks = $derived(weeksOfGoals(goals));
   const levels = SCORES.map((_, index) => index + 1);
@@ -36,7 +35,7 @@
   const tickLabel = (week: string): string => (sameMonth ? `W${weekOfMonth(week)}` : shortMonthLabel(`${week.slice(0, 7)}-01`));
   const style = (chain: string) => {
     const index = colorOf(chain);
-    return { color: COLORS[index % COLORS.length]!, dash: index >= COLORS.length ? "5 3" : undefined };
+    return { color: GOAL_COLORS[index % GOAL_COLORS.length]!, dash: index >= GOAL_COLORS.length ? "5 3" : undefined };
   };
 </script>
 
@@ -54,8 +53,8 @@
       {@const lift = (rank - (goals.length - 1) / 2) * 1.5}
       <polyline class="line" fill="none" stroke={line.color} stroke-dasharray={line.dash} points={goal.points.map((point) => `${x(point.week_starting)},${y(point.score) + lift}`).join(" ")} />
       {#each goal.points as point (point.week_starting)}
-        <circle class="dot" cx={x(point.week_starting)} cy={y(point.score) + lift} r="4" fill={line.color} role="img" aria-label={goalTagLabel(goal.number)}>
-          <title>{goalTagLabel(goal.number)}</title>
+        <circle class="dot" cx={x(point.week_starting)} cy={y(point.score) + lift} r="4" fill={line.color} role="img" aria-label={goalTagLabel(goal.number, goal.short_number)}>
+          <title>{goalTagLabel(goal.number, goal.short_number)}</title>
         </circle>
       {/each}
     {/each}

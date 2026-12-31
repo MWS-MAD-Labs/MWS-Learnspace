@@ -204,25 +204,24 @@ export const iepProgressSchema = z.object({
     reports_awaiting_review: z.number().int().min(0),
   }),
 });
-// How each goal of a student went over the whole school year: a goal carried from month to month is one series.
+// How the goals of a student went. `short_number` and `semester_id` come from the Plan IEP the goal was written in, null for a goal without one;
+// `weeks` are those it was picked for, and a goal carried from plan to plan is one series.
 export const iepStudentProgressSchema = z.object({
   goals: z.array(
     z.object({
       chain_id: z.uuid(),
+      goal_id: z.uuid(),
       number: z.number().int().positive(),
+      short_number: z.string().nullable(),
+      semester_id: z.uuid().nullable(),
       goal_text: z.string().max(LIMITS.IEP_TEXT_MAX),
-      status: z.enum(["ACTIVE", "ACHIEVED"]),
+      status: z.enum(IepGoalStatus),
+      weeks: z.array(weekDate),
       points: z.array(z.object({ week_starting: weekDate, score: z.number().int().min(LIMITS.IEP_SCORE_MIN).max(LIMITS.IEP_SCORE_MAX) })),
     }),
   ),
   semesters: z.array(z.object({ id: z.uuid(), name: z.string(), start_date: weekDate, end_date: weekDate })),
-  summary: z.object({
-    active_goals: z.number().int().min(0),
-    achieved_goals: z.number().int().min(0),
-    weeks_submitted: z.number().int().min(0),
-    weeks_expected: z.number().int().min(0),
-    reports_awaiting_review: z.number().int().min(0),
-  }),
+  weeks: z.array(z.object({ week_starting: weekDate, month: z.string().regex(/^\d{4}-\d{2}$/), semester_id: z.uuid().nullable(), asked: z.boolean(), submitted: z.boolean() })),
 });
 export const iepStudentProgressResponseSchema = z.object({ data: iepStudentProgressSchema });
 export type IepStudentProgress = z.infer<typeof iepStudentProgressSchema>;

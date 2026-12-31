@@ -80,6 +80,13 @@ export enum IepGoalDecision {
   REQUEST_REVISION = "REQUEST_REVISION",
 }
 
+// Where a goal of the Plan IEP stands in the Progress of a semester.
+export enum IepProgressStatus {
+  NOT_PICKED = "NOT_PICKED",
+  IN_PROGRESS = "IN_PROGRESS",
+  ACHIEVED = "ACHIEVED",
+}
+
 export enum IepGoalStatus {
   ACTIVE = "ACTIVE",
   ACHIEVED = "ACHIEVED",

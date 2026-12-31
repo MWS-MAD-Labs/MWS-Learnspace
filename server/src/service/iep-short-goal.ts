@@ -18,6 +18,18 @@ export async function shortGoalNumbersOf(db: Db, studentId: string): Promise<Map
   return numbers;
 }
 
+// The number and the semester of each short term goal of the IEPs of a student, by id.
+export async function shortGoalPlacesOf(db: Db, studentId: string): Promise<Map<string, { number: string; semester_id: string }>> {
+  const programs = await db.iepProgram.findMany({ where: { student_id: studentId }, select: { semester_id: true, content: true } });
+  const places = new Map<string, { number: string; semester_id: string }>();
+  for (const program of programs) {
+    const goals = (program.content as unknown as IepProgramSections)[IepProgramSection.GOALS];
+    if (!goals) continue;
+    for (const goal of numberGoals(goals).goals) for (const short of goal.short_goals) places.set(short.id, { number: short.number, semester_id: program.semester_id });
+  }
+  return places;
+}
+
 // Where a short term goal sits: its own number and the long term goal it is under, as the IEP of the semester holds them.
 export type ShortGoalLink = { short_goal: { id: string; number: string }; long_goal: { id: string; number: string; statement: string } };
 
