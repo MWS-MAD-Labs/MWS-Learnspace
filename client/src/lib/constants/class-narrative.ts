@@ -490,6 +490,7 @@ export enum ClassNarrativeText {
   WAITING_SECTIONS = "Required Sections Still Waiting",
   AUTO_SEND = "The narrative will be sent automatically when every required section is Done.",
   NO_REVIEW_PHASES = "No review phases are set for this report yet. Nobody can approve it until whoever manages reports sets them in Report Setup.",
+  NO_SIGN_OFF = "Nobody is set to sign off this report yet. It waits here, and goes on by itself once whoever manages reports sets the Principal Sign-off in Report Setup.",
   NO_REVIEWER_LEFT = "Every reviewer of this phase teaches this class, so nobody can approve it. Ask whoever manages reports to add another reviewer in Report Setup.",
   LAST_DONE_TITLE = "Complete and Send to Review?",
   SEND_REVISION_TITLE = "Send Revision Request?",
@@ -548,12 +549,28 @@ export enum ReviewScope {
 }
 
 export const REVIEW_KIND_LABEL: Record<ReviewKind, string> = {
-  [ReviewKind.CLASS_REPORT]: "Monthly Report",
-  [ReviewKind.CLASS_MID_SEMESTER]: "Mid Semester Report",
-  [ReviewKind.CLASS_SEMESTER]: "Semester Report",
+  [ReviewKind.CLASS_REPORT]: "Monthly",
+  [ReviewKind.CLASS_MID_SEMESTER]: "Mid Semester",
+  [ReviewKind.CLASS_SEMESTER]: "Semester",
   [ReviewKind.IEP_MONTHLY]: "IEP Monthly",
   [ReviewKind.IEP_MID_SEMESTER]: "IEP Mid Semester",
   [ReviewKind.IEP_SEMESTER]: "IEP Semester",
+};
+
+// The General reports and those of the IEP are set apart: each has its own reviewers.
+export enum ReviewGroup {
+  GENERAL = "GENERAL",
+  IEP = "IEP",
+}
+
+export const REVIEW_GROUP_LABEL: Record<ReviewGroup, string> = {
+  [ReviewGroup.GENERAL]: "General",
+  [ReviewGroup.IEP]: "IEP",
+};
+
+export const REVIEW_GROUP_KINDS: Record<ReviewGroup, readonly ReviewKind[]> = {
+  [ReviewGroup.GENERAL]: [ReviewKind.CLASS_REPORT, ReviewKind.CLASS_MID_SEMESTER, ReviewKind.CLASS_SEMESTER],
+  [ReviewGroup.IEP]: [ReviewKind.IEP_MONTHLY, ReviewKind.IEP_MID_SEMESTER, ReviewKind.IEP_SEMESTER],
 };
 
 // Where a point of a revision request stands: open until the writer answers it, by fixing it or by asking what it means.
@@ -587,17 +604,28 @@ export const REVIEW_PANEL_TAB_LABEL: Record<ReviewPanelTab, string> = {
 };
 
 export enum ReviewChainText {
-  KIND = "Report Type",
-  SCOPE = "Applies To",
-  UNIT_SCOPE = "Unit Default",
+  GROUP = "Report Group",
+  KIND = "Report",
+  SCOPE = "For",
+  UNIT_SCOPE = "Whole Unit",
   CLASS_SCOPE = "Specific Class",
   CLASS = "Class",
-  INHERITED = "Using Unit Default",
+  INHERITED = "Uses the phases of the whole unit",
   TITLE = "Review Phases",
-  HINT = "Who reviews the narrative of this unit, for the report type chosen. Phases run one after the other: a phase passes when every reviewer in it approves, and any reviewer can request a revision.",
+  HINT = "Everyone in a phase approves before the next one.",
+  HINT_SIGN_OFF = "The report goes to families after the sign-off.",
+  NOT_COMPLETE = "Not Complete",
+  STILL_TO_SET = "Still to set in this unit:",
+  REPORT = "report",
+  REPORTS = "reports",
+  WAITS_SIGN_OFF = "reviewed and waiting for a sign-off",
+  WAITS_PHASES = "sent and waiting for review phases",
+  WAITS_EFFECT = "Teachers can keep writing. The reports go on by themselves once phases that cover these periods are saved.",
+  CLASSES_WITHOUT = "Own phases without a sign-off:",
   PHASE = "Phase",
   REVIEWERS = "Reviewers",
   NO_REVIEWERS = "Pick at least one reviewer",
+  NO_SIGN_OFF = "Choose who signs off before saving",
   PLACEHOLDER = "Pick Reviewers",
   MANY = "Reviewers",
   ADD_PHASE = "Add Phase",
@@ -610,7 +638,7 @@ export enum ReviewChainText {
   WAITING_FOR = "Waiting for",
   COPY = "Copy Phases",
   PASTE = "Paste Phases",
-  COPIED = "Phases copied: open another report type or unit and paste them",
+  COPIED = "Phases copied: open another report of the same group, or another unit, and paste them",
   PASTED = "Phases pasted: save to keep them",
   PASTE_DROPPED = "Phases pasted. Some reviewers were left out: they cannot review this report type here",
   ROLE_REVIEW_ONLY = "Only people who manage or review reports can review",
@@ -632,9 +660,11 @@ export enum ReviewPhaseRole {
   SIGN_OFF = "SIGN_OFF",
 }
 
-// Why nobody can decide on a narrative with the editor: the unit has no phases for the report, or every reviewer of the phase teaches the class.
+// Why nobody can decide on a narrative with the editor: the unit has no phases for the report, nobody is set to sign off, or every reviewer of the phase
+// teaches the class.
 export enum ReviewBlock {
   NO_PHASES = "NO_PHASES",
+  NO_SIGN_OFF = "NO_SIGN_OFF",
   NO_REVIEWER_LEFT = "NO_REVIEWER_LEFT",
 }
 
@@ -699,6 +729,7 @@ export enum NarrativeStepText {
   GOES_OUT = "Goes out",
   FAILED = "Failed to send",
   NOBODY = "No reviewer set",
+  NOBODY_SIGNS = "Nobody set to sign off",
   NOBODY_LEFT = "No reviewer left",
   FINAL_CHECK = "Final Check",
   PHOTOS_OF = "of",

@@ -296,6 +296,17 @@ export const gradeSetupResponseSchema = z.object({
                   .array(chainVersion)
                   .max(LIMITS.REVIEW_VERSIONS_MAX)
                   .default([]),
+                // What is still to be set, the reports that wait for it by month, and the classes whose own phases have no sign-off.
+                missing: z.enum(ReviewBlock).nullable().default(null),
+                waiting: z
+                  .array(
+                    z.object({
+                      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+                      count: z.number().int().min(1),
+                    }),
+                  )
+                  .default([]),
+                classes: z.array(z.string()).default([]),
               }),
             )
             .max(Object.values(ReviewKind).length)

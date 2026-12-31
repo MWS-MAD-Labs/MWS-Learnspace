@@ -60,6 +60,12 @@ export function trackerState(cell: ReportTrackerCell): TrackerState {
 
 const progressText = (cell: ReportTrackerCell) => (cell.progress ? `${cell.progress.done} ${ReportTrackerText.OF} ${cell.progress.total} ${ReportTrackerText.SUBJECTS_DONE}` : null);
 
+const BLOCK_TIP: Record<ReviewBlock, string> = {
+  [ReviewBlock.NO_PHASES]: ReportTrackerText.NO_REVIEW_PHASES_TIP,
+  [ReviewBlock.NO_SIGN_OFF]: ReportTrackerText.NO_SIGN_OFF_TIP,
+  [ReviewBlock.NO_REVIEWER_LEFT]: ReportTrackerText.NO_REVIEWER_LEFT_TIP,
+};
+
 // What the badge does not say, for its tooltip: how far it is written, who has it, or when it goes out.
 export function trackerTip(cell: ReportTrackerCell): string {
   const state = trackerState(cell);
@@ -69,7 +75,7 @@ export function trackerTip(cell: ReportTrackerCell): string {
   else if (state === TrackerState.EDITOR_REVIEW) {
     const review = cell.review;
     if (review && (review.phases > 1 || review.phase_name)) parts.push(review.phase_name || `${ReportTrackerText.PHASE} ${review.phase + 1} ${ReportTrackerText.OF} ${review.phases}`);
-    if (review?.blocked) parts.push(review.blocked === ReviewBlock.NO_PHASES ? ReportTrackerText.NO_REVIEW_PHASES_TIP : ReportTrackerText.NO_REVIEWER_LEFT_TIP);
+    if (review?.blocked) parts.push(BLOCK_TIP[review.blocked]);
     else if (review?.waiting_for_me) parts.push(ReportTrackerText.WAITING_FOR_YOU_TIP);
     else parts.push(review && review.reviewers.length > 0 ? `${ReportTrackerText.WAITING_FOR} ${review.reviewers.map((reviewer) => reviewer.name).join(", ")}` : ReportTrackerText.WAITING_FOR_EDITOR);
   } else if (state === TrackerState.APPROVED) parts.push(cell.send_on ? `${ReportTrackerText.SENDS_ON} ${fullDateLabel(cell.send_on)}` : TRACKER_LABEL[state]);

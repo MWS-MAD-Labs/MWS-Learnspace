@@ -4,7 +4,7 @@ import { ClassNarrativeErrorMessage } from "../constants/class-narrative";
 import { classReviewKind, holdsRole, isClassReviewKind, reportKindOfReview, REVIEW_KINDS, ReviewBlock, ReviewPhaseRole, reviewPhaseName, reviewPhaseRole, ROLE_PERMISSIONS } from "../constants/iep-narrative";
 import { LIMITS } from "../constants/limits";
 import { SCHOOL_TIME_ZONE } from "../constants/attendance";
-import { ClassNarrativeStatus, ClassReportKind, ReviewKind } from "../generated/prisma/client";
+import { ClassNarrativeStatus, ClassReportKind, type Prisma, ReviewKind, UserNotificationKind } from "../generated/prisma/client";
 import { prismaClient } from "../lib/prisma";
 import type { AuthPrincipal } from "../model/auth-model";
 import type { ReviewCandidateResponse, ReviewChainResponse } from "../model/class-narrative-model";
@@ -12,20 +12,24 @@ import { Permission } from "../permissions";
 import type { SetReviewPhasesRequest } from "../validation/class-narrative-validation";
 import { formatIsoDate, parseIsoDate, todayIn } from "../utils/date";
 import { UnitScopeService } from "./unit-scope-service";
+import { UserNotificationService } from "./user-notification-service";
 
 type Phases = ReviewChainResponse["phases"];
 
 // The phases of a unit; a unit without any for a class report (fallback) has nobody who may decide until they are set.
-export type ReviewChain = { fallback: boolean; phases: Phases };
+// `unsigned`: nobody who may sign off is set, so the last phase waits.
+export type ReviewChain = { fallback: boolean; phases: Phases; unsigned?: boolean };
+
+type ReviewGaps = { waiting: { month: string; count: number }[]; classes: string[] };
 
 const FALLBACK: ReviewChain = { fallback: true, phases: [] };
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 export const phaseSelect = {
-  select: { kind: true, position: true, effective_from: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true } } } } },
+  select: { kind: true, position: true, effective_from: true, reviewers: { select: { user: { select: { id: true, full_name: true, email: true, permissions: true } } } } },
   orderBy: [{ effective_from: "asc" as const }, { position: "asc" as const }],
 };
 
-type PhaseRow = { kind?: ReviewKind; position: number; effective_from?: Date; reviewers: { user: { id: string; full_name: string | null; email: string } }[] };
+type PhaseRow = { kind?: ReviewKind; position: number; effective_from?: Date; reviewers: { user: { id: string; full_name: string | null; email: string; permissions: string[] } }[] };
 
 // The start of the first version of every chain: from the start.
 export const SINCE_START = parseIsoDate("2000-01-01");
@@ -37,7 +41,12 @@ const monthAfter = (from: Date, months: number) => new Date(Date.UTC(from.getUTC
 export class ReviewChainService {
   static read(rows: PhaseRow[] | undefined, kind?: ReviewKind): ReviewChain {
     if (!rows || rows.length === 0) return FALLBACK;
-    return { fallback: false, phases: rows.map((row) => ({ position: row.position, name: reviewPhaseName((kind ?? row.kind)!, row.position, rows.length), role: reviewPhaseRole((kind ?? row.kind)!, row.position, rows.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) })) };
+    const of = (kind ?? rows[0]!.kind)!;
+    // A class chain ends with the sign-off. One saved with a lone review, from before that was asked for, waits there until someone is set.
+    const signs = isClassReviewKind(of);
+    const all: PhaseRow[] = signs && rows.length === 1 ? [...rows, { position: rows[0]!.position + 1, reviewers: [] }] : rows;
+    const phases = all.map((row, index) => ({ position: row.position, name: reviewPhaseName(of, index, all.length), role: reviewPhaseRole(of, index, all.length), reviewers: row.reviewers.map((entry) => ({ id: entry.user.id, name: entry.user.full_name ?? entry.user.email })).sort(byName) }));
+    return { fallback: false, phases, unsigned: signs && !all.at(-1)!.reviewers.some((entry) => holdsRole(ReviewPhaseRole.SIGN_OFF, entry.user.permissions)) };
   }
 
   // The versions of one kind of chain, oldest first, each with its phases in order.
@@ -68,8 +77,51 @@ export class ReviewChainService {
   }
 
   // Every kind of document of a unit with its phases, in the order of the kinds; a kind with none has an empty list.
-  static chains(rows: PhaseRow[] | undefined) {
-    return REVIEW_KINDS.map((kind) => ({ kind, ...ReviewChainService.described(rows?.filter((row) => row.kind === kind) ?? [], kind) }));
+  static chains(rows: PhaseRow[] | undefined, gaps: ReadonlyMap<ReviewKind, ReviewGaps> = new Map()) {
+    return REVIEW_KINDS.map((kind) => {
+      const own = rows?.filter((row) => row.kind === kind) ?? [];
+      const today = ReviewChainService.read(ReviewChainService.inForce(own, ReviewChainService.today()), kind);
+      return { kind, ...ReviewChainService.described(own, kind), missing: ReviewChainService.unset(today), ...(gaps.get(kind) ?? { waiting: [], classes: [] }) };
+    });
+  }
+
+  // What the chain still lacks, whoever teaches the class.
+  static unset(chain: ReviewChain): ReviewBlock | null {
+    if (chain.fallback) return ReviewBlock.NO_PHASES;
+    return chain.unsigned ? ReviewBlock.NO_SIGN_OFF : null;
+  }
+
+  // What Report Setup warns about, by unit and kind: the class reports that wait where nobody is set to decide, with their months, and the classes whose
+  // own phases have no sign-off. One query at a time.
+  static async gapsOf(unitIds: readonly string[]): Promise<Map<string, Map<ReviewKind, ReviewGaps>>> {
+    const inUnits = { is_active: true, grade: { unit_id: { in: [...unitIds] } } };
+    const classes = await prismaClient.class.findMany({ where: inUnits, select: { id: true, name: true, grade: { select: { unit_id: true } }, review_phases: phaseSelect }, orderBy: { name: "asc" } });
+    const units = await prismaClient.unit.findMany({ where: { id: { in: [...unitIds] } }, select: { id: true, review_phases: phaseSelect } });
+    const open = await prismaClient.classNarrative.findMany({ where: { status: ClassNarrativeStatus.EDITOR_REVIEW, class: inUnits }, select: { class_id: true, kind: true, month: true, review_phase: true }, orderBy: { month: "asc" } });
+    const gaps = new Map(units.map((unit) => [unit.id, new Map(REVIEW_KINDS.map((kind): [ReviewKind, ReviewGaps] => [kind, { waiting: [], classes: [] }]))]));
+    const unitRows = new Map(units.map((unit) => [unit.id, unit.review_phases]));
+    const classOf = new Map(classes.map((klass) => [klass.id, klass]));
+    const at = (rows: PhaseRow[], kind: ReviewKind, period: Date) => ReviewChainService.inForce(rows.filter((row) => row.kind === kind), period);
+    for (const klass of classes) {
+      for (const kind of REVIEW_KINDS) {
+        const own = at(klass.review_phases, kind, ReviewChainService.today());
+        if (own.length > 0 && ReviewChainService.read(own, kind).unsigned) gaps.get(klass.grade.unit_id!)?.get(kind)?.classes.push(klass.name);
+      }
+    }
+    for (const row of open) {
+      const klass = classOf.get(row.class_id)!;
+      const kind = classReviewKind(row.kind);
+      // A class with its own phases is named on its own above.
+      if (at(klass.review_phases, kind, row.month).length > 0) continue;
+      const chain = ReviewChainService.read(at(unitRows.get(klass.grade.unit_id!) ?? [], kind, row.month), kind);
+      if (!chain.fallback && !(chain.unsigned && ReviewChainService.current(chain, row.review_phase) === chain.phases.length - 1)) continue;
+      const waiting = gaps.get(klass.grade.unit_id!)!.get(kind)!.waiting;
+      const month = formatIsoDate(row.month).slice(0, 7);
+      const same = waiting.find((item) => item.month === month);
+      if (same) same.count += 1;
+      else waiting.push({ month, count: 1 });
+    }
+    return gaps;
   }
 
   // The chain of a unit for a period; with none given, the one used today.
@@ -116,6 +168,7 @@ export class ReviewChainService {
   // Why nobody can decide at the phase, if so: the chain is the one without the teachers of the class.
   static blocked(chain: ReviewChain, phase: number | null): ReviewBlock | null {
     if (chain.fallback) return ReviewBlock.NO_PHASES;
+    if (phase !== null && chain.unsigned && phase === chain.phases.length - 1) return ReviewBlock.NO_SIGN_OFF;
     if (phase !== null && (chain.phases[phase]?.reviewers.length ?? 0) === 0) return ReviewBlock.NO_REVIEWER_LEFT;
     return null;
   }
@@ -136,7 +189,7 @@ export class ReviewChainService {
   // The chain without the users who teach the class: they write its narrative, so they do not review it.
   static excluding(chain: ReviewChain, userIds: ReadonlySet<string>): ReviewChain {
     if (chain.fallback || userIds.size === 0) return chain;
-    return { fallback: false, phases: chain.phases.map((phase) => ({ ...phase, reviewers: phase.reviewers.filter((reviewer) => !userIds.has(reviewer.id)) })) };
+    return { ...chain, phases: chain.phases.map((phase) => ({ ...phase, reviewers: phase.reviewers.filter((reviewer) => !userIds.has(reviewer.id)) })) };
   }
 
   // The users who teach each class, in any role, by the central person id of their teaching.
@@ -245,6 +298,35 @@ export class ReviewChainService {
     if (semesters === 0) throw new ResponseError(400, ClassNarrativeErrorMessage.EFFECTIVE_FROM_NOT_SEMESTER);
   }
 
+  // How many phases from the first one stay as they were, with the same reviewers: a narrative that passed them does not pass them again.
+  static kept(before: ReviewChain, request: Pick<SetReviewPhasesRequest, "kind" | "phases">): number {
+    const count = request.phases.length;
+    const same = (index: number) => {
+      const old = before.phases[index];
+      if (!old || old.role !== reviewPhaseRole(request.kind, index, count)) return false;
+      const ids = new Set(request.phases[index]!.reviewer_ids);
+      return old.reviewers.length === ids.size && old.reviewers.every((reviewer) => ids.has(reviewer.id));
+    };
+    let kept = 0;
+    while (kept < count && same(kept)) kept += 1;
+    return kept;
+  }
+
+  // The narratives with the editor go on from the first phase that changed, without the approvals given from there on, and who holds them now is told.
+  private static async restart(tx: Prisma.TransactionClient, open: Prisma.ClassNarrativeWhereInput, kept: number, followsUnit: ReviewKind | null) {
+    const rows = await tx.classNarrative.findMany({ where: open, select: { id: true, class_id: true, kind: true, month: true, review_phase: true } });
+    // Phases of the unit do not touch a class that has its own for the period.
+    const own = followsUnit === null || rows.length === 0 ? [] : await tx.classReviewPhase.findMany({ where: { kind: followsUnit, class_id: { in: rows.map((row) => row.class_id) } }, select: { class_id: true, effective_from: true } });
+    for (const row of rows.filter((item) => !own.some((phase) => phase.class_id === item.class_id && phase.effective_from.getTime() <= item.month.getTime()))) {
+      const review_phase = Math.min(row.review_phase, kept);
+      await tx.classNarrativeApproval.deleteMany({ where: { narrative_id: row.id, phase: { gte: kept } } });
+      await tx.classNarrative.update({ where: { id: row.id }, data: { review_phase, version: { increment: 1 } } });
+      if (review_phase !== kept) continue;
+      const last = await tx.classNarrativeReview.findFirst({ where: { narrative_id: row.id }, orderBy: { created_at: "desc" }, select: { id: true } });
+      if (last) await UserNotificationService.reviewers(tx, { classId: row.class_id, kind: row.kind, monthKey: row.month }, last.id, kept === 0 ? UserNotificationKind.CLASS_REPORT_SUBMITTED : UserNotificationKind.CLASS_REPORT_REVIEW_ADVANCED, kept);
+    }
+  }
+
   // Sets one version of a chain: the phases used from its start until the next version. No phases for a later start takes that version away, and its
   // periods go back to the version before.
   static async set(unitId: string, request: SetReviewPhasesRequest, principal: AuthPrincipal): Promise<ReviewChainResponse> {
@@ -260,18 +342,16 @@ export class ReviewChainService {
     if (wanted.some((id) => !candidates.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
     const fits = (id: string, role: ReviewPhaseRole | null) => role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidates.get(id)!.can_sign_off : candidates.get(id)!.can_review);
     if (request.phases.some((phase, position) => phase.reviewer_ids.some((id) => !fits(id, reviewPhaseRole(request.kind, position, request.phases.length))))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_ROLE);
+    const kept = isClassReviewKind(request.kind) ? ReviewChainService.kept(await ReviewChainService.forUnit(unitId, request.kind, from), request) : 0;
     await prismaClient.$transaction(async (tx) => {
       await tx.unitReviewPhase.deleteMany({ where: { unit_id: unitId, kind: request.kind, effective_from: from } });
       for (const [position, phase] of request.phases.entries()) {
         await tx.unitReviewPhase.create({ data: { unit_id: unitId, kind: request.kind, position, effective_from: from, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
       }
-      // A narrative with the editor in the periods of this version starts again from the first phase: its approvals were for another chain. The IEP
-      // narratives do the same in their own service.
+      // The IEP narratives start again in their own service.
       if (!isClassReviewKind(request.kind)) return;
       const month = { gte: from, ...(next ? { lt: next.effective_from } : {}) };
-      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, month, class: { grade: { unit_id: unitId } } };
-      await tx.classNarrativeApproval.deleteMany({ where: { narrative: open } });
-      await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
+      await ReviewChainService.restart(tx, { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, month, class: { grade: { unit_id: unitId } } }, kept, request.kind);
     });
     return ReviewChainService.get(unitId, request.kind);
   }
@@ -291,13 +371,12 @@ export class ReviewChainService {
     if (wanted.some((id) => !candidates.has(id))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_INVALID);
     const fits = (id: string, role: ReviewPhaseRole | null) => role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidates.get(id)!.can_sign_off : candidates.get(id)!.can_review);
     if (request.phases.some((phase, position) => phase.reviewer_ids.some((id) => !fits(id, reviewPhaseRole(request.kind, position, request.phases.length))))) throw new ResponseError(400, ClassNarrativeErrorMessage.REVIEWER_ROLE);
+    const kept = ReviewChainService.kept(await ReviewChainService.forClass(classId, reportKindOfReview(request.kind)!, from), request);
     await prismaClient.$transaction(async (tx) => {
       await tx.classReviewPhase.deleteMany({ where: { class_id: classId, kind: request.kind, effective_from: from } });
       for (const [position, phase] of request.phases.entries()) await tx.classReviewPhase.create({ data: { class_id: classId, kind: request.kind, position, effective_from: from, updated_by_id: principal.user.id, reviewers: { create: phase.reviewer_ids.map((user_id) => ({ user_id })) } } });
       const month = { gte: from, ...(next ? { lt: next.effective_from } : {}) };
-      const open = { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, month, class_id: classId };
-      await tx.classNarrativeApproval.deleteMany({ where: { narrative: open } });
-      await tx.classNarrative.updateMany({ where: open, data: { review_phase: 0, version: { increment: 1 } } });
+      await ReviewChainService.restart(tx, { status: ClassNarrativeStatus.EDITOR_REVIEW, kind: reportKindOfReview(request.kind)!, month, class_id: classId }, kept, null);
     });
     return ReviewChainService.getClass(classId, request.kind, principal);
   }

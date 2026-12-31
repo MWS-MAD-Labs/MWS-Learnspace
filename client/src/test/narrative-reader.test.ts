@@ -91,5 +91,10 @@ describe("the way of a narrative to the families as a short list", async () => {
     expect(unset.find((step) => step.key === "phase-0")).toMatchObject({ label: "Editor Review", meta: "No reviewer set" });
     const left = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: { ...single, blocked: ReviewBlock.NO_REVIEWER_LEFT } } as Parameters<typeof narrativeSteps>[0], []);
     expect(left.find((step) => step.key === "phase-0")).toMatchObject({ meta: "No reviewer left" });
+    // Reviewed with nobody set to sign off: only the sign-off says so.
+    const unsigned = { phases: [{ position: 0, name: "Editor Review", reviewers: [{ id: "a", name: "Ana", approved: true }] }, { position: 1, name: "Principal Sign-off", reviewers: [] }], phase: 1, blocked: ReviewBlock.NO_SIGN_OFF };
+    const waiting = narrativeSteps({ ...base, status: NarrativeStatus.EDITOR_REVIEW, review: unsigned } as Parameters<typeof narrativeSteps>[0], []);
+    expect(waiting.find((step) => step.key === "phase-0")).toMatchObject({ meta: "Ana", state: StepState.DONE });
+    expect(waiting.find((step) => step.key === "phase-1")).toMatchObject({ meta: "Nobody set to sign off", state: StepState.CURRENT });
   });
 });

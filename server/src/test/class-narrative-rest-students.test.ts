@@ -19,7 +19,9 @@ import { createPersonTracker, setReviewPhases, type TestPerson } from "./test-ut
 const people = createPersonTracker();
 const homeroom = people.create("rest-homeroom");
 const editor = people.create("rest-editor");
+const head = people.create("rest-head");
 const WRITER = [Permission.REPORT_READ, Permission.REPORT_WRITE];
+const HEAD = [Permission.REPORT_READ, Permission.REPORT_APPROVE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 const EDITOR = [Permission.REPORT_READ, Permission.REPORT_MANAGE, Permission.STUDENTS_READ_ALL, Permission.SCOPE_ORGANIZATION];
 
 async function call<T>(method: "GET" | "POST" | "PUT", url: string, person: TestPerson, permissions: Permission[], body?: unknown) {
@@ -67,8 +69,8 @@ beforeAll(async () => {
   await StudentSyncService.syncStudents();
   for (const row of await findTestStudents()) students.set(row.full_name, row.id);
   semester = (await prismaClient.semester.findFirstOrThrow({ where: { central_id: { endsWith: "-s1" } }, orderBy: { created_at: "desc" } })).id;
-  for (const label of classes.keys()) for (const [person, permissions] of [[homeroom, WRITER], [editor, EDITOR]] as const) await call("GET", base(label), person, permissions);
-  await setReviewPhases(classes.get("1a")!, "MID_SEMESTER", [editor]);
+  for (const label of classes.keys()) for (const [person, permissions] of [[homeroom, WRITER], [editor, EDITOR], [head, HEAD]] as const) await call("GET", base(label), person, permissions);
+  await setReviewPhases(classes.get("1a")!, "MID_SEMESTER", [editor], [head]);
 });
 
 afterAll(async () => {
@@ -120,6 +122,7 @@ describe("students only the group of the rest reaches", () => {
     expect([again.status, again.religion_gaps]).toEqual(["EDITOR_REVIEW", []]);
 
     expect((await call("POST", `${base("1a")}/narrative/decision`, editor, EDITOR, { command: "APPROVE", expected_version: again.version })).status).toBe(200);
+    expect((await call("POST", `${base("1a")}/narrative/decision`, head, HEAD, { command: "APPROVE", expected_version: again.version + 1 })).status).toBe(200);
     for (const [name, code] of [["Ana", "ISLAM"], ["Budi", "HINDU"], ["Putu", "BUDDHIST"]] as const) {
       const row = await prismaClient.studentReportSubject.findFirstOrThrow({ where: { subject_id: subject, student_report: { student_id: students.get(name)! } }, select: { focus: true, texts: true } });
       expect(row.focus).toBe(`Focus ${code}`);

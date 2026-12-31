@@ -26,9 +26,11 @@ export enum ReviewPhaseRole {
   REVIEW = "REVIEW",
   SIGN_OFF = "SIGN_OFF",
 }
-// Why nobody can decide on a narrative with the editor: the unit has no phases for the report, or every reviewer of the phase teaches the class.
+// Why nobody can decide on a narrative with the editor: the unit has no phases for the report, nobody who may sign off is set, or every reviewer of
+// the phase teaches the class.
 export enum ReviewBlock {
   NO_PHASES = "NO_PHASES",
+  NO_SIGN_OFF = "NO_SIGN_OFF",
   NO_REVIEWER_LEFT = "NO_REVIEWER_LEFT",
 }
 export const ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = {
@@ -37,10 +39,10 @@ export const ROLE_PERMISSIONS: Record<ReviewPhaseRole, readonly Permission[]> = 
 };
 export const holdsRole = (role: ReviewPhaseRole, permissions: readonly string[]) => ROLE_PERMISSIONS[role].some((permission) => permissions.includes(permission));
 
-// The last phase of a Mid Semester or Semester chain with more than one phase is the sign-off; every other phase of a class chain reviews.
+// The last phase of a class chain is the sign-off, every other phase reviews. A lone phase only reviews: its sign-off is still to be set.
 export function reviewPhaseRole(kind: ReviewKind, position: number, count: number): ReviewPhaseRole | null {
   if (!isClassReviewKind(kind)) return null;
-  return kind !== ReviewKind.CLASS_REPORT && count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
+  return count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
 }
 
 export enum ReviewPhaseName {
@@ -49,11 +51,11 @@ export enum ReviewPhaseName {
   SIGN_OFF = "Principal Sign-off",
 }
 
-// What a phase of a class report chain is called, by its place: the last phase of a Mid Semester or Semester chain is the sign-off of the principal,
-// a lone phase is the editor, the others are counted. The phases of the IEP stay unnamed.
+// What a phase of a class report chain is called, by its place: the last phase is the sign-off of the principal, a lone review is the editor, the
+// others are counted. The phases of the IEP stay unnamed.
 export function reviewPhaseName(kind: ReviewKind, position: number, count: number): string | null {
   if (!isClassReviewKind(kind)) return null;
-  const signs = kind !== ReviewKind.CLASS_REPORT && count > 1;
+  const signs = count > 1;
   if (signs && position === count - 1) return ReviewPhaseName.SIGN_OFF;
   const reviews = signs ? count - 1 : count;
   return reviews === 1 ? ReviewPhaseName.EDITOR : `${ReviewPhaseName.REVIEW} ${position + 1}`;

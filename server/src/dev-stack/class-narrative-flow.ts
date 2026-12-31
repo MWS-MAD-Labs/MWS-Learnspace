@@ -11,14 +11,14 @@ import { DEV_ACTORS } from "./actors";
 
 export type ActorPrincipal = (id: string) => Promise<AuthPrincipal>;
 
-// A unit with no Review Phases for this kind of report gets the SE coordinator, and for a Mid Semester or Semester one the
-// principal after, who signs it off; phases set in Report Setup are kept.
+// A unit with no Review Phases for this kind of report gets the SE coordinator, and the principal after, who
+// signs it off; phases set in Report Setup are kept.
 export async function ensureClassPhases(classId: string, kind: ClassReportKind, principal: ActorPrincipal): Promise<void> {
   const klass = await prismaClient.class.findUniqueOrThrow({ where: { id: classId }, select: { grade: { select: { unit_id: true } } } });
   const unitId = klass.grade.unit_id;
   if (!unitId) throw new Error("The class has no unit to review in");
   if ((await prismaClient.unitReviewPhase.count({ where: { unit_id: unitId, kind: CLASS_REVIEW_KIND[kind] } })) > 0) return;
-  for (const [position, id] of (kind === "MONTHLY" ? ["koordinator-se"] : ["koordinator-se", "kepala-sekolah"]).entries()) {
+  for (const [position, id] of ["koordinator-se", "kepala-sekolah"].entries()) {
     await prismaClient.unitReviewPhase.create({ data: { unit_id: unitId, kind: CLASS_REVIEW_KIND[kind], position, reviewers: { create: [{ user_id: (await principal(id)).user.id }] } } });
   }
 }

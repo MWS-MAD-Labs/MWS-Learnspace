@@ -95,7 +95,10 @@ describe("narrative validation", () => {
   it("takes review phases that hold distinct reviewers, within the limits", () => {
     const ids = Array.from({ length: LIMITS.REVIEWERS_PER_PHASE_MAX + 1 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
     const phase = (...reviewer_ids: string[]) => ({ reviewer_ids });
-    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA, BIMA)] }).success).toBe(true);
+    // A class report always has a review and a sign-off; an IEP report may still have one phase.
+    expect(V.SET_PHASES.safeParse({ phases: [phase(ANA, BIMA)] }).error?.issues[0]?.message).toBe("Set at least one review phase, and the Principal Sign-off as the last phase");
+    for (const kind of ["CLASS_MID_SEMESTER", "CLASS_SEMESTER"]) expect(V.SET_PHASES.safeParse({ kind, phases: [phase(ANA)] }).success).toBe(false);
+    expect(V.SET_PHASES.safeParse({ kind: "IEP_MONTHLY", phases: [phase(ANA)] }).success).toBe(true);
     expect(V.SET_PHASES.safeParse({ phases: [phase(ANA), phase(BIMA)] }).success).toBe(true);
     expect(V.SET_PHASES.safeParse({ phases: [] }).success).toBe(false);
     expect(V.SET_PHASES.safeParse({ phases: [phase()] }).success).toBe(false);

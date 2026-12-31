@@ -75,6 +75,11 @@ export type GradeSetupResponse = {
       kind: ReviewKind;
       phases: ReviewChainResponse["phases"];
       versions: ReviewChainResponse["versions"];
+      // What is still to be set for the phases used today, and the class reports that wait because nobody can decide on them.
+      missing: ReviewBlock | null;
+      waiting: { month: string; count: number }[];
+      // The classes whose own phases have no sign-off.
+      classes: string[];
     }[];
     scales: ReportScaleResponse[];
     subject_scales: SubjectScaleResponse[];

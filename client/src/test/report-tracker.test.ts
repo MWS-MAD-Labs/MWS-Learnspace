@@ -56,6 +56,7 @@ describe("the badge of a report in the tracker", () => {
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 1, phase_name: "Principal Sign-off", phases: 2, blocked: null, reviewers: [], waiting_for_me: true, version: 3 } }))).toContain("Principal Sign-off");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, blocked: ReviewBlock.NO_PHASES, reviewers: [], waiting_for_me: false, version: 3 } }))).toContain("No review phases set");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 0, phase_name: null, phases: 1, blocked: ReviewBlock.NO_REVIEWER_LEFT, reviewers: [], waiting_for_me: false, version: 3 } }))).toContain("every reviewer of this phase teaches the class");
+    expect(trackerTip(cell({ narrative_status: NarrativeStatus.EDITOR_REVIEW, review: { phase: 1, phase_name: "Principal Sign-off", phases: 2, blocked: ReviewBlock.NO_SIGN_OFF, reviewers: [], waiting_for_me: false, version: 3 } }))).toBe("Principal Sign-off · Nobody set to sign off");
     expect(trackerTip(cell({ narrative_status: NarrativeStatus.APPROVED, delivery_state: ClassReportDeliveryState.SCHEDULED, send_on: "2026-12-31" }))).toBe("Sends on 31 Dec 2026");
     expect(trackerTip(empty)).toBe(ReportTrackerText.NOT_STARTED_TIP);
   });

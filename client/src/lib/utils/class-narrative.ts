@@ -236,30 +236,37 @@ export function narrativeMonthOptions(selected: string, schoolMonths: readonly s
 
 const DECISION_LABEL: Record<string, string> = { SUBMITTED: "Sent to Editor", APPROVED: "Approved", REVISION_REQUESTED: "Revision Requested", WITHDRAWN: "Pulled Back from Editor", EDIT_REVISION_REQUESTED: "Student Edit Sent Back", RETURNED_TO_DRAFT: "Returned to Draft" };
 
-// What a phase of a class report chain is called, by its place, as the server names it: the last phase of a Mid Semester or Semester chain is the
-// sign-off of the principal, a lone phase is the editor, the others are counted. The phases of the IEP stay unnamed.
+// What a phase of a class report chain is called, by its place, as the server names it: the last phase of a class chain is the sign-off of the
+// principal, a lone review is the editor, the others are counted. The phases of the IEP stay unnamed.
 export function reviewPhaseName(kind: ReviewKind, position: number, count: number): string | null {
   if (kind !== ReviewKind.CLASS_REPORT && kind !== ReviewKind.CLASS_MID_SEMESTER && kind !== ReviewKind.CLASS_SEMESTER) return null;
-  const signs = kind !== ReviewKind.CLASS_REPORT && count > 1;
+  const signs = count > 1;
   if (signs && position === count - 1) return ReviewPhaseName.SIGN_OFF;
   const reviews = signs ? count - 1 : count;
   return reviews === 1 ? ReviewPhaseName.EDITOR : `${ReviewPhaseName.REVIEW} ${position + 1}`;
 }
 
-// The last phase of a Mid Semester or Semester chain with more than one phase is the sign-off; every other phase of a class chain reviews; the IEP has neither.
+// The last phase of a class chain with more than one phase is the sign-off; every other phase of a class chain reviews; the IEP has neither.
 export function reviewPhaseRole(kind: ReviewKind, position: number, count: number): ReviewPhaseRole | null {
   if (reviewPhaseName(kind, position, count) === null) return null;
-  return kind !== ReviewKind.CLASS_REPORT && count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
+  return count > 1 && position === count - 1 ? ReviewPhaseRole.SIGN_OFF : ReviewPhaseRole.REVIEW;
 }
 
 // Whether a candidate may sit in a phase of that role.
 export const fitsRole = (candidate: { can_review: boolean; can_sign_off: boolean }, role: ReviewPhaseRole | null) =>
   role === null || (role === ReviewPhaseRole.SIGN_OFF ? candidate.can_sign_off : candidate.can_review);
 
-// The note of a narrative that waits with the editor while nobody can decide on it: no review phases for its report, or no reviewer left in the phase.
+const BLOCK_NOTE: Record<ReviewBlock, string> = {
+  [ReviewBlock.NO_PHASES]: ClassNarrativeText.NO_REVIEW_PHASES,
+  [ReviewBlock.NO_SIGN_OFF]: ClassNarrativeText.NO_SIGN_OFF,
+  [ReviewBlock.NO_REVIEWER_LEFT]: ClassNarrativeText.NO_REVIEWER_LEFT,
+};
+
+// The note of a narrative that waits with the editor while nobody can decide on it: no review phases for its report, nobody set to sign
+// off, or no reviewer left in the phase.
 export const reviewUnsetNote = (narrative: Pick<ClassNarrative, "status" | "review"> | null) => {
   if (narrative?.status !== NarrativeStatus.EDITOR_REVIEW || !narrative.review.blocked) return null;
-  return narrative.review.blocked === ReviewBlock.NO_PHASES ? ClassNarrativeText.NO_REVIEW_PHASES : ClassNarrativeText.NO_REVIEWER_LEFT;
+  return BLOCK_NOTE[narrative.review.blocked];
 };
 
 // What a review phase is called: its name, or its number.
@@ -385,7 +392,7 @@ export function narrativeSteps(narrative: ClassNarrative, reviews: readonly Narr
     const names = phase.reviewers.map((row) => row.name);
     // With no phases set for the report, or nobody left in the phase that holds it, nobody decides yet: the step says so.
     const blocked = narrative.review.blocked;
-    const nobody = blocked === ReviewBlock.NO_PHASES ? NarrativeStepText.NOBODY : blocked === ReviewBlock.NO_REVIEWER_LEFT && narrative.review.phase === phase.position ? NarrativeStepText.NOBODY_LEFT : null;
+    const nobody = blocked === ReviewBlock.NO_PHASES ? NarrativeStepText.NOBODY : blocked === null || narrative.review.phase !== phase.position ? null : blocked === ReviewBlock.NO_SIGN_OFF ? NarrativeStepText.NOBODY_SIGNS : NarrativeStepText.NOBODY_LEFT;
     const meta = nobody ?? (names.length > 0 ? namesOf(names) : undefined);
     return { key: `phase-${phase.position}`, label, ...(meta ? { meta } : {}), state };
   });

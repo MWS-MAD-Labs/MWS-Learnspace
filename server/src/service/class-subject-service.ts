@@ -107,9 +107,10 @@ export class ClassSubjectService {
     const subjects = await prismaClient.subject.findMany({ where: { own: false }, select: { id: true, name: true } });
     const sections = await ReportSectionService.ofGrades(grades.map((grade) => grade.id));
     const units = await prismaClient.unit.findMany({ where: { id: { in: [...new Set(grades.flatMap((grade) => (grade.unit ? [grade.unit.id] : [])))] } }, select: { id: true, name: true, review_phases: phaseSelect, report_scales: { select: { kind: true, levels: true } }, subject_scales: { select: { scale: true, levels: true } } } });
+    const gaps = await ReviewChainService.gapsOf(units.map((unit) => unit.id));
     return {
       subjects: subjects.sort(byName),
-      units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.described(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT), ReviewKind.CLASS_REPORT).phases, chains: ReviewChainService.chains(unit.review_phases), scales: ReportScaleService.all(unit.report_scales), subject_scales: SubjectScaleService.all(unit.subject_scales) })).sort(byName),
+      units: units.map((unit) => ({ id: unit.id, name: unit.name, phases: ReviewChainService.described(unit.review_phases.filter((row) => row.kind === ReviewKind.CLASS_REPORT), ReviewKind.CLASS_REPORT).phases, chains: ReviewChainService.chains(unit.review_phases, gaps.get(unit.id)), scales: ReportScaleService.all(unit.report_scales), subject_scales: SubjectScaleService.all(unit.subject_scales) })).sort(byName),
       grades: grades
         .map((grade) => ({ id: grade.id, name: grade.name, from_central: grade.subjects_central_at !== null, unit: grade.unit, classes: grade.classes, subjects: grade.subjects.filter((row) => !row.subject.own).map(({ scale, subject: { own: _own, ...subject } }) => ({ ...subject, scale })).sort(byName), sections: sections.get(grade.id) ?? [] }))
         .sort((a, b) => (a.unit?.name ?? "").localeCompare(b.unit?.name ?? "") || a.name.localeCompare(b.name, undefined, { numeric: true })),

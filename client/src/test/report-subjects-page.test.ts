@@ -165,18 +165,20 @@ describe("the report subjects page", () => {
   it("sets the review phases of the unit: a reviewer in one phase only, a phase needs a reviewer, and it saves only after a change", async () => {
     const fetchMock = mockApi({
       [ApiPath.GRADES]: [ok(setup())],
-      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer" }, { id: BUDI, name: "Budi Reviewer" }])],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer", can_review: true, can_sign_off: false }, { id: BUDI, name: "Budi Principal", can_review: false, can_sign_off: true }])],
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
     render(PhasesPage);
-    // No phase yet: no row, and nothing to save.
+    // Nothing set yet: an empty review and sign-off, and nothing to save.
     expect(await screen.findByRole("button", { name: "Add Phase" })).toBeInTheDocument();
-    expect(screen.queryByText("Editor Review")).toBeNull();
+    expect(screen.getByText("Editor Review")).toBeInTheDocument();
+    expect(screen.getByText("Principal Sign-off")).toBeInTheDocument();
+    expect(screen.getByText(/The report goes to families after the sign-off/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
-    await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
-    // Each phase is named by its place: two monthly phases are counted reviews.
+    // Each phase is named by its place: a review added comes before the sign-off, which stays last and cannot be moved or removed.
+    for (const action of ["Move Phase Up", "Move Phase Down", "Remove Phase"]) expect(screen.getByRole("button", { name: `${action}: Principal Sign-off` })).toBeDisabled();
     expect(screen.getByText("Review 1")).toBeInTheDocument();
     expect(screen.getByText("Review 2")).toBeInTheDocument();
     // A phase without a reviewer cannot be saved.
@@ -184,7 +186,6 @@ describe("the report subjects page", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Reviewers: Review 1/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
-    await userEvent.click(await screen.findByRole("option", { name: "Budi Reviewer" }));
     await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByRole("button", { name: /Reviewers: Review 2/ }));
     // The people of the first phase are not offered again.
@@ -192,11 +193,18 @@ describe("the report subjects page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove Phase: Review 2" }));
     expect(screen.queryByText("Review 2")).toBeNull();
     expect(screen.getByText("Editor Review")).toBeInTheDocument();
+    // No sign-off yet: it says so, and Save waits.
+    expect(screen.getByText("Choose who signs off before saving")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: /Reviewers: Principal Sign-off/ }));
+    expect(screen.queryByRole("option", { name: "Ana Reviewer" })).toBeNull();
+    await userEvent.click(await screen.findByRole("option", { name: "Budi Principal" }));
+    await userEvent.keyboard("{Escape}");
 
     await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
-    // It says the narratives under review start again from Phase 1.
-    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Review Phases?", message: expect.stringMatching(/of Elementary are reviewed in 1 phase\. Every narrative of this report type under review now starts again from Phase 1/) }));
-    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "CLASS_REPORT", phases: [{ reviewer_ids: [ANA, BUDI] }] }));
+    // It says where the reports under review go on from.
+    expect(ask).toHaveBeenCalledWith(expect.objectContaining({ title: "Save Review Phases?", message: expect.stringMatching(/^Monthly reports of Elementary are reviewed in 2 phases\. Reports under review now go on from the first phase that changed/) }));
+    await waitFor(() => expect(putBody(fetchMock)).toEqual({ kind: "CLASS_REPORT", phases: [{ reviewer_ids: [ANA] }, { reviewer_ids: [BUDI] }] }));
   });
 
   it("sets the phases for each type of report on its own, and keeps the type fixed while something is unsaved", async () => {
@@ -210,16 +218,20 @@ describe("the report subjects page", () => {
     render(PhasesPage);
     await screen.findByRole("button", { name: "Add Phase" });
     expect(screen.queryByPlaceholderText("Phase 1")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
-    await userEvent.click(await screen.findByRole("option", { name: "IEP Monthly" }));
+    // The IEP is its own group, of the whole unit only.
+    expect(screen.getByRole("button", { name: /^For/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "IEP" }));
+    expect(screen.getByRole("button", { name: /^Report\b/ })).toHaveTextContent("IEP Monthly");
+    expect(screen.queryByRole("button", { name: /^For/ })).toBeNull();
     // The saved phase of that type is shown, and nothing is saved yet.
     expect(await screen.findByText("Phase 1")).toBeInTheDocument();
     // An IEP chain is one for every period.
     expect(screen.queryByRole("button", { name: /^Effective From/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Save Phases" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "Add Phase" }));
-    // With something unsaved the type cannot be changed.
-    expect(screen.getByRole("button", { name: /^Report Type (?!of)/ })).toBeDisabled();
+    // With something unsaved neither the report nor the group can be changed.
+    expect(screen.getByRole("button", { name: /^Report\b/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "General" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /Reviewers: Phase 2/ }));
     await userEvent.click(await screen.findByRole("option", { name: "Ana Reviewer" }));
     await userEvent.keyboard("{Escape}");
@@ -230,7 +242,8 @@ describe("the report subjects page", () => {
   it("starts the phases of a class report from a period: a period without its own follows the earlier ones, Save sends it, and its own can be removed after asking", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-17T03:00:00Z"));
-    const phase = (id: string, name: string) => [{ position: 0, name: null, reviewers: [{ id, name }] }];
+    const HEAD = "2a000000-0000-4000-8000-000000000003";
+    const phase = (id: string, name: string) => [{ position: 0, name: null, reviewers: [{ id, name }] }, { position: 1, name: null, reviewers: [{ id: HEAD, name: "Head Principal" }] }];
     const versioned = {
       ...setup(),
       units: [{ id: UNIT, name: "Elementary", phases: phase(ANA, "Ana Reviewer"), chains: [{ kind: "CLASS_REPORT", phases: phase(ANA, "Ana Reviewer"), versions: [{ effective_from: null, phases: phase(ANA, "Ana Reviewer") }, { effective_from: "2027-01", phases: phase(BUDI, "Budi Reviewer") }] }] }],
@@ -242,7 +255,7 @@ describe("the report subjects page", () => {
     const fetchMock = mockApi({
       [ApiPath.GRADES]: [ok(versioned)],
       [ApiPath.ACADEMIC_YEARS]: [ok([year])],
-      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer", can_review: true, can_sign_off: false }, { id: BUDI, name: "Budi Reviewer", can_review: true, can_sign_off: false }])],
+      [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([{ id: ANA, name: "Ana Reviewer", can_review: true, can_sign_off: false }, { id: BUDI, name: "Budi Reviewer", can_review: true, can_sign_off: false }, { id: HEAD, name: "Head Principal", can_review: false, can_sign_off: true }])],
       [unitReviewChainPath(UNIT)]: [ok({})],
     });
     const puts = () => (fetchMock.mock.calls as unknown as [unknown, RequestInit | undefined][]).filter(([, init]) => init?.method === "PUT").map(([, init]) => JSON.parse(String(init!.body)));
@@ -266,7 +279,7 @@ describe("the report subjects page", () => {
       expect(screen.getByRole("button", { name: /^Effective From/ })).toBeDisabled();
       await userEvent.click(screen.getByRole("button", { name: "Save Phases" }));
       expect(ask).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(/^From November 2026, .* Earlier periods keep their phases\.$/) }));
-      await waitFor(() => expect(puts()[0]).toEqual({ kind: "CLASS_REPORT", effective_from: "2026-11", phases: [{ reviewer_ids: [ANA, BUDI] }] }));
+      await waitFor(() => expect(puts()[0]).toEqual({ kind: "CLASS_REPORT", effective_from: "2026-11", phases: [{ reviewer_ids: [ANA, BUDI] }, { reviewer_ids: [HEAD] }] }));
 
       // January has its own: removing it asks first, saying where its months go back to.
       await waitFor(() => expect(screen.getByRole("button", { name: /^Effective From/ })).toBeEnabled());
@@ -278,9 +291,9 @@ describe("the report subjects page", () => {
       await waitFor(() => expect(puts()[1]).toEqual({ kind: "CLASS_REPORT", effective_from: "2027-01", phases: [] }));
 
       // A Mid Semester chain starts at a semester.
-      await waitFor(() => expect(screen.getByRole("button", { name: /^Report Type (?!of)/ })).toBeEnabled());
-      await userEvent.click(screen.getByRole("button", { name: /^Report Type (?!of)/ }));
-      await userEvent.click(await screen.findByRole("option", { name: "Mid Semester Report" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: /^Report\b/ })).toBeEnabled());
+      await userEvent.click(screen.getByRole("button", { name: /^Report\b/ }));
+      await userEvent.click(await screen.findByRole("option", { name: "Mid Semester" }));
       await userEvent.click(screen.getByRole("button", { name: /^Effective From/ }));
       expect(await screen.findByRole("option", { name: "Semester 2, 2026/2027" })).toBeInTheDocument();
       expect(screen.queryByRole("option", { name: "November 2026" })).toBeNull();
@@ -354,24 +367,31 @@ describe("the report subjects page", () => {
 
   it("lists the units on the unit pages, opens the first, and shows the phases of the unit picked", async () => {
     const SMP = "1a000000-0000-4000-8000-000000000002";
+    const lone = [{ position: 0, reviewers: [{ id: BUDI, name: "Budi Reviewer" }] }, { position: 1, reviewers: [] }];
     const two = {
       ...setup(),
       units: [
         { id: UNIT, name: "Elementary", phases: [], chains: [] },
-        { id: SMP, name: "Junior High", phases: [], chains: [{ kind: "CLASS_REPORT", phases: [{ position: 0, reviewers: [{ id: BUDI, name: "Budi Reviewer" }] }] }] },
+        { id: SMP, name: "Junior High", phases: [], chains: [{ kind: "CLASS_REPORT", phases: lone, versions: [{ effective_from: null, phases: lone }], missing: "NO_SIGN_OFF", waiting: [{ month: "2026-10", count: 2 }] }] },
       ],
     };
     mockApi({ [ApiPath.GRADES]: [ok(two)], [unitReviewCandidatesPath(UNIT, "CLASS_REPORT")]: [ok([])], [unitReviewCandidatesPath(SMP, "CLASS_REPORT")]: [ok([{ id: BUDI, name: "Budi Reviewer" }])] });
     render(PhasesPage);
     const units = await screen.findByRole("navigation", { name: "Units" });
-    // Units only, each with the number of its grades; no grade to pick here.
+    // Units only; no grade to pick here.
     expect(within(units).getByRole("button", { name: /Elementary/ })).toHaveAttribute("aria-current", "true");
     expect(within(units).queryByRole("button", { name: /Grade 1/ })).toBeNull();
     expect(screen.getByRole("heading", { name: /Review Phases · Elementary/ })).toBeInTheDocument();
-    expect(screen.queryByText("Editor Review")).toBeNull();
+    expect(screen.getByRole("button", { name: /Reviewers: Editor Review/ })).toHaveTextContent("Pick Reviewers");
+    // The unit whose sign-off is missing is marked, the other one is not, and what waits is said.
+    expect(within(units).getByRole("button", { name: /Junior High/ })).toHaveTextContent("Not Complete");
+    expect(within(units).getByRole("button", { name: /Elementary/ })).not.toHaveTextContent("Not Complete");
+    expect(screen.queryByRole("status")).toBeNull();
 
     await userEvent.click(within(units).getByRole("button", { name: /Junior High/ }));
     expect(await screen.findByRole("heading", { name: /Review Phases · Junior High/ })).toBeInTheDocument();
-    expect(screen.getByText("Editor Review")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Reviewers: Editor Review/ })).toHaveTextContent("Budi Reviewer");
+    expect(screen.getByRole("status")).toHaveTextContent("2 reports reviewed and waiting for a sign-off (October 2026)");
+    expect(screen.getByText("Choose who signs off before saving")).toBeInTheDocument();
   });
 });

@@ -1,9 +1,11 @@
-import { DEFAULT_SCALE, NarrativeKind, ReportScaleText } from "#lib/constants/class-narrative.ts";
+import { DEFAULT_SCALE, NarrativeKind, REVIEW_GROUP_KINDS, REVIEW_KIND_LABEL, ReportScaleText, ReviewBlock, ReviewChainText, type ReviewGroup, type ReviewKind } from "#lib/constants/class-narrative.ts";
 import { ReportScale, ReportSetupConfirmText, ReportSubjectsText, SCALE_LABEL, SCALE_LEVEL_NAMES, SubjectScaleText } from "#lib/constants/class-report.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { Permission } from "#lib/constants/permissions.ts";
 import { REPORT_LEVELS_ROUTE, REPORT_REVIEW_PHASES_ROUTE, Route } from "#lib/constants/routes.ts";
 import { PageSize, TableAlignment, type TableColumn } from "#lib/constants/ui.ts";
+import { monthLabel } from "#lib/utils/class-report.ts";
+import { versionInForce } from "#lib/utils/review-periods.ts";
 import type { GradeSetup, ReportScaleSet, SetupGrade, SubjectScaleSet } from "#lib/validation/class-report.ts";
 
 export enum SubjectColumn {
@@ -141,6 +143,34 @@ export const reportSetupTabs = (permissions: readonly string[]) =>
 export const unitGroups = (setup: Pick<GradeSetup, "units" | "grades">) => [
   { items: setup.units.map((unit) => ({ value: unit.id, label: unit.name, count: setup.grades.filter((grade) => grade.unit?.id === unit.id).length })) },
 ];
+
+type SetupUnit = GradeSetup["units"][number];
+const isIncomplete = (chain: SetupUnit["chains"][number]) => chain.missing !== null || chain.waiting.length > 0 || chain.classes.length > 0;
+const chainsOf = (unit: SetupUnit, group: ReviewGroup) => unit.chains.filter((chain) => REVIEW_GROUP_KINDS[group].includes(chain.kind));
+
+// The units for the list of the review phases, each marked while a report of the group shown still needs its phases or sign-off.
+export const reviewUnitGroups = (units: readonly SetupUnit[], group: ReviewGroup) => [
+  { items: units.map((unit) => ({ value: unit.id, label: unit.name, ...(chainsOf(unit, group).some(isIncomplete) ? { badge: ReviewChainText.NOT_COMPLETE as string } : {}) })) },
+];
+
+// What the page warns about for the report shown: the reports that wait with their months, the classes with unfinished phases of their own, and the reports
+// of the group still to set.
+export function chainWarnings(unit: SetupUnit, group: ReviewGroup, kind: ReviewKind): string[] {
+  const chain = unit.chains.find((row) => row.kind === kind);
+  const warnings: string[] = [];
+  if (chain) {
+    const covered = (month: string) => versionInForce(chain.versions, month) !== null;
+    for (const [rows, reason] of [[chain.waiting.filter((row) => covered(row.month)), ReviewChainText.WAITS_SIGN_OFF], [chain.waiting.filter((row) => !covered(row.month)), ReviewChainText.WAITS_PHASES]] as const) {
+      if (rows.length === 0) continue;
+      const count = rows.reduce((sum, row) => sum + row.count, 0);
+      warnings.push(`${count} ${count === 1 ? ReviewChainText.REPORT : ReviewChainText.REPORTS} ${reason} (${rows.map((row) => monthLabel(row.month)).join(", ")}). ${ReviewChainText.WAITS_EFFECT}`);
+    }
+    if (chain.classes.length > 0) warnings.push(`${ReviewChainText.CLASSES_WITHOUT} ${chain.classes.join(", ")}.`);
+  }
+  const unset = chainsOf(unit, group).filter((row) => isIncomplete(row) && (row.kind !== kind || row.missing === ReviewBlock.NO_PHASES));
+  if (unset.length > 0) warnings.push(`${ReviewChainText.STILL_TO_SET} ${unset.map((row) => REVIEW_KIND_LABEL[row.kind]).join(", ")}.`);
+  return warnings;
+}
 
 // Search and paging only matter when the rows do not fit one page.
 export const paged = (view: { total: number }) => view.total > Number(PageSize.SMALL);

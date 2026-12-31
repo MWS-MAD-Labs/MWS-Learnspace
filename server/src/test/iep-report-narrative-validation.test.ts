@@ -50,7 +50,7 @@ describe("IEP narrative validation", () => {
   });
 
   it("takes the phases of a unit for a kind of document, the class report when none is named", () => {
-    const body = (extra: object) => ({ phases: [{ reviewer_ids: [USER] }], ...extra });
+    const body = (extra: object) => ({ phases: [{ reviewer_ids: [USER] }, { reviewer_ids: ["00000000-0000-4000-8000-0000000000aa"] }], ...extra });
     expect(Phases.SET_PHASES.parse(body({})).kind).toBe(ReviewKind.CLASS_REPORT);
     expect(Phases.SET_PHASES.safeParse(body({ kind: "IEP_WEEKLY" })).success).toBe(false);
     expect(Phases.SET_PHASES.safeParse(body({ kind: "OTHER" })).success).toBe(false);
