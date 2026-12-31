@@ -2,14 +2,14 @@
   import type { Snippet } from "svelte";
   import { ActionsMenu, Badge, Button, Card } from "#lib/components/ui/index.ts";
   import type { ActionMenuItem } from "#lib/components/ui/ActionsMenu.svelte";
-  import IepNoteList from "#lib/components/iep/IepNoteList.svelte";
-  import { IepNoteText, IepProgramText } from "#lib/constants/copy.ts";
-  import type { IepProgramSection } from "#lib/constants/iep-program.ts";
+  import ProgramRevisionList from "./ProgramRevisionList.svelte";
+  import { IepPointText, IepProgramText } from "#lib/constants/copy.ts";
+  import { IepPointStep, type IepProgramSection } from "#lib/constants/iep-program.ts";
   import { BadgeTone, ButtonSize, ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { SECTION_TITLE, canEditSection, canResolveNotes, doneWaits, isReviewing, isSectionDone, needsFilling, offersDone, positionLabel, sectionChoices, sectionNotes, sectionNumber } from "#lib/utils/iep-program.ts";
+  import { SECTION_TITLE, canEditSection, doneWaits, isReviewing, isSectionDone, isRequired, needsFilling, offersDone, openNotes, openNotesLabel, positionLabel, sectionChoices, sectionNumber } from "#lib/utils/iep-program.ts";
 
-  // One numbered section of the IEP, shown alone, with the notes of the coordinator on it under what it says: Done and its actions at the top right, read as saved or edited in place, and at the
+  // One numbered section of the IEP, shown alone, with the points to revise over what it says for who answers them and under it for who asks them: Done and its actions at the top right, read as saved or edited in place, and at the
   // foot the way to the sections beside it and the list of all, or Cancel and Save while it is edited, with what is `unfinished` and holds Save back.
   type Props = { state: IepProgramState; section: IepProgramSection; view: Snippet; edit: Snippet; unfinished?: string };
   let { state: program, section, view, edit, unfinished }: Props = $props();
@@ -19,9 +19,9 @@
   const mayEdit = $derived(canEditSection(doc, section) && program.editing === null);
   const done = $derived(isSectionDone(doc, section));
   const items = $derived<ActionMenuItem[]>([
-    ...(isReviewing(doc) && !editing ? [{ label: IepNoteText.ADD, action: () => program.openNote(section) }] : []),
     ...(program.canReopenSection(section) ? [{ label: IepProgramText.REOPEN_SECTION, action: () => void program.reopenSection(section) }] : []),
   ]);
+  const waiting = $derived(openNotes(doc, section).length);
   const title = $derived(SECTION_TITLE[section]);
   const sections = $derived(sectionChoices(doc, section).map(({ section: target, ...choice }) => ({ ...choice, action: () => program.go(target) })));
 </script>
@@ -30,18 +30,20 @@
   <Card>
     <section class="section" aria-labelledby="program-title-{section}">
       <header class="head">
-        <h2 id="program-title-{section}"><span class="number">{sectionNumber(section)}</span>{title}</h2>
+        <h2 id="program-title-{section}"><span class="number">{sectionNumber(section)}</span>{title}{#if waiting > 0}<Badge label={openNotesLabel(waiting)} tone={BadgeTone.DANGER} />{/if}</h2>
         {#if !editing}
           <div class="tools">
             {#if done}<Badge label={IepProgramText.DONE_BADGE} tone={BadgeTone.SUCCESS} />{/if}
             {#if offersDone(doc, section)}
               <Button label={IepProgramText.DONE} size={ButtonSize.COMPACT} disabled={!program.canMarkDone(section)} title={doneWaits(doc, section)} loading={program.saving} onclick={() => program.markDone(section)} />
             {/if}
+            {#if isReviewing(doc) && isRequired(doc, section)}<Button label={IepPointText.ADD} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} disabled={program.saving} onclick={() => program.openPoint(IepPointStep.ADD, section)} />{/if}
             {#if mayEdit}<Button label={IepProgramText.EDIT} size={ButtonSize.COMPACT} variant={ButtonVariant.OUTLINE} onclick={() => program.edit(section)} />{/if}
             {#if items.length > 0}<ActionsMenu id="program-actions-{section}" label="{title} {IepProgramText.SECTION_ACTIONS}" {items} />{/if}
           </div>
         {/if}
       </header>
+      {#if doc.can_write}<ProgramRevisionList state={program} {section} />{/if}
       {#if editing}
         <form
           id="program-form"
@@ -57,7 +59,7 @@
       {:else}
         <div class="body">{@render view()}</div>
       {/if}
-      <IepNoteList notes={sectionNotes(doc, section)} state={program} canWrite={canResolveNotes(doc)} canManage={doc.can_manage} disabled={program.editing !== null} />
+      {#if !doc.can_write}<ProgramRevisionList state={program} {section} />{/if}
       <footer class="foot">
         {#if editing}
           <span class="where">{unfinished ?? `${IepProgramText.EDITING} ${title}`}</span>
@@ -109,6 +111,7 @@
 
   h2 {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: var(--space-3);
     margin: 0;

@@ -59,8 +59,18 @@ export type IepProgramProfile = {
   team: { role: IepTeamRole; name: string | null; relationship: "FATHER" | "MOTHER" | "GUARDIAN" | null }[];
 };
 
-// A note of the coordinator on a section, open until it is resolved.
-export type IepProgramNoteResponse = { id: string; section: IepProgramSection; text: string; author: string; created_at: string; resolved_at: string | null };
+// A point to revise in a section. `sent_at` and `round` are empty until the revision is requested; only the coordinators see it until then.
+export type IepProgramNoteResponse = {
+  id: string;
+  section: IepProgramSection;
+  text: string;
+  status: "OPEN" | "RESOLVED" | "UNCLEAR" | "REPLIED" | "CLOSED";
+  question: string | null;
+  author: string;
+  created_at: string;
+  sent_at: string | null;
+  round: number | null;
+};
 
 export type IepProgramResponse = {
   id: string;
@@ -82,7 +92,9 @@ export type IepProgramResponse = {
   // The sections the SE teacher marked done, and the ones to mark before the IEP goes to the coordinator.
   done_sections: IepProgramSection[];
   required_sections: IepProgramSection[];
-  // The notes of the coordinator, oldest first.
+  // The IEP is back with the SE teacher for the points of the coordinator.
+  revision_requested: boolean;
+  // The points to revise, oldest first.
   notes: IepProgramNoteResponse[];
   submitted_at: string | null;
   approved_at: string | null;
@@ -96,6 +108,7 @@ export type IepProgramItemResponse = {
   id: string;
   semester: { id: string; name: string; start_date: string; end_date: string };
   status: "DRAFT" | "IN_REVIEW" | "APPROVED";
+  revision_requested: boolean;
   version: number;
   updated_at: string;
 };

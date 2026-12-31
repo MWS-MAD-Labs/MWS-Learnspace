@@ -208,6 +208,8 @@ export const iepProgramSectionPath = (programId: string, section: string): IepPa
 export const iepProgramCommandPath = (programId: string): IepPath => `${iepProgramPath(programId)}/commands`;
 export const iepProgramNotesPath = (programId: string): IepPath => `${iepProgramPath(programId)}/notes`;
 export const iepProgramNotePath = (noteId: string): IepPath => `/api/iep/program-notes/${encodeURIComponent(noteId)}`;
+export const iepProgramNoteAskPath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/ask`;
+export const iepProgramNoteClosePath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/close`;
 export const iepProgramNoteResolvePath = (noteId: string): IepPath => `${iepProgramNotePath(noteId)}/resolve`;
 export const iepCatalogPath = (params: { kind?: string; includeInactive?: boolean } = {}): IepPath => {
   const query = new URLSearchParams();

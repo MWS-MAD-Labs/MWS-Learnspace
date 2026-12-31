@@ -60,6 +60,23 @@ export class IepProgramController {
     return c.json({ data: await IepProgramNoteService.add(params.id, request, c.get("principal")) }, 201);
   }
 
+  static async editNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepProgramValidation.NOTE_TEXT, await body(c));
+    return c.json({ data: await IepProgramNoteService.edit(params.id, request.text, c.get("principal")) });
+  }
+
+  static async askNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    const request = Validation.validate(IepProgramValidation.NOTE_TEXT, await body(c));
+    return c.json({ data: await IepProgramNoteService.ask(params.id, request.text, c.get("principal")) });
+  }
+
+  static async closeNote(c: Ctx) {
+    const params = Validation.validate(IepValidation.PARAMS, c.req.param());
+    return c.json({ data: await IepProgramNoteService.close(params.id, c.get("principal")) });
+  }
+
   static async resolveNote(c: Ctx) {
     const params = Validation.validate(IepValidation.PARAMS, c.req.param());
     return c.json({ data: await IepProgramNoteService.resolve(params.id, c.get("principal")) });

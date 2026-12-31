@@ -5,13 +5,11 @@
   import { ButtonType, ButtonVariant } from "#lib/constants/ui.ts";
   import type { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
 
-  // The reason for sending the IEP back or reopening it, asked before it is done.
+  // The reason for reopening an approved IEP, asked before it is done.
   let { state }: { state: IepProgramState } = $props();
-
-  const returning = $derived(state.asking === IepProgramCommand.RETURN);
 </script>
 
-<Dialog id="program-reason" title={returning ? IepProgramText.RETURN_TITLE : IepProgramText.REOPEN_TITLE} open={state.asking !== null} onclose={() => state.closeAsking()}>
+<Dialog id="program-reason" title={IepProgramText.REOPEN_TITLE} open={state.asking === IepProgramCommand.REOPEN} onclose={() => state.closeAsking()}>
   <form
     id="program-reason-fields"
     onsubmit={(event) => {
@@ -24,7 +22,7 @@
   </form>
   {#snippet footer()}
     <Button label={IepProgramText.KEEP} variant={ButtonVariant.GHOST} onclick={() => state.closeAsking()} />
-    <Button label={returning ? IepProgramText.RETURN : IepProgramText.REOPEN} type={ButtonType.SUBMIT} form="program-reason-fields" loading={state.saving} disabled={!state.canConfirm} />
+    <Button label={IepProgramText.REOPEN} type={ButtonType.SUBMIT} form="program-reason-fields" loading={state.saving} disabled={!state.canConfirm} />
   {/snippet}
 </Dialog>
 

@@ -7,29 +7,29 @@
   import IdentitySection from "#lib/components/iep-program/IdentitySection.svelte";
   import MeasuresSection from "#lib/components/iep-program/MeasuresSection.svelte";
   import PerformanceSection from "#lib/components/iep-program/PerformanceSection.svelte";
-  import IepNoteDialog from "#lib/components/iep/IepNoteDialog.svelte";
+  import ProgramPointDialog from "#lib/components/iep-program/ProgramPointDialog.svelte";
   import ProgramReasonDialog from "#lib/components/iep-program/ProgramReasonDialog.svelte";
+  import ProgramRevisionDialog from "#lib/components/iep-program/ProgramRevisionDialog.svelte";
   import ScheduleSection from "#lib/components/iep-program/ScheduleSection.svelte";
   import ServicesSection from "#lib/components/iep-program/ServicesSection.svelte";
   import TeamSection from "#lib/components/iep-program/TeamSection.svelte";
   import { Badge, Button, EmptyState, ErrorState, InlineLoader, Select } from "#lib/components/ui/index.ts";
   import { LoadStatus } from "#lib/constants/academic.ts";
-  import { IepNoteText, IepProgramText } from "#lib/constants/copy.ts";
+  import { IepProgramText } from "#lib/constants/copy.ts";
   import { IepProgramCommand, IepProgramSection } from "#lib/constants/iep-program.ts";
   import { ButtonSize, ButtonVariant } from "#lib/constants/ui.ts";
   import { IepProgramState } from "#lib/stores/iep-program.svelte.ts";
-  import { PROGRAM_STATUS_LABEL, PROGRAM_STATUS_TONE, SECTION_TITLE, emptyTitle, headerCommands, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel, reviewCommands, semesterDates, semesterOptions, semesterStatus, startLabel, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
+  import { emptyTitle, headerCommands, isReviewing, openNotes, openNotesLabel, showsProgress, progressLabel, programStatus, reviewCommands, revisionNotice, semesterDates, semesterOptions, semesterStatus, startLabel, type ProgramCommandOffer } from "#lib/utils/iep-program.ts";
   import { shortDateLabel } from "#lib/utils/school-date.ts";
 
   const state = new IepProgramState(page.params.id!);
   const program = $derived(state.program);
   const semester = $derived(state.semester);
-  // What was just sent or approved counts before the list is read again.
-  const status = $derived(program ? { label: PROGRAM_STATUS_LABEL[program.status], tone: PROGRAM_STATUS_TONE[program.status] } : semester ? semesterStatus(semester) : null);
+  const status = $derived(program ? programStatus(program) : semester ? semesterStatus(semester) : null);
   const COMMAND_LABEL: Record<IepProgramCommand, IepProgramText> = {
     [IepProgramCommand.SUBMIT]: IepProgramText.SUBMIT,
     [IepProgramCommand.APPROVE]: IepProgramText.APPROVE,
-    [IepProgramCommand.RETURN]: IepProgramText.RETURN,
+    [IepProgramCommand.REQUEST_REVISION]: IepProgramText.REQUEST_REVISION,
     [IepProgramCommand.PULL_BACK]: IepProgramText.PULL_BACK,
     [IepProgramCommand.REOPEN]: IepProgramText.REOPEN,
     [IepProgramCommand.MARK_DONE]: IepProgramText.DONE,
@@ -38,6 +38,9 @@
   // The coordinator has the IEP to review: what waits and the two decisions are in a bar of their own.
   const reviewing = $derived(program !== null && isReviewing(program));
   const open = $derived(program ? openNotes(program).length : 0);
+  const notice = $derived(program ? revisionNotice(program) : null);
+  // The one that can be used now stands out: Approve, or Request Revision once there is something to revise.
+  const LEADING: IepProgramCommand[] = [IepProgramCommand.APPROVE, IepProgramCommand.SUBMIT, IepProgramCommand.REQUEST_REVISION];
 
   onMount(() => state.load());
 </script>
@@ -49,7 +52,7 @@
         <Button
           label={COMMAND_LABEL[offer.command]}
           size={ButtonSize.COMPACT}
-          variant={offer.command === IepProgramCommand.APPROVE || offer.command === IepProgramCommand.SUBMIT ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
+          variant={LEADING.includes(offer.command) && !offer.waits ? ButtonVariant.DEFAULT : ButtonVariant.OUTLINE}
           loading={state.saving && state.asking === null}
           disabled={state.editing !== null || offer.waits !== undefined}
           title={offer.waits}
@@ -77,7 +80,7 @@
           <span class="item">{semesterDates(semester)}</span>
           {#if program}
             {#if showsProgress(program)}<span class="item">{progressLabel(program)}</span>{/if}
-            {#if open > 0 && !reviewing}<span class="item">{openNotesLabel(open)}</span>{/if}
+            {#if open > 0 && !reviewing && !notice}<span class="item">{openNotesLabel(open)}</span>{/if}
             {#if program.approved_by}<span class="item">{IepProgramText.APPROVED_BY} {program.approved_by}</span>{/if}
           {/if}
         </p>
@@ -98,6 +101,7 @@
       {/snippet}
     </EmptyState>
   {:else}
+    {#if notice}<p class="notice" role="status">{notice}</p>{/if}
     {#if reviewing}
       <section class="review" aria-label={IepProgramText.REVIEW}>
         <div class="told">
@@ -118,7 +122,8 @@
     {:else}<ConsentSection {state} />
     {/if}
     <ProgramReasonDialog {state} />
-    <IepNoteDialog {state} title={state.noting ? `${IepNoteText.TITLE_SECTION} ${SECTION_TITLE[state.noting]}` : IepNoteText.TITLE} />
+    <ProgramRevisionDialog {state} />
+    <ProgramPointDialog {state} />
   {/if}
 </section>
 
@@ -146,6 +151,15 @@
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
     background: var(--color-warning-soft);
+  }
+
+  .notice {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--color-warning-soft);
+    color: var(--color-warning);
+    font-size: var(--text-sm);
   }
 
   .told {

@@ -276,7 +276,7 @@ describe("/iep/students/[id], the goals under the progress", () => {
     for (const [permissions, can_manage] of [[MANAGER, true], [WRITER, false]] as const) {
       await open(iepDesign({ can_manage, goals: [iepGoal({ can_delete: true })] }), permissions);
       expect(screen.queryByRole("button", { name: IepText.ADD_GOAL })).toBeNull();
-      for (const name of [IepText.NEW_VERSION, IepGoalListText.DELETE, IepNoteText.ADD]) expect(await hasGoalAction(name)).toBe(false);
+      for (const name of [IepText.NEW_VERSION, IepGoalListText.DELETE, "Add Note"]) expect(await hasGoalAction(name)).toBe(false);
       cleanup();
     }
   });

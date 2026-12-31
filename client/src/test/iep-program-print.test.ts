@@ -154,7 +154,7 @@ describe("/iep/students/[id]/plan-iep/view", () => {
   });
 
   it("has beside the sheet what it is, Download PDF and Back, and the other semesters to move to", async () => {
-    const other = { id: "99999999-9999-4999-8999-999999999999", semester: { id: "88888888-8888-4888-8888-888888888888", name: "Semester 1 2025/2026", start_date: "2025-07-01", end_date: "2025-12-19" }, status: IepProgramStatus.APPROVED, version: 1, updated_at: "2026-01-02T03:00:00.000Z" };
+    const other = { id: "99999999-9999-4999-8999-999999999999", semester: { id: "88888888-8888-4888-8888-888888888888", name: "Semester 1 2025/2026", start_date: "2025-07-01", end_date: "2025-12-19" }, status: IepProgramStatus.APPROVED, revision_requested: false, version: 1, updated_at: "2026-01-02T03:00:00.000Z" };
     const list = programList();
     session.user = validMe({ permissions: [Permission.USE, Permission.IEP_READ] });
     mockApi({ [LIST]: [ok({ ...list, items: [...list.items, other] })], [iepCatalogPath()]: [ok({ items: CATALOG })], [iepProgramPath(PROGRAM_ID)]: [ok(iepProgram({ content: completeContent() }))] });

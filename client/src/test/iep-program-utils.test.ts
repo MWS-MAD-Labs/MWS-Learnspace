@@ -77,7 +77,7 @@ describe("what a person can do with the IEP", () => {
     const waiting = { status: IepProgramStatus.IN_REVIEW, can_write: false, can_pull_back: true };
     expect(names(iepProgram(waiting))).toEqual([IepProgramCommand.PULL_BACK]);
     expect(headerCommands(iepProgram({ ...waiting, can_manage: true })).map((offer) => offer.command)).toEqual([IepProgramCommand.PULL_BACK]);
-    expect(names(iepProgram({ ...waiting, can_manage: true }))).toEqual([IepProgramCommand.RETURN, IepProgramCommand.APPROVE, IepProgramCommand.PULL_BACK]);
+    expect(names(iepProgram({ ...waiting, can_manage: true }))).toEqual([IepProgramCommand.APPROVE, IepProgramCommand.REQUEST_REVISION, IepProgramCommand.PULL_BACK]);
     expect(names(iepProgram({ done_sections: REQUIRED }))).toEqual([IepProgramCommand.SUBMIT]);
     expect(names(iepProgram({ done_sections: REQUIRED.slice(1) }))).toEqual([]);
     expect(names(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, done_sections: REQUIRED }))).toEqual([]);
@@ -86,8 +86,8 @@ describe("what a person can do with the IEP", () => {
   it("leaves the SE teacher no command in the header, since the last section marked Done sends the draft, and lets the coordinator approve or send back what waits and reopen what was approved", () => {
     expect(programCommands(iepProgram())).toEqual([]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([
-      [IepProgramCommand.RETURN, true],
       [IepProgramCommand.APPROVE, false],
+      [IepProgramCommand.REQUEST_REVISION, false],
     ]);
     expect(programCommands(iepProgram({ status: IepProgramStatus.APPROVED, can_write: false, can_manage: true })).map((offer) => [offer.command, offer.needsReason])).toEqual([[IepProgramCommand.REOPEN, true]]);
   });

@@ -9,7 +9,7 @@
 
   // `current` marks the item being looked at; `mark` is a dot after the label with a word for what it says.
   // `hint` is a muted word at the right; `title` says the item in full for the tooltip and screen readers.
-  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; hint?: string; title?: string; mark?: { label: string; tone: BadgeTone.SUCCESS | BadgeTone.WARNING }; action: () => void };
+  export type ActionMenuItem = { label: string; disabled?: boolean; current?: boolean; hint?: string; title?: string; mark?: { label: string; tone: BadgeTone.SUCCESS | BadgeTone.WARNING | BadgeTone.DANGER }; action: () => void };
 
   // `icon` is what the button shows; the three dots by default. `text` shows a word with a chevron instead, such as More after a row of tabs.
   // `add` makes it the Add button of a header, for a choice of what to add; off when there is nothing to choose.
@@ -117,7 +117,7 @@
           onclick={() => {
             item.action();
             close(true);
-          }}><span class="label">{item.label}</span>{#if item.hint}<span class="hint">{item.hint}</span>{/if}{#if item.mark}<span class="mark" class:warning={item.mark.tone === BadgeTone.WARNING} role="img" aria-label={item.mark.label} title={item.mark.label}></span>{/if}</button
+          }}><span class="label">{item.label}</span>{#if item.hint}<span class="hint">{item.hint}</span>{/if}{#if item.mark}<span class="mark" class:warning={item.mark.tone === BadgeTone.WARNING} class:danger={item.mark.tone === BadgeTone.DANGER} role="img" aria-label={item.mark.label} title={item.mark.label}></span>{/if}</button
         >
       {/each}
     </div>
@@ -182,6 +182,10 @@
 
     &.warning {
       background: var(--color-warning);
+    }
+
+    &.danger {
+      background: var(--color-danger);
     }
   }
 

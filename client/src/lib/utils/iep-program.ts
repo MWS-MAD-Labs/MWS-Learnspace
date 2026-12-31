@@ -9,6 +9,8 @@ import {
   IepDaysWord,
   IepProgramFieldText,
   IepProgramSectionTitle,
+  IepPointStatusLabel,
+  IepPointText,
   IepProgramText,
   IepWeekdayLabel,
   IepProgramStatusLabel,
@@ -22,6 +24,7 @@ import {
   IepFrequencyPeriod,
   IepNeedBasis,
   IepProgramCommand,
+  IepProgramNoteStatus,
   IepProgramSection,
   IepProgramStatus,
   IepTeamRole,
@@ -29,6 +32,7 @@ import {
   IEP_PROGRAM_SECTIONS,
 } from "#lib/constants/iep-program.ts";
 import { BadgeTone, type TableColumn } from "#lib/constants/ui.ts";
+import { shortDateLabel } from "#lib/utils/school-date.ts";
 import type { SelectOption } from "#lib/utils/select.ts";
 import {
   consentPayloadSchema,
@@ -170,8 +174,12 @@ export const semesterChoices = (list: IepProgramList): SemesterChoice[] =>
 export const defaultSemester = (choices: readonly SemesterChoice[], today: string): SemesterChoice | null =>
   choices.find((choice) => choice.start_date <= today && today <= choice.end_date) ?? choices.findLast((choice) => choice.program !== null) ?? choices[0] ?? null;
 
+// The state of an IEP, where a draft that came back for a revision is told apart.
+export const programStatus = (program: Pick<IepProgram, "status" | "revision_requested">): { label: IepProgramStatusLabel; tone: BadgeTone } =>
+  program.revision_requested ? { label: IepProgramStatusLabel.REVISION_REQUESTED, tone: BadgeTone.DANGER } : { label: PROGRAM_STATUS_LABEL[program.status], tone: PROGRAM_STATUS_TONE[program.status] };
+
 export const semesterStatus = (choice: SemesterChoice): { label: IepProgramStatusLabel; tone: BadgeTone } =>
-  choice.program ? { label: PROGRAM_STATUS_LABEL[choice.program.status], tone: PROGRAM_STATUS_TONE[choice.program.status] } : { label: IepProgramStatusLabel.NOT_STARTED, tone: BadgeTone.NEUTRAL };
+  choice.program ? programStatus(choice.program) : { label: IepProgramStatusLabel.NOT_STARTED, tone: BadgeTone.NEUTRAL };
 
 export const semesterDates = (semester: { start_date: string; end_date: string }) => `${semester.start_date} ${IepProgramText.DATE_TO} ${semester.end_date}`;
 
@@ -214,40 +222,82 @@ export type ProgramCommandOffer = {
   waits?: IepProgramText;
 };
 
-// ---- Notes of the coordinator on a section
+// ---- The points the coordinator asks to revise
 
+export type ProgramNote = IepProgram["notes"][number];
+
+// The coordinator writes the points while the IEP is with them, and sends them together when the revision is requested.
+export const isReviewing = (program: IepProgram) =>
+  program.can_manage && program.status === IepProgramStatus.IN_REVIEW;
+export const unsentNotes = (program: IepProgram) => program.notes.filter((note) => note.sent_at === null);
+const unclearNotes = (program: IepProgram) => program.notes.filter((note) => note.status === IepProgramNoteStatus.UNCLEAR);
+// What waits for whoever has the IEP: for the SE teacher the points to answer, for the coordinator those to send and those to reply to.
 export const openNotes = (program: IepProgram, section?: IepProgramSection) =>
   program.notes.filter(
     (note) =>
-      note.resolved_at === null &&
-      (section === undefined || note.section === section),
+      (section === undefined || note.section === section) &&
+      (note.status === IepProgramNoteStatus.OPEN
+        ? isReviewing(program) || note.sent_at !== null
+        : note.status === IepProgramNoteStatus.UNCLEAR && isReviewing(program)),
   );
 export const openNotesLabel = (count: number) =>
-  `${count} ${count === 1 ? IepProgramText.OPEN_NOTE_ONE : IepProgramText.OPEN_NOTE_MANY}`;
+  `${count} ${count === 1 ? IepProgramText.REVISION_ONE : IepProgramText.REVISION_MANY}`;
 export const sectionNotes = (program: IepProgram, section: IepProgramSection) =>
   program.notes.filter((note) => note.section === section);
-// The coordinator writes a note while the IEP is with them. The one who has the IEP resolves it: the SE teacher a draft, the coordinator in review.
-export const isReviewing = (program: IepProgram) =>
-  program.can_manage && program.status === IepProgramStatus.IN_REVIEW;
-export const canResolveNotes = (program: IepProgram) =>
-  program.can_write || isReviewing(program);
+
+// The points waiting to be sent, by section, as the request shows them.
+export const pointsToSend = (program: IepProgram) =>
+  IEP_PROGRAM_SECTIONS.map((section) => ({ section, points: unsentNotes(program).filter((note) => note.section === section) })).filter((group) => group.points.length > 0);
+
+// Which answers a person may give to a point now.
+export const pointActions = (program: IepProgram, note: ProgramNote, email: string | undefined) => {
+  const reviewing = isReviewing(program);
+  const unsent = note.sent_at === null;
+  const answering = program.can_write && !unsent;
+  return {
+    edit: reviewing && unsent && note.author === email,
+    remove: reviewing && unsent,
+    address: answering && (note.status === IepProgramNoteStatus.OPEN || note.status === IepProgramNoteStatus.UNCLEAR),
+    ask: answering && note.status === IepProgramNoteStatus.OPEN,
+    reply: reviewing && note.status === IepProgramNoteStatus.UNCLEAR,
+  };
+};
+
+const POINT_BADGE: Record<IepProgramNoteStatus, { label: IepPointStatusLabel; tone: BadgeTone }> = {
+  [IepProgramNoteStatus.OPEN]: { label: IepPointStatusLabel.OPEN, tone: BadgeTone.DANGER },
+  [IepProgramNoteStatus.RESOLVED]: { label: IepPointStatusLabel.RESOLVED, tone: BadgeTone.SUCCESS },
+  [IepProgramNoteStatus.UNCLEAR]: { label: IepPointStatusLabel.UNCLEAR, tone: BadgeTone.WARNING },
+  [IepProgramNoteStatus.REPLIED]: { label: IepPointStatusLabel.REPLIED, tone: BadgeTone.INFO },
+  [IepProgramNoteStatus.CLOSED]: { label: IepPointStatusLabel.CLOSED, tone: BadgeTone.NEUTRAL },
+};
+export const pointBadge = (note: ProgramNote) => (note.sent_at === null ? { label: IepPointStatusLabel.NOT_SENT, tone: BadgeTone.NEUTRAL } : POINT_BADGE[note.status]);
+export const pointMeta = (note: ProgramNote, email: string | undefined) =>
+  `${note.author === email ? IepPointText.YOU : note.author} · ${note.round === null ? shortDateLabel(note.created_at.slice(0, 10)) : `${IepPointText.ROUND} ${note.round}`}`;
+
+// The sections of the round being revised: the only ones open to the SE teacher.
+export function revisedSections(program: IepProgram): IepProgramSection[] {
+  const round = Math.max(0, ...program.notes.map((note) => note.round ?? 0));
+  return IEP_PROGRAM_SECTIONS.filter((section) => program.notes.some((note) => note.section === section && note.round === round));
+}
+
+// What the SE teacher reads over an IEP that came back.
+export function revisionNotice(program: IepProgram): string | null {
+  if (!program.revision_requested || !program.can_write) return null;
+  const open = openNotes(program);
+  if (open.length === 0) return IepPointText.ALL_ANSWERED;
+  const names = IEP_PROGRAM_SECTIONS.filter((section) => open.some((note) => note.section === section)).map((section) => SECTION_TITLE[section]);
+  return `${open.length} ${open.length === 1 ? IepPointText.TO_REVISE_ONE : IepPointText.TO_REVISE_MANY} ${names.join(", ")}. ${IepPointText.RESEND}`;
+}
 
 // The buttons of the bar over an IEP that waits for the coordinator.
 export function reviewCommands(program: IepProgram): ProgramCommandOffer[] {
-  if (isReviewing(program)) {
-    return [
-      { command: IepProgramCommand.RETURN, needsReason: true },
-      {
-        command: IepProgramCommand.APPROVE,
-        needsReason: false,
-        waits:
-          openNotes(program).length > 0
-            ? IepProgramText.APPROVE_WAITS
-            : undefined,
-      },
-    ];
-  }
-  return [];
+  if (!isReviewing(program)) return [];
+  const unsent = unsentNotes(program).length > 0;
+  const unclear = unclearNotes(program).length > 0 ? IepProgramText.UNCLEAR_WAITS : undefined;
+  return [
+    { command: IepProgramCommand.APPROVE, needsReason: false, waits: unclear ?? (unsent ? IepProgramText.APPROVE_WAITS : undefined) },
+    { command: IepProgramCommand.REQUEST_REVISION, needsReason: false, waits: unclear ?? (unsent ? undefined : IepProgramText.REQUEST_WAITS) },
+  ];
 }
 // The buttons of the header. The SE teacher sends by marking the last section Done and pulls back what is not approved yet; pulled
 // back with every section still Done, it is sent from here. The coordinator reopens what was approved.
@@ -304,7 +354,7 @@ export const offersDone = (program: IepProgram, section: IepProgramSection) =>
   drafting(program) &&
   isRequired(program, section) &&
   !isSectionDone(program, section);
-// Why Done cannot be used yet: the section is not filled, or a note is open, on it or, for the Done that sends, on any section.
+// Why Done cannot be used yet: the section is not filled, or a point is not answered, on it or, for the Done that sends, on any section.
 export function doneWaits(
   program: IepProgram,
   section: IepProgramSection,
@@ -321,7 +371,7 @@ export const canMarkDone = (program: IepProgram, section: IepProgramSection) =>
 export const canReopenSection = (
   program: IepProgram,
   section: IepProgramSection,
-) => drafting(program) && isSectionDone(program, section);
+) => drafting(program) && isSectionDone(program, section) && (!program.revision_requested || revisedSections(program).includes(section));
 // The section is the only required one still open, so marking it Done sends the IEP.
 export const isLastRequired = (
   program: IepProgram,
@@ -341,11 +391,11 @@ export const progressLabel = (program: IepProgram) =>
 export const positionLabel = (section: IepProgramSection) =>
   `${sectionNumber(section)} ${IepProgramText.OF} ${IEP_PROGRAM_SECTIONS.length} · ${SECTION_TITLE[section]}`;
 
-// What the list of sections says of one: an open note first, since it is what waits, else Done.
+// What the list of sections says of one: a point that waits first, else Done.
 function sectionMark(program: IepProgram, section: IepProgramSection) {
   const open = openNotes(program, section).length;
   if (open > 0)
-    return { label: openNotesLabel(open), tone: BadgeTone.WARNING as const };
+    return { label: openNotesLabel(open), tone: BadgeTone.DANGER as const };
   return isSectionDone(program, section)
     ? { label: IepProgramText.DONE_BADGE, tone: BadgeTone.SUCCESS as const }
     : undefined;

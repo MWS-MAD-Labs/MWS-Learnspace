@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/svelte";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iepCatalogPath, iepProgramCommandPath, iepProgramPath, iepProgramSectionPath, iepStudentProgramsPath } from "#lib/constants/api.ts";
-import { IepNoteText, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
+import { IepPointText, IepPrintText, IepProgramFieldText, IepProgramText } from "#lib/constants/copy.ts";
 import { LIMITS } from "#lib/constants/limits.ts";
 import { IepAdaptation, IepProgramCommand, IepProgramSection, IepProgramStatus } from "#lib/constants/iep-program.ts";
 import { Permission } from "#lib/constants/permissions.ts";
@@ -244,29 +244,24 @@ describe("/iep/students/[id]/plan-iep", () => {
     }
   });
 
-  it("lets the coordinator approve what waits, and asks the reason before sending it back", async () => {
+  it("lets the coordinator approve what waits, in a bar of its own", async () => {
     as(MANAGER);
     const waiting = iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true, can_record_consent: true, content: completeContent() });
     const fetch = mockApi({
       [LIST]: [ok(programList())],
       [CATALOG_PATH]: [ok({ items: CATALOG })],
       [PROGRAM]: [ok(waiting)],
-      [iepProgramCommandPath(PROGRAM_ID)]: [ok(iepProgram({ ...waiting, status: IepProgramStatus.DRAFT, version: 2 }))],
+      [iepProgramCommandPath(PROGRAM_ID)]: [ok(iepProgram({ ...waiting, status: IepProgramStatus.APPROVED, version: 2 }))],
     });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
     expect(screen.getByRole("button", { name: IepProgramText.APPROVE }).closest("section")).toHaveAccessibleName(IepProgramText.REVIEW);
     expect(screen.queryByRole("button", { name: IepProgramText.DONE })).toBeNull();
 
-    await userEvent.click(screen.getByRole("button", { name: IepProgramText.RETURN }));
-    const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", { name: IepProgramText.RETURN });
-    expect(confirm).toBeDisabled();
-    await userEvent.type(within(dialog).getByLabelText(IepProgramText.REASON_LABEL), "Add strategies");
-    await userEvent.click(confirm);
+    await userEvent.click(screen.getByRole("button", { name: IepProgramText.APPROVE }));
 
     await vi.waitFor(() => expect(calls(fetch, "POST")).toHaveLength(1));
-    expect(sent(fetch, "POST")).toEqual({ expected_version: 1, command: IepProgramCommand.RETURN, reason: "Add strategies" });
+    expect(sent(fetch, "POST")).toEqual({ expected_version: 1, command: IepProgramCommand.APPROVE });
   });
 
   it("offers Edit on a section only to who may edit it: nothing to a reader, the consent to the coordinator once it is sent", async () => {
@@ -282,9 +277,8 @@ describe("/iep/students/[id]/plan-iep", () => {
     mockApi({ [LIST]: [ok(programList())], [CATALOG_PATH]: [ok({ items: CATALOG })], [PROGRAM]: [ok(iepProgram({ status: IepProgramStatus.IN_REVIEW, can_write: false, can_manage: true, can_record_consent: true }))] });
     render(ProgramPage);
     await screen.findByRole("heading", { name: IepProgramText.TITLE });
-    await menu(IepProgramSection.IDENTITY);
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([IepNoteText.ADD]);
-    await userEvent.keyboard("{Escape}");
+    expect(within(section(IepProgramSection.IDENTITY)).getByRole("button", { name: IepPointText.ADD })).toBeInTheDocument();
+    expect(within(section(IepProgramSection.IDENTITY)).queryByRole("button", { name: IepProgramText.EDIT })).toBeNull();
     await show(IepProgramSection.CONSENT);
     expect(within(section(IepProgramSection.CONSENT)).getByRole("button", { name: IepProgramText.EDIT })).toBeInTheDocument();
   });
